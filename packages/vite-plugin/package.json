@@ -23,5 +23,14 @@
     "type": "git",
     "url": "git+https://github.com/js2me/xmob.git",
     "directory": "packages/vite-plugin"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.29.21",
+    "@babel/traverse": "^7.29.20",
+    "@babel/types": "^7.29.20",
+    "magic-string": "^0.30.21"
+  },
+  "devDependencies": {
+    "@types/babel__traverse": "^7.28.0"
   }
 }
