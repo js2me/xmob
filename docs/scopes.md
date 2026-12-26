@@ -1,6 +1,6 @@
 # Signals and service lifetimes
 
-All APIs on this page are optional subpath imports. You can use signals without creating an injector. The injector itself has no UI dependency.
+Signals, dependency injection and the module host use optional entry points. You can use signals without creating an injector. The injector itself has no UI dependency.
 
 ## Signals
 
@@ -68,6 +68,32 @@ Register additional providers with `scope.provide([...])` before resolving their
 `DestroyRef.signal` aborts at the start of shutdown. Children close before the parent's cleanup callbacks. Callbacks run in reverse registration order. Services created by the injector can implement `[Symbol.dispose]()` or `ngOnDestroy()`. An exception in one callback does not prevent other callbacks from running. Cleanup is synchronous and repeated destruction is safe.
 
 An `effect` created in an injection context joins that lifetime by default. Pass `{ injector }` to set the owner explicitly or `{ manualCleanup: true }` to take responsibility for `destroy()`. A manually owned effect that outlives its injector loses the injection context.
+
+## Views and models
+
+Use `component` from `@xmob/core` with the Vite plugin. A mounted model gets its own injector. The view receives that model directly. Local providers are lazy. Descendants can inject the model by its class. The [React and Solid example](../examples/file-list.tsx) uses the same [models](../examples/review.ts).
+
+To attach a view to a microfrontend, define its root component inside the module's `mount` function. Pass the connection's injector as its parent and return the UI unmount function to the host.
+
+```tsx
+import { component } from '@xmob/core';
+import { inject } from '@xmob/core/di';
+import type { ModuleContext } from '@xmob/core/modules';
+import { Workspace, mountView } from './shell';
+
+class Panel {
+  workspace = inject(Workspace);
+}
+
+export function mount({ injector }: ModuleContext) {
+  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>, { injector });
+  return mountView(() => <Page />);
+}
+```
+
+Here `mountView` is application code that inserts the view and returns a function to unmount it. Destroying a model releases only its own scope. Disconnecting the module closes all its child scopes. The application's parent injector stays alive.
+
+The [integration test](../tests/microfrontends.test.ts) builds a [React host](../tests/fixtures/host.tsx) and a [Solid remote](../tests/fixtures/remote.tsx) independently. Both can increment the same observable counter. After reconnecting, the remote retains the host's value and starts its own counter at zero.
 
 ## Microfrontends
 

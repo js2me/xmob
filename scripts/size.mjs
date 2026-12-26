@@ -3,8 +3,12 @@ import { build } from 'esbuild';
 
 const core = '@xmob/core';
 const ui = ['react', 'solid-js'];
+const budget = 6 * 1024;
+const modelStore =
+  "export {makeAutoObservable} from '@xmob/core'; export {inject} from '@xmob/core/di';";
+const view = '{renderComponent as component}';
 const cases = [
-  ['Core (all exports)', core, '*', [], 6 * 1024],
+  ['Core (all exports)', core, '*', [], budget],
   ['Class store', core, '{makeAutoObservable, autorun}'],
   [
     'GitHome imports',
@@ -15,6 +19,11 @@ const cases = [
   ['Signals', core + '/signals', '*'],
   ['DI', core + '/di', '*'],
   ['Modules including DI', core + '/modules', '*'],
+  ['Model scope including DI', core + '/model', '*'],
+  ['React component + tracking', '@xmob/react/runtime', '*', ui],
+  ['Solid component + tracking', '@xmob/solid/runtime', '*', ui],
+  ['React class model + DI', '@xmob/react/runtime', view, ui, budget, modelStore],
+  ['Solid class model + DI', '@xmob/solid/runtime', view, ui, budget, modelStore],
   ['React adapter', '@xmob/react', '*', [...ui, core]],
   ['Solid adapter', '@xmob/solid', '*', [...ui, core]],
   ['React auto tracking + core', '@xmob/react', '{useObserver}', ui],
@@ -23,9 +32,17 @@ const cases = [
 
 console.log('ES2022, ESM, minified bytes, gzip level 9');
 console.log('Entry'.padEnd(32), 'Minified'.padStart(8), 'Gzip'.padStart(7), 'KiB'.padStart(7));
-for (const [name, pkg, names, external = [], limit] of cases) {
+for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   const result = await build({
-    stdin: { contents: `export ${names} from '${pkg}';`, resolveDir: process.cwd() },
+    stdin: {
+      contents:
+        extra +
+        `export ${names} from '${pkg}';` +
+        (pkg === '@xmob/solid/runtime'
+          ? "import {enableObservableTracking} from '@xmob/solid'; enableObservableTracking();"
+          : ''),
+      resolveDir: process.cwd(),
+    },
     external,
     target: 'es2022',
     bundle: true,
@@ -40,9 +57,19 @@ for (const [name, pkg, names, external = [], limit] of cases) {
   const included = Object.entries(Object.values(result.metafile.outputs)[0].inputs)
     .filter(([, size]) => size.bytesInOutput > 0)
     .map(([path]) => path);
-  const optional = pkg.endsWith('/modules') || pkg.endsWith('/di') || pkg.endsWith('/signals');
-  if (!optional && included.some((path) => /\/(di|signals|modules)\.js$/.test(path))) {
+  const optional = /\/(modules|di|signals|model|runtime)$/.test(pkg);
+  if (
+    !optional &&
+    included.some((path) => /\/(di|signals|modules|model|runtime)\.js$/.test(path))
+  ) {
     throw new Error('Optional features bundled into ' + name);
+  }
+  if (
+    !extra &&
+    /\/(model|runtime)$/.test(pkg) &&
+    included.some((path) => /\/(collections|signals|modules)\.js$/.test(path))
+  ) {
+    throw new Error('A model pulled in unrelated features: ' + name);
   }
   if (pkg === core && included.some((path) => !path.includes('packages/core/dist/'))) {
     throw new Error('Unexpected runtime dependency in ' + name);

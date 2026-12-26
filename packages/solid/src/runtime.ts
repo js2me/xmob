@@ -1,0 +1,47 @@
+import type { ComponentOptions, ModelType } from '@xmob/core';
+import type { Injector } from '@xmob/core/di';
+import { createModel, type ModelScope } from '@xmob/core/model';
+import {
+  createComponent,
+  createComputed,
+  createContext,
+  onCleanup,
+  untrack,
+  useContext,
+  type JSX,
+} from 'solid-js';
+
+const Context = /* @__PURE__ */ createContext<Injector>();
+
+/** Internal bridge selected by the xmob Vite plugin. */
+export function renderComponent<P extends object, M extends object>(
+  Model: ModelType<P, M>,
+  view: (model: M) => JSX.Element,
+  options: ComponentOptions = {},
+) {
+  return function Component(props: P): JSX.Element {
+    const injector = options.injector ?? useContext(Context);
+    if (injector?.destroyed) return null;
+    let binding!: ModelScope<P, M>;
+    createComputed(() => {
+      const next = Object.create(null) as P;
+      for (const key of Object.keys(props)) {
+        if (key === 'children') {
+          // Creating JSX children here would run them outside their parent provider.
+          Object.defineProperty(next, key, { get: () => Reflect.get(props, key) });
+        } else Reflect.set(next, key, Reflect.get(props, key));
+      }
+      untrack(() => {
+        if (binding) binding.update(next);
+        else binding = createModel(Model, next, { ...options, injector });
+      });
+    });
+    onCleanup(binding.destroy);
+    return createComponent(Context.Provider, {
+      value: binding.injector,
+      get children() {
+        return view(binding.model);
+      },
+    });
+  };
+}

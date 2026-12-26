@@ -296,3 +296,51 @@ test('is opt-in for bare MobX aliases and dedupes the core runtime', async () =>
     expect(Object.fromEntries(matches)).toEqual(expected);
   }
 });
+test.each(['react', 'solid'] as const)(
+  'binds core components only to the selected %s runtime',
+  async (framework) => {
+    const plugin = xmob({ framework });
+    const code = `import { component as define, observer as wrap } from '@xmob/core';
+    function View(model: Screen) { return <b>{model.title}</b> }
+    const ScreenView = define(Screen, View);
+    export const App = wrap(() => <ScreenView />);`;
+    const result = (await transform(code, '/src/App.tsx', plugin))!;
+    expect(result.code).toContain('from "virtual:xmob/core"');
+    expect(result.code).not.toContain('useXmobObserver');
+    expect(result.map.sourcesContent).toEqual([code]);
+    expect(await transform(result.code, '/src/App.tsx', plugin)).toBeUndefined();
+    const resolved = await hook(plugin, 'resolveId')('virtual:xmob/core', '/src/App.tsx', {
+      isEntry: false,
+      attributes: {},
+    });
+    expect(resolved).toBe('\0virtual:xmob/core');
+    const bound = await hook(plugin, 'load')(String(resolved));
+    expect(bound).toContain("from '@xmob/" + framework + "/runtime'");
+    expect(bound).not.toContain(framework === 'react' ? '@xmob/solid' : '@xmob/react');
+  },
+);
+
+test('binds namespaces and barrel re-exports, leaving types and other modules alone', async () => {
+  for (const code of [
+    "import * as x from '@xmob/core'; export const App = x.component(Model, view);",
+    "export { component as screen } from '@xmob/core';",
+    "export { observer } from '@xmob/core';",
+    "export * from '@xmob/core';",
+    "export * as xmob from '@xmob/core';",
+  ]) {
+    const result = await transform(code, '/src/barrel.ts');
+    expect(result?.code).toContain('virtual:xmob/core');
+    expect(await transform(result!.code, '/src/barrel.ts')).toBeUndefined();
+    expect(await transform(code, '/src/barrel.ts', xmob({ framework: false }))).toBeUndefined();
+  }
+  for (const code of [
+    "import type { component } from '@xmob/core';",
+    "import { type component, observable } from '@xmob/core';",
+    "export type * from '@xmob/core';",
+    "export { type observer, action } from '@xmob/core';",
+    "import { observable as component } from '@xmob/core';",
+    "import { component } from './other';",
+    'export const demo = "import * as x from \'@xmob/core\';";',
+  ])
+    expect(await transform(code, '/src/barrel.ts')).toBeUndefined();
+});

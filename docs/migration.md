@@ -38,92 +38,52 @@ For TypeScript, switch direct imports or add the corresponding entries to `compi
 
 ## Replacing a view model
 
-A service can read reactive inputs and inject its parent services. An injector owns one instance for a mounted subtree. Both UI adapters expose `InjectorProvider`, `useInject` and `useInjector` through a separate `/di` entry point.
-
-| Existing responsibility                       | xmob                                                                                               |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `withPropsViewModel` and payload              | `useInput(value)` in React or `createInput(() => props.value)` in Solid, provided as a `Signal<T>` |
-| Per-view instance and parent lookup           | A local provider and `inject(ParentService)`                                                       |
-| `unmountSignal`                               | `inject(DestroyRef).signal`                                                                        |
-| Dispose subscriptions or cancel previous work | `effect(onCleanup => ...)`, `DestroyRef.onDestroy`, `ngOnDestroy`                                  |
-| Find a child model by ID from the root        | Move the shared action to a service at the nearest common parent                                   |
-
-Changing the account below updates the URL on the same model instance. For asynchronous data, the [account-switch test](../tests/solid-di.test.ts) demonstrates per-request cancellation and ignoring late results.
-
-```ts
-// avatar.ts
-import { inject, InjectionToken } from '@xmob/core/di';
-import { computed, type Signal } from '@xmob/core/signals';
-
-export const Account = new InjectionToken<Signal<string>>('account');
-
-export class Avatar {
-  private account = inject(Account);
-  url = computed(() => '/api/avatar/' + encodeURIComponent(this.account()));
-}
-```
+Use `component(Model, view, options?)` from `@xmob/core` in both React and Solid. Define the component at module scope. The model constructor receives live props. Put `inject` in the model's fields or constructor. The view only renders the supplied model.
 
 ```tsx
-// Solid
-import { InjectorProvider, createInput, useInject } from '@xmob/solid/di';
-import { Account, Avatar } from './avatar';
+import { component } from '@xmob/core';
+import { inject } from '@xmob/core/di';
 
-function Photo() {
-  const avatar = useInject(Avatar);
-  return <img alt="Account" src={avatar.url() || undefined} />;
+class Images {
+  avatar(id: string) {
+    return '/api/avatar/' + encodeURIComponent(id);
+  }
 }
 
-export function Profile(props: { id: string }) {
-  const account = createInput(() => props.id);
-  return (
-    <InjectorProvider providers={[Avatar, { provide: Account, useValue: account }]}>
-      <Photo />
-    </InjectorProvider>
-  );
+class Avatar {
+  private images = inject(Images);
+
+  constructor(readonly props: { id: string }) {}
+
+  get url() {
+    return this.images.avatar(this.props.id);
+  }
 }
+
+export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />, {
+  providers: [Images],
+});
 ```
 
-```tsx
-// React
-import { InjectorProvider, useInput, useInject } from '@xmob/react/di';
-import { Account, Avatar } from './avatar';
+Render `<Photo id={account.id} />`. A new ID updates the URL on the same model. The [account-switch test](../tests/solid-di.test.ts) uses an effect to cancel an old request and ignore late results.
 
-function Photo() {
-  const avatar = useInject(Avatar);
-  return <img alt="Account" src={avatar.url() || undefined} />;
-}
+| Existing responsibility             | xmob                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| `withPropsViewModel` and payload    | `component(Model, view)` and `constructor(readonly props: Props)`             |
+| Per-view instance and parent lookup | Each mount owns a model, accessible to descendants with `inject(ParentModel)` |
+| Services scoped to a subtree        | `{ providers: [Images] }` on the nearest common parent                        |
+| Connect an external scope           | `{ injector: connection.injector }` on the root component of a module         |
+| `unmountSignal`                     | `inject(DestroyRef).signal`                                                   |
+| Cancel work or stop subscriptions   | `effect(onCleanup => ...)`, `DestroyRef.onDestroy` or `ngOnDestroy`           |
+| Find a child by ID from the root    | Move the shared action to a service at the nearest common parent              |
 
-export function Profile({ id }: { id: string }) {
-  const account = useInput(id);
-  return (
-    <InjectorProvider providers={[Avatar, { provide: Account, useValue: account }]}>
-      <Photo />
-    </InjectorProvider>
-  );
-}
-```
+Props are shallow and stable. Read them from the model in a getter, effect or JSX expression. Destructuring a primitive in the constructor takes a snapshot. Treat props as inputs and mutate observable model fields for local state. Functions and objects retain their original identities.
 
-Providers are fixed for a mount. Use a React `key` or a keyed Solid boundary to start a fresh lifetime. In React the owned scope is created after commit and input changes synchronize in a layout effect. Use `fallback` for the initial render. For server rendering supply an explicit request injector via `injector={scope}` and destroy it when the request finishes. Avoid starting requests during render. For React services, keep constructors pure and start side effects from a committed effect as shown below.
+- React creates a scope after commit and synchronizes prop changes in a layout effect. Pass `{ fallback: <span>Loading…</span> }` to show content before commit and during SSR. Without a fallback, the initial output is empty. Strict Mode can create, destroy and recreate a model in development. An abandoned render never starts its services.
+- Solid creates the scope under the current owner. JSX children remain lazy, so they can resolve their parent model. Use a keyed boundary to restart the lifetime. React uses `key` for this purpose.
+- Both adapters clean up on unmount. Hot replacement can recreate local models. For a shared application service or server request, create one injector outside the view, pass it as `injector` and destroy it at the end of the owning lifetime.
 
-```tsx
-import { useEffect } from 'react';
-import { useInject } from '@xmob/react/di';
-import { effect } from '@xmob/core/signals';
-import { Account } from './avatar';
-
-export function AccountTitle() {
-  const account = useInject(Account);
-  useEffect(() => {
-    const ref = effect(() => {
-      document.title = account();
-    });
-    return () => ref.destroy();
-  }, [account]);
-  return <h1>{account()}</h1>;
-}
-```
-
-See the [runnable Solid example](../examples/solid) and [service lifetime rules](scopes.md).
+See [the shared view](../examples/file-list.tsx), [its models](../examples/review.ts) and [service lifetimes](scopes.md).
 
 ## Compatibility boundary
 

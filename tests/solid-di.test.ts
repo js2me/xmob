@@ -1,79 +1,106 @@
 // @vitest-environment jsdom
 import { computed } from '@xmob/core';
-import { DestroyRef, inject, InjectionToken } from '@xmob/core/di';
-import { effect, signal, type Signal } from '@xmob/core/signals';
-import { InjectorProvider, createInput, useInject } from '@xmob/solid/di';
-import { createSignal, createComponent, createRoot } from 'solid-js';
-import { expect, test } from 'vitest';
+import { DestroyRef, inject } from '@xmob/core/di';
+import { effect, signal } from '@xmob/core/signals';
+import { renderComponent } from '@xmob/solid/runtime';
+import { enableObservableTracking, disableObservableTracking } from '@xmob/solid';
+import { createSignal, createComponent, createRoot, type JSX } from 'solid-js';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 
-test('a class receives reactive Solid inputs and scoped cleanup without a model base class', () => {
-  const repo = new InjectionToken<Signal<string>>('repo');
+beforeEach(enableObservableTracking);
+afterEach(disableObservableTracking);
+
+test('Solid inputs update the same model and dispose with the owner', () => {
   const [name, setName] = createSignal('old');
   const log: string[] = [];
   class Review {
     scope = inject(DestroyRef);
-    repo = inject(repo);
-    title = computed(() => this.repo().toUpperCase());
-    constructor() {
+    title = computed(() => this.props.repo.toUpperCase());
+    constructor(readonly props: { repo: string }) {
       effect(() => {
         log.push(this.title.get());
       });
     }
   }
   let model!: Review;
+  const Page = renderComponent(Review, (review) => {
+    model = review;
+    return null;
+  });
   const dispose = createRoot((stop) => {
-    const value = createInput(name);
-    createComponent(InjectorProvider, {
-      providers: [Review, { provide: repo, useValue: value }],
-      get children() {
-        model = useInject(Review);
-        expect(useInject(Review)).toBe(model);
-        return null;
+    createComponent(Page, {
+      get repo() {
+        return name();
       },
     });
     return stop;
   });
   setName('new');
   expect(log).toEqual(['OLD', 'NEW']);
-  expect(model.repo()).toBe('new');
+  expect(model.props.repo).toBe('new');
   dispose();
   setName('unused');
   expect(log).toEqual(['OLD', 'NEW']);
   expect(model.scope.signal.aborted).toBe(true);
 });
 
+test('lazy children inherit the parent model and instantiate exactly once', () => {
+  class Parent {
+    constructor(readonly props: { children: JSX.Element }) {}
+  }
+  class Child {
+    parent = inject(Parent);
+  }
+  const parents: Parent[] = [];
+  let panel!: Parent;
+  const Row = renderComponent(Child, (row) => {
+    parents.push(row.parent);
+    return 'row';
+  });
+  const Page = renderComponent(Parent, (parent) => {
+    panel = parent;
+    return parent.props.children;
+  });
+  const dispose = createRoot((stop) => {
+    createComponent(Page, {
+      get children() {
+        return createComponent(Row, {});
+      },
+    });
+    return stop;
+  });
+  expect(parents).toEqual([panel]);
+  dispose();
+});
+
 test('changing accounts cancels old work and prevents late results from replacing the current avatar', async () => {
-  const Account = new InjectionToken<Signal<string>>('account');
   const [account, change] = createSignal('one');
   const requests = new Map<string, { signal: AbortSignal; finish: (value: string) => void }>();
   const load = (id: string, signal: AbortSignal) =>
     new Promise<string>((finish) => {
       requests.set(id, { signal, finish });
     });
-
   class Avatar {
-    account = inject(Account);
     url = signal('');
-
-    constructor() {
+    constructor(readonly props: { account: string }) {
       effect((onCleanup) => {
         const controller = new AbortController();
         onCleanup(() => controller.abort());
-        void load(this.account(), controller.signal).then((url) => {
+        void load(props.account, controller.signal).then((url) => {
           if (!controller.signal.aborted) this.url.set(url);
         });
       });
     }
   }
-
   let avatar!: Avatar;
+  const Page = renderComponent(Avatar, (model) => {
+    avatar = model;
+    return null;
+  });
   const unmount = createRoot((dispose) => {
-    const input = createInput(account);
-    createComponent(InjectorProvider, {
-      providers: [Avatar, { provide: Account, useValue: input }],
-      get children() {
-        avatar = useInject(Avatar);
-        return null;
+    createComponent(Page, {
+      get account() {
+        return account();
       },
     });
     return dispose;

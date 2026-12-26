@@ -3,7 +3,7 @@ import { action, actionBound, wrapAction } from './action.js';
 import { flow, flowBound } from './flow.js';
 import { Derived } from './computed.js';
 import { $mobx, administration } from './metadata.js';
-import { Box, install, type CreateObservableOptions } from './observable.js';
+import { Box, enhance, install, type CreateObservableOptions } from './observable.js';
 
 export type AnnotationMapEntry = boolean | Function;
 export type AnnotationsMap<T, AdditionalKeys extends PropertyKey = never> = {
@@ -48,7 +48,7 @@ function annotate(
       configurable: true,
     });
   } else {
-    install(target, key, new Box(value, annotation.config ?? options), enumerable);
+    install(target, key, new Box(value, enhance, annotation.config ?? options), enumerable);
   }
 }
 
@@ -120,8 +120,18 @@ export function object<T extends object>(
   annotations?: AnnotationsMap<T>,
   options?: CreateObservableOptions,
 ): T {
+  const proxy = createRecord(Object.getPrototypeOf(props), enhance, options);
+  return untracked(() => apply(proxy, props, annotations, options, true));
+}
+
+// A shallow model can reuse key tracking without including deep collection conversion.
+export function createRecord(
+  prototype: object | null,
+  convert: typeof enhance,
+  options?: CreateObservableOptions,
+) {
   const keys = new Atom();
-  const proxy = new Proxy(Object.create(Object.getPrototypeOf(props)), {
+  const proxy = new Proxy(Object.create(prototype), {
     get(target, key, receiver) {
       if (!(key in target)) keys.reportObserved();
       return Reflect.get(target, key, receiver);
@@ -136,7 +146,7 @@ export function object<T extends object>(
     },
     set(target, key, value, receiver) {
       if (Object.hasOwn(target, key)) return Reflect.set(target, key, value, receiver);
-      install(receiver, key, new Box(value, options), true);
+      install(receiver, key, new Box(value, convert, options), true);
       keys.reportChanged();
       return true;
     },
@@ -154,5 +164,5 @@ export function object<T extends object>(
     },
   });
   administration(proxy).set($mobx, keys);
-  return untracked(() => apply(proxy, props, annotations, options, true));
+  return proxy;
 }

@@ -1,28 +1,17 @@
 # @xmob/solid
 
-Bindings for Solid 1.9 and `@xmob/core`. Add `xmob()` next to `solid()` in your Vite configuration. The plugin connects the observable graph to Solid's external source API before JSX modules execute.
+Solid 1.9 adapter for `@xmob/core`. Install it alongside the core and add `xmob()` next to `solid()` in Vite. The plugin connects observable reads to Solid's external source API before JSX modules run.
 
 ```tsx
 import { observable } from '@xmob/core';
 
-const state = observable({ name: 'Ada' });
+const store = observable({ count: 0 });
 
-export function Greeting() {
-  return (
-    <label>
-      Hello {state.name}
-      <input value={state.name} onInput={(event) => (state.name = event.currentTarget.value)} />
-    </label>
-  );
+export function Counter() {
+  return <button onClick={() => store.count++}>{store.count}</button>;
 }
 ```
 
-Solid runs a component's setup once. Keep reactive reads inside JSX expressions, `createMemo` or `createEffect`. A plain local variable holding a destructured property is a snapshot.
+Keep reads in reactive JSX expressions. A primitive captured during setup is a snapshot. Use `component` from `@xmob/core` for a local model. Its props update in place and its scope closes with the Solid owner.
 
-Without Vite, call `enableObservableTracking()` before creating Solid computations. The call is idempotent per Solid runtime and is skipped during SSR. `disableObservableTracking()` detaches the bridge for that runtime. For a single getter, `obs(() => store.value)` creates an accessor and disposes its subscription with the Solid owner.
-
-## Optional DI
-
-Import `InjectorProvider`, `useInjector`, `useInject` and `createInput` from `@xmob/solid/di`. A provider with `providers` owns a child scope. An explicit `injector` remains caller-owned. `createInput(() => props.id)` provides a stable read-only signal across prop changes.
-
-See the [Solid app](https://github.com/js2me/xmob/tree/main/examples/solid) and [migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).
+Existing `mobx-solid` imports can use the plugin's `compat` setting. See [the shared JSX](https://github.com/js2me/xmob/blob/main/examples/file-list.tsx) and [migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).

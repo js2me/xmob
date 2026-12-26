@@ -1,6 +1,6 @@
 # xmob
 
-Small observable stores for TypeScript, React and Solid. **5.54 KiB gzip** for the full core, with no runtime dependencies. Read observable values directly in JSX. The Vite plugin adds tracking.
+MobX-style mutable stores for TypeScript, React and Solid. The core weighs **5.64 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
 ```tsx
 import { makeAutoObservable } from '@xmob/core';
@@ -12,10 +12,6 @@ class Counter {
     makeAutoObservable(this);
   }
 
-  get doubled() {
-    return this.count * 2;
-  }
-
   increment() {
     this.count++;
   }
@@ -24,11 +20,48 @@ class Counter {
 const counter = new Counter();
 
 export function CounterButton() {
-  return <button onClick={() => counter.increment()}>{counter.doubled}</button>;
+  return <button onClick={() => counter.increment()}>{counter.count}</button>;
 }
 ```
 
-This component works in React and Solid. For server rendering, create stores per request.
+Mutate observable state in place. Assign fields, edit nested objects, push to arrays and use `Map.set` or `Set.add`. Methods on an auto-observable store batch their writes. Use `runInAction` to group updates after an `await`. Signals are optional.
+
+## A model per component
+
+Use `component` when a view needs its own instance. Keep dependencies in the model. The view receives a ready instance and returns JSX.
+
+```tsx
+import { component, makeAutoObservable } from '@xmob/core';
+import { inject } from '@xmob/core/di';
+
+class Review {
+  done = 0;
+
+  constructor(readonly props: { title: string }) {
+    makeAutoObservable(this);
+  }
+
+  advance = () => {
+    this.done++;
+  };
+}
+
+class Toolbar {
+  review = inject(Review);
+}
+
+const Next = component(Toolbar, ({ review }) => <button onClick={review.advance}>Next</button>);
+
+export const Panel = component(Review, (review) => (
+  <section>
+    <h2>{review.props.title}</h2>
+    <output>{review.done}</output>
+    <Next />
+  </section>
+));
+```
+
+Each `<Panel title="Files" />` gets its own model. Props update in place. Nested models can inject their ancestors. Unmounting releases the scope and its effects. In React, model creation waits for commit, so server rendering shows the optional `fallback`. Ordinary functions such as `CounterButton` render directly. Use request-local stores for SSR.
 
 ## Try it
 
@@ -41,9 +74,11 @@ pnpm dev:react
 
 | Run                | Example                                                         |
 | ------------------ | --------------------------------------------------------------- |
-| `pnpm dev:react`   | [Observable class and React state](examples/react/main.tsx)     |
-| `pnpm dev:solid`   | [Injected model with reactive inputs](examples/solid/main.tsx)  |
+| `pnpm dev:react`   | [File review mounted in React](examples/react/main.tsx)         |
+| `pnpm dev:solid`   | [File review mounted in Solid](examples/solid/main.tsx)         |
 | `pnpm dev:modules` | [Connect and disconnect a lazy panel](examples/modules/main.ts) |
+
+The React and Solid examples share [the same JSX](examples/file-list.tsx) and [the same models](examples/review.ts).
 
 ## Add to a Vite app
 
@@ -81,34 +116,36 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
-`xmob()` detects `vite-plugin-solid` and otherwise uses React. It handles application `.tsx` and `.jsx` files. React function components need a recognizable render expression or component reference. For other cases use `observer` from `@xmob/react`. In Solid, keep reactive reads in JSX, memos or effects. See [transform rules and import aliases](packages/vite-plugin/README.md).
+`xmob()` detects `vite-plugin-solid` and otherwise uses React. It tracks application `.tsx` and `.jsx` files. In Solid, keep reads inside reactive JSX expressions. In React, use `observer` from `@xmob/core` if a component has no recognizable JSX return. See [transform rules](packages/vite-plugin/README.md).
 
 ## Entry points
 
-| Import                                                     | Purpose                                                                        |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [`@xmob/core`](packages/core/README.md)                    | MobX-style objects, collections, actions, computed values, reactions and flows |
-| [`@xmob/react`](packages/react/README.md)                  | React 18 and 19, `observer`, `Observer`, `useObserver`, `useLocalObservable`   |
-| [`@xmob/solid`](packages/solid/README.md)                  | Solid 1.9 external source integration and `obs`                                |
-| [`@xmob/vite-plugin`](packages/vite-plugin/README.md)      | Build-time tracking and optional exact MobX import aliases                     |
-| [`@xmob/core/signals`](docs/scopes.md)                     | Callable `signal`, `computed`, `effect`, `batch`, `untracked`                  |
-| [`@xmob/core/di`](docs/scopes.md)                          | Hierarchical injectors, provider lifetimes and `DestroyRef`                    |
-| [`@xmob/react/di` and `@xmob/solid/di`](docs/migration.md) | Model scopes and reactive inputs from props                                    |
-| [`@xmob/core/modules`](docs/scopes.md#microfrontends)      | Cancelable module loading with a child injector per connection                 |
+| Import                                                 | Purpose                                                                                                    |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| [`@xmob/core`](packages/core/README.md)                | Objects, collections, actions, computed values, reactions, flows and Vite-bound `component` and `observer` |
+| [`@xmob/core/di`](docs/scopes.md#dependency-injection) | Hierarchical injectors, providers and `DestroyRef`                                                         |
+| [`@xmob/core/signals`](docs/scopes.md#signals)         | Callable `signal`, `computed`, `effect`, `batch` and `untracked`                                           |
+| [`@xmob/core/modules`](docs/scopes.md#microfrontends)  | Cancelable module loading and a child injector per connection                                              |
+| [`@xmob/vite-plugin`](packages/vite-plugin/README.md)  | Framework detection, tracking and optional MobX import aliases                                             |
 
-The core import excludes DI, signals and modules. All entry points use ESM and support tree shaking. See [migrating from MobX and mobx-view-model](docs/migration.md) for compatibility limits and an incremental approach.
+Install the [React](packages/react/README.md) or [Solid](packages/solid/README.md) adapter for the plugin to load. Application code imports xmob features only from the core package. The plugin binds `component` and `observer` per build, so different frameworks can run on the same page.
+
+The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking exclude the model runtime, DI, modules and signals. Choosing `component` adds scoped models and DI. See [migrating from MobX and mobx-view-model](docs/migration.md) for compatibility and migration steps.
 
 ## Size and checks
 
-`pnpm check` builds declarations and JavaScript, checks example and test types, runs the tests, verifies bundle contents and size, and checks formatting. `pnpm size` reports minified ES2022 ESM built with esbuild and gzip level 9. The full core fails the check above 6,144 gzip bytes.
+`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The 6,144-byte gzip budget applies separately to the full core and to a class model using `component`, `makeAutoObservable` and `inject` on each framework.
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All `@xmob/core` exports                                        |         16,618 |      5,676 |
-| `makeAutoObservable` and `autorun`                              |         10,612 |      3,796 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         12,885 |      4,503 |
+| All `@xmob/core` exports before Vite binds the UI               |         16,853 |      5,777 |
+| `makeAutoObservable` and `autorun`                              |         10,696 |      3,827 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         12,975 |      4,539 |
 | `signal` alone                                                  |          1,631 |        796 |
-| React adapter excluding peers                                   |          1,572 |        750 |
-| Solid adapter excluding peers                                   |            955 |        531 |
+| Scoped model including DI                                       |          5,848 |      2,246 |
+| React `component` with tracking, model and DI                   |          8,667 |      3,281 |
+| Solid `component` with tracking, model and DI                   |          8,036 |      3,011 |
+| React class model with `makeAutoObservable` and `inject`        |         15,297 |      5,342 |
+| Solid class model with `makeAutoObservable` and `inject`        |         14,654 |      5,075 |
 
-Sizes describe individual entry points. An app shares the underlying graph across imports. The framework, Vite plugin, TypeScript declarations and decorator helpers emitted for app code are outside the core budget.
+Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

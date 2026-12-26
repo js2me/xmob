@@ -1,41 +1,17 @@
 # @xmob/react
 
-React 18 and 19 bindings for `@xmob/core`.
-
-Add `xmob()` to the Vite plugins next to `react()`. Read observable fields or signals directly during render.
+React 18 and 19 adapter for `@xmob/core`. Install it alongside the core and add `xmob()` next to `react()` in Vite. The plugin imports the adapter automatically.
 
 ```tsx
 import { observable } from '@xmob/core';
 
-const count = observable.box(0);
+const store = observable({ count: 0 });
 
 export function Counter() {
-  return <button onClick={() => count.set(count.get() + 1)}>{count.get()}</button>;
+  return <button onClick={() => store.count++}>{store.count}</button>;
 }
 ```
 
-## Manual integration
+For a model per mount, use `component` from `@xmob/core`. React creates the model after commit, updates props before paint and destroys the scope on unmount. The optional `fallback` is shown before commit and during SSR. Regular function components render on the server with a static snapshot.
 
-Use `observer` for function components without the transform. It supports `forwardRef`, memoizes the component and tracks reads via `useSyncExternalStore`.
-
-```tsx
-import { observer, useLocalObservable } from '@xmob/react';
-
-export const Counter = observer(function Counter() {
-  const state = useLocalObservable(() => ({
-    count: 0,
-    increment() {
-      this.count++;
-    },
-  }));
-  return <button onClick={state.increment}>{state.count}</button>;
-});
-```
-
-`<Observer>{() => ...}</Observer>` or `<Observer render={() => ...} />` tracks a render callback. `useObserver(render)` runs the callback synchronously. Reads inside later callbacks, including event handlers, are outside the render subscription.
-
-Server rendering uses a static snapshot. `enableStaticRendering(true)` explicitly disables subscriptions, and `isUsingStaticRendering()` reads the setting. Use request-local stores for SSR.
-
-## Optional DI
-
-Import `InjectorProvider`, `useInjector`, `useInject` and `useInput` from `@xmob/react/di`. An owned provider creates a child scope after commit and destroys it on unmount. Pass `injector={scope}` for an existing externally owned scope. Services are resolved lazily, so keep constructors free of render-time requests. See [the migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).
+The package root also supports existing `mobx-react-lite` imports, including `observer`, via the plugin's `compat` setting. New views can use `observer` from `@xmob/core` with Vite. See [the shared JSX](https://github.com/js2me/xmob/blob/main/examples/file-list.tsx) and [migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).

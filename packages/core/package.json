@@ -26,6 +26,11 @@
       "import": "./dist/signals.js",
       "default": "./dist/signals.js"
     },
+    "./model": {
+      "types": "./dist/model.d.ts",
+      "import": "./dist/model.js",
+      "default": "./dist/model.js"
+    },
     "./modules": {
       "types": "./dist/modules.d.ts",
       "import": "./dist/modules.js",

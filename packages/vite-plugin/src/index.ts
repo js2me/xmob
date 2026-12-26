@@ -11,6 +11,8 @@ const aliases = {
   'mobx-solid': '@xmob/solid',
 } as const;
 
+const coreEntry = 'virtual:xmob/core';
+const resolvedCoreEntry = '\0' + coreEntry;
 const solidEntry = 'virtual:xmob/solid-tracking';
 const resolvedSolidEntry = '\0' + solidEntry;
 
@@ -53,11 +55,20 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
       };
     },
     resolveId(id) {
+      if (framework && id === coreEntry) return resolvedCoreEntry;
       if (framework === 'solid' && id === solidEntry) {
         return { id: resolvedSolidEntry, moduleSideEffects: true };
       }
     },
     load(id) {
+      if (framework && id === resolvedCoreEntry) {
+        // A module-local binding allows React and Solid apps to coexist in one realm.
+        return `
+          export * from '@xmob/core';
+          export { renderComponent as component } from '@xmob/${framework}/runtime';
+          ${framework === 'react' ? "export { observer } from '@xmob/react';" : 'export const observer = view => view;'}
+        `;
+      }
       if (framework === 'solid' && id === resolvedSolidEntry) {
         return 'import { enableObservableTracking } from "@xmob/solid";\nenableObservableTracking();';
       }
@@ -79,7 +90,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
 
         const jsx = filename.endsWith('x');
         const mayHaveDecorator = /(?:^|[\s;{])@[$\p{ID_Start}(]/u.test(code);
-        if (!jsx && !mayHaveDecorator) return;
+        if (!jsx && !mayHaveDecorator && !code.includes('@xmob/core')) return;
         const plugins: ParserPlugin[] = ['decorators', 'decoratorAutoAccessors'];
         if (jsx) plugins.push('jsx');
         if (/\.[cm]?tsx?$/.test(filename)) plugins.push('typescript');
@@ -90,6 +101,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
           plugins,
         });
         const output = new MagicString(code);
+        bindComponents(ast, output);
         if (jsx && framework === 'react') {
           const local = observeReactComponents(ast, output);
           if (local)
@@ -119,6 +131,47 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
 }
 
 export default xmob;
+
+// Resolve aliases, namespace imports and barrels without rewriting unrelated bindings.
+function bindComponents(ast: File, output: MagicString) {
+  for (const node of ast.program.body) {
+    if (
+      node.type !== 'ImportDeclaration' &&
+      node.type !== 'ExportNamedDeclaration' &&
+      node.type !== 'ExportAllDeclaration'
+    )
+      continue;
+    const source = node.source;
+    if (source?.value !== '@xmob/core') continue;
+    if (
+      node.type === 'ImportDeclaration'
+        ? node.importKind === 'type'
+        : node.exportKind === 'type'
+    )
+      continue;
+    if (
+      node.type === 'ExportAllDeclaration' ||
+      node.specifiers.some((specifier) => {
+        if (
+          specifier.type === 'ImportNamespaceSpecifier' ||
+          specifier.type === 'ExportNamespaceSpecifier'
+        )
+          return true;
+        const key =
+          specifier.type === 'ImportSpecifier' && specifier.importKind !== 'type'
+            ? specifier.imported
+            : specifier.type === 'ExportSpecifier' && specifier.exportKind !== 'type'
+              ? specifier.local
+              : undefined;
+        return (
+          key &&
+          ['component', 'observer'].includes(key.type === 'Identifier' ? key.name : key.value)
+        );
+      })
+    )
+      output.overwrite(source.start!, source.end!, JSON.stringify(coreEntry));
+  }
+}
 
 // React Refresh and the Solid compiler parse source before Vite lowers TypeScript.
 async function lowerDecorators(code: string, filename: string, map?: object) {

@@ -99,6 +99,22 @@ stop();
 
 For asynchronous writes, use `runInAction` after `await` or wrap a synchronous generator in `flow`. Each resumed step is an action. The returned promise has `cancel()` and cancellation runs the generator's synchronous `finally` block.
 
+## React and Solid
+
+With the xmob Vite plugin, read observables directly in JSX. To give each mounted view a model, use `component(Model, view, options?)`. The constructor receives live props and runs in a child injection context. Optional `providers` belong to that component. An explicit `injector` selects an external parent. React uses `fallback` until commit.
+
+```tsx
+import { component } from '@xmob/core';
+
+class Greeting {
+  constructor(readonly props: { name: string }) {}
+}
+
+export const Hello = component(Greeting, (model) => <h1>Hello {model.props.name}</h1>);
+```
+
+The plugin binds `component` and the optional compatibility wrapper `observer` to the current framework. Both require `xmob()` in the consuming build. For headless tests or custom hosts, `createModel(Model, props, options?)` from `@xmob/core/model` returns `{ model, injector, update, destroy }`. Call `update` with the next full props object and `destroy` when finished.
+
 ## Optional APIs
 
 - `@xmob/core/di` supplies scopes, injectable services and destruction callbacks.

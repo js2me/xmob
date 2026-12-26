@@ -47,10 +47,11 @@ export class Box<T> extends Atom implements IObservableValue<T> {
 
   constructor(
     value: T,
+    private convert: typeof enhance,
     private options?: Options,
   ) {
     super();
-    this.value = enhance(value, options);
+    this.value = convert(value, options);
   }
 
   get() {
@@ -60,7 +61,7 @@ export class Box<T> extends Atom implements IObservableValue<T> {
 
   set(next: T) {
     if (untracked(() => (this.options?.equals ?? Object.is)(this.value, next))) return;
-    this.value = enhance(next, this.options);
+    this.value = this.convert(next, this.options);
     this.reportChanged();
   }
 }
@@ -68,7 +69,7 @@ export class Box<T> extends Atom implements IObservableValue<T> {
 function box<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
 function box<T>(value?: T, options?: CreateObservableOptions): IObservableValue<T | undefined>;
 function box<T>(value?: T, options?: CreateObservableOptions) {
-  return new Box(value, options);
+  return new Box(value, enhance, options);
 }
 
 export function install(
@@ -95,13 +96,13 @@ function annotation(config: Options) {
     const key = context.name;
     if (context.kind === 'field') {
       context.addInitializer(function (this: any) {
-        install(this, key, new Box(this[key], config), true);
+        install(this, key, new Box(this[key], enhance, config), true);
       });
       return;
     }
     return {
       init(this: object, initial: any) {
-        administration(this).set(key, new Box(initial, config));
+        administration(this).set(key, new Box(initial, enhance, config));
       },
       get(this: object) {
         return (administration(this).get(key) as Box<any>).get();

@@ -3,10 +3,17 @@ import { JSDOM } from 'jsdom';
 import { build } from 'vite';
 import { expect, test, vi } from 'vitest';
 
-async function runExample(name: string, check: (document: Document) => Promise<void>) {
+async function runExample(
+  name: string,
+  check: (document: Document) => Promise<void>,
+  fixture?: string,
+) {
   const result = await build({
     root: resolve('examples', name),
     logLevel: 'silent',
+    resolve: fixture
+      ? { alias: { '../file-list': resolve('tests/fixtures', fixture + '.tsx') } }
+      : undefined,
     build: {
       write: false,
       modulePreload: false,
@@ -19,10 +26,25 @@ async function runExample(name: string, check: (document: Document) => Promise<v
   const html = built.output.find((chunk) => chunk.fileName === 'index.html');
   if (!entry || entry.type !== 'chunk' || html?.type !== 'asset')
     throw new Error('Missing entry');
-  const modules = Object.keys(entry.modules);
+  const modules = Object.keys(entry.modules).filter(
+    (path) => entry.modules[path].renderedLength > 0,
+  );
   expect(modules.some((path) => path.includes('/node_modules/mobx/'))).toBe(false);
-  if (name === 'react') {
-    expect(modules.some((path) => /\/(signals|di|modules)\.js$/.test(path))).toBe(false);
+  if (fixture) {
+    expect(
+      modules.filter(
+        (path) =>
+          /\/(di|signals|model|modules|component|runtime)\.js$/.test(path) &&
+          path.includes('/dist/'),
+      ),
+    ).toEqual([]);
+  } else if (name !== 'modules') {
+    expect(modules.some((path) => path.endsWith('/core/dist/model.js'))).toBe(true);
+    expect(
+      modules.filter(
+        (path) => path.endsWith('/dist/runtime.js') && /\/(react|solid)\//.test(path),
+      ),
+    ).toEqual([expect.stringContaining('/' + name + '/dist/runtime.js')]);
   }
   const dom = new JSDOM(String(html.source), {
     runScripts: 'outside-only',
@@ -78,3 +100,31 @@ test(
     }),
   15_000,
 );
+
+for (const fixture of ['plain', 'observer']) {
+  test.each(['react', 'solid'])(
+    'production %s ' + fixture + ' view updates without model, DI or signals code',
+    (framework) =>
+      runExample(
+        framework,
+        async (document) => {
+          const count = () => document.querySelector('button')?.textContent;
+          await vi.waitFor(() => expect(count()).toBe('0'));
+          document.querySelector('button')!.click();
+          await vi.waitFor(() => expect(count()).toBe('1'));
+          if (fixture === 'plain') {
+            expect(document.querySelector('p')?.textContent).toBe('Lin');
+            expect(document.querySelector('span')?.textContent).toBe('Lin');
+            expect(document.querySelector('output')?.textContent).toBe('done');
+            document.querySelector('button')!.click();
+            await vi.waitFor(() =>
+              expect(document.querySelector('span')?.textContent).toBe('Lin,Lin'),
+            );
+            expect(count()).toBe('2');
+          }
+        },
+        fixture,
+      ),
+    15_000,
+  );
+}

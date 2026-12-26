@@ -11,7 +11,8 @@ import { walk } from './traverse.js';
 
 type Component = NodePath<ArrowFunctionExpression | FunctionDeclaration | FunctionExpression>;
 
-const observerModules = ['@xmob/react', 'mobx-react-lite', 'mobx-react'];
+const coreModules = ['@xmob/core', 'virtual:xmob/core'];
+const observerModules = ['@xmob/react', 'mobx-react-lite', 'mobx-react', ...coreModules];
 
 function isImportedCall(callee: NodePath, names: string[], modules: string[]): boolean {
   if (callee.isIdentifier()) {
@@ -61,8 +62,12 @@ function enclosingWrapper(path: NodePath): { value: NodePath; observed: boolean 
       value = parent;
       continue;
     }
-    if (!parent.isCallExpression() || value.listKey !== 'arguments' || value.key !== 0) break;
+    if (!parent.isCallExpression() || value.listKey !== 'arguments') break;
     const callee = parent.get('callee');
+    if (value.key === 1 && isImportedCall(callee, ['component'], coreModules)) {
+      return { value: parent, observed: true };
+    }
+    if (value.key !== 0) break;
     if (isImportedCall(callee, ['observer'], observerModules)) {
       return { value: parent, observed: true };
     }
