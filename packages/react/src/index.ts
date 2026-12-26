@@ -1,6 +1,11 @@
 import { makeAutoObservable, Reaction, untracked, type AnnotationsMap } from '@xmob/core';
-import { memo, useRef, useState, useSyncExternalStore } from 'react';
-import type { FunctionComponent, ReactNode } from 'react';
+import { forwardRef, memo, useRef, useState, useSyncExternalStore } from 'react';
+import type {
+  ForwardRefRenderFunction,
+  FunctionComponent,
+  PropsWithoutRef,
+  ReactNode,
+} from 'react';
 
 let staticRendering = false;
 
@@ -13,7 +18,9 @@ export function isUsingStaticRendering(): boolean {
 }
 
 // React may discard a render without ever calling subscribe.
-const abandonedRenders = new FinalizationRegistry<ObserverState>((state) => state.dispose());
+const abandonedRenders = /* @__PURE__ */ new FinalizationRegistry<ObserverState>((state) =>
+  state.dispose(),
+);
 
 class ObserverState {
   reaction?: Reaction;
@@ -90,8 +97,21 @@ export function useObserver<T>(render: () => T, name = 'Observer'): T {
 
 export function observer<P extends object>(
   Component: FunctionComponent<P>,
-): FunctionComponent<P> {
+): FunctionComponent<P>;
+export function observer<P extends object>(Component: FunctionComponent<P>) {
   const name = Component.displayName || Component.name || 'Observer';
+  const { $$typeof, render } = Component as {
+    $$typeof?: symbol;
+    render?: ForwardRefRenderFunction<unknown, PropsWithoutRef<P>>;
+  };
+  if ($$typeof === Symbol.for('react.forward_ref') && render) {
+    const Forwarded = forwardRef<unknown, P>((props, ref) =>
+      useObserver(() => render(props, ref), name),
+    );
+    Forwarded.displayName = Component.displayName ?? render.name;
+    return memo(Forwarded);
+  }
+
   function Observed(props: P) {
     return useObserver(() => Component(props), name);
   }
@@ -105,7 +125,7 @@ export function Observer({
 }: {
   children?: () => ReactNode;
   render?: () => ReactNode;
-}) {
+}): ReactNode {
   const view = children ?? render;
   return useObserver(() => view?.() ?? null);
 }

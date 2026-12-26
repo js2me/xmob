@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createAtom } from '@xmob/core';
+import { observable, onBecomeObserved, onBecomeUnobserved } from '@xmob/core';
 import {
   Observer,
   enableStaticRendering,
@@ -8,7 +8,16 @@ import {
   useLocalObservable,
   useObserver,
 } from '@xmob/react';
-import { act, Component, StrictMode, Suspense, useLayoutEffect, useState } from 'react';
+import {
+  act,
+  Component,
+  createRef,
+  forwardRef,
+  StrictMode,
+  Suspense,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -16,17 +25,10 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 function observableValue<T>(value: T, onObserved?: () => void, onUnobserved?: () => void) {
-  const atom = createAtom('value', onObserved, onUnobserved);
-  return {
-    get() {
-      atom.reportObserved();
-      return value;
-    },
-    set(next: T) {
-      value = next;
-      atom.reportChanged();
-    },
-  };
+  const box = observable.box(value);
+  if (onObserved) onBecomeObserved(box, onObserved);
+  if (onUnobserved) onBecomeUnobserved(box, onUnobserved);
+  return box;
 }
 
 let container: HTMLDivElement;
@@ -77,6 +79,22 @@ test('observer tracks the current props and releases its observation on unmount'
   expect(secondReleased).toHaveBeenCalledTimes(1);
   await act(() => second.set(11));
   expect(renders).toHaveBeenCalledTimes(3);
+});
+
+test('observer accepts a forwardRef component and preserves the DOM ref', async () => {
+  const value = observable.box(1);
+  const ref = createRef<HTMLSpanElement>();
+  const Counter = observer(
+    forwardRef<HTMLSpanElement, { label: string }>((props, ref) => (
+      <span ref={ref}>
+        {props.label} {value.get()}
+      </span>
+    )),
+  );
+  await render(<Counter ref={ref} label="Value" />);
+  expect(ref.current?.textContent).toBe('Value 1');
+  await act(() => value.set(2));
+  expect(ref.current?.textContent).toBe('Value 2');
 });
 
 test('Observer tracks both children and the render prop', async () => {
