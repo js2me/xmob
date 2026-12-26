@@ -11,6 +11,7 @@ function entries<K, V>(input: IObservableMapInitialValues<K, V>): Iterable<reado
     : (Object.entries(input) as [K, V][]);
 }
 
+// Derive iterator signatures from the consumer’s lib, including TypeScript 5.5.
 export class ObservableMap<K, V> extends Map<K, V> {
   private all = new Atom();
   private keysAtom = new Atom();
@@ -84,19 +85,19 @@ export class ObservableMap<K, V> extends Map<K, V> {
     });
   }
 
-  override keys() {
+  override keys(): ReturnType<Map<K, V>['keys']> {
     this.keysAtom.reportObserved();
     return super.keys();
   }
-  override entries() {
+  override entries(): ReturnType<Map<K, V>['entries']> {
     this.all.reportObserved();
     return super.entries();
   }
-  override values() {
+  override values(): ReturnType<Map<K, V>['values']> {
     this.all.reportObserved();
     return super.values();
   }
-  override [Symbol.iterator]() {
+  override [Symbol.iterator](): ReturnType<Map<K, V>[typeof Symbol.iterator]> {
     return this.entries();
   }
   override forEach(fn: (value: V, key: K, map: Map<K, V>) => void, context?: unknown) {
@@ -140,18 +141,18 @@ export class ObservableSet<T> extends Set<T> {
     this.atom.reportObserved();
     return super.has(value);
   }
-  override values() {
+  override values(): ReturnType<Set<T>['values']> {
     this.atom.reportObserved();
     return super.values();
   }
-  override keys() {
+  override keys(): ReturnType<Set<T>['keys']> {
     return this.values();
   }
-  override entries() {
+  override entries(): ReturnType<Set<T>['entries']> {
     this.atom.reportObserved();
     return super.entries();
   }
-  override [Symbol.iterator]() {
+  override [Symbol.iterator](): ReturnType<Set<T>[typeof Symbol.iterator]> {
     return this.values();
   }
   override forEach(fn: (value: T, key: T, set: Set<T>) => void, context?: unknown) {

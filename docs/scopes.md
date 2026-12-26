@@ -82,7 +82,7 @@ const Workspace = InjectionToken.shared<string>('example/v1/workspace');
 const root = createInjector([{ provide: Workspace, useValue: 'project-a' }]);
 const host = createModuleHost(root);
 
-const connection = host.connect('review', () => import('./review'));
+const connection = host.connect('review', () => import('./review.js'));
 if (await connection.ready) {
   console.log('Review is active');
 }
