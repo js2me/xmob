@@ -261,6 +261,9 @@ test('ordinary models read initialized constructor props and integrate with make
 
 test('microfrontends inherit, override or explicitly supply the client', async () => {
   class Custom extends BaseQueryClient {
+    refresh() {
+      return this.invalidateQueries(['projects']);
+    }
     projects() {
       return this.getQueryData<number>(['projects']);
     }
@@ -287,6 +290,9 @@ test('microfrontends inherit, override or explicitly supply the client', async (
   const explicit = second.injector.run(() =>
     query({ client: shared, key, fn: () => 4, staleTime: Infinity }),
   );
+  expect(explicit.data).toBe(1);
+  await local.refresh();
+  expect(local.projects()).toBe(3);
   expect(explicit.data).toBe(1);
   second.disconnect();
   expect(local.projects()).toBeUndefined();
