@@ -1,0 +1,36 @@
+{
+  "name": "xmob",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tests",
+    "test": "vitest run",
+    "size": "node scripts/size.mjs",
+    "format": "prettier --write .",
+    "check": "pnpm build && pnpm typecheck && pnpm test && pnpm size && prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@xmob/core": "workspace:*",
+    "@xmob/react": "workspace:*",
+    "@xmob/solid": "workspace:*",
+    "@xmob/vite-plugin": "workspace:*",
+    "esbuild": "^0.28.2",
+    "jsdom": "^27.4.0",
+    "prettier": "^3.6.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "solid-js": "^1.9.9",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 96
+  }
+}

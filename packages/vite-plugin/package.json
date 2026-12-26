@@ -1,0 +1,27 @@
+{
+  "name": "@xmob/vite-plugin",
+  "version": "0.1.0",
+  "description": "Vite integration and opt-in MobX import aliases for xmob",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "peerDependencies": {
+    "vite": "^6 || ^7 || ^8"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/js2me/xmob.git",
+    "directory": "packages/vite-plugin"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "@xmob/react",
+  "version": "0.1.0",
+  "description": "React bindings for xmob",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./di": {
+      "types": "./dist/di.d.ts",
+      "import": "./dist/di.js",
+      "default": "./dist/di.js"
+    }
+  },
+  "peerDependencies": {
+    "@xmob/core": "workspace:^",
+    "react": ">=18 <20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/js2me/xmob.git",
+    "directory": "packages/react"
+  }
+}
