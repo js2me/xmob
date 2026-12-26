@@ -1,6 +1,23 @@
 # @xmob/react
 
-React 18 and 19 adapter for `@xmob/core`. Install it alongside the core and add `xmob()` next to `react()` in Vite. The plugin imports the adapter automatically.
+React 18 and 19 adapter for `@xmob/core`. In an existing React project with Vite 6, 7 or 8, run
+
+```sh
+npm install @xmob/core @xmob/react
+npm install -D @xmob/vite-plugin
+```
+
+Add `xmob()` alongside `react()` in `vite.config.ts`.
+
+```ts
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({ plugins: [xmob(), react()] });
+```
+
+The plugin loads the adapter automatically and tracks observable reads in JSX.
 
 ```tsx
 import { observable } from '@xmob/core';

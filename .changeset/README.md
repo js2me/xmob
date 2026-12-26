@@ -12,11 +12,11 @@ To preview the version PR, run `pnpm version-packages` in a disposable checkout.
 
 ## npm authentication
 
-The first public release (`0.1.0`) was published from the npm CLI. The original four packages use [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for subsequent releases. GitHub Actions requests a short-lived npm credential using `id-token: write`. The repository needs no npm token secret.
+The first public release (`0.1.0`) was published from the npm CLI. All five packages use [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for subsequent releases. GitHub Actions requests a short-lived npm credential using `id-token: write`. The repository needs no npm token secret.
 
 Each package trusts the GitHub repository `js2me/xmob` and the workflow file `version-or-publish.yml` with permission to run `npm publish`. Leave the environment empty. Update the publisher settings on npm if the repository or workflow is renamed.
 
-For a new package, publish its first version with public access from the CLI, then configure the same trusted publisher on npm. Complete a release through Actions within two days of creating the publisher to validate it.
+For a new package, reserve its name with [npm staged publishing](https://docs.npmjs.com/staged-publishing/) using a separate bootstrap version. Configure the trusted publisher for that name and add it to the `verify-npm` check. Run the check before merging the release PR. Publish the first stable version through Actions within two days to validate the publisher, then reject the unused bootstrap draft.
 
 To test access, run **Version or Publish** manually on `main` in the Actions tab. Only `verify-npm` runs. It checks the OIDC exchange for every package and discards the credentials. This check publishes nothing and does not replace the first release.
 

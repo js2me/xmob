@@ -1,6 +1,23 @@
 # @xmob/solid
 
-Solid 1.9 adapter for `@xmob/core`. Install it alongside the core and add `xmob()` next to `solid()` in Vite. The plugin connects observable reads to Solid's external source API before JSX modules run.
+Solid 1.9 adapter for `@xmob/core`. In an existing Solid project with Vite 6, 7 or 8, run
+
+```sh
+npm install @xmob/core @xmob/solid
+npm install -D @xmob/vite-plugin
+```
+
+Add `xmob()` alongside `solid()` in `vite.config.ts`.
+
+```ts
+import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({ plugins: [xmob(), solid()] });
+```
+
+The plugin connects observable reads to Solid's external source API before JSX modules run.
 
 ```tsx
 import { observable } from '@xmob/core';

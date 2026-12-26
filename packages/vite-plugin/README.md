@@ -1,6 +1,15 @@
 # @xmob/vite-plugin
 
-Automatic tracking for Vite. Install `@xmob/core` and the adapter matching the framework in the app. The plugin runs at build time.
+Automatic tracking for React and Solid on Vite 6, 7 and 8. Keep your framework and its Vite plugin installed. The xmob plugin runs at build time.
+
+## React
+
+```sh
+npm install @xmob/core @xmob/react
+npm install -D @xmob/vite-plugin
+```
+
+Add `xmob()` to `vite.config.ts`.
 
 ```ts
 import { defineConfig } from 'vite';
@@ -10,7 +19,22 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), react()] });
 ```
 
-For Solid, use `plugins: [xmob(), solid()]` with `solid` from `vite-plugin-solid`.
+## Solid
+
+```sh
+npm install @xmob/core @xmob/solid
+npm install -D @xmob/vite-plugin
+```
+
+The plugin detects Solid in `vite.config.ts`.
+
+```ts
+import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({ plugins: [xmob(), solid()] });
+```
 
 ## Options
 

@@ -2,6 +2,12 @@
 
 Reactive stores with no runtime dependencies. Use ESM and an ES2022 runtime.
 
+```sh
+npm install @xmob/core
+```
+
+For JSX, follow the [React](https://www.npmjs.com/package/@xmob/react) or [Solid](https://www.npmjs.com/package/@xmob/solid) setup to enable automatic tracking in Vite. For reactive queries and mutations, add [`@xmob/queries`](https://www.npmjs.com/package/@xmob/queries).
+
 ```ts
 import { autorun, observable, runInAction } from '@xmob/core';
 
