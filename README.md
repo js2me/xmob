@@ -2,11 +2,16 @@
 
 # xmob
 
+[![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
 MobX-style mutable stores for TypeScript, React and Solid. The core weighs **5.79 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
-[Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
+[Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
+
+```sh
+npm install @xmob/core
+```
 
 ```tsx
 import { makeAutoObservable } from '@xmob/core';
@@ -137,21 +142,21 @@ Run `pnpm run docs` to open the Docusite guide at `/xmob/` on the local server. 
 
 ## Add to a Vite app
 
-The packages are built from this workspace. To try them before publication, run the following from the xmob checkout.
+Keep your framework and its Vite plugin installed. Add the core, the matching adapter and the xmob plugin. For React, run
 
 ```sh
-pnpm build
-pnpm -r pack --pack-destination "$PWD/packs"
+npm install @xmob/core @xmob/react
+npm install -D @xmob/vite-plugin
 ```
 
-In the app, install the local archives for the core, your adapter and the plugin. For a sibling React app, use
+For Solid, run
 
 ```sh
-pnpm add ../xmob/packs/xmob-core-*.tgz ../xmob/packs/xmob-react-*.tgz
-pnpm add -D ../xmob/packs/xmob-vite-plugin-*.tgz
+npm install @xmob/core @xmob/solid
+npm install -D @xmob/vite-plugin
 ```
 
-Use `xmob-solid-*.tgz` for Solid. Keep the framework and its usual Vite plugin installed.
+Add `xmob()` to your existing Vite configuration.
 
 ```ts
 // vite.config.ts for React

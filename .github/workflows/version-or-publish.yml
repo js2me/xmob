@@ -1,6 +1,7 @@
 name: Version or Publish
 
 on:
+  workflow_dispatch:
   workflow_run:
     workflows: ['Builds, tests & co']
     types: [completed]
@@ -11,6 +12,7 @@ permissions: {}
 jobs:
   release:
     if: >-
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -44,6 +46,29 @@ jobs:
           publish: pnpm exec sborshik ci --github-releases
           createGithubReleases: false
         env:
-          # setup-node reads this optional secret for the first publish. Later releases use OIDC.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
+
+  verify-npm:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Check npm trusted publishing without publishing a version
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const base = 'https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/';
+            for (const name of ['core', 'react', 'solid', 'vite-plugin']) {
+              const id = await core.getIDToken('npm:registry.npmjs.org');
+              const response = await fetch(base + '@xmob%2f' + name, {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + id },
+                redirect: 'error',
+              });
+              if (!response.ok || !(await response.json()).token) {
+                core.setFailed('@xmob/' + name + ' failed npm authentication (HTTP ' + response.status + ')');
+              } else {
+                core.info('@xmob/' + name + ' authenticated with npm');
+              }
+            }

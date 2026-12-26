@@ -10,15 +10,15 @@ After **Builds, tests & co** succeeds on a push to the current tip of `main`, [V
 
 To preview the version PR, run `pnpm version-packages` in a disposable checkout. It consumes pending changesets locally.
 
-## First publication and npm authentication
+## npm authentication
 
-The first release PR removes the initial changeset. Its entries use `none` because all four manifests and changelogs already specify `0.1.0`.
+The first public release (`0.1.0`) was published from the npm CLI. All four packages use [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for subsequent releases. GitHub Actions requests a short-lived npm credential using `id-token: write`. The repository needs no npm token secret.
 
-1. Before merging that PR, confirm the npm account can create public packages under the [xmob organization](https://www.npmjs.com/org/xmob).
-2. To publish new package names from GitHub Actions, create a short-lived [granular npm token](https://docs.npmjs.com/creating-and-viewing-access-tokens/) with read and write access limited to the `@xmob` scope and permission to bypass 2FA for publishing. Save it as the repository [Actions secret](https://github.com/js2me/xmob/settings/secrets/actions) `NPM_TOKEN`. Keep the token out of commits and logs.
-3. Merge the release PR. Check that all four versions appear on npm and that GitHub Releases contains the corresponding tags.
-4. Configure [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `@xmob/core`, `@xmob/react`, `@xmob/solid` and `@xmob/vite-plugin`. Select **GitHub Actions**, owner `js2me`, repository `xmob` and workflow filename `version-or-publish.yml`. Leave the environment empty and allow `npm publish`.
-5. Delete the `NPM_TOKEN` secret and revoke the temporary token on npm. Future releases use GitHub OIDC with `id-token: write`.
+Each package trusts the GitHub repository `js2me/xmob` and the workflow file `version-or-publish.yml` with permission to run `npm publish`. Leave the environment empty. Update the publisher settings on npm if the repository or workflow is renamed.
+
+For a new package, publish its first version with public access from the CLI, then configure the same trusted publisher on npm. Complete a release through Actions within two days of creating the publisher to validate it.
+
+To test access, run **Version or Publish** manually on `main` in the Actions tab. Only `verify-npm` runs. It checks the OIDC exchange for every package and discards the credentials. This check publishes nothing and does not replace the first release.
 
 ## Documentation
 

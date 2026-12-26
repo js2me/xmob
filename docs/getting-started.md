@@ -1,34 +1,21 @@
 # Getting started
 
-Use Node.js 24 and Corepack. From the repository root, install the workspace and start the React example.
+For plain TypeScript, install [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) from npm and start with [observable stores](stores.md).
 
 ```sh
-corepack enable
-pnpm install --frozen-lockfile
-pnpm dev:react
+npm install @xmob/core
 ```
-
-Check a file and click **Pending only**. The list hides the checked file and updates the count. Run `pnpm dev:solid` to try the same [view](../examples/file-list.tsx) and [models](../examples/review.ts) in Solid.
 
 ## Add xmob to an existing app
 
-Build local packages from the xmob checkout.
-
-```sh
-pnpm build
-pnpm -r pack --pack-destination "$PWD/packs"
-```
-
-For plain TypeScript, install only the core archive and start with [observable stores](stores.md). For a React app next to the checkout, install the core, adapter and build plugin.
-
-```sh
-pnpm add ../xmob/packs/xmob-core-*.tgz ../xmob/packs/xmob-react-*.tgz
-pnpm add -D ../xmob/packs/xmob-vite-plugin-*.tgz
-```
-
-For Solid, replace `xmob-react-*.tgz` with `xmob-solid-*.tgz`. Keep the framework and its Vite plugin installed. Add `xmob()` to your `vite.config.ts` as shown below.
+Choose your framework below. Keep its usual Vite plugin installed and add `xmob()` alongside it in `vite.config.ts`. The plugin loads the matching adapter automatically.
 
 ### React
+
+```sh
+npm install @xmob/core @xmob/react
+npm install -D @xmob/vite-plugin
+```
 
 ```ts
 import { defineConfig } from 'vite';
@@ -39,6 +26,11 @@ export default defineConfig({ plugins: [xmob(), react()] });
 ```
 
 ### Solid
+
+```sh
+npm install @xmob/core @xmob/solid
+npm install -D @xmob/vite-plugin
+```
 
 ```ts
 import { defineConfig } from 'vite';
@@ -69,6 +61,18 @@ export const CounterButton = component(Counter, (counter) => (
 ```
 
 Save the component as `CounterButton.tsx`, import it into your app and render `<CounterButton />`. The plugin tracks the read of `counter.count` in JSX. Clicking the button changes the field and updates the text. For shared state, [inject a parent model](models.md#inject-a-parent-model). For an existing MobX application, see [the migration guide](migration.md).
+
+## Run the repository examples
+
+Use Node.js 24 and Corepack. From the repository root, install the workspace and start the React example.
+
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev:react
+```
+
+Check a file and click **Pending only**. The list hides the checked file and updates the count. Run `pnpm dev:solid` to try the same [view](../examples/file-list.tsx) and [models](../examples/review.ts) in Solid.
 
 ## Choose the next step
 
