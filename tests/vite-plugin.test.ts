@@ -236,6 +236,13 @@ test('auto-detects the Solid plugin and allows explicit overrides', async () => 
       'serve',
     );
     const result = await transform('export const View = () => <b/>;', 'App.jsx', plugin);
+    const adapter = framework === 'react' ? '@xmob/react' : '@xmob/solid';
+    // Late discovery of the virtual runtime can change Vite's dependency URLs
+    // and load a second copy of Solid during client hydration.
+    expect(config.optimizeDeps.include?.filter((id) => id.startsWith('@xmob/'))).toEqual(
+      framework === false ? [] : [adapter, adapter + '/runtime'],
+    );
+    if (framework !== false) expect(config.resolve.dedupe).toContain(adapter);
     if (framework === undefined) {
       expect(result?.code).toContain('virtual:xmob/solid-tracking');
       expect(config.resolve.dedupe).toContain('solid-js');

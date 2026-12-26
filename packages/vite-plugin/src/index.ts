@@ -40,8 +40,11 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
     enforce: 'pre',
     config(config) {
       framework = requested ?? (hasSolid(config.plugins) ? 'solid' : 'react');
+      const adapter = framework && `@xmob/${framework}`;
       return {
-        optimizeDeps: { include: framework === 'solid' ? ['@xmob/solid'] : [] },
+        // Virtual imports are invisible to the initial dependency scan. Optimizing
+        // the adapter later can load a second framework instance during hydration.
+        optimizeDeps: { include: adapter ? [adapter, adapter + '/runtime'] : [] },
         resolve: {
           alias: enabledAliases.map((name) => ({
             find: new RegExp(`^${name}$`),
@@ -49,7 +52,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
           })),
           dedupe: [
             '@xmob/core',
-            ...(framework === 'solid' ? ['solid-js'] : framework ? ['react'] : []),
+            ...(adapter ? [adapter, framework === 'solid' ? 'solid-js' : 'react'] : []),
           ],
         },
       };
