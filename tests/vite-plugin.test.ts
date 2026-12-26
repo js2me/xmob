@@ -55,6 +55,48 @@ export default function () {
   expect(compiled.code).toContain('react/jsx-runtime');
 });
 
+test('parses standard decorators and auto-accessors in the same TSX file as a component', async () => {
+  const source = `import { observable, computed, actionBound } from '@xmob/core';
+    class Counter {
+      @observable accessor count = 0;
+      @computed get doubled() { return this.count * 2; }
+      @actionBound increment() { this.count++ }
+    }
+    const state = new Counter();
+    export function View() { return <button onClick={state.increment}>{state.doubled}</button>; }`;
+  for (const framework of ['react', 'solid'] as const) {
+    const result = (await transform(source, 'View.tsx', xmob({ framework })))!;
+    expect(result.code).not.toContain('@observable accessor count');
+    expect(result.map.sourcesContent[0]).toBe(source);
+    expect(result.code).toContain(
+      framework === 'react' ? 'useXmobObserver' : 'virtual:xmob/solid-tracking',
+    );
+    await compile(result.code, { loader: 'tsx', jsx: 'automatic', target: 'es2022' });
+  }
+});
+
+test('lowers decorators in stores before shipping source to the dev browser', async () => {
+  const model =
+    "import { observable } from '@xmob/core'; export class Store { @observable accessor value = 0 }";
+  const result = await transform(model, '/src/model.ts');
+  expect(result?.code).not.toContain('@observable accessor');
+  expect(result?.code).toContain('class Store');
+  expect(
+    await transform('/** @param a */ export const id = <T>(a:T) => a;', '/src/helper.ts'),
+  ).toBeUndefined();
+});
+
+test('tracks text-only components referenced from JSX and React factory calls', async () => {
+  const source = `import { createElement, memo } from 'react';
+  const Text = () => store.title;
+  const Label = memo(() => store.label);
+  function Item() { return createElement('li', {}, store.name); }
+  export const Page = () => <><Text /><Label /><Item /></>;`;
+  const result = (await transform(source))!;
+  expect(result.code.match(/useXmobObserver\(\(\) =>/g)).toHaveLength(4);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
 test('handles React wrappers, mapped children, directives and import name collisions', async () => {
   const source = `import * as React from 'react';
 import { memo as remember, forwardRef as withRef } from 'react';
@@ -184,6 +226,25 @@ test('runs Solid tracking once before JSX modules evaluate in a Vite build', asy
   if (chunk.type !== 'chunk') throw new Error('Expected a JavaScript chunk');
   const url = 'data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64');
   expect((await import(url)).tracked).toBe(true);
+});
+
+test('auto-detects the Solid plugin and allows explicit overrides', async () => {
+  for (const framework of [undefined, 'react', false] as const) {
+    const plugin = xmob({ framework });
+    const config = await resolveConfig(
+      { configFile: false, plugins: [[{ name: 'solid' }], plugin] },
+      'serve',
+    );
+    const result = await transform('export const View = () => <b/>;', 'App.jsx', plugin);
+    if (framework === undefined) {
+      expect(result?.code).toContain('virtual:xmob/solid-tracking');
+      expect(config.resolve.dedupe).toContain('solid-js');
+    } else if (framework) {
+      expect(result?.code).toContain('useXmobObserver');
+    } else {
+      expect(result).toBeUndefined();
+    }
+  }
 });
 
 test('is opt-in for bare MobX aliases and dedupes the core runtime', async () => {

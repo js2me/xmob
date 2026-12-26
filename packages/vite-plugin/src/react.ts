@@ -72,7 +72,7 @@ function enclosingWrapper(path: NodePath): { value: NodePath; observed: boolean 
   return { value, observed: false };
 }
 
-function isComponent(path: Component): boolean {
+function componentKind(path: Component): false | 'confirmed' | 'candidate' {
   if (path.node.async || path.node.generator) return false;
   const { value, observed } = enclosingWrapper(path);
   if (observed) return false;
@@ -93,8 +93,15 @@ function isComponent(path: Component): boolean {
     if (binding?.referencePaths.some((reference) => enclosingWrapper(reference).observed)) {
       return false;
     }
+    if (
+      binding?.referencePaths.some(
+        (ref) => ref.isJSXIdentifier() && ref.parentPath.isJSXOpeningElement(),
+      )
+    ) {
+      return 'confirmed';
+    }
   }
-  return true;
+  return value.isCallExpression() ? 'confirmed' : 'candidate';
 }
 
 function rendersJsx(path: NodePath<Node | null | undefined>, seen: Set<Node>): boolean {
@@ -138,6 +145,7 @@ function rendersJsx(path: NodePath<Node | null | undefined>, seen: Set<Node>): b
   }
   if (path.isCallExpression()) {
     const callee = path.get('callee');
+    if (isImportedCall(callee, ['createElement'], ['react'])) return true;
     const callback = path.get('arguments')[0];
     if (
       callee.isMemberExpression({ computed: false }) &&
@@ -186,13 +194,14 @@ export function observeReactComponents(ast: File, output: MagicString): string |
     },
     Function(path) {
       if (
-        (path.isFunctionDeclaration() ||
-          path.isFunctionExpression() ||
-          path.isArrowFunctionExpression()) &&
-        isComponent(path)
+        path.isFunctionDeclaration() ||
+        path.isFunctionExpression() ||
+        path.isArrowFunctionExpression()
       ) {
+        const kind = componentKind(path);
+        if (!kind) return;
         const { jsx, observed } = inspectBody(path.get('body') as NodePath);
-        if (jsx && !observed) components.push(path);
+        if ((jsx || kind === 'confirmed') && !observed) components.push(path);
       }
     },
   });

@@ -1,7 +1,7 @@
-import { parse } from '@babel/parser';
+import { parse, type ParserPlugin } from '@babel/parser';
 import type { File } from '@babel/types';
 import MagicString from 'magic-string';
-import type { Plugin } from 'vite';
+import type { Plugin, PluginOption } from 'vite';
 import { observeReactComponents } from './react.js';
 import { walk } from './traverse.js';
 
@@ -19,7 +19,16 @@ export interface XmobOptions {
   compat?: boolean | readonly (keyof typeof aliases)[];
 }
 
-export function xmob({ framework = 'react', compat = false }: XmobOptions = {}): Plugin {
+function hasSolid(plugins: PluginOption[] = []): boolean {
+  return plugins.some((plugin) =>
+    Array.isArray(plugin)
+      ? hasSolid(plugin)
+      : !!plugin && 'name' in plugin && plugin.name === 'solid',
+  );
+}
+
+export function xmob({ framework: requested, compat = false }: XmobOptions = {}): Plugin {
+  let framework = requested ?? 'react';
   const enabledAliases = (Object.keys(aliases) as (keyof typeof aliases)[]).filter(
     (name) => compat === true || (compat && compat.includes(name)),
   );
@@ -27,14 +36,19 @@ export function xmob({ framework = 'react', compat = false }: XmobOptions = {}):
   return {
     name: 'xmob',
     enforce: 'pre',
-    config() {
+    config(config) {
+      framework = requested ?? (hasSolid(config.plugins) ? 'solid' : 'react');
       return {
+        optimizeDeps: { include: framework === 'solid' ? ['@xmob/solid'] : [] },
         resolve: {
           alias: enabledAliases.map((name) => ({
             find: new RegExp(`^${name}$`),
             replacement: aliases[name],
           })),
-          dedupe: ['@xmob/core'],
+          dedupe: [
+            '@xmob/core',
+            ...(framework === 'solid' ? ['solid-js'] : framework ? ['react'] : []),
+          ],
         },
       };
     },
@@ -57,41 +71,48 @@ export function xmob({ framework = 'react', compat = false }: XmobOptions = {}):
           filename.startsWith('\0') ||
           /(?:^|[/\\])node_modules[/\\]/.test(filename) ||
           /(?:^|&)\b(?:raw|url|worker|sharedworker)(?:[=&]|$)/.test(query ?? '') ||
-          !/\.[jt]sx$/.test(filename)
+          !/\.(?:[jt]sx|[cm]?[jt]s)$/.test(filename) ||
+          filename.endsWith('.d.ts')
         ) {
           return;
         }
 
+        const jsx = filename.endsWith('x');
+        const mayHaveDecorator = /(?:^|[\s;{])@[$\p{ID_Start}(]/u.test(code);
+        if (!jsx && !mayHaveDecorator) return;
+        const plugins: ParserPlugin[] = ['decorators', 'decoratorAutoAccessors'];
+        if (jsx) plugins.push('jsx');
+        if (/\.[cm]?tsx?$/.test(filename)) plugins.push('typescript');
         const ast = parse(code, {
           sourceType: 'module',
           sourceFilename: filename,
           createParenthesizedExpressions: true,
-          plugins: filename.endsWith('.tsx')
-            ? ['jsx', 'typescript', 'decorators-legacy']
-            : ['jsx', 'decorators-legacy'],
+          plugins,
         });
         const output = new MagicString(code);
-        if (framework === 'react') {
+        if (jsx && framework === 'react') {
           const local = observeReactComponents(ast, output);
           if (local)
             output.append(`\nimport { useObserver as ${local} } from '@xmob/react';\n`);
         } else if (
+          jsx &&
           !ast.program.body.some(
             (node) => node.type === 'ImportDeclaration' && node.source.value === solidEntry,
           ) &&
-          containsJsx(ast)
+          contains(ast, 'JSX')
         ) {
           const headerEnd =
             ast.program.directives.at(-1)?.end ?? ast.program.interpreter?.end ?? 0;
           output.appendLeft(headerEnd, `\nimport '${solidEntry}';\n`);
         }
 
-        if (output.hasChanged()) {
-          return {
-            code: output.toString(),
-            map: output.generateMap({ source: filename, includeContent: true, hires: true }),
-          };
+        const map = output.hasChanged()
+          ? output.generateMap({ source: filename, includeContent: true, hires: true })
+          : undefined;
+        if (mayHaveDecorator && contains(ast, 'Decorator')) {
+          return lowerDecorators(output.toString(), filename, map);
         }
+        if (map) return { code: output.toString(), map };
       },
     },
   };
@@ -99,13 +120,34 @@ export function xmob({ framework = 'react', compat = false }: XmobOptions = {}):
 
 export default xmob;
 
-function containsJsx(ast: File): boolean {
+// React Refresh and the Solid compiler parse source before Vite lowers TypeScript.
+async function lowerDecorators(code: string, filename: string, map?: object) {
+  const vite = await import('vite');
+  // Vite 8 uses Oxc and no longer installs esbuild by default.
+  const { transformWithOxc } = vite as { transformWithOxc?: typeof vite.transformWithEsbuild };
+  if (transformWithOxc) {
+    const options = { sourceType: 'module', jsx: 'preserve', target: 'es2022' } as const;
+    return transformWithOxc(code, filename, options, map);
+  }
+  return vite.transformWithEsbuild(
+    code,
+    filename,
+    { jsx: 'preserve', supported: { decorators: false } },
+    map,
+  );
+}
+
+function contains(ast: File, kind: 'JSX' | 'Decorator'): boolean {
   let found = false;
   walk(ast, {
     noScope: true,
-    'JSXElement|JSXFragment'(path) {
-      found = true;
-      path.stop();
+    enter(path) {
+      if (
+        kind === 'Decorator' ? path.isDecorator() : path.isJSXElement() || path.isJSXFragment()
+      ) {
+        found = true;
+        path.stop();
+      }
     },
   });
   return found;
