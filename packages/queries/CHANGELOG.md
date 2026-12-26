@@ -1,5 +1,11 @@
 # @xmob/queries
 
+## 0.1.1
+
+### Patch Changes
+
+- 5c1f9a1: Document the compatible core version and how to refresh a shared query after a mutation.
+
 ## 0.1.0
 
 ### Minor Changes
