@@ -1,0 +1,295 @@
+// @vitest-environment jsdom
+
+import { createAtom } from '@xmob/core';
+import {
+  Observer,
+  enableStaticRendering,
+  observer,
+  useLocalObservable,
+  useObserver,
+} from '@xmob/react';
+import { act, Component, StrictMode, Suspense, useLayoutEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+function observableValue<T>(value: T, onObserved?: () => void, onUnobserved?: () => void) {
+  const atom = createAtom('value', onObserved, onUnobserved);
+  return {
+    get() {
+      atom.reportObserved();
+      return value;
+    },
+    set(next: T) {
+      value = next;
+      atom.reportChanged();
+    },
+  };
+}
+
+let container: HTMLDivElement;
+let root: Root | undefined;
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  container = document.createElement('div');
+});
+
+afterEach(async () => {
+  await act(() => root?.unmount());
+  root = undefined;
+  enableStaticRendering(false);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function render(node: ReactNode) {
+  const client = (root ??= createRoot(container));
+  await act(() => client.render(node));
+}
+
+test('observer tracks the current props and releases its observation on unmount', async () => {
+  const firstReleased = vi.fn();
+  const secondReleased = vi.fn();
+  const first = observableValue(1, undefined, firstReleased);
+  const second = observableValue(10, undefined, secondReleased);
+  const renders = vi.fn();
+  const View = observer(function View({ source }: { source: typeof first }) {
+    renders();
+    return <span>{source.get()}</span>;
+  });
+
+  await render(<View source={first} />);
+  await render(<View source={first} />);
+  expect(renders).toHaveBeenCalledTimes(1);
+  await act(() => first.set(2));
+  expect(container.textContent).toBe('2');
+
+  await render(<View source={second} />);
+  expect(firstReleased).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toBe('10');
+  await act(() => first.set(3));
+  expect(renders).toHaveBeenCalledTimes(3);
+
+  await render(null);
+  expect(secondReleased).toHaveBeenCalledTimes(1);
+  await act(() => second.set(11));
+  expect(renders).toHaveBeenCalledTimes(3);
+});
+
+test('Observer tracks both children and the render prop', async () => {
+  const source = observableValue(1);
+  const view = () => source.get();
+  await render(
+    <>
+      <Observer>{view}</Observer>
+      <Observer render={view} />
+      <Observer />
+    </>,
+  );
+  expect(container.textContent).toBe('11');
+  await act(() => source.set(2));
+  expect(container.textContent).toBe('22');
+});
+
+test('useObserver supports hooks in a transformed body under StrictMode', async () => {
+  const source = observableValue(1);
+  const released = vi.fn();
+  const laterSource = observableValue(10, undefined, released);
+  function View() {
+    return useObserver(() => {
+      const [later, setLater] = useState(false);
+      return (
+        <button onClick={() => setLater(true)}>
+          {later ? laterSource.get() : source.get()}
+        </button>
+      );
+    });
+  }
+
+  await render(
+    <StrictMode>
+      <View />
+    </StrictMode>,
+  );
+  expect(container.textContent).toBe('1');
+  await act(() => source.set(2));
+  expect(container.textContent).toBe('2');
+  await act(() => container.querySelector('button')!.click());
+  expect(container.textContent).toBe('10');
+  await act(() => laterSource.set(11));
+  expect(container.textContent).toBe('11');
+  await render(null);
+  expect(released).toHaveBeenCalledTimes(1);
+});
+
+test('useObserver sees mutations between render and subscription', async () => {
+  const source = observableValue(0);
+  function View() {
+    return useObserver(() => source.get());
+  }
+  function ChangeOnCommit() {
+    useLayoutEffect(() => source.set(1), []);
+    return null;
+  }
+
+  await render(
+    <>
+      <View />
+      <ChangeOnCommit />
+    </>,
+  );
+  expect(container.textContent).toBe('1');
+});
+
+test('static mode runs render hooks without observing on the client', async () => {
+  const observed = vi.fn();
+  const source = observableValue(1, observed);
+  function View() {
+    return useObserver(() => {
+      const [label] = useState('value');
+      return `${label}: ${source.get()}`;
+    });
+  }
+
+  enableStaticRendering(true);
+  await render(<View />);
+  await act(() => source.set(2));
+  expect(container.textContent).toBe('value: 1');
+  expect(observed).not.toHaveBeenCalled();
+
+  enableStaticRendering(false);
+  await render(<View />);
+  await act(() => source.set(3));
+  expect(container.textContent).toBe('value: 3');
+});
+
+test('a suspended initial render releases its observation and can retry', async () => {
+  const released = vi.fn();
+  const source = observableValue(1, undefined, released);
+  let ready = false;
+  let resolve!: () => void;
+  const pending = new Promise<void>((done) => {
+    resolve = done;
+  });
+  function View() {
+    return useObserver(() => {
+      const value = source.get();
+      if (!ready) throw pending;
+      return value;
+    });
+  }
+
+  await render(
+    <Suspense fallback="Loading">
+      <View />
+    </Suspense>,
+  );
+  expect(container.textContent).toBe('Loading');
+  expect(released).toHaveBeenCalled();
+
+  await act(async () => {
+    ready = true;
+    resolve();
+  });
+  expect(container.textContent).toBe('1');
+  await act(() => source.set(2));
+  expect(container.textContent).toBe('2');
+});
+
+test('useObserver rethrows the original render error to React', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const failure = new Error('render failed');
+  const caught = vi.fn();
+  const released = vi.fn();
+  const source = observableValue(1, undefined, released);
+
+  class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+    override state = { failed: false };
+
+    static getDerivedStateFromError() {
+      return { failed: true };
+    }
+
+    override componentDidCatch(error: Error) {
+      caught(error);
+    }
+
+    override render() {
+      return this.state.failed ? 'Failed' : this.props.children;
+    }
+  }
+
+  function View() {
+    return useObserver(() => {
+      source.get();
+      throw failure;
+    });
+  }
+
+  function suppressExpectedError(event: ErrorEvent) {
+    if (event.error === failure) event.preventDefault();
+  }
+
+  window.addEventListener('error', suppressExpectedError);
+  try {
+    await render(
+      <Boundary>
+        <View />
+      </Boundary>,
+    );
+  } finally {
+    window.removeEventListener('error', suppressExpectedError);
+  }
+  expect(container.textContent).toBe('Failed');
+  expect(caught).toHaveBeenCalledWith(failure);
+  expect(released).toHaveBeenCalled();
+});
+
+test('hydration starts tracking on the client', async () => {
+  const observed = vi.fn();
+  const source = observableValue(1, observed);
+  function View() {
+    return useObserver(() => {
+      const [label] = useState('value');
+      return (
+        <span>
+          {label}: {source.get()}
+        </span>
+      );
+    });
+  }
+
+  container.innerHTML = renderToString(<View />);
+  expect(observed).not.toHaveBeenCalled();
+
+  const onRecoverableError = vi.fn();
+  await act(() => {
+    root = hydrateRoot(container, <View />, { onRecoverableError });
+  });
+  await act(() => source.set(2));
+  expect(container.textContent).toBe('value: 2');
+  expect(onRecoverableError).not.toHaveBeenCalled();
+});
+
+test('useLocalObservable retains the initialized store across renders', async () => {
+  const initialize = vi.fn(() => ({ count: 1 }));
+  const stores: ReturnType<typeof initialize>[] = [];
+  function View({ label }: { label: string }) {
+    const store = useLocalObservable(initialize);
+    stores.push(store);
+    return (
+      <span>
+        {label}: {store.count}
+      </span>
+    );
+  }
+
+  await render(<View label="first" />);
+  await render(<View label="second" />);
+  expect(container.textContent).toBe('second: 1');
+  expect(initialize).toHaveBeenCalledTimes(1);
+  expect(stores[0]).toBe(stores[1]);
+});
