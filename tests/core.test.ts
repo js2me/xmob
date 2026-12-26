@@ -1,0 +1,313 @@
+import { expect, test, vi } from 'vitest';
+import {
+  action,
+  actionBound,
+  autorun,
+  comparer,
+  compareShallow,
+  compareStructural,
+  computed,
+  computedStruct,
+  extendObservable,
+  get,
+  has,
+  isAction,
+  isComputedProp,
+  isObservable,
+  isObservableArray,
+  isObservableMap,
+  isObservableObject,
+  isObservableProp,
+  isObservableSet,
+  keys,
+  makeAutoObservable,
+  makeObservable,
+  observable,
+  observableRef,
+  observableShallow,
+  observableStruct,
+  reaction,
+  remove,
+  runInAction,
+  set,
+  toJS,
+  untracked,
+  values,
+  when,
+} from '@xmob/core';
+
+test('makeAutoObservable handles class getters, bound methods, exclusions and dynamic dependencies', () => {
+  class Model {
+    visible = true;
+    ignored = 0;
+    left = 1;
+    right = 10;
+    get value() {
+      return this.visible ? this.left : this.right;
+    }
+    step() {
+      this.left++;
+      this.left++;
+    }
+    constructor() {
+      makeAutoObservable(this, { ignored: false }, { autoBind: true });
+    }
+  }
+  const m = new Model();
+  const { step } = m;
+  expect(isObservableObject(m)).toBe(true);
+  expect(isObservableProp(m, 'ignored')).toBe(false);
+  expect(isComputedProp(m, 'value')).toBe(true);
+  expect(isAction(step)).toBe(true);
+  const log: number[] = [];
+  const stop = autorun(() => log.push(m.value + m.ignored));
+  step();
+  m.right++;
+  m.visible = false;
+  step();
+  m.ignored++;
+  expect(log).toEqual([1, 3, 11]);
+  stop();
+});
+
+test('manual annotations and writable computed both batch changes', () => {
+  class Pair {
+    a = 1;
+    b = 2;
+    get sum() {
+      return this.a + this.b;
+    }
+    set sum(next: number) {
+      this.a = next;
+      this.b = 0;
+    }
+    swap() {
+      [this.a, this.b] = [this.b, this.a];
+    }
+    constructor() {
+      makeObservable(this, {
+        a: observable,
+        b: observable.ref,
+        sum: computed,
+        swap: action.bound,
+      });
+    }
+  }
+  const pair = new Pair();
+  const values: number[] = [];
+  const double = computed(() => pair.sum * 2, {
+    set: (next: number) => {
+      pair.sum = next / 2;
+    },
+  });
+  const stop = autorun(() => values.push(double.get()));
+  const swap = pair.swap;
+  swap();
+  double.set(18);
+  expect(values).toEqual([6, 18]);
+  stop();
+});
+
+test('MobX 7 accessors, bound methods, custom comparers and actions work per instance', () => {
+  class Selection {
+    @observable accessor count = 0;
+    @observableRef accessor ref = { n: 1 };
+    @observableShallow accessor rows = [{ title: 'one' }];
+    @observableStruct accessor filter = { active: true };
+    @computed get label() {
+      return 'row ' + this.count;
+    }
+    @computed({ equals: compareShallow }) get parity() {
+      return [this.count % 2];
+    }
+    @computedStruct get deep() {
+      return { parity: this.parity };
+    }
+    @actionBound inc(n: number) {
+      this.count++;
+      this.count += n - 1;
+    }
+    @action reset = () => {
+      this.count = 0;
+    };
+  }
+  const first = new Selection();
+  const second = new Selection();
+  expect(isObservable(first.ref)).toBe(false);
+  expect(isObservable(first.rows)).toBe(true);
+  expect(isObservable(first.rows[0])).toBe(false);
+  expect(isComputedProp(first, 'label')).toBe(true);
+  expect(isAction(first.reset)).toBe(true);
+  const log: number[] = [];
+  const stop = autorun(() => log.push(first.deep.parity[0] + Number(first.filter.active)));
+  const { inc } = first;
+  inc(2);
+  first.filter = { active: true };
+  inc(1);
+  first.reset();
+  expect(log).toEqual([1, 2, 1]);
+  expect(first.label).toBe('row 0');
+  expect(second.count).toBe(0);
+  stop();
+});
+
+test('deep values, object shape, dynamic properties and array helpers', () => {
+  const state = observable<{ list: { n: number }[]; extra?: number }>({ list: [{ n: 1 }] });
+  const log: string[] = [];
+  const stop = autorun(() =>
+    log.push([keys(state).length, state.extra, state.list.map((x) => x.n)].join('/')),
+  );
+  state.list[0].n++;
+  state.list.push({ n: 3 }, { n: 4 });
+  state.list.splice(0, 2);
+  set(state, 'extra', 1);
+  expect(has(state, 'extra')).toBe(true);
+  expect(get(state, 'extra')).toBe(1);
+  remove(state, 'extra');
+  expect(log).toEqual(['1//1', '1//2', '1//2,3,4', '1//4', '2/1/4', '1//4']);
+  expect(isObservableArray(state.list)).toBe(true);
+  stop();
+  const array = observable.array([1, 2]);
+  expect(array.remove(2)).toBe(true);
+  array.replace([3, 4]);
+  expect(array.clear()).toEqual([3, 4]);
+  const model = extendObservable({}, { num: 0 });
+  expect(isObservableProp(model, 'num')).toBe(true);
+});
+
+test('maps track absent keys, key sets and values separately', () => {
+  const map = observable.map<string, { n: number }>();
+  const reads: (number | undefined)[] = [];
+  const sizes: number[] = [];
+  const stop1 = autorun(() => reads.push(map.get('one')?.n));
+  const stop2 = autorun(() => sizes.push(map.size));
+  map.set('two', { n: 2 });
+  map.set('one', { n: 1 });
+  map.set('one', { n: 3 });
+  map.get('one')!.n++;
+  expect(values(map)).toEqual([{ n: 2 }, { n: 4 }]);
+  map.clear();
+  expect(sizes).toEqual([0, 1, 2, 0]);
+  expect(reads).toEqual([undefined, 1, 3, 4, undefined]);
+  stop1();
+  stop2();
+});
+
+test('toJS unwraps boxes, nested arrays, maps and sets and preserves back-references', () => {
+  const data = observable({
+    tags: new Set([1, 2]),
+    items: new Map([['a', { name: 'first' }]]),
+    self: null as object | null,
+  });
+  data.self = data;
+  expect(isObservableMap(data.items)).toBe(true);
+  expect(isObservableSet(data.tags)).toBe(true);
+  const plain = toJS(data);
+  expect(plain.self).toBe(plain);
+  expect(plain.items).toEqual(new Map([['a', { name: 'first' }]]));
+  expect(plain.tags).toEqual(new Set([1, 2]));
+  expect(isObservable(plain.items.get('a'))).toBe(false);
+  expect(toJS(observable.box(3))).toBe(3);
+});
+
+test('custom equality, untracked reads and actions separate subscriptions from effects', () => {
+  const a = observable.box(0);
+  const b = observable.box(0);
+  const log: number[][] = [];
+  const read = action('read', () => b.get());
+  const stop = reaction(
+    () => [a.get(), untracked(() => b.get()), read()],
+    (next) => {
+      b.get();
+      log.push(next);
+    },
+    { equals: comparer.shallow, fireImmediately: true },
+  );
+  b.set(1);
+  runInAction(() => {
+    a.set(1);
+    a.set(2);
+  });
+  stop();
+  a.set(3);
+  expect(log).toEqual([
+    [0, 0, 0],
+    [2, 1, 1],
+  ]);
+  expect(compareStructural({ list: [{ a: 2 }] }, { list: [{ a: 2 }] })).toBe(true);
+  expect(compareShallow([{ a: 2 }], [{ a: 2 }])).toBe(false);
+});
+
+test('when supports immediate success, cancellation, timeouts and abort signals', async () => {
+  const ready = observable.box(false);
+  const fn = vi.fn();
+  const pending = when(() => ready.get());
+  when(() => ready.get(), fn);
+  ready.set(true);
+  await pending;
+  ready.set(false);
+  expect(fn).toHaveBeenCalledOnce();
+  await when(() => true);
+  const cancelled = when(() => false);
+  cancelled.cancel();
+  await expect(cancelled).rejects.toThrow('WHEN_CANCELLED');
+  await expect(when(() => false, { timeout: 1 })).rejects.toThrow('WHEN_TIMEOUT');
+  const controller = new AbortController();
+  const aborted = when(() => false, { signal: controller.signal });
+  controller.abort();
+  await expect(aborted).rejects.toThrow('WHEN_ABORTED');
+});
+
+test('map presence observers ignore overwrites and unrelated keys', () => {
+  const map = observable.map<string, number>();
+  const log: boolean[] = [];
+  const dispose = autorun(() => log.push(map.has('item')));
+  map.set('other', 0);
+  map.set('item', 1);
+  map.set('item', 2);
+  map.delete('other');
+  map.delete('item');
+  dispose();
+  expect(log).toEqual([false, true, false]);
+});
+
+test('extendObservable notifies shape changes, avoids re-annotating and preserves class instances', () => {
+  const state = observable<Record<string, number>>({});
+  const log: (number | undefined)[] = [];
+  const dispose = autorun(() => log.push(state.added));
+  const result = extendObservable(state, { added: 1 });
+  result.added++;
+  expect(() => extendObservable(state, { added: 3 })).toThrow();
+  expect(log).toEqual([undefined, 1, 2]);
+  dispose();
+  const date = new Date();
+  expect(observable(date)).toBe(date);
+  expect(observable({ constructor: 4 }).constructor).toBe(4);
+});
+
+test('structural equality supports duplicate references and cycles', () => {
+  const value = { a: 1 };
+  expect(compareStructural([value, value], [{ a: 1 }, { a: 1 }])).toBe(true);
+  const a: any = { name: 'one' };
+  const b: any = { name: 'one' };
+  a.ref = a;
+  b.ref = b;
+  expect(compareStructural(a, b)).toBe(true);
+  b.name = 'two';
+  expect(compareStructural(a, b)).toBe(false);
+});
+
+test('aborting a callback-based when silently disposes it, including before startup', async () => {
+  const controller = new AbortController();
+  const ready = observable.box(false);
+  const effect = vi.fn();
+  const onError = vi.fn();
+  const options = { signal: controller.signal, onError };
+  when(() => ready.get(), effect, options);
+  controller.abort();
+  ready.set(true);
+  when(() => true, effect, options);
+  expect(effect).not.toHaveBeenCalled();
+  expect(onError).not.toHaveBeenCalled();
+  await expect(when(() => true, { signal: controller.signal })).rejects.toThrow('WHEN_ABORTED');
+});

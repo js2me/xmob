@@ -57,24 +57,34 @@ function watch<T>(
         if (changed) runInAction(() => effect(next, old, handle));
       });
     } catch (error) {
-      if (onError) untracked(() => onError(error));
-      else {
-        stop();
-        throw error;
+      if (onError) {
+        try {
+          return untracked(() => onError(error));
+        } catch (handlerError) {
+          error = handlerError;
+        }
       }
+      stop();
+      throw error;
     }
   }
 
   function schedule() {
-    if (scheduler) scheduler(run);
-    else if (delay) timer = setTimeout(run, delay);
+    if (first && effect) run();
+    else if (scheduler) {
+      try {
+        scheduler(run);
+      } catch (error) {
+        stop();
+        throw error;
+      }
+    } else if (delay) timer = setTimeout(run, delay);
     else run();
   }
 
   if (!signal?.aborted) {
     signal?.addEventListener('abort', stop, { once: true });
-    if (effect) run();
-    else schedule();
+    r.schedule_();
   }
   return dispose;
 }
@@ -121,7 +131,7 @@ export function when(
   if (typeof effect !== 'function') {
     let cancel!: Lambda;
     const promise = new Promise<void>((resolve, reject) => {
-      const dispose = when(predicate, resolve, { ...effect, onError: reject });
+      const dispose = waitFor(predicate, resolve, { ...effect, onError: reject }, reject);
       cancel = () => {
         dispose();
         reject(new Error('WHEN_CANCELLED'));
@@ -130,6 +140,15 @@ export function when(
     return Object.assign(promise, { cancel });
   }
 
+  return waitFor(predicate, effect, options);
+}
+
+function waitFor(
+  predicate: () => boolean,
+  effect: Lambda,
+  options: IWhenOptions,
+  rejectAbort?: (error: Error) => void,
+) {
   const { signal, timeout, onError } = options;
   let dispose: Lambda | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -143,7 +162,10 @@ export function when(
     if (!onError) throw error;
     onError(error);
   };
-  const abort = () => fail(new Error('WHEN_ABORTED'));
+  const abort = () => {
+    stop();
+    rejectAbort?.(new Error('WHEN_ABORTED'));
+  };
   if (signal?.aborted) abort();
   else {
     signal?.addEventListener('abort', abort, { once: true });

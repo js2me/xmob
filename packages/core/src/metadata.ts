@@ -1,7 +1,8 @@
-import { Atom, type IAtom, type Lambda } from './graph.js';
+import { isAtom, type Atom, type IAtom, type Lambda } from './graph.js';
 
-export const $mobx = Symbol('xmob');
-const registry = new WeakMap<object, Map<any, Atom>>();
+export const $mobx = Symbol.for('@xmob/fields/v1');
+const registry: WeakMap<object, Map<any, Atom>> = ((globalThis as any)[$mobx] ??=
+  new WeakMap());
 
 export function administration(target: object) {
   let fields = registry.get(target);
@@ -13,7 +14,7 @@ export function administration(target: object) {
 }
 
 export function isObservable(target: unknown): boolean {
-  return target instanceof Atom || registry.has(target as object);
+  return isAtom(target) || registry.has(target as object);
 }
 
 export function isObservableProp(target: object, key: PropertyKey) {
@@ -21,7 +22,7 @@ export function isObservableProp(target: object, key: PropertyKey) {
 }
 
 export function getAtom(target: object, key?: any): IAtom {
-  if (target instanceof Atom) return target;
+  if (isAtom(target)) return target;
   const atom = registry.get(target)?.get(key ?? $mobx);
   if (!atom) throw new Error('Not observable: ' + String(key));
   return atom;

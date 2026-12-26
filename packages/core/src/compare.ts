@@ -8,6 +8,14 @@ function equal(a: any, b: any, depth: number, seen: Map<any, any>): boolean {
   if (!depth || !a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   if (seen.has(a)) return seen.get(a) === b;
   seen.set(a, b);
+  try {
+    return compareObjects(a, b, depth, seen);
+  } finally {
+    seen.delete(a);
+  }
+}
+
+function compareObjects(a: any, b: any, depth: number, seen: Map<any, any>): boolean {
   if (a instanceof Date || b instanceof Date)
     return a instanceof Date && b instanceof Date && +a === +b;
   if (a instanceof RegExp || b instanceof RegExp) return String(a) === String(b);

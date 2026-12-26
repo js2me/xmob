@@ -1,5 +1,7 @@
 import {
   Atom,
+  atomKind,
+  isAtom,
   Reaction,
   _isComputingDerivation,
   runInAction,
@@ -24,6 +26,7 @@ export interface IWritableComputedValue<T> extends IComputedValue<T> {
 }
 
 export class Derived<T> extends Atom {
+  override readonly [atomKind] = 'computed';
   private tracker: Reaction;
   private value!: T;
   private error: unknown;
@@ -40,8 +43,10 @@ export class Derived<T> extends Atom {
     this.tracker.output = this;
     if (!options.keepAlive)
       this.release = () => {
-        this.tracker.detach();
         this.ready = false;
+        this.value = undefined as T;
+        this.error = undefined;
+        this.tracker.detach();
       };
   }
 
@@ -69,6 +74,7 @@ export class Derived<T> extends Atom {
         this.version++;
       }
       this.failed = false;
+      this.error = undefined;
     } catch (error) {
       this.failed = true;
       this.error = error;
@@ -94,7 +100,7 @@ export class Derived<T> extends Atom {
 }
 
 export const isComputed = (value: unknown): value is IComputedValue<unknown> =>
-  value instanceof Derived;
+  isAtom(value) && value[atomKind] === 'computed';
 export const isComputedProp = (target: object, key: PropertyKey) =>
   isObservableProp(target, key) && isComputed(administration(target).get(key));
 

@@ -2,6 +2,7 @@ export {
   Atom,
   Reaction,
   createAtom,
+  configure,
   runInAction,
   transaction,
   untracked,
@@ -44,3 +45,33 @@ export {
   isObservable,
   isObservableProp,
 } from './metadata.js';
+export {
+  observable,
+  observableRef,
+  observableDeep,
+  observableShallow,
+  observableStruct,
+  isBoxedObservable,
+  isObservableArray,
+  isObservableObject,
+  isObservableSet,
+  isObservableMap,
+} from './observable.js';
+export type { CreateObservableOptions, IObservableValue } from './observable.js';
+export { makeObservable, makeAutoObservable, extendObservable } from './objects.js';
+export type { AnnotationsMap, AnnotationMapEntry } from './objects.js';
+export { ObservableMap, ObservableSet } from './collections.js';
+export type {
+  IObservableArray,
+  IObservableMapInitialValues,
+  IObservableSetInitialValues,
+} from './collections.js';
+export {
+  flow,
+  flowBound,
+  flowResult,
+  isFlow,
+  FlowCancellationError,
+  isFlowCancellationError,
+} from './flow.js';
+export { keys, values, entries, get, has, set, remove, toJS } from './utils.js';
