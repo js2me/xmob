@@ -1,0 +1,92 @@
+import { build } from 'esbuild';
+import { expect, test } from 'vitest';
+
+type Runtime = typeof import('@xmob/core') &
+  typeof import('@xmob/core/di') &
+  typeof import('@xmob/core/modules') & {
+    signals: typeof import('@xmob/core/signals');
+  };
+
+async function bundle(minify: boolean): Promise<Runtime> {
+  const result = await build({
+    stdin: {
+      contents: `
+        export * from '@xmob/core';
+        export * from '@xmob/core/di';
+        export * from '@xmob/core/modules';
+        export * as signals from '@xmob/core/signals';
+      `,
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    format: 'esm',
+    target: 'es2022',
+    minify,
+    write: false,
+  });
+  return import(
+    'data:text/javascript;base64,' +
+      Buffer.from(result.outputFiles[0].contents).toString('base64')
+  );
+}
+
+test('separately bundled modules share tracking and scoped tokens, without sharing a root', async () => {
+  const [shell, remote] = await Promise.all([bundle(false), bundle(true)]);
+  expect(shell.Reaction).not.toBe(remote.Reaction);
+  const workspace = shell.observable({
+    id: 1,
+    rows: new Map([['a', 1]]),
+    selected: new Set<string>(),
+  });
+  const total = shell.computed(() => workspace.id + workspace.rows.get('a')!);
+  const token = shell.InjectionToken.shared<typeof workspace>('example/v1/workspace');
+  const root = shell.createInjector([{ provide: token, useValue: workspace }]);
+  const host = shell.createModuleHost(root);
+  const relative = remote.signals.signal(0);
+  const events: number[] = [];
+  const totals: number[] = [];
+  const stop = shell.autorun(() => totals.push(total.get() + relative()));
+  const load = () => ({
+    mount() {
+      const scope = remote.inject(remote.DestroyRef);
+      const state = remote.inject(
+        remote.InjectionToken.shared<typeof workspace>('example/v1/workspace'),
+      );
+      expect(scope).not.toBe(root);
+      expect(remote.isObservableProp(state, 'id')).toBe(true);
+      expect(remote.isObservableMap(state.rows)).toBe(true);
+      expect(remote.isObservableSet(state.selected)).toBe(true);
+      expect(remote.isComputed(total)).toBe(true);
+      expect(remote.observable(state)).toBe(workspace);
+      expect(remote.toJS(total)).toBe(total.get());
+      remote.signals.effect(() => {
+        expect(remote.inject(remote.DestroyRef)).toBe(scope);
+        events.push(total.get());
+      });
+      return () => events.push(-1);
+    },
+  });
+  try {
+    const first = host.connect('files', load);
+    expect(await first.ready).toBe(true);
+    expect(remote.getCurrentInjector()).toBeUndefined();
+    remote.runInAction(() => {
+      workspace.id = 2;
+      workspace.rows.set('a', 3);
+      relative.set(10);
+    });
+    expect(totals).toEqual([2, 15]);
+    expect(events).toEqual([2, 5]);
+    first.disconnect();
+    workspace.id++;
+    expect(events).toEqual([2, 5, -1]);
+    expect(await host.connect('files', load).ready).toBe(true);
+    root.destroy();
+    workspace.id++;
+    expect(events).toEqual([2, 5, -1, 6, -1]);
+    expect(totals).toEqual([2, 15, 16, 17]);
+  } finally {
+    stop();
+    root.destroy();
+  }
+});
