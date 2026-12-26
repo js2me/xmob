@@ -1,0 +1,108 @@
+# @xmob/core
+
+Reactive stores with no runtime dependencies. Use ESM and an ES2022 runtime.
+
+```ts
+import { autorun, observable, runInAction } from '@xmob/core';
+
+const state = observable({ files: ['README.md'], reviewed: new Set<string>() });
+const stop = autorun(() => {
+  console.log(state.files.filter((file) => !state.reviewed.has(file)));
+});
+
+runInAction(() => {
+  state.files.push('index.ts');
+  state.reviewed.add('README.md');
+});
+stop();
+```
+
+## Stores
+
+`makeAutoObservable(this, overrides?, options?)` turns own fields into observables, getters into computed values and methods into auto actions. Pass `false` for individual fields to exclude them. Use `{autoBind: true}` as the third argument to pass methods directly to event handlers.
+
+```ts
+import { action, computed, makeObservable, observable } from '@xmob/core';
+
+class Progress {
+  done = 0;
+  total = 10;
+
+  constructor() {
+    makeObservable(this, {
+      done: observable,
+      total: observable,
+      finished: computed,
+      advance: action.bound,
+    });
+  }
+
+  get finished() {
+    return this.done >= this.total;
+  }
+
+  advance() {
+    this.done++;
+  }
+}
+```
+
+Standard decorators are another option. Use TypeScript 5.5+ with `experimentalDecorators` disabled. No constructor call is needed with this style.
+
+```ts
+import { actionBound, computed, observable } from '@xmob/core';
+
+class Progress {
+  @observable accessor done = 0;
+  @computed get finished() {
+    return this.done >= 10;
+  }
+  @actionBound advance() {
+    this.done++;
+  }
+}
+```
+
+| Area        | APIs                                                                                                                                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| State       | `observable`, `observable.object`, `observable.box`, `observable.array`, `observable.map`, `observable.set`, `extendObservable`                                                                 |
+| Annotations | `observable.ref`, `observable.shallow`, `observable.deep`, `observable.struct`, `computed.struct`, `action.bound`, `flow.bound` and their named forms such as `observableRef` and `actionBound` |
+| Derivations | `computed(fn, { equals, set, keepAlive })`, `autorun`, `reaction`, `when`, `untracked`                                                                                                          |
+| Updates     | `action`, `runInAction`, `transaction`, `flow`, `flowResult`, `isFlowCancellationError`                                                                                                         |
+| Collections | `keys`, `values`, `entries`, `get`, `has`, `set`, `remove`, `toJS`                                                                                                                              |
+| Equality    | `comparer.default`, `comparer.identity`, `comparer.shallow`, `comparer.structural`, `compareDefault`, `compareIdentity`, `compareShallow`, `compareStructural`                                  |
+| Observation | `createAtom`, `Reaction`, `getAtom`, `onBecomeObserved`, `onBecomeUnobserved`, `isObservable`, `isObservableProp`, `isComputed`, `isAction`                                                     |
+
+Plain nested objects, arrays, maps and sets are enhanced recursively. `observable.ref` tracks replacement, `observable.shallow` tracks the immediate container and `observable.struct` compares assignments structurally. Class instances retain their identity. Make their fields observable in their own constructors. Use `observable({})` or `observable.map()` for dynamic keys.
+
+## Timing and lifetime
+
+Reads during a synchronous tracked function subscribe to its current dependencies. An action batches changes and runs untracked. `transaction` batches while retaining tracking. Computed values are lazy and cache while observed. `computed(fn).get()` reads a value. Supply a `set` option to make it writable.
+
+```ts
+import { observable, reaction, when } from '@xmob/core';
+
+const count = observable.box(0);
+const controller = new AbortController();
+const stop = reaction(
+  () => count.get(),
+  (next, previous) => console.log(previous, next),
+  { fireImmediately: true, signal: controller.signal },
+);
+const ready = when(() => count.get() > 0, { timeout: 1000 });
+count.set(1);
+await ready;
+stop();
+```
+
+`autorun` and `reaction` return disposers and accept `signal`, `delay`, `scheduler` and `onError`. An unhandled reaction error stops that subscription. The queue runs other pending reactions before propagating the first failure. `when` also accepts an effect and returns a disposer, or returns a cancellable promise in the predicate-only form.
+
+For asynchronous writes, use `runInAction` after `await` or wrap a synchronous generator in `flow`. Each resumed step is an action. The returned promise has `cancel()` and cancellation runs the generator's synchronous `finally` block.
+
+## Optional APIs
+
+- `@xmob/core/di` supplies scopes, injectable services and destruction callbacks.
+- `@xmob/core/signals` supplies callable signals, computed values and scoped effects on the same graph.
+- `@xmob/core/modules` loads and disconnects modules with isolated services.
+
+See [scopes and module lifetimes](https://github.com/js2me/xmob/blob/main/docs/scopes.md) and [compatibility](https://github.com/js2me/xmob/blob/main/docs/migration.md).

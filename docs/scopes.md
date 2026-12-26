@@ -1,0 +1,125 @@
+# Signals and service lifetimes
+
+All APIs on this page are optional subpath imports. You can use signals without creating an injector. The injector itself has no UI dependency.
+
+## Signals
+
+```ts
+import { batch, computed, effect, signal } from '@xmob/core/signals';
+
+const files = signal(5);
+const reviewed = signal(0);
+const remaining = computed(() => files() - reviewed());
+const log = effect(() => console.log(remaining()));
+
+batch(() => {
+  files.set(8);
+  reviewed.update((n) => n + 1);
+});
+log.destroy();
+```
+
+Signals and observable stores share tracking, including batched updates. A signal compares writes with `Object.is` by default. Pass `{ equal }` for custom equality. `asReadonly()` exposes only the read function. To change an array stored in a signal, assign a new array or use an observable collection.
+
+Computed signals are lazy. Tracked reads use the observable dependency graph. Standalone reads reuse a value between writes without leaving a subscription behind. Effects run synchronously when the outer batch ends. Register cleanup synchronously with `onCleanup` to release resources before the next execution and on destruction.
+
+## Dependency injection
+
+Create one root per application or server request. Providers are lazy singletons owned by their declaring injector. A child can override a provider without changing the parent's instance.
+
+```ts
+import { createInjector, inject, Injectable, InjectionToken, DestroyRef } from '@xmob/core/di';
+
+const Workspace = new InjectionToken<string>('workspace');
+
+@Injectable({ providedIn: 'root' })
+class Session {
+  id = crypto.randomUUID();
+}
+
+class Tab {
+  workspace = inject(Workspace);
+  session = inject(Session);
+  lifetime = inject(DestroyRef);
+}
+
+const root = createInjector();
+const tab = root.createChild([Tab, { provide: Workspace, useValue: 'project-a' }]);
+const model = tab.get(Tab);
+
+console.log(model.workspace, model.session === root.get(Session));
+tab.destroy();
+console.log(model.lifetime.signal.aborted);
+root.destroy();
+```
+
+| Registration                                                       | Lifetime                                                                  |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `Service` or `{ provide: Api, useClass: Service }`                 | Instantiate once on first resolution, dispose with the declaring injector |
+| `{ provide: Api, useFactory: () => new Service() }`                | Synchronous factory in the declaring injector, same ownership             |
+| `{ provide: Name, useValue: 'docs' }`                              | Caller retains ownership                                                  |
+| `{ provide: Alias, useExisting: Api }`                             | Resolve the existing provider without duplicate disposal                  |
+| `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | Default provider at the root unless overridden                            |
+
+Use constructor field initializers or call `scope.run(() => inject(Token))`. The current context exists only on the synchronous call stack. Capture dependencies before `await`. If you need late lookup, keep the injector, check its signal and use `scope.get(Token)`. `optional: true` returns `null` for a missing provider. `self` restricts lookup to the starting scope and `skipSelf` starts with the parent. Cycles and access to destroyed scopes throw.
+
+Register additional providers with `scope.provide([...])` before resolving their tokens. The last declaration wins for an unresolved token. Resolving a service in a parent cannot see providers declared only in its children.
+
+`DestroyRef.signal` aborts at the start of shutdown. Children close before the parent's cleanup callbacks. Callbacks run in reverse registration order. Services created by the injector can implement `[Symbol.dispose]()` or `ngOnDestroy()`. An exception in one callback does not prevent other callbacks from running. Cleanup is synchronous and repeated destruction is safe.
+
+An `effect` created in an injection context joins that lifetime by default. Pass `{ injector }` to set the owner explicitly or `{ manualCleanup: true }` to take responsibility for `destroy()`. A manually owned effect that outlives its injector loses the injection context.
+
+## Microfrontends
+
+Use [the working example](../examples/modules) with `pnpm dev:modules`. The host owns a root and a loader. A loader can use dynamic import, a federation runtime or an existing application registry.
+
+```ts
+// host.ts
+import { createInjector, InjectionToken } from '@xmob/core/di';
+import { createModuleHost } from '@xmob/core/modules';
+
+const Workspace = InjectionToken.shared<string>('example/v1/workspace');
+const root = createInjector([{ provide: Workspace, useValue: 'project-a' }]);
+const host = createModuleHost(root);
+
+const connection = host.connect('review', () => import('./review'));
+if (await connection.ready) {
+  console.log('Review is active');
+}
+
+// On navigation away
+connection.disconnect();
+// On application shutdown
+root.destroy();
+```
+
+```ts
+// review.ts
+import { inject, InjectionToken } from '@xmob/core/di';
+import type { ModuleContext } from '@xmob/core/modules';
+
+const Workspace = InjectionToken.shared<string>('example/v1/workspace');
+
+class Review {
+  name = inject(Workspace);
+}
+
+export const providers = [Review];
+
+export function mount({ onDestroy }: ModuleContext) {
+  const view = document.createElement('section');
+  view.textContent = inject(Review).name;
+  document.body.append(view);
+  onDestroy(() => view.remove());
+}
+```
+
+- `connect(id, load, providers?)` returns a handle immediately. Repeated calls with the same ID share the in-flight or active connection. Disconnect first to load a new version.
+- Each connection owns one child injector. The optional third argument installs host bindings first. The loaded module can export `providers`. Access a module's public services with `connection.injector.get(Token)` after readiness.
+- The loader receives an `AbortSignal`. Disconnecting during import resolves `ready` to `false` and prevents mounting. A successful mount resolves it to `true`. Failed startup rejects it, rolls back registered resources and frees the ID for retry.
+- `mount` can return a cleanup function, directly or through a promise. Register each acquired resource with `onDestroy` as soon as possible. If a late mount returns a cleanup after disconnect, the host runs it immediately. Check `signal.aborted` after asynchronous work before changing the UI. A dynamic import itself can finish after cancellation.
+- `host.disconnect(id)`, `connection.disconnect()` and parent shutdown release owned resources. Destroying a host leaves its external parent alive. Use a separate host per independently managed application.
+
+Prefer one shared copy of the framework, adapter and core. Compatible xmob bundles in the same JavaScript realm share tracking and the synchronous injection context through versioned symbols. They keep separate roots. Share contract types and use versioned `InjectionToken.shared` identifiers when each bundle has its own class constructors. A new `InjectionToken('name')` uses object identity. Separate windows, workers and unrelated runtime versions need an explicit message or snapshot boundary.
+
+The host provides lifetime management. URL selection, retries, caching, resource fetching and routing remain application choices.
