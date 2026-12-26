@@ -237,10 +237,10 @@ test('auto-detects the Solid plugin and allows explicit overrides', async () => 
     );
     const result = await transform('export const View = () => <b/>;', 'App.jsx', plugin);
     const adapter = framework === 'react' ? '@xmob/react' : '@xmob/solid';
-    // Late discovery of the virtual runtime can change Vite's dependency URLs
-    // and load a second copy of Solid during client hydration.
+    // Late discovery of the virtual runtime or constructor helpers can change
+    // Vite's dependency URLs during hydration.
     expect(config.optimizeDeps.include?.filter((id) => id.startsWith('@xmob/'))).toEqual(
-      framework === false ? [] : [adapter, adapter + '/runtime'],
+      framework === false ? [] : [adapter, adapter + '/runtime', '@xmob/core/model'],
     );
     if (framework !== false) expect(config.resolve.dedupe).toContain(adapter);
     if (framework === undefined) {
@@ -350,4 +350,106 @@ test('binds namespaces and barrel re-exports, leaving types and other modules al
     'export const demo = "import * as x from \'@xmob/core\';";',
   ])
     expect(await transform(code, '/src/barrel.ts')).toBeUndefined();
+});
+
+test.each(['react', 'solid'] as const)(
+  'defers only discarded constructor calls and preserves full chains in %s',
+  async (framework) => {
+    const code = `'use strict';
+      const __xmobTimer = 1;
+      export class Store {
+        constructor(readonly id: string, __xmobRequest: string) {
+          const __xmobFetch = '/api/';
+          if (id) void window.fetch(__xmobFetch + id)
+            .then(r => r.json()).then(show).catch(error).finally(done);
+          (globalThis.fetch(__xmobRequest) as Promise<Response>).then(success);
+          fetch(url);
+          setTimeout(work, __xmobTimer, id);
+          globalThis.setInterval(() => fetch(url), 100);
+        }
+      }`;
+    const plugin = xmob({ framework });
+    const result = (await transform(code, '/src/store.ts', plugin))!;
+    expect(result.map.sourcesContent).toEqual([code]);
+    expect(result.code).toMatch(/^'use strict';/);
+    expect(result.code.match(/from '@xmob\/core\/model'/g)).toHaveLength(1);
+    expect(result.code).toContain('mountFetch as __xmobFetch1');
+    expect(result.code).toContain('mountTimer as __xmobTimer1');
+    expect(result.code).toContain(
+      'void __xmobFetch1(__xmobRequest1 => __xmobRequest1(window.fetch.bind(window))',
+    );
+    expect(result.code).toContain('.then(show).catch(error).finally(done))');
+    expect(result.code).toContain(
+      '__xmobRequest1(globalThis.fetch.bind(globalThis))(__xmobRequest)',
+    );
+    expect(result.code).toContain('__xmobRequest1(fetch)(url)');
+    expect(result.code).toContain('__xmobTimer1(() => setTimeout(work, __xmobTimer, id))');
+    expect(result.code).toContain(
+      '__xmobTimer1(() => globalThis.setInterval(() => fetch(url), 100), true)',
+    );
+    await compile(result.code, { loader: 'ts', format: 'esm' });
+    expect(await transform(result.code, '/src/store.ts', plugin)).toBeUndefined();
+  },
+);
+
+test('does not move consumed results, custom clients, shadowed names or nested callbacks', async () => {
+  const code = `import { setInterval } from 'node:timers';
+    export class Store {
+      value = fetch(url);
+      static { setTimeout(task, 100); }
+      constructor() {
+        const promise = fetch(url);
+        this.timer = setTimeout(task, 100);
+        this.client.fetch(url);
+        client.setTimeout(task, 100);
+        setInterval(task, 100);
+        fetch(url).custom();
+        use(fetch(url));
+        effect(() => { fetch(url); });
+        this.handle = () => { window.setInterval(task, 100); };
+        if (x) { const fetch = client.fetch; fetch(url); }
+        class Inner { static { fetch(url); } }
+      }
+      onMount() { fetch(url); }
+      run() { setTimeout(task, 100); }
+    }
+    class Local {
+      constructor(fetch, window, globalThis, setTimeout) {
+        fetch(url); window.fetch(url); globalThis.setInterval(task); setTimeout(task);
+      }
+    }
+    class Params {
+      constructor(private readonly fetch: Client, public window = client) {
+        fetch(url); window.setTimeout(task);
+      }
+    }
+    fetch(url);
+    setTimeout(task);
+  `;
+  expect(await transform(code, '/src/worker.ts')).toBeUndefined();
+});
+
+test('constructor helpers work with decorators, JSX and the existing file filters', async () => {
+  const source = `import { component, observable } from '@xmob/core';
+    class Model {
+      @observable accessor count = 0;
+      constructor() { setTimeout(() => this.count++, 10); }
+    }
+    export const View = component(Model, model => <p>{model.count}</p>);`;
+  for (const framework of ['react', 'solid'] as const) {
+    const result = (await transform(source, '/src/App.tsx', xmob({ framework })))!;
+    expect(result.code).toContain('mountTimer');
+    expect(result.code).toContain('virtual:xmob/core');
+    expect(result.map.sourcesContent).toEqual([source]);
+    await compile(result.code, { loader: 'tsx', jsx: 'automatic' });
+  }
+  const plain = 'class Store { constructor() { fetch(url); } }';
+  for (const id of [
+    '/src/store.ts?raw',
+    '/src/store.ts?worker',
+    '/src/node_modules/store.js',
+    '/src/store.d.ts',
+  ])
+    expect(await transform(plain, id)).toBeUndefined();
+  expect(await transform(plain, 'test.js', xmob({ framework: false }))).toBeUndefined();
 });

@@ -11,7 +11,7 @@ import {
 import { createInjector, DestroyRef, inject, InjectionToken } from '@xmob/core/di';
 import { effect } from '@xmob/core/signals';
 import { renderComponent } from '@xmob/react/runtime';
-import { StrictMode, Suspense, act, useLayoutEffect, type ReactNode } from 'react';
+import { Component, StrictMode, Suspense, act, useLayoutEffect, type ReactNode } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -269,7 +269,7 @@ test.each([false, true])(
     expect(element.firstChild).toBe(original);
     const mounts = started.mock.calls.length;
     expect(mounts - ended.mock.calls.length).toBe(1);
-    if (!strict) expect(mounts).toBe(1);
+    expect(mounts).toBe(1);
     expect(observed.mock.calls.length - released.mock.calls.length).toBe(1);
     await act(() => original.click());
     expect(original.textContent).toBe('Items 2');
@@ -519,4 +519,78 @@ test('computed reads that initially fail can recover after commit', async () => 
   expect(element.textContent).toBe('empty');
   await act(() => available.set(true));
   expect(element.textContent).toBe('ready');
+});
+
+test('StrictMode and discarded Suspense renders open a custom connection only once', async () => {
+  const start = vi.fn();
+  const close = vi.fn();
+  const subscribed = vi.fn();
+  class Model {
+    constructor() {
+      effect(subscribed);
+    }
+    onMount(signal: AbortSignal) {
+      start(signal);
+      return close;
+    }
+  }
+  const Page = renderComponent(Model, () => <b>mounted</b>);
+  const never = new Promise<never>(() => {});
+  function Block(): never {
+    throw never;
+  }
+  await render(
+    <StrictMode>
+      <Suspense fallback="wait">
+        <Page />
+        <Block />
+      </Suspense>
+    </StrictMode>,
+  );
+  expect(start).not.toHaveBeenCalled();
+  await render(
+    <StrictMode>
+      <Page />
+    </StrictMode>,
+  );
+  expect(start).toHaveBeenCalledOnce();
+  expect(subscribed).toHaveBeenCalledOnce();
+  const [signal] = start.mock.calls[0];
+  expect(signal.aborted).toBe(false);
+  await render(null);
+  expect(signal.aborted).toBe(true);
+  expect(close).toHaveBeenCalledOnce();
+});
+
+test('mount failures reach the nearest React error boundary and abort the model', async () => {
+  const failure = new Error('mount failed');
+  const closed = vi.fn();
+  class Panel {
+    onMount(signal: AbortSignal) {
+      signal.addEventListener('abort', closed);
+      throw failure;
+    }
+  }
+  class Boundary extends Component<{ children: ReactNode }> {
+    override state = { failed: false };
+    static getDerivedStateFromError(error: unknown) {
+      return { failed: error === failure };
+    }
+    override render() {
+      return this.state.failed ? 'caught' : this.props.children;
+    }
+  }
+  const Page = renderComponent(Panel, () => <span>ready</span>);
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await render(
+      <Boundary>
+        <Page />
+      </Boundary>,
+    );
+    expect(element.textContent).toBe('caught');
+    expect(closed).toHaveBeenCalledOnce();
+  } finally {
+    report.mockRestore();
+  }
 });

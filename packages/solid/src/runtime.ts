@@ -6,6 +6,7 @@ import {
   createComputed,
   createContext,
   onCleanup,
+  onMount,
   untrack,
   useContext,
   type JSX,
@@ -33,10 +34,11 @@ export function renderComponent<P extends object, M extends object>(
       }
       untrack(() => {
         if (binding) binding.update(next);
-        else binding = createModel(Model, next, { ...options, injector });
+        else binding = createModel(Model, next, { ...options, injector, deferred: true });
       });
     });
     onCleanup(binding.destroy);
+    onMount(() => binding.injector.activate());
     return createComponent(Context.Provider, {
       value: binding.injector,
       get children() {

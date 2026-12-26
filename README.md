@@ -63,7 +63,48 @@ export const Panel = component(Review, (review) => (
 
 Each `<Panel title="Files" />` gets its own model. Props update in place. Nested models can inject their ancestors. Unmounting releases the scope and its effects.
 
-React renders the full view on the server and on the first client render. Keep constructors deterministic and put subscriptions or requests in [scoped effects](docs/scopes.md#react-server-rendering). React starts them when the view mounts. For SSR, give each request its own stores and pass the same initial data to the client.
+### Client work and SSR
+
+React and Solid render the full view on the server. With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in a model constructor start when the view mounts in the browser. Unmounting aborts pending requests and clears timers.
+
+```tsx
+import { component, makeAutoObservable } from '@xmob/core';
+
+class Status {
+  label = 'Ready';
+  seconds = 0;
+
+  constructor() {
+    makeAutoObservable(this);
+    fetch('/api/status')
+      .then((response) => response.text())
+      .then((text) => {
+        this.label = text;
+      });
+    setInterval(() => this.seconds++, 1000);
+  }
+
+  onMount(signal: AbortSignal) {
+    window.addEventListener(
+      'focus',
+      () => {
+        this.seconds = 0;
+      },
+      { signal },
+    );
+  }
+}
+
+export const Badge = component(Status, (status) => (
+  <output>
+    {status.label} · {status.seconds}s
+  </output>
+));
+```
+
+Use the optional `onMount()` method for custom clients, browser APIs and calls whose return value you need. It can return a cleanup function. Use [an effect](docs/scopes.md#server-rendering-and-client-work) for work that should restart when props change.
+
+The plugin leaves assigned results such as `this.timer = setTimeout(...)`, field initializers and nested callbacks in place. These still run wherever your code calls them. See the [exact rules](packages/vite-plugin/README.md#constructor-calls).
 
 ## Try it
 
@@ -136,7 +177,7 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 
 ## Size and checks
 
-`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The 6,144-byte gzip budget applies separately to the full core and to a class model using `component`, `makeAutoObservable` and `inject` on each framework.
+`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The 6,144-byte gzip budget applies separately to the full core and to a class model using `component`, `makeAutoObservable` and `inject` on each framework, with and without automatic fetch and timer handling.
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
@@ -144,10 +185,12 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 | `makeAutoObservable` and `autorun`                              |         11,209 |      3,971 |
 | [GitHome](https://github.com/js2me/githome) direct core imports |         13,489 |      4,683 |
 | `signal` alone                                                  |          1,755 |        834 |
-| Scoped model including DI                                       |          6,800 |      2,555 |
-| React `component` with tracking, model and DI                   |          9,741 |      3,630 |
-| Solid `component` with tracking, model and DI                   |          8,994 |      3,327 |
-| React class model with `makeAutoObservable` and `inject`        |         16,640 |      5,746 |
-| Solid class model with `makeAutoObservable` and `inject`        |         15,892 |      5,444 |
+| Scoped model including DI                                       |          7,184 |      2,714 |
+| React `component` with tracking, model and DI                   |         10,208 |      3,817 |
+| Solid `component` with tracking, model and DI                   |          9,442 |      3,498 |
+| React class model with `makeAutoObservable` and `inject`        |         17,105 |      5,920 |
+| Solid class model with `makeAutoObservable` and `inject`        |         16,340 |      5,612 |
+| React class model including fetch and timers                    |         17,529 |      6,088 |
+| Solid class model including fetch and timers                    |         16,762 |      5,768 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

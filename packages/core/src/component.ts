@@ -2,6 +2,11 @@ import type { Injector, Provider } from './di.js';
 
 export type ModelType<P extends object, M extends object> = new (props: P) => M;
 
+/** Optional model hook. Its synchronous part can use inject(). */
+export interface OnMount {
+  onMount(signal: AbortSignal): void | (() => void) | Promise<void | (() => void)>;
+}
+
 export interface ComponentOptions {
   /** Local providers, created lazily for each mounted model. */
   providers?: readonly Provider[];

@@ -14,4 +14,6 @@ export function Counter() {
 
 Keep reads in reactive JSX expressions. A primitive captured during setup is a snapshot. Use `component` from `@xmob/core` for a local model. Its props update in place and its scope closes with the Solid owner.
 
+The server renders the model without starting constructor subscriptions or the optional `onMount(signal)` method. With `xmob()`, standalone constructor calls to `fetch`, `setTimeout` and `setInterval` also wait for client mount. Model cleanup aborts requests and clears timers. Use `onMount` for custom clients or when you need a timer handle. See [client work and SSR](https://github.com/js2me/xmob/blob/main/docs/scopes.md#server-rendering-and-client-work).
+
 Existing `mobx-solid` imports can use the plugin's `compat` setting. See [the shared JSX](https://github.com/js2me/xmob/blob/main/examples/file-list.tsx) and [migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).

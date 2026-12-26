@@ -2,6 +2,7 @@ import { parse, type ParserPlugin } from '@babel/parser';
 import type { File } from '@babel/types';
 import MagicString from 'magic-string';
 import type { Plugin, PluginOption } from 'vite';
+import { deferConstructorTasks } from './mount.js';
 import { observeReactComponents } from './react.js';
 import { walk } from './traverse.js';
 
@@ -42,9 +43,11 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
       framework = requested ?? (hasSolid(config.plugins) ? 'solid' : 'react');
       const adapter = framework && `@xmob/${framework}`;
       return {
-        // Virtual imports are invisible to the initial dependency scan. Optimizing
-        // the adapter later can load a second framework instance during hydration.
-        optimizeDeps: { include: adapter ? [adapter, adapter + '/runtime'] : [] },
+        // The initial scan cannot see virtual modules or generated imports.
+        // Late optimization can reload a hydrating page and repeat requests.
+        optimizeDeps: {
+          include: adapter ? [adapter, adapter + '/runtime', '@xmob/core/model'] : [],
+        },
         resolve: {
           alias: enabledAliases.map((name) => ({
             find: new RegExp(`^${name}$`),
@@ -93,7 +96,9 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
 
         const jsx = filename.endsWith('x');
         const mayHaveDecorator = /(?:^|[\s;{])@[$\p{ID_Start}(]/u.test(code);
-        if (!jsx && !mayHaveDecorator && !code.includes('@xmob/core')) return;
+        const mayHaveTasks =
+          code.includes('constructor') && /\b(?:fetch|setTimeout|setInterval)\b/.test(code);
+        if (!jsx && !mayHaveTasks && !mayHaveDecorator && !code.includes('@xmob/core')) return;
         const plugins: ParserPlugin[] = ['decorators', 'decoratorAutoAccessors'];
         if (jsx) plugins.push('jsx');
         if (/\.[cm]?tsx?$/.test(filename)) plugins.push('typescript');
@@ -105,6 +110,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
         });
         const output = new MagicString(code);
         bindComponents(ast, output);
+        if (mayHaveTasks) deferConstructorTasks(ast, output);
         if (jsx && framework === 'react') {
           const local = observeReactComponents(ast, output);
           if (local)

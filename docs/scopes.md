@@ -95,11 +95,41 @@ Here `mountView` is application code that inserts the view and returns a functio
 
 The [integration test](../tests/microfrontends.test.ts) builds a [React host](../tests/fixtures/host.tsx) and a [Solid remote](../tests/fixtures/remote.tsx) independently. Both can increment the same observable counter. After reconnecting, the remote retains the host's value and starts its own counter at zero.
 
-### React server rendering
+### Server rendering and client work
 
-With `component(Model, view)`, React can render nested models, props and injected services directly into HTML. Use the same initial data on the server and client. Keep user-specific state in a request-local injector and destroy that injector when the response finishes or is aborted. For streaming SSR, keep it alive through the last Suspense retry.
+React and Solid render the model, its props and injected services into HTML. Use the same initial data on the server and client. Give each request its own injector and destroy it when the response finishes or is aborted. Keep it alive through the last Suspense retry when streaming.
 
-React may run a constructor or provider factory multiple times. Use them to prepare data and declare work. In the example below, the server renders the initial count. The browser opens the connection after the view mounts and closes it when the room changes or the view unmounts.
+| When work should run                                           | Where to put it                                                                                |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| During rendering, including SSR                                | Initial values, computed getters and other deterministic calculations                          |
+| Once when the view mounts                                      | Standalone `fetch`, `setTimeout` and `setInterval` statements in the constructor with `xmob()` |
+| Once for a custom client, browser API or assigned timer handle | A model method named `onMount()` or `onMount(signal: AbortSignal)`                             |
+| On mount and again when inputs change                          | A scoped `effect` that reads the inputs and registers cleanup                                  |
+
+The [Vite transform](../packages/vite-plugin/README.md#constructor-calls) defers the full call, including arguments and promise chains. It leaves assigned results, class fields, callbacks and helper methods alone. Code outside a staged model or service constructor keeps its normal timing. When the scope closes, xmob cancels the timers and aborts pending fetches. It preserves an existing request signal using `AbortSignal.any`. Your own promise handlers still run, including `.catch()` and `.finally()`.
+
+For custom startup, xmob calls the model's `onMount` once per mounted lifetime. The method can use `inject()` before the first `await`. The optional `OnMount` interface provides a type check. No decorator or base class is required.
+
+```tsx
+import { component, type OnMount } from '@xmob/core';
+import { inject } from '@xmob/core/di';
+import { ChatClient } from './chat-client';
+
+class Inbox implements OnMount {
+  onMount(signal: AbortSignal) {
+    const connection = inject(ChatClient).connect({ signal });
+    return () => connection.close();
+  }
+}
+
+export const Chat = component(Inbox, () => <section>Inbox</section>, {
+  providers: [ChatClient],
+});
+```
+
+The signal aborts before cleanup. You can also return a cleanup function from an async method. If the model closes during the wait, xmob runs the late cleanup immediately. Check `signal.aborted` before applying late results. Handle network errors in the request chain or async method. xmob ignores cancellation errors from the supplied signal when the returned promise rejects.
+
+Changing props keeps the same model and does not restart `onMount`. In this example, the server renders the initial count. The browser opens a connection after mount and replaces it when the room changes.
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -124,9 +154,9 @@ class Presence {
 export const Badge = component(Presence, (room) => <output>{room.online}</output>);
 ```
 
-React defers `effect`, `autorun`, `reaction` and `when` declared during model and service construction until commit. A discarded render starts none of them. A service shared by multiple views starts once and lives until its declaring injector closes. Strict Mode can replay mount and cleanup in development.
+Both adapters defer `effect`, `autorun`, `reaction` and `when` declared during model and service construction. A discarded render starts none of them. A service shared by multiple views starts once and lives until its declaring injector closes. A real remount, including a hot reload, can create a new model.
 
-Calls such as `fetch()` or `setInterval()` written directly in a constructor execute immediately. Use an effect for those calls. If a legacy constructor needs the DOM, pass `{ fallback: <span>Loading…</span> }` as the third argument of `component` to enable client-only construction.
+For a legacy React constructor that requires the DOM immediately, `{ fallback: <span>Loading…</span> }` as the third argument of `component` opts into client-only construction.
 
 ## Microfrontends
 

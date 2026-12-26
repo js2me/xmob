@@ -73,6 +73,7 @@ Render `<Photo id={account.id} />`. A new ID updates the URL on the same model. 
 | Per-view instance and parent lookup | Each mount owns a model, accessible to descendants with `inject(ParentModel)` |
 | Services scoped to a subtree        | `{ providers: [Images] }` on the nearest common parent                        |
 | Connect an external scope           | `{ injector: connection.injector }` on the root component of a module         |
+| Start once on the client            | `onMount(signal: AbortSignal)` on the component model                         |
 | `unmountSignal`                     | `inject(DestroyRef).signal`                                                   |
 | Cancel work or stop subscriptions   | `effect(onCleanup => ...)`, `DestroyRef.onDestroy` or `ngOnDestroy`           |
 | Find a child by ID from the root    | Move the shared action to a service at the nearest common parent              |
@@ -80,7 +81,7 @@ Render `<Photo id={account.id} />`. A new ID updates the URL on the same model. 
 Props are shallow and stable. Read them from the model in a getter, effect or JSX expression. Destructuring a primitive in the constructor takes a snapshot. Treat props as inputs and mutate observable model fields for local state. Functions and objects retain their original identities.
 
 - React renders the model immediately, including on the server. Remove any previous `fallback` option to get full HTML. Keep it only for client-only construction. Even `{ fallback: null }` opts into that behavior.
-- Move direct requests, timers and subscriptions out of React constructors into [scoped effects](scopes.md#react-server-rendering). React may retry or discard a render. Only committed views start their effects. Prop changes still synchronize before paint.
+- With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in component model constructors wait for client mount in React and Solid. Move custom clients, field initializers that start work and calls with assigned results into [`onMount(signal)`](scopes.md#server-rendering-and-client-work). Use a scoped effect for work that follows prop changes. Prop changes in React still synchronize before paint.
 - Solid creates the scope under the current owner. JSX children remain lazy, so they can resolve their parent model. Use a keyed boundary to restart the lifetime. React uses `key` for this purpose.
 - Both adapters clean up on unmount. Hot replacement can recreate local models. For a shared application service or server request, create one injector outside the view, pass it as `injector` and destroy it at the end of the owning lifetime.
 

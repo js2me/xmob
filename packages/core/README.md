@@ -101,7 +101,7 @@ For asynchronous writes, use `runInAction` after `await` or wrap a synchronous g
 
 ## React and Solid
 
-With the xmob Vite plugin, read observables directly in JSX. To give each mounted view a model, use `component(Model, view, options?)`. The constructor receives live props and runs in a child injection context. Optional `providers` belong to that component. An explicit `injector` selects an external parent. React can render the entire model tree on the server. Keep constructors pure and use scoped effects for work that starts on mount.
+With the xmob Vite plugin, read observables directly in JSX. To give each mounted view a model, use `component(Model, view, options?)`. The constructor receives live props and runs in a child injection context. Optional `providers` belong to that component. An explicit `injector` selects an external parent. Both frameworks render the model tree during SSR. With `xmob()`, standalone constructor calls to `fetch`, `setTimeout` and `setInterval` start on client mount and are cancelled with the model. Assigned results and field initializers keep their original timing.
 
 ```tsx
 import { component } from '@xmob/core';
@@ -112,6 +112,8 @@ class Greeting {
 
 export const Hello = component(Greeting, (model) => <h1>Hello {model.props.name}</h1>);
 ```
+
+For custom work, define `onMount()` or `onMount(signal: AbortSignal)` on the model. The method can use `inject()` before the first `await` and can return a cleanup function directly or through a promise. The optional `OnMount` type is exported by `@xmob/core`. See [lifetime and SSR examples](https://github.com/js2me/xmob/blob/main/docs/scopes.md#server-rendering-and-client-work).
 
 The plugin binds `component` and the optional compatibility wrapper `observer` to the current framework. Both require `xmob()` in the consuming build. For headless tests or custom hosts, `createModel(Model, props, options?)` from `@xmob/core/model` returns `{ model, injector, update, destroy }`. Call `update` with the next full props object and `destroy` when finished. Custom renderers can pass `{ deferred: true }` to prepare a detached model and call `injector.activate()` once the view commits. Headless models start immediately by default.
 

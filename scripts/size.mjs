@@ -7,6 +7,7 @@ const budget = 6 * 1024;
 const modelStore =
   "export {makeAutoObservable} from '@xmob/core'; export {inject} from '@xmob/core/di';";
 const view = '{renderComponent as component}';
+const mounted = modelStore + "export {mountFetch, mountTimer} from '@xmob/core/model';";
 const cases = [
   ['Core (all exports)', core, '*', [], budget],
   ['Class store', core, '{makeAutoObservable, autorun}'],
@@ -19,11 +20,13 @@ const cases = [
   ['Signals', core + '/signals', '*'],
   ['DI', core + '/di', '*'],
   ['Modules including DI', core + '/modules', '*'],
-  ['Model scope including DI', core + '/model', '*'],
+  ['Model scope including DI', core + '/model', '{createModel}'],
   ['React component + tracking', '@xmob/react/runtime', '*', ui],
   ['Solid component + tracking', '@xmob/solid/runtime', '*', ui],
   ['React class model + DI', '@xmob/react/runtime', view, ui, budget, modelStore],
   ['Solid class model + DI', '@xmob/solid/runtime', view, ui, budget, modelStore],
+  ['React class + DI + fetch/timers', '@xmob/react/runtime', view, ui, budget, mounted],
+  ['Solid class + DI + fetch/timers', '@xmob/solid/runtime', view, ui, budget, mounted],
   ['React adapter', '@xmob/react', '*', [...ui, core]],
   ['Solid adapter', '@xmob/solid', '*', [...ui, core]],
   ['React auto tracking + core', '@xmob/react', '{useObserver}', ui],
@@ -60,7 +63,9 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   const optional = /\/(modules|di|signals|model|runtime)$/.test(pkg);
   if (
     !optional &&
-    included.some((path) => /\/(context|di|signals|modules|model|runtime)\.js$/.test(path))
+    included.some((path) =>
+      /\/(context|di|signals|modules|model|mount|runtime)\.js$/.test(path),
+    )
   ) {
     throw new Error('Optional features bundled into ' + name);
   }
@@ -70,6 +75,9 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
     included.some((path) => /\/(collections|signals|modules)\.js$/.test(path))
   ) {
     throw new Error('A model pulled in unrelated features: ' + name);
+  }
+  if (extra !== mounted && /AbortSignal\.any|clearInterval/.test(result.outputFiles[0].text)) {
+    throw new Error('Unused constructor helpers bundled into ' + name);
   }
   if (pkg === core && included.some((path) => !path.includes('packages/core/dist/'))) {
     throw new Error('Unexpected runtime dependency in ' + name);

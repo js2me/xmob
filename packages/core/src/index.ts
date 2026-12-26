@@ -76,4 +76,4 @@ export {
 } from './flow.js';
 export { keys, values, entries, get, has, set, remove, toJS } from './utils.js';
 export { component, observer } from './component.js';
-export type { ComponentOptions, ModelType } from './component.js';
+export type { ComponentOptions, ModelType, OnMount } from './component.js';

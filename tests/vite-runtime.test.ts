@@ -36,7 +36,7 @@ async function runExample(
     expect(
       modules.filter(
         (path) =>
-          /\/(context|di|signals|model|modules|component|runtime)\.js$/.test(path) &&
+          /\/(context|di|signals|model|mount|modules|component|runtime)\.js$/.test(path) &&
           path.includes('/dist/'),
       ),
     ).toEqual([]);

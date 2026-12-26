@@ -3,6 +3,9 @@ import type { ComponentOptions, ModelType } from './component.js';
 import { deferSubscription, failInitialization } from './context.js';
 import { _getGlobalState, runInAction } from './graph.js';
 import { createRecord } from './objects.js';
+import { mountModel } from './mount.js';
+
+export { mountTimer, mountFetch } from './mount.js';
 
 export interface ModelScope<P extends object, M extends object> {
   readonly injector: Injector;
@@ -42,7 +45,9 @@ export function createModel<P extends object, M extends object>(
     update(initial);
     if (options.deferred) state.defer = deferSubscription;
     injector.provide([{ provide: Model, useFactory: () => new Model(props) }]);
-    return { injector, model: injector.get(Model), update, destroy: () => injector.destroy() };
+    const model = injector.get(Model);
+    mountModel(injector, model);
+    return { injector, model, update, destroy: () => injector.destroy() };
   } catch (error) {
     failInitialization(injector, error);
   } finally {

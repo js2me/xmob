@@ -37,10 +37,32 @@ export const FileRow = component(Row, (row) => <li>{row.props.file}</li>);
 
 The plugin resolves static imports of `component` and `observer` in application JavaScript and TypeScript, including aliases, namespace imports and re-exports. It leaves type-only imports alone. These bindings require the plugin in the build that processes the source file. Use the same plugin in Vitest when tests render views.
 
+## Constructor calls
+
+In application JavaScript and TypeScript, `xmob()` recognizes standalone constructor statements that call the global `fetch`, `setTimeout` or `setInterval`. The same rules apply to `window` and `globalThis`, to `void` statements and to fetch chains ending in `.then()`, `.catch()` or `.finally()`.
+
+```ts
+class Feed {
+  constructor() {
+    void fetch('/api/feed')
+      .then((response) => response.json())
+      .then(show);
+    window.setTimeout(hideBanner, 3000);
+    setInterval(refresh, 60000);
+  }
+}
+```
+
+During preparation of a component model or its injected services, the entire statement waits for client mount. Arguments are evaluated then, so a read of `window.location` inside a call is safe on the server. Conditions and other statements in the constructor still run immediately. Regular `new Feed()` outside a staged scope keeps its original timing. Global functions are never patched.
+
+- The declaring scope clears timers and aborts requests when it closes. A signal from `Request` or `RequestInit` is combined with the scope signal using `AbortSignal.any`.
+- The transform skips local bindings, custom methods like `api.fetch()`, field initializers, nested callbacks and results used by another expression, including `const id = setInterval(...)`. Those calls keep their original behavior.
+- For a custom client, an assigned result or a sequence that must run together, put the code in the model's [`onMount(signal)` method](https://github.com/js2me/xmob/blob/main/docs/scopes.md#server-rendering-and-client-work). For work that depends on changing props, use a scoped effect.
+
 ## Transform rules
 
 - React mode tracks the body of synchronous PascalCase function components, arrows, default exports, `memo` and `forwardRef` in application `.tsx` or `.jsx` files. It recognizes returned JSX, mapped JSX children, React element factories and local components used as JSX tags. It preserves the original export and skips recognized `observer` and `useObserver` calls.
 - Use `observer` from `@xmob/core` for a render function the transform cannot identify, such as an exported primitive-only render function with no local JSX use. Class components, generators and async components are excluded. A callback invoked outside render needs its own boundary.
 - Solid mode inserts a virtual module to enable tracking once. Use expressions in JSX or Solid computations so that Solid can re-evaluate them.
 - The plugin lowers standard decorators in application source before React Fast Refresh or the Solid compiler parses it. Use `@observable accessor` and disable TypeScript's `experimentalDecorators` mode.
-- Files in `node_modules`, virtual modules and raw, URL or worker requests are skipped. The plugin deduplicates `@xmob/core`, the selected adapter and the UI framework. Vite prepares the adapter's virtual imports together in development so hydration uses one framework instance. Production builds tree-shake unused model and DI code.
+- Files in `node_modules`, virtual modules and raw, URL or worker requests are skipped. The plugin deduplicates `@xmob/core`, the selected adapter and the UI framework. Vite prepares the adapter's virtual imports and the generated model helpers together in development so hydration uses one framework instance. Production builds tree-shake unused model and DI code.

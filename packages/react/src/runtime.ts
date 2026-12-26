@@ -1,4 +1,4 @@
-import type { ComponentOptions, ModelType } from '@xmob/core';
+import { runInAction, type ComponentOptions, type ModelType } from '@xmob/core';
 import type { Injector } from '@xmob/core/di';
 import { createModel } from '@xmob/core/model';
 import {
@@ -9,7 +9,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useReducer,
   useState,
   type ReactNode,
 } from 'react';
@@ -31,7 +30,7 @@ export function renderComponent<P extends object, M extends object>(
   function Component(props: P) {
     const inherited = useContext(Context);
     const parent = options.injector ?? inherited;
-    const [generation, retry] = useReducer((n: number) => n + 1, 0);
+    const [generation, setGeneration] = useState(0);
     // Render a detached model immediately, including during SSR and hydration.
     // Only a committed tree may subscribe or become reachable from the parent.
     const scope = useMemo(
@@ -44,12 +43,12 @@ export function renderComponent<P extends object, M extends object>(
 
     useCommit(() => {
       if (!scope) return;
+      const retry = () => setGeneration((n) => n + 1);
       // React can replay layout effects after a StrictMode or Suspense cleanup.
       if (scope.injector.destroyed) {
         retry();
         return;
       }
-      scope.injector.activate();
       // The host can close its injector without unmounting the React root.
       const unlink = options.injector?.onDestroy(retry);
       return () => {
@@ -61,6 +60,23 @@ export function renderComponent<P extends object, M extends object>(
     useCommit(() => {
       scope?.update(props);
     }, [scope, props]);
+
+    // During hydration StrictMode can replay layout effects in a later task.
+    // Wait through the passive replay, then activate only the surviving scope.
+    useEffect(() => {
+      if (!scope) return;
+      queueMicrotask(() => {
+        try {
+          // As in Solid, let all mount writes settle before reactions run.
+          runInAction(() => scope.injector.activate());
+        } catch (error) {
+          // Deliver startup errors to the nearest React error boundary.
+          setGeneration(() => {
+            throw error;
+          });
+        }
+      });
+    }, [scope]);
 
     if (!scope) return null;
     return createElement(

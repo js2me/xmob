@@ -126,3 +126,31 @@ test('model preparation defers subscriptions declared by independently bundled s
   count.set(4);
   expect(log).toEqual([2, -2, 3]);
 });
+
+test('a separately built model can register work in its host and inject across mount', async () => {
+  const [host, feature] = await Promise.all([bundle(false), bundle(true)]);
+  const events: string[] = [];
+  const shared = feature.InjectionToken.shared<string>('example/v1/name');
+  const root = host.createInjector([{ provide: shared, useValue: 'Ada' }]);
+  class Panel {
+    constructor() {
+      feature.mountFetch((wrap) =>
+        wrap(async (_url, init) => {
+          events.push('request ' + feature.inject(shared));
+          init?.signal?.addEventListener('abort', () => events.push('abort'));
+          return new Response();
+        })('/data'),
+      );
+    }
+    onMount() {
+      events.push('mount ' + feature.inject(shared));
+      return () => events.push('stop');
+    }
+  }
+  const panel = host.createModel(Panel, {}, { injector: root, deferred: true });
+  expect(events).toEqual([]);
+  panel.injector.activate();
+  expect(events).toEqual(['request Ada', 'mount Ada']);
+  root.destroy();
+  expect(events).toEqual(['request Ada', 'mount Ada', 'abort', 'stop']);
+});
