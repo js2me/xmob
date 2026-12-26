@@ -1,4 +1,8 @@
+<img src="docs/public/logo.png" align="right" width="156" alt="xmob" />
+
 # xmob
+
+[![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
 MobX-style mutable stores for TypeScript, React and Solid. The core weighs **5.79 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
@@ -108,7 +112,7 @@ The plugin leaves assigned results such as `this.timer = setTimeout(...)`, field
 
 ## Try it
 
-Use Node 22.13+ and pnpm 10.12.1.
+Use Node.js 24 and pnpm 10.12.1. Run `corepack enable` to use the pinned pnpm version.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -174,6 +178,13 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 Install the [React](packages/react/README.md) or [Solid](packages/solid/README.md) adapter for the plugin to load. Application code imports xmob features only from the core package. The plugin binds `component` and `observer` per build, so different frameworks can run on the same page.
 
 The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking exclude the model runtime, DI, modules and signals. Choosing `component` adds scoped models and DI. See [migrating from MobX and mobx-view-model](docs/migration.md) for compatibility and migration steps.
+
+## Development
+
+- `pnpm examples:build` builds the React, Solid and microfrontend examples.
+- `pnpm docs` starts Docusite. Use `pnpm docs:build` and `pnpm docs:serve` to preview the production site at `/xmob/`.
+- `pnpm test:compatibility 18 6` installs packed archives outside the workspace, checks types and builds both views with React 18, Solid and Vite 6. CI also checks React 19 with Vite 7 and 8.
+- Run `pnpm exec changeset` for a package change. See [release and Pages setup](.changeset/README.md).
 
 ## Size and checks
 

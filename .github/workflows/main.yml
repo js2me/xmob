@@ -1,0 +1,47 @@
+name: Builds, tests & co
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Build, check types, run tests and verify bundle sizes and formatting
+        run: pnpm check
+      - name: Build React, Solid and microfrontend examples
+        run: pnpm examples:build
+      - name: Build documentation
+        run: pnpm docs:build
+
+  compatibility:
+    name: React ${{ matrix.react }} and Solid on Vite ${{ matrix.vite }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { react: 18, vite: 6 }
+          - { react: 19, vite: 7 }
+          - { react: 19, vite: 8 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Install packed packages, check consumer types and build both apps
+        run: pnpm test:compatibility ${{ matrix.react }} ${{ matrix.vite }}

@@ -1,0 +1,64 @@
+name: Deploy docs to Pages
+
+on:
+  workflow_run:
+    workflows: ['Version or Publish']
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  # A skipped release job can leave the overall workflow marked as successful.
+  check-release:
+    if: >-
+      github.event.repository.has_pages &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      conclusion: ${{ steps.check.outputs.conclusion }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name == "release") | "conclusion=" + .conclusion' >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: check-release
+    if: needs.check-release.outputs.conclusion == 'success'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm docs:build
+      - run: touch docs/.vitepress/dist/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+      - uses: actions/deploy-pages@v4
+        id: deployment

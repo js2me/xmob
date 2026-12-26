@@ -1,2 +1,5 @@
 pnpm-lock.yaml
 **/dist
+docs/.vitepress/
+docs/changelog/
+docs/changelog.md
