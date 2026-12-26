@@ -6,6 +6,8 @@ Reactive queries and mutations for [xmob](https://github.com/js2me/xmob). A clie
 npm install @xmob/core @xmob/queries
 ```
 
+Use `@xmob/core` 0.1.1 or a compatible patch release. Pass the same client to a query and its mutation so the mutation can refresh the cached result.
+
 ```ts
 import { createQueryClient, query, mutation } from '@xmob/queries';
 
@@ -26,6 +28,8 @@ try {
   client.destroy();
 }
 ```
+
+The mutation waits for `onSuccess` to finish. Returning `client.invalidateQueries(['names'])` makes `await add.mutate('Lin')` wait for the active list to reload. If you already have the updated list, use `client.setQueryData(['names'], updatedNames)` to update subscribers immediately.
 
 In an xmob model, omit `client` to use the nearest `QUERY_CLIENT` provider. The root injector creates a client on demand. The model's scope disposes its subscriptions automatically. React and Solid can read the same query state in JSX.
 
