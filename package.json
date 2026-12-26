@@ -5,16 +5,21 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -p tests",
+    "typecheck": "tsc -p tests && tsc -p examples/solid",
     "test": "vitest run",
     "size": "node scripts/size.mjs",
     "format": "prettier --write .",
-    "check": "pnpm build && pnpm typecheck && pnpm test && pnpm size && prettier --check ."
+    "check": "pnpm build && pnpm typecheck && pnpm test && pnpm size && prettier --check .",
+    "dev:react": "pnpm build && vite examples/react",
+    "dev:solid": "pnpm build && vite examples/solid",
+    "dev:modules": "pnpm build && vite examples/modules"
   },
   "devDependencies": {
+    "@types/jsdom": "^27.0.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.2.0",
     "@xmob/core": "workspace:*",
     "@xmob/react": "workspace:*",
     "@xmob/solid": "workspace:*",
@@ -27,6 +32,7 @@
     "solid-js": "^1.9.9",
     "typescript": "~5.9.3",
     "vite": "^7.3.8",
+    "vite-plugin-solid": "^2.11.17",
     "vitest": "^4.1.12"
   },
   "prettier": {
