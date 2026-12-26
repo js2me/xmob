@@ -50,7 +50,7 @@ See [signals and effects](signals.md). The public types are `Signal`, `WritableS
 
 ## @xmob/core/modules
 
-[`createModuleHost(parent?)`](modules.md) returns a host with `connect`, `disconnect` and `destroy`. The public types are `ModuleLoader`, `Microfrontend`, `ModuleContext` and `Connection`.
+[`createModule(parent?)`](modules.md) returns `connect`, `disconnect` and `destroy` for managing microfrontends. A `ModuleLoader` supplies a `Module` whose `mount` function receives a `ModuleContext`. Calling `connect` returns a `ModuleConnection`.
 
 ## @xmob/queries
 

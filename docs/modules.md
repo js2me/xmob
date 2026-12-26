@@ -7,24 +7,26 @@ Try the [live example](examples.md#connect-a-microfrontend) or run `pnpm dev:mod
 ```ts
 // host.ts
 import { createInjector, InjectionToken } from '@xmob/core/di';
-import { createModuleHost } from '@xmob/core/modules';
+import { createModule } from '@xmob/core/modules';
 
 const Workspace = InjectionToken.shared<string>('example/v1/workspace');
 const root = createInjector([{ provide: Workspace, useValue: 'project-a' }]);
-const host = createModuleHost(root);
+const { connect } = createModule(root);
 
-const connection = host.connect('review', () => import('./review.js'));
-if (await connection.ready) {
+const review = connect('review', () => import('./review.js'));
+if (await review.ready) {
   console.log('Review is active');
 }
 
 // On navigation away
-connection.disconnect();
+review.disconnect();
 // On application shutdown
 root.destroy();
 ```
 
 ## Mount the remote
+
+A `ModuleLoader` returns a `Module` or a `Promise<Module>`. With a dynamic import, the file's `mount` function and optional `providers` export form the module.
 
 ```ts
 // review.ts
@@ -49,11 +51,11 @@ export function mount({ onDestroy }: ModuleContext) {
 
 ## Readiness and cancellation
 
-- `connect(id, load, providers?)` returns a handle immediately. Repeated calls with the same ID share the in-flight or active connection. Disconnect first to load a new version.
+- `connect(id, load, providers?)` returns a `ModuleConnection` immediately. Repeated calls with the same ID share the in-flight or active connection. Disconnect first to load a new version.
 - Each connection owns one child injector. The optional third argument installs host bindings first. The loaded module can export `providers`. Access a module's public services with `connection.injector.get(Token)` after readiness.
 - The loader receives an `AbortSignal`. Disconnecting during import resolves `ready` to `false` and prevents mounting. A successful mount resolves it to `true`. Failed startup rejects it, rolls back registered resources and frees the ID for retry.
 - `mount` can return a cleanup function, directly or through a promise. Register each acquired resource with `onDestroy` as soon as possible. If a late mount returns a cleanup after disconnect, the host runs it immediately. Check `signal.aborted` after asynchronous work before changing the UI. A dynamic import itself can finish after cancellation.
-- `host.disconnect(id)`, `connection.disconnect()` and parent shutdown release owned resources. Destroying a host leaves its external parent alive. Use a separate host per independently managed application.
+- `disconnect(id)` or `connection.disconnect()` releases the resources for one connection. Call `destroy()` to close all connections and leave the parent injector alive. Destroying the parent also closes all connections.
 
 ## Independent bundles
 

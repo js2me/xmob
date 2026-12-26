@@ -28,4 +28,4 @@ Start with data that produces the same HTML on the server and client. Use the Vi
 
 ## Microfrontends
 
-A [module host](modules.md) creates a child injector per connection. Connect a panel to share the application's services. Disconnect it to drop its local state while retaining the host's state.
+[`createModule()`](modules.md) gives each connection its own child injector. Connect a panel to share the application's services. Disconnect it to drop its local state while retaining the host's state.

@@ -1,6 +1,11 @@
-import { expect, test, vi } from 'vitest';
+import { expect, expectTypeOf, test, vi } from 'vitest';
 import { createInjector, inject, InjectionToken } from '@xmob/core/di';
-import { createModuleHost, type Microfrontend } from '@xmob/core/modules';
+import {
+  createModule,
+  type Module,
+  type ModuleConnection,
+  type ModuleLoader,
+} from '@xmob/core/modules';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -13,12 +18,13 @@ function deferred<T>() {
 }
 
 test('same-ID loads share a connection, a canceled import never mounts over its replacement', async () => {
-  const host = createModuleHost();
-  const first = deferred<Microfrontend>();
+  const host = createModule();
+  const first = deferred<Module>();
   const oldMount = vi.fn();
   const nextMount = vi.fn();
   const load = vi.fn(() => first.promise);
   const a = host.connect('files', load);
+  expectTypeOf(a).toEqualTypeOf<ModuleConnection>();
   expect(host.connect('files', load)).toBe(a);
   expect(load).toHaveBeenCalledOnce();
   a.disconnect();
@@ -42,13 +48,13 @@ test('isolation, registration rollback and shared host services', async () => {
   }
   const root = createInjector([Api]);
   const api = root.get(Api);
-  const host = createModuleHost(root);
+  const host = createModule(root);
   const live = new Set<string>();
   const load =
-    (name: string, fail = false) =>
+    (name: string, fail = false): ModuleLoader =>
     () => ({
       providers: [{ provide: app, useValue: name }],
-      mount({ onDestroy }: Parameters<Microfrontend['mount']>[0]) {
+      mount({ onDestroy }) {
         expect(inject(Api)).toBe(api);
         const id = inject(InjectionToken.shared<string>('example/v1/app'));
         live.add(id);
@@ -73,7 +79,7 @@ test('isolation, registration rollback and shared host services', async () => {
 test('an initializer completing after disconnect still unmounts exactly once', async () => {
   const init = deferred<() => void>();
   const cleanup = vi.fn();
-  const host = createModuleHost();
+  const host = createModule();
   const a = host.connect('pending', () => ({ mount: () => init.promise }));
   await Promise.resolve();
   host.disconnect('pending');
@@ -86,7 +92,7 @@ test('an initializer completing after disconnect still unmounts exactly once', a
 
 test('a module exposes its scoped API until disconnected and can be replaced', async () => {
   const api = new InjectionToken<number>('review API');
-  const host = createModuleHost();
+  const host = createModule();
   const load = (version: number) => () => ({
     providers: [{ provide: api, useValue: version }],
     mount() {
@@ -105,7 +111,7 @@ test('a module exposes its scoped API until disconnected and can be replaced', a
 });
 
 test('startup and rollback errors surface together and leave the slot reusable', async () => {
-  const host = createModuleHost();
+  const host = createModule();
   const cleanup = vi.fn();
   const connection = host.connect('broken', () => ({
     mount({ onDestroy }) {
@@ -129,7 +135,7 @@ test('a synchronous unmount runs before disposing services even on the next micr
       log.push('service');
     }
   }
-  const host = createModuleHost();
+  const host = createModule();
   const connection = host.connect('panel', () => ({
     providers: [Service],
     mount() {
@@ -144,8 +150,8 @@ test('a synchronous unmount runs before disposing services even on the next micr
 });
 
 test('a late load failure after cancellation leaves the replacement connected', async () => {
-  const host = createModuleHost();
-  const pending = deferred<Microfrontend>();
+  const host = createModule();
+  const pending = deferred<Module>();
   const old = host.connect('panel', () => pending.promise);
   host.disconnect('panel');
   const active = host.connect('panel', () => ({ mount() {} }));

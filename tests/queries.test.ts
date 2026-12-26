@@ -1,7 +1,7 @@
 import { autorun, makeAutoObservable } from '@xmob/core';
 import { createInjector } from '@xmob/core/di';
 import { createModel } from '@xmob/core/model';
-import { createModuleHost } from '@xmob/core/modules';
+import { createModule } from '@xmob/core/modules';
 import { signal } from '@xmob/core/signals';
 import {
   BaseQueryClient,
@@ -269,7 +269,7 @@ test('microfrontends inherit, override or explicitly supply the client', async (
     }
   }
   const root = createInjector();
-  const host = createModuleHost(root);
+  const host = createModule(root);
   const shared = root.get(QUERY_CLIENT);
   const local = new Custom();
   const key = ['projects'];

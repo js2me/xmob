@@ -1,7 +1,7 @@
 import { autorun, component, observer, reaction, when } from '@xmob/core';
 import { createInjector, DestroyRef, inject, InjectionToken } from '@xmob/core/di';
 import { createModel } from '@xmob/core/model';
-import { createModuleHost, type ModuleContext } from '@xmob/core/modules';
+import { createModule, type ModuleContext } from '@xmob/core/modules';
 import { effect, signal } from '@xmob/core/signals';
 import { expect, expectTypeOf, test, vi } from 'vitest';
 
@@ -33,7 +33,7 @@ test('models own one shallow props object and apply updates in a batch', () => {
 test('a microfrontend owns its mounted models and services across reconnects', async () => {
   const workspace = new InjectionToken<string>('workspace');
   const root = createInjector([{ provide: workspace, useValue: 'shared' }]);
-  const host = createModuleHost(root);
+  const host = createModule(root);
   const page = signal(1);
   const log: string[] = [];
   class Request {

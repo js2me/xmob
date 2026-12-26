@@ -9,29 +9,29 @@ export interface ModuleContext {
   onDestroy(cleanup: Cleanup): Cleanup;
 }
 
-export interface Microfrontend {
+export interface Module {
   providers?: readonly Provider[];
   mount(context: ModuleContext): MaybeAsync<void | Cleanup>;
 }
 
-export type ModuleLoader = (signal: AbortSignal) => MaybeAsync<Microfrontend>;
+export type ModuleLoader = (signal: AbortSignal) => MaybeAsync<Module>;
 
-export interface Connection extends ModuleContext {
+export interface ModuleConnection extends ModuleContext {
   /** False means the module was disconnected before it became ready. */
   ready: Promise<boolean>;
   disconnect(): void;
 }
 
-/** One connection per ID in this host. No shared registry or assumptions about the loader. */
-export function createModuleHost(parent?: Injector) {
+/** Creates a scope for connecting microfrontends, with one active connection per ID. */
+export function createModule(parent?: Injector) {
   const host = createInjector([], parent);
-  const connections = new Map<string, Connection>();
+  const connections = new Map<string, ModuleConnection>();
 
   function connect(
     id: string,
     load: ModuleLoader,
     providers: readonly Provider[] = [],
-  ): Connection {
+  ): ModuleConnection {
     const existing = connections.get(id);
     if (existing) return existing;
 
@@ -45,7 +45,7 @@ export function createModuleHost(parent?: Injector) {
       fail = reject;
     });
 
-    const connection: Connection = {
+    const connection: ModuleConnection = {
       ready,
       injector: scope,
       signal,

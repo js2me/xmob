@@ -45,7 +45,7 @@ test('separately bundled modules share tracking and scoped tokens, without shari
   const total = shell.computed(() => workspace.id + workspace.rows.get('a')!);
   const token = shell.InjectionToken.shared<typeof workspace>('example/v1/workspace');
   const root = shell.createInjector([{ provide: token, useValue: workspace }]);
-  const host = shell.createModuleHost(root);
+  const host = shell.createModule(root);
   const relative = remote.signals.signal(0);
   const events: number[] = [];
   const totals: number[] = [];
@@ -161,7 +161,7 @@ test('a remote can bind its own query token to the host cache and detach cleanly
   const [shell, remote] = await Promise.all([bundle(false), bundle(true)]);
   const root = shell.createInjector();
   const client = root.get(shell.QUERY_CLIENT);
-  const host = shell.createModuleHost(root);
+  const host = shell.createModule(root);
   const key = ['projects', 1];
   client.setQueryData(key, 'initial');
   const seen: string[] = [];
