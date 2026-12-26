@@ -29,17 +29,21 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
+          check-latest: true
+          package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: npm install -g npm@latest
       - name: Create release pull request or publish
         uses: changesets/action@v1
         with:
           branch: main
           version: pnpm version-packages
-          # An empty command allows release PRs without publishing new packages.
-          publish: ${{ vars.NPM_PUBLISH == 'true' && 'pnpm exec sborshik ci --github-releases' || '' }}
+          publish: pnpm exec sborshik ci --github-releases
           createGithubReleases: false
         env:
+          # setup-node reads this optional secret for the first publish. Later releases use OIDC.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
