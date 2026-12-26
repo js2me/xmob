@@ -1,0 +1,22 @@
+/* Keep the sidebar text from showing through the title as the guide scrolls. */
+.VPNavBar.has-sidebar .title {
+  background-color: var(--vp-c-bg-alt);
+}
+
+@media (max-width: 639px) {
+  .VPHero.has-image.VPHomeHero .container {
+    padding-inline: 0;
+  }
+
+  #app .VPDoc .vp-doc h1:first-of-type::before {
+    right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .VPHero .image-container > .image-src,
+  #app .VPHero .image-container > .image-bg,
+  #app .VPDoc .vp-doc h1:first-of-type::before {
+    animation: none;
+  }
+}

@@ -6,6 +6,8 @@
 
 MobX-style mutable stores for TypeScript, React and Solid. The core weighs **5.79 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
+[Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
+
 ```tsx
 import { makeAutoObservable } from '@xmob/core';
 
@@ -106,7 +108,7 @@ export const Badge = component(Status, (status) => (
 ));
 ```
 
-Use the optional `onMount()` method for custom clients, browser APIs and calls whose return value you need. It can return a cleanup function. Use [an effect](docs/scopes.md#server-rendering-and-client-work) for work that should restart when props change.
+Use the optional `onMount()` method for custom clients, browser APIs and calls whose return value you need. It can return a cleanup function. Use [an effect](docs/signals.md#restart-work-when-inputs-change) for work that should restart when props change.
 
 The plugin leaves assigned results such as `this.timer = setTimeout(...)`, field initializers and nested callbacks in place. These still run wherever your code calls them. See the [exact rules](packages/vite-plugin/README.md#constructor-calls).
 
@@ -126,6 +128,12 @@ pnpm dev:react
 | `pnpm dev:modules` | [Connect and disconnect a lazy panel](examples/modules/main.ts) |
 
 The React and Solid examples share [the same JSX](examples/file-list.tsx) and [the same models](examples/review.ts).
+
+## Documentation
+
+Run `pnpm run docs` to open the Docusite guide at `/xmob/` on the local server. The [examples page](docs/examples.md) embeds the React, Solid and microfrontend apps with their source code. Run the command again after changing an example to refresh its embedded build.
+
+`pnpm docs:build` checks the TypeScript snippets and builds the site in `docs/.vitepress/dist`. Preview it with `pnpm docs:serve`. Successful [CI builds on main](https://github.com/js2me/xmob/actions/workflows/main.yml?query=branch%3Amain) keep a downloadable `xmob-docs` artifact for seven days. Serve the extracted files under `/xmob/`.
 
 ## Add to a Vite app
 
@@ -167,13 +175,13 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 
 ## Entry points
 
-| Import                                                 | Purpose                                                                                                    |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| [`@xmob/core`](packages/core/README.md)                | Objects, collections, actions, computed values, reactions, flows and Vite-bound `component` and `observer` |
-| [`@xmob/core/di`](docs/scopes.md#dependency-injection) | Hierarchical injectors, providers and `DestroyRef`                                                         |
-| [`@xmob/core/signals`](docs/scopes.md#signals)         | Callable `signal`, `computed`, `effect`, `batch` and `untracked`                                           |
-| [`@xmob/core/modules`](docs/scopes.md#microfrontends)  | Cancelable module loading and a child injector per connection                                              |
-| [`@xmob/vite-plugin`](packages/vite-plugin/README.md)  | Framework detection, tracking and optional MobX import aliases                                             |
+| Import                                                | Purpose                                                                                                    |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [`@xmob/core`](packages/core/README.md)               | Objects, collections, actions, computed values, reactions, flows and Vite-bound `component` and `observer` |
+| [`@xmob/core/di`](docs/di.md)                         | Hierarchical injectors, providers and `DestroyRef`                                                         |
+| [`@xmob/core/signals`](docs/signals.md)               | Callable `signal`, `computed`, `effect`, `batch` and `untracked`                                           |
+| [`@xmob/core/modules`](docs/modules.md)               | Cancelable module loading and a child injector per connection                                              |
+| [`@xmob/vite-plugin`](packages/vite-plugin/README.md) | Framework detection, tracking and optional MobX import aliases                                             |
 
 Install the [React](packages/react/README.md) or [Solid](packages/solid/README.md) adapter for the plugin to load. Application code imports xmob features only from the core package. The plugin binds `component` and `observer` per build, so different frameworks can run on the same page.
 
@@ -182,7 +190,6 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 ## Development
 
 - `pnpm examples:build` builds the React, Solid and microfrontend examples.
-- `pnpm docs` starts Docusite. Use `pnpm docs:build` and `pnpm docs:serve` to preview the production site at `/xmob/`.
 - `pnpm test:compatibility 18 6` installs packed archives outside the workspace, checks types and builds both views with React 18, Solid and Vite 6. CI also checks React 19 with Vite 7 and 8.
 - Run `pnpm exec changeset` for a package change. See [release and Pages setup](.changeset/README.md).
 

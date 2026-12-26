@@ -1,0 +1,70 @@
+# Dependency injection
+
+Create one root per application or server request. Providers are lazy singletons owned by their declaring injector. A child can override a provider without changing the parent's instance.
+
+```ts
+import { createInjector, inject, Injectable, InjectionToken, DestroyRef } from '@xmob/core/di';
+
+const Workspace = new InjectionToken<string>('workspace');
+
+@Injectable({ providedIn: 'root' })
+class Session {
+  id = crypto.randomUUID();
+}
+
+class Tab {
+  workspace = inject(Workspace);
+  session = inject(Session);
+  lifetime = inject(DestroyRef);
+}
+
+const root = createInjector();
+const tab = root.createChild([Tab, { provide: Workspace, useValue: 'project-a' }]);
+const model = tab.get(Tab);
+
+console.log(model.workspace, model.session === root.get(Session));
+tab.destroy();
+console.log(model.lifetime.signal.aborted);
+root.destroy();
+```
+
+## Register providers
+
+| Registration                                                       | Lifetime                                                                  |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `Service` or `{ provide: Api, useClass: Service }`                 | Instantiate once on first resolution, dispose with the declaring injector |
+| `{ provide: Api, useFactory: () => new Service() }`                | Synchronous factory in the declaring injector, same ownership             |
+| `{ provide: Name, useValue: 'docs' }`                              | Caller retains ownership                                                  |
+| `{ provide: Alias, useExisting: Api }`                             | Resolve the existing provider without duplicate disposal                  |
+| `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | Default provider at the root unless overridden                            |
+
+## Resolve dependencies
+
+Use constructor field initializers or call `scope.run(() => inject(Token))`. The current context exists only on the synchronous call stack. Capture dependencies before `await`. If you need late lookup, keep the injector, check its signal and use `scope.get(Token)`. `optional: true` returns `null` for a missing provider. `self` restricts lookup to the starting scope and `skipSelf` starts with the parent. Cycles and access to destroyed scopes throw.
+
+Register additional providers with `scope.provide([...])` before resolving their tokens. The last declaration wins for an unresolved token. Resolving a service in a parent cannot see providers declared only in its children.
+
+## Release services
+
+`DestroyRef.signal` aborts at the start of shutdown. Children close before the parent's cleanup callbacks. Callbacks run in reverse registration order. Services created by the injector can implement `[Symbol.dispose]()` or `ngOnDestroy()`. An exception in one callback does not prevent other callbacks from running. Cleanup is synchronous and repeated destruction is safe.
+
+An `effect` created in an injection context joins that lifetime by default. Pass `{ injector }` to set the owner explicitly or `{ manualCleanup: true }` to take responsibility for `destroy()`. A manually owned effect that outlives its injector loses the injection context.
+
+## Override a service in a test
+
+Use a typed token when a consumer depends on a contract. Supply a different value in a child injector. The parent keeps its original service.
+
+```ts
+import { createInjector, inject, InjectionToken } from '@xmob/core/di';
+
+const Clock = new InjectionToken<() => number>('clock');
+const root = createInjector([{ provide: Clock, useValue: Date.now }]);
+const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
+
+const timestamp = test.run(() => inject(Clock)());
+console.log(timestamp); // 42
+test.destroy();
+root.destroy();
+```
+
+Two calls to `new InjectionToken('clock')` produce distinct keys. Use [a shared token](modules.md#independent-bundles) when separately built modules cannot import the same instance.

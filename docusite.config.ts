@@ -1,16 +1,13 @@
 import { defineConfig } from 'docusite';
 
+const base = '/xmob/';
 const github = 'https://github.com/js2me/xmob';
-const guides = [
-  { text: 'Getting started', link: '/getting-started' },
-  { text: 'Migrating from MobX', link: '/migration' },
-  { text: 'Models and services', link: '/scopes' },
-];
 
 export default defineConfig({
   title: 'xmob',
   description: 'MobX-style mutable stores for TypeScript, React and Solid.',
-  base: '/xmob/',
+  base,
+  head: [['link', { rel: 'stylesheet', href: base + 'theme.css' }]],
   sitemap: { hostname: 'https://js2me.github.io/xmob/' },
   github,
   logos: { main: '/public/logo.png' },
@@ -18,8 +15,58 @@ export default defineConfig({
     light: ['#6538ab', '#45356c', '#975300'],
     dark: ['#b99aff', '#e0c7ff', '#ffe064'],
   },
-  nav: guides,
-  sidebar: [{ text: 'Guides', items: guides }],
+  nav: [
+    { text: 'Guide', link: '/getting-started' },
+    { text: 'Examples', link: '/examples' },
+    { text: 'API', link: '/api' },
+  ],
+  sidebar: [
+    {
+      text: 'Introduction',
+      items: [
+        { text: 'Getting started', link: '/getting-started' },
+        { text: 'Live examples', link: '/examples' },
+        { text: 'Migrating from MobX', link: '/migration' },
+      ],
+    },
+    {
+      text: 'Reactivity',
+      items: [
+        { text: 'Observable stores', link: '/stores' },
+        { text: 'Collections and snapshots', link: '/collections' },
+        { text: 'Actions and async work', link: '/actions' },
+        { text: 'Computed values', link: '/computed' },
+        { text: 'Reactions', link: '/reactions' },
+        { text: 'Signals and effects', link: '/signals' },
+      ],
+    },
+    {
+      text: 'Views',
+      items: [
+        { text: 'Component models', link: '/models' },
+        { text: 'React <ReactMark />', link: '/react' },
+        { text: 'Solid <SolidMark />', link: '/solid' },
+        { text: 'Server rendering and hydration', link: '/ssr' },
+        { text: 'Vite plugin', link: '/vite' },
+      ],
+    },
+    {
+      text: 'Application structure',
+      items: [
+        { text: 'Choosing a lifetime', link: '/scopes' },
+        { text: 'Dependency injection', link: '/di' },
+        { text: 'Microfrontends', link: '/modules' },
+      ],
+    },
+    {
+      text: 'Reference',
+      items: [
+        { text: 'API by package', link: '/api' },
+        { text: 'Custom observables', link: '/atoms' },
+        { text: 'Testing and troubleshooting', link: '/testing' },
+      ],
+    },
+  ],
   search: 'local',
   sourceLinks: { from: '..', target: github + '/blob/main' },
   changelog: [

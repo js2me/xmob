@@ -12,16 +12,19 @@ hero:
       text: Get started
       link: /getting-started
     - theme: alt
-      text: View on GitHub
-      link: https://github.com/js2me/xmob
+      text: Try live examples
+      link: /examples
+    - theme: alt
+      text: API reference
+      link: /api
 
 features:
   - title: Familiar mutations
     details: Assign fields, push to arrays and update maps. Computed values and reactions follow the changes.
-    link: /migration
+    link: /stores
   - title: One view for two frameworks
     details: Use the same JSX and model classes in React and Solid. The Vite plugin selects the adapter.
-    link: /getting-started
+    link: /models
   - title: Scoped models
     details: Share services with nested views, render on the server and clean up requests when a view unmounts.
     link: /scopes

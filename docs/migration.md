@@ -81,7 +81,7 @@ Render `<Photo id={account.id} />`. A new ID updates the URL on the same model. 
 Props are shallow and stable. Read them from the model in a getter, effect or JSX expression. Destructuring a primitive in the constructor takes a snapshot. Treat props as inputs and mutate observable model fields for local state. Functions and objects retain their original identities.
 
 - React renders the model immediately, including on the server. Remove any previous `fallback` option to get full HTML. Keep it only for client-only construction. Even `{ fallback: null }` opts into that behavior.
-- With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in component model constructors wait for client mount in React and Solid. Move custom clients, field initializers that start work and calls with assigned results into [`onMount(signal)`](scopes.md#server-rendering-and-client-work). Use a scoped effect for work that follows prop changes. Prop changes in React still synchronize before paint.
+- With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in component model constructors wait for client mount in React and Solid. Move custom clients, field initializers that start work and calls with assigned results into [`onMount(signal)`](ssr.md#custom-startup-with-onmount). Use a scoped effect for work that follows prop changes. Prop changes in React still synchronize before paint.
 - Solid creates the scope under the current owner. JSX children remain lazy, so they can resolve their parent model. Use a keyed boundary to restart the lifetime. React uses `key` for this purpose.
 - Both adapters clean up on unmount. Hot replacement can recreate local models. For a shared application service or server request, create one injector outside the view, pass it as `injector` and destroy it at the end of the owning lifetime.
 
@@ -89,7 +89,7 @@ See [the shared view](../examples/file-list.tsx), [its models](../examples/revie
 
 ## Compatibility boundary
 
-xmob covers the [documented API subset](../packages/core/README.md). Validate third-party packages that use undocumented MobX internals or require a specific MobX class identity.
+xmob covers the [documented API subset](api.md). Validate third-party packages that use undocumented MobX internals or require a specific MobX class identity.
 
 - `configure` supports `enforceActions` with `never` (default), `observed` or `always` and emits warnings. Development tools, `spy`, `intercept`, `observe`, legacy TypeScript decorators and global scheduler configuration are outside the current surface.
 - Use standard `@observable accessor` decorators or explicit annotations. Use `observable.ref` for opaque or cyclic external data. Plain object and collection conversion expects acyclic input. `toJS` preserves back-references added after creation.

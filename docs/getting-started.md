@@ -1,6 +1,6 @@
 # Getting started
 
-Use Node.js 24 and Corepack to run the examples from the repository root.
+Use Node.js 24 and Corepack. From the repository root, install the workspace and start the React example.
 
 ```sh
 corepack enable
@@ -19,14 +19,14 @@ pnpm build
 pnpm -r pack --pack-destination "$PWD/packs"
 ```
 
-From a React app next to the checkout, install the core, adapter and build plugin.
+For plain TypeScript, install only the core archive and start with [observable stores](stores.md). For a React app next to the checkout, install the core, adapter and build plugin.
 
 ```sh
 pnpm add ../xmob/packs/xmob-core-*.tgz ../xmob/packs/xmob-react-*.tgz
 pnpm add -D ../xmob/packs/xmob-vite-plugin-*.tgz
 ```
 
-For Solid, replace `xmob-react-*.tgz` with `xmob-solid-*.tgz`. Keep the framework and its Vite plugin installed.
+For Solid, replace `xmob-react-*.tgz` with `xmob-solid-*.tgz`. Keep the framework and its Vite plugin installed. Add `xmob()` to your `vite.config.ts` as shown below.
 
 ### React
 
@@ -68,4 +68,12 @@ export const CounterButton = component(Counter, (counter) => (
 ));
 ```
 
-The plugin tracks the read of `counter.count` in JSX. Clicking the button changes the field and updates the text. For shared state, [inject a parent model](scopes.md#views-and-models). For an existing MobX application, see [the migration guide](migration.md).
+Save the component as `CounterButton.tsx`, import it into your app and render `<CounterButton />`. The plugin tracks the read of `counter.count` in JSX. Clicking the button changes the field and updates the text. For shared state, [inject a parent model](models.md#inject-a-parent-model). For an existing MobX application, see [the migration guide](migration.md).
+
+## Choose the next step
+
+- [Run the examples in your browser](examples.md) to compare React and Solid or disconnect a microfrontend.
+- [Create a store](stores.md) to share data between views or use xmob without JSX.
+- [Give a view a model](models.md) to keep local state and inject a parent.
+- [Set up server rendering](ssr.md) to render full HTML and start browser work on mount.
+- [Find an API by package](api.md) to check imports and available options.

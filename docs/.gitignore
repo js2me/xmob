@@ -1,3 +1,4 @@
 .vitepress/
 changelog.md
 changelog/
+public/demos/
