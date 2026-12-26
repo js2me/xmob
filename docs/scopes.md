@@ -95,6 +95,39 @@ Here `mountView` is application code that inserts the view and returns a functio
 
 The [integration test](../tests/microfrontends.test.ts) builds a [React host](../tests/fixtures/host.tsx) and a [Solid remote](../tests/fixtures/remote.tsx) independently. Both can increment the same observable counter. After reconnecting, the remote retains the host's value and starts its own counter at zero.
 
+### React server rendering
+
+With `component(Model, view)`, React can render nested models, props and injected services directly into HTML. Use the same initial data on the server and client. Keep user-specific state in a request-local injector and destroy that injector when the response finishes or is aborted. For streaming SSR, keep it alive through the last Suspense retry.
+
+React may run a constructor or provider factory multiple times. Use them to prepare data and declare work. In the example below, the server renders the initial count. The browser opens the connection after the view mounts and closes it when the room changes or the view unmounts.
+
+```tsx
+import { component, makeAutoObservable } from '@xmob/core';
+import { effect } from '@xmob/core/signals';
+
+class Presence {
+  online: number;
+
+  constructor(readonly props: { room: string; initial: number }) {
+    this.online = props.initial;
+    makeAutoObservable(this);
+    effect((cleanup) => {
+      const stream = new EventSource('/rooms/' + encodeURIComponent(props.room));
+      stream.onmessage = (event) => {
+        this.online = Number(event.data);
+      };
+      cleanup(() => stream.close());
+    });
+  }
+}
+
+export const Badge = component(Presence, (room) => <output>{room.online}</output>);
+```
+
+React defers `effect`, `autorun`, `reaction` and `when` declared during model and service construction until commit. A discarded render starts none of them. A service shared by multiple views starts once and lives until its declaring injector closes. Strict Mode can replay mount and cleanup in development.
+
+Calls such as `fetch()` or `setInterval()` written directly in a constructor execute immediately. Use an effect for those calls. If a legacy constructor needs the DOM, pass `{ fallback: <span>Loading…</span> }` as the third argument of `component` to enable client-only construction.
+
 ## Microfrontends
 
 Use [the working example](../examples/modules) with `pnpm dev:modules`. The host owns a root and a loader. A loader can use dynamic import, a federation runtime or an existing application registry.

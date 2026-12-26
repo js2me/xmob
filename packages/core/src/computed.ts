@@ -3,7 +3,7 @@ import {
   atomKind,
   isAtom,
   Reaction,
-  _isComputingDerivation,
+  _getGlobalState,
   runInAction,
   untracked,
   type IEqualsComparer,
@@ -85,8 +85,22 @@ export class Derived<T> extends Atom {
 
   get() {
     if (this.running) throw new Error('Computed cycle');
-    if (!_isComputingDerivation() && !this.observers.size && !this.options.keepAlive)
-      return this.evaluate();
+    const observer = _getGlobalState().active;
+    if (observer?.capture) {
+      // A getter may throw during render or change before commit. Subscribe
+      // even when the view handled an error, and surface changes on a new render.
+      let value: T;
+      let rendered = false;
+      observer.capture.push(() => {
+        this.refresh();
+        this.reportObserved();
+        return !rendered || this.failed || !Object.is(value, this.value);
+      });
+      value = untracked(() => this.evaluate());
+      rendered = true;
+      return value;
+    }
+    if (!observer && !this.observers.size && !this.options.keepAlive) return this.evaluate();
     this.refresh();
     this.reportObserved();
     if (this.failed) throw this.error;

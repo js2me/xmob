@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 
 type Runtime = typeof import('@xmob/core') &
   typeof import('@xmob/core/di') &
+  typeof import('@xmob/core/model') &
   typeof import('@xmob/core/modules') & {
     signals: typeof import('@xmob/core/signals');
   };
@@ -13,6 +14,7 @@ async function bundle(minify: boolean): Promise<Runtime> {
       contents: `
         export * from '@xmob/core';
         export * from '@xmob/core/di';
+        export * from '@xmob/core/model';
         export * from '@xmob/core/modules';
         export * as signals from '@xmob/core/signals';
       `,
@@ -89,4 +91,38 @@ test('separately bundled modules share tracking and scoped tokens, without shari
     stop();
     root.destroy();
   }
+});
+
+test('model preparation defers subscriptions declared by independently bundled services', async () => {
+  const [shell, remote] = await Promise.all([bundle(false), bundle(true)]);
+  const log: number[] = [];
+  const count = shell.observable.box(1);
+  class Service {
+    constructor() {
+      shell.autorun(() => log.push(count.get()));
+    }
+  }
+  class Panel {
+    shared = remote.inject(Service);
+    constructor() {
+      shell.signals.effect(() => {
+        log.push(-count.get());
+      });
+    }
+  }
+  const parent = shell.createInjector([Service]);
+  const prepare = () => remote.createModel(Panel, {}, { injector: parent, deferred: true });
+  const first = prepare();
+  first.destroy();
+  const next = prepare();
+  expect(next.model.shared).toBe(first.model.shared);
+  count.set(2);
+  expect(log).toEqual([]);
+  next.injector.activate();
+  expect(log).toEqual([2, -2]);
+  next.destroy();
+  count.set(3);
+  parent.destroy();
+  count.set(4);
+  expect(log).toEqual([2, -2, 3]);
 });

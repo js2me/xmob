@@ -1,16 +1,19 @@
 import type { ComponentOptions, ModelType } from '@xmob/core';
 import type { Injector } from '@xmob/core/di';
-import { createModel, type ModelScope } from '@xmob/core/model';
+import { createModel } from '@xmob/core/model';
 import {
   createContext,
   createElement,
+  memo,
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
+  useReducer,
   useState,
   type ReactNode,
 } from 'react';
-import { observer } from './index.js';
+import { useTrackedRender } from './tracking.js';
 
 const Context = /* @__PURE__ */ createContext<Injector | undefined>(undefined);
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -21,37 +24,58 @@ export function renderComponent<P extends object, M extends object>(
   view: (model: M) => ReactNode,
   options: ComponentOptions = {},
 ) {
-  const View = observer(({ model }: { model: M }) => view(model));
+  const View = memo(({ model }: { model: M }) =>
+    useTrackedRender(() => view(model), Model.name, true),
+  );
 
   function Component(props: P) {
     const inherited = useContext(Context);
     const parent = options.injector ?? inherited;
-    const [binding, setBinding] = useState<ModelScope<P, M>>();
+    const [generation, retry] = useReducer((n: number) => n + 1, 0);
+    // Render a detached model immediately, including during SSR and hydration.
+    // Only a committed tree may subscribe or become reachable from the parent.
+    const scope = useMemo(
+      () =>
+        parent?.destroyed
+          ? undefined
+          : createModel(Model, props, { ...options, injector: parent, deferred: true }),
+      [Model, parent, generation],
+    );
 
-    // A discarded render must not start services or join its parent's lifetime.
     useCommit(() => {
-      // Fast Refresh may replay a child's layout effect before its parent remounts.
-      if (parent?.destroyed) return;
-      const scope = createModel(Model, props, { ...options, injector: parent });
-      setBinding(scope);
-      return scope.destroy;
-    }, [parent]);
+      if (!scope) return;
+      // React can replay layout effects after a StrictMode or Suspense cleanup.
+      if (scope.injector.destroyed) {
+        retry();
+        return;
+      }
+      scope.injector.activate();
+      // The host can close its injector without unmounting the React root.
+      const unlink = options.injector?.onDestroy(retry);
+      return () => {
+        unlink?.();
+        scope.destroy();
+      };
+    }, [scope]);
 
-    const current =
-      binding && binding.injector.parent === parent && !binding.injector.destroyed
-        ? binding
-        : undefined;
     useCommit(() => {
-      current?.update(props);
-    }, [current, props]);
+      scope?.update(props);
+    }, [scope, props]);
 
-    if (!current) return (options.fallback ?? null) as ReactNode;
+    if (!scope) return null;
     return createElement(
       Context.Provider,
-      { value: current.injector },
-      createElement(View, { model: current.model }),
+      { value: scope.injector },
+      createElement(View, { model: scope.model }),
     );
   }
   Component.displayName = Model.name;
-  return Component;
+  if (options.fallback === undefined) return Component;
+
+  // Explicit compatibility option for constructors which require a browser.
+  return function ClientOnly(props: P): ReactNode {
+    const [ready, mount] = useState(false);
+    useCommit(() => mount(true), []);
+    return ready ? createElement(Component, props) : (options.fallback as ReactNode);
+  };
 }

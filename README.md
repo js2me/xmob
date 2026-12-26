@@ -1,6 +1,6 @@
 # xmob
 
-MobX-style mutable stores for TypeScript, React and Solid. The core weighs **5.64 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
+MobX-style mutable stores for TypeScript, React and Solid. The core weighs **5.79 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
 ```tsx
 import { makeAutoObservable } from '@xmob/core';
@@ -61,7 +61,9 @@ export const Panel = component(Review, (review) => (
 ));
 ```
 
-Each `<Panel title="Files" />` gets its own model. Props update in place. Nested models can inject their ancestors. Unmounting releases the scope and its effects. In React, model creation waits for commit, so server rendering shows the optional `fallback`. Ordinary functions such as `CounterButton` render directly. Use request-local stores for SSR.
+Each `<Panel title="Files" />` gets its own model. Props update in place. Nested models can inject their ancestors. Unmounting releases the scope and its effects.
+
+React renders the full view on the server and on the first client render. Keep constructors deterministic and put subscriptions or requests in [scoped effects](docs/scopes.md#react-server-rendering). React starts them when the view mounts. For SSR, give each request its own stores and pass the same initial data to the client.
 
 ## Try it
 
@@ -138,14 +140,14 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All `@xmob/core` exports before Vite binds the UI               |         16,853 |      5,777 |
-| `makeAutoObservable` and `autorun`                              |         10,696 |      3,827 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         12,975 |      4,539 |
-| `signal` alone                                                  |          1,631 |        796 |
-| Scoped model including DI                                       |          5,848 |      2,246 |
-| React `component` with tracking, model and DI                   |          8,667 |      3,281 |
-| Solid `component` with tracking, model and DI                   |          8,036 |      3,011 |
-| React class model with `makeAutoObservable` and `inject`        |         15,297 |      5,342 |
-| Solid class model with `makeAutoObservable` and `inject`        |         14,654 |      5,075 |
+| All `@xmob/core` exports before Vite binds the UI               |         17,395 |      5,932 |
+| `makeAutoObservable` and `autorun`                              |         11,209 |      3,971 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         13,489 |      4,683 |
+| `signal` alone                                                  |          1,755 |        834 |
+| Scoped model including DI                                       |          6,800 |      2,555 |
+| React `component` with tracking, model and DI                   |          9,741 |      3,630 |
+| Solid `component` with tracking, model and DI                   |          8,994 |      3,327 |
+| React class model with `makeAutoObservable` and `inject`        |         16,640 |      5,746 |
+| Solid class model with `makeAutoObservable` and `inject`        |         15,892 |      5,444 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

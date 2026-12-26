@@ -1,6 +1,7 @@
-import { createInjector, type Injector } from './di.js';
+import { Injector } from './di.js';
 import type { ComponentOptions, ModelType } from './component.js';
-import { runInAction } from './graph.js';
+import { deferSubscription, failInitialization } from './context.js';
+import { _getGlobalState, runInAction } from './graph.js';
 import { createRecord } from './objects.js';
 
 export interface ModelScope<P extends object, M extends object> {
@@ -14,9 +15,9 @@ export interface ModelScope<P extends object, M extends object> {
 export function createModel<P extends object, M extends object>(
   Model: ModelType<P, M>,
   initial: NoInfer<P>,
-  options: ComponentOptions = {},
+  options: ComponentOptions & { deferred?: boolean } = {},
 ): ModelScope<P, M> {
-  const injector = createInjector(options.providers, options.injector);
+  const injector = new Injector(options.providers, options.injector, options.deferred);
   const props: P = createRecord(Object.prototype, (value) => value);
   // Pass lazy children through without evaluating them outside the model scope.
   const children = Object.getOwnPropertyDescriptor(initial, 'children');
@@ -35,19 +36,16 @@ export function createModel<P extends object, M extends object>(
     });
   }
 
+  const state = _getGlobalState();
+  const previous = state.defer;
   try {
     update(initial);
+    if (options.deferred) state.defer = deferSubscription;
     injector.provide([{ provide: Model, useFactory: () => new Model(props) }]);
     return { injector, model: injector.get(Model), update, destroy: () => injector.destroy() };
   } catch (error) {
-    try {
-      injector.destroy();
-    } catch (cleanupError) {
-      throw new AggregateError(
-        [error, cleanupError],
-        'Model initialization and cleanup failed',
-      );
-    }
-    throw error;
+    failInitialization(injector, error);
+  } finally {
+    state.defer = previous;
   }
 }

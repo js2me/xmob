@@ -7,7 +7,7 @@ export interface ComponentOptions {
   providers?: readonly Provider[];
   /** An explicit parent scope for an application or microfrontend. */
   injector?: Injector;
-  /** Static content before React commits the model, including on the server. */
+  /** Opt into client-only model construction in React with this placeholder. */
   fallback?: unknown;
 }
 

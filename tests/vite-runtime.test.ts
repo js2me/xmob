@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
-import { build } from 'vite';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { build, createServer } from 'vite';
 import { expect, test, vi } from 'vitest';
 
 async function runExample(
@@ -34,7 +36,7 @@ async function runExample(
     expect(
       modules.filter(
         (path) =>
-          /\/(di|signals|model|modules|component|runtime)\.js$/.test(path) &&
+          /\/(context|di|signals|model|modules|component|runtime)\.js$/.test(path) &&
           path.includes('/dist/'),
       ),
     ).toEqual([]);
@@ -58,6 +60,27 @@ async function runExample(
     dom.window.close();
   }
 }
+
+test('Vite binds core component() to a complete server-rendered React tree', async () => {
+  const server = await createServer({
+    root: resolve('examples/react'),
+    logLevel: 'silent',
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    const { FileList } = await server.ssrLoadModule(
+      '/@fs/' + resolve('examples/file-list.tsx'),
+    );
+    const files = ['src/index.ts', 'README.md'];
+    const html = renderToStaticMarkup(createElement(FileList, { files, framework: 'React' }));
+    expect(html).toContain('<small>xmob / React</small>');
+    expect(html).toContain('<output>2 remaining</output>');
+    for (const file of files) expect(html).toContain('<code>' + file + '</code>');
+  } finally {
+    await server.close();
+  }
+});
 
 test.each(['react', 'solid'])(
   'production %s example updates the DOM without manual observers',

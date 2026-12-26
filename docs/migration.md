@@ -79,7 +79,8 @@ Render `<Photo id={account.id} />`. A new ID updates the URL on the same model. 
 
 Props are shallow and stable. Read them from the model in a getter, effect or JSX expression. Destructuring a primitive in the constructor takes a snapshot. Treat props as inputs and mutate observable model fields for local state. Functions and objects retain their original identities.
 
-- React creates a scope after commit and synchronizes prop changes in a layout effect. Pass `{ fallback: <span>Loading…</span> }` to show content before commit and during SSR. Without a fallback, the initial output is empty. Strict Mode can create, destroy and recreate a model in development. An abandoned render never starts its services.
+- React renders the model immediately, including on the server. Remove any previous `fallback` option to get full HTML. Keep it only for client-only construction. Even `{ fallback: null }` opts into that behavior.
+- Move direct requests, timers and subscriptions out of React constructors into [scoped effects](scopes.md#react-server-rendering). React may retry or discard a render. Only committed views start their effects. Prop changes still synchronize before paint.
 - Solid creates the scope under the current owner. JSX children remain lazy, so they can resolve their parent model. Use a keyed boundary to restart the lifetime. React uses `key` for this purpose.
 - Both adapters clean up on unmount. Hot replacement can recreate local models. For a shared application service or server request, create one injector outside the view, pass it as `injector` and destroy it at the end of the owning lifetime.
 

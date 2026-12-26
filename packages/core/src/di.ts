@@ -1,5 +1,16 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
+import {
+  context,
+  contextKey,
+  getCurrentInjector,
+  pending,
+  failInitialization,
+  type Setup,
+} from './context.js';
+
+export { getCurrentInjector };
+
 export type Type<T> = new () => T;
 export type Token<T> =
   (abstract new (...args: any[]) => T) | InjectionToken<T> | (symbol & { readonly type: T });
@@ -73,14 +84,6 @@ export class DestroyRef {
   }
 }
 
-// Only the synchronous call stack is shared, never a global root container.
-const contextKey = Symbol.for('@xmob/di/context/v1');
-const context = globalThis as typeof globalThis & { [contextKey]?: Injector };
-
-export function getCurrentInjector() {
-  return context[contextKey];
-}
-
 export function runInInjectionContext<T>(injector: Injector, fn: () => T): T {
   if (injector.destroyed) throw new Error('Injector destroyed');
   const previous = context[contextKey];
@@ -115,15 +118,37 @@ export class Injector extends DestroyRef implements Disposable {
   private definitions = new Map<Token<any>, Provider>();
   private instances = new Map<Token<any>, any>();
   private children = new Set<Injector>();
+  private initializers?: Map<Token<any>, () => void>;
+  [pending]?: Setup;
 
   constructor(
     providers: readonly Provider[] = [],
     readonly parent?: Injector,
+    deferred = false,
   ) {
     super();
     if (parent?.destroyed) throw new Error('Parent injector destroyed');
     this.provide(providers);
-    parent?.children.add(this);
+    if (deferred) this[pending] = new Set();
+    else parent?.children.add(this);
+  }
+
+  /** Attach a prepared scope only when its owner commits. */
+  activate() {
+    const starts = this[pending];
+    if (!starts || this.destroyed) return;
+    try {
+      // React commits the deepest layout effects first.
+      if (this.parent?.[pending]) this.parent.activate();
+      if (this.parent?.destroyed) return this.destroy();
+      this.parent?.children.add(this);
+      this[pending] = undefined;
+      for (const start of starts) {
+        if (!this.destroyed) start();
+      }
+    } catch (error) {
+      failInitialization(this, error);
+    }
   }
 
   /** Install lazy providers before the corresponding services have been resolved. */
@@ -149,6 +174,7 @@ export class Injector extends DestroyRef implements Disposable {
   get<T>(token: Token<T>, options?: InjectOptions): T | null;
   get<T>(token: Token<T>, options: InjectOptions = {}): T | null {
     if (this.destroyed) throw new Error('Injector destroyed');
+    const queue = getCurrentInjector()?.[pending] ?? this[pending];
     let scope: Injector | undefined = options.skipSelf ? this.parent : this;
     while (scope) {
       if (scope.destroyed) throw new Error('Injector destroyed');
@@ -156,6 +182,11 @@ export class Injector extends DestroyRef implements Disposable {
       if (scope.instances.has(token)) {
         const instance = scope.instances.get(token);
         if (instance === resolving) throw new Error('Circular dependency: ' + describe(token));
+        const start = scope.initializers?.get(token);
+        if (start) {
+          if (queue) queue.add(start);
+          else start();
+        }
         return instance;
       }
       let provider = scope.definitions.get(token);
@@ -165,7 +196,7 @@ export class Injector extends DestroyRef implements Disposable {
         if (typeof token === 'object' && token.options)
           provider = { provide: token, useFactory: token.options.factory };
       }
-      if (provider) return scope.resolve(token, provider);
+      if (provider) return scope.resolve(token, provider, queue);
       if (options.self) break;
       scope = scope.parent;
     }
@@ -173,7 +204,11 @@ export class Injector extends DestroyRef implements Disposable {
     throw new Error('No provider for ' + describe(token));
   }
 
-  private resolve(token: Token<any>, provider: Provider) {
+  private resolve(token: Token<any>, provider: Provider, queue?: Setup) {
+    // A lazy ancestor service can first be requested by an abandoned render.
+    // Retain its startup with the singleton until a real consumer commits.
+    const previous = this[pending];
+    const starts = queue && (this[pending] = new Set());
     this.instances.set(token, resolving);
     try {
       const value = this.run(() => {
@@ -192,11 +227,23 @@ export class Injector extends DestroyRef implements Disposable {
         if (typeof dispose === 'function') this.onDestroy(() => dispose.call(value));
       }
       if (this.destroyed) throw new Error('Injector destroyed');
+      if (queue && starts?.size) {
+        const start = () => {
+          if (!this.initializers?.delete(token)) return;
+          for (const run of starts) {
+            if (!this.destroyed) run();
+          }
+        };
+        (this.initializers ??= new Map()).set(token, start);
+        queue.add(start);
+      }
       this.instances.set(token, value);
       return value;
     } catch (error) {
       this.instances.delete(token);
       throw error;
+    } finally {
+      this[pending] = previous;
     }
   }
 
@@ -209,6 +256,8 @@ export class Injector extends DestroyRef implements Disposable {
       this.definitions.clear();
       this.instances.clear();
       this.children.clear();
+      this.initializers?.clear();
+      this[pending] = undefined;
     }
   }
 

@@ -60,7 +60,7 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   const optional = /\/(modules|di|signals|model|runtime)$/.test(pkg);
   if (
     !optional &&
-    included.some((path) => /\/(di|signals|modules|model|runtime)\.js$/.test(path))
+    included.some((path) => /\/(context|di|signals|modules|model|runtime)\.js$/.test(path))
   ) {
     throw new Error('Optional features bundled into ' + name);
   }

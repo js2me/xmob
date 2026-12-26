@@ -8,7 +8,8 @@ import {
 } from './graph.js';
 import { Derived } from './computed.js';
 import { autorun } from './effects.js';
-import { getCurrentInjector, type Injector } from './di.js';
+import { getCurrentInjector, pending } from './context.js';
+import type { Injector } from './di.js';
 
 export { untracked, transaction as batch } from './graph.js';
 
@@ -91,7 +92,9 @@ export function effect(
 
   let stop: Lambda | undefined;
   let unregister: Lambda | undefined;
+  let queue = getCurrentInjector()?.[pending] ?? scope?.[pending];
   function destroy() {
+    queue?.delete(start);
     unregister?.();
     stop?.();
     clean();
@@ -102,12 +105,18 @@ export function effect(
     fn((cleanup) => cleanups.push(cleanup));
   }
 
-  stop = autorun(() => (scope && !scope.destroyed ? scope.run(run) : run()), {
-    onError: (error) => {
-      destroy();
-      throw error;
-    },
-  });
-  if (!options.manualCleanup) unregister = scope?.onDestroy(destroy);
+  function start() {
+    queue = undefined;
+    if (scope?.destroyed) return;
+    stop = autorun(() => (scope && !scope.destroyed ? scope.run(run) : run()), {
+      onError: (error) => {
+        destroy();
+        throw error;
+      },
+    });
+    if (!options.manualCleanup) unregister = scope?.onDestroy(destroy);
+  }
+  if (queue) queue.add(start);
+  else start();
   return { destroy, [Symbol.dispose]: destroy };
 }

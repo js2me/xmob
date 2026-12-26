@@ -20,6 +20,8 @@ const initial = {
   actions: 0,
   enforceActions: 'never' as 'never' | 'always' | 'observed',
   pendingReactions: [] as Reaction[],
+  // A rendering host can stage the first run of newly created subscriptions.
+  defer: undefined as ((start: Lambda, stop: Lambda) => void) | undefined,
   isRunningReactions: false,
 };
 
@@ -107,6 +109,11 @@ export class Atom implements IAtom {
   reportObserved() {
     const observer = state.active;
     if (!observer || observer.disposed) return false;
+    if (observer.capture) {
+      const version = this.version;
+      observer.capture.push(() => this.reportObserved() && this.version !== version);
+      return true;
+    }
     if (!this.observers.size) this.observed?.forEach((fn) => untracked(fn));
     this.observers.add(observer);
     observer.sources.set(this, this.version);
@@ -153,6 +160,9 @@ export class Reaction implements IReactionPublic {
   stale = false;
   disposed = false;
   output?: Atom;
+  // Collect reads without pinning a speculative render to its data sources.
+  // Replaying each read reports whether the rendered value may have changed.
+  capture?: Array<() => boolean>;
 
   constructor(
     readonly name: string,

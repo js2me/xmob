@@ -4,6 +4,7 @@ import {
   type IReactionPublic,
   type Lambda,
   Reaction,
+  _getGlobalState,
   runInAction,
   transaction,
   untracked,
@@ -22,6 +23,12 @@ export interface IReactionOptions<
 > extends IAutorunOptions {
   equals?: IEqualsComparer<T>;
   fireImmediately?: Immediate;
+}
+
+function startSubscription(start: Lambda, stop: Lambda) {
+  const defer = _getGlobalState().defer;
+  if (defer) defer(start, stop);
+  else start();
 }
 
 function watch<T>(
@@ -82,10 +89,11 @@ function watch<T>(
     else run();
   }
 
-  if (!signal?.aborted) {
+  startSubscription(() => {
+    if (r.disposed || signal?.aborted) return;
     signal?.addEventListener('abort', stop, { once: true });
     r.schedule_();
-  }
+  }, stop);
   return dispose;
 }
 
@@ -152,7 +160,9 @@ function waitFor(
   const { signal, timeout, onError } = options;
   let dispose: Lambda | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
   const stop = () => {
+    stopped = true;
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
     dispose?.();
@@ -166,8 +176,9 @@ function waitFor(
     stop();
     rejectAbort?.(new Error('WHEN_ABORTED'));
   };
-  if (signal?.aborted) abort();
-  else {
+  startSubscription(() => {
+    if (stopped) return;
+    if (signal?.aborted) return abort();
     signal?.addEventListener('abort', abort, { once: true });
     if (timeout != null) timer = setTimeout(() => fail(new Error('WHEN_TIMEOUT')), timeout);
     dispose = autorun(
@@ -180,6 +191,6 @@ function waitFor(
       },
       { onError: fail },
     );
-  }
+  }, abort);
   return Object.assign(stop, { [Symbol.dispose]: stop });
 }

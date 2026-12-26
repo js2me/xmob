@@ -1,4 +1,4 @@
-import { Atom, _isComputingDerivation, runInAction, transaction } from './graph.js';
+import { Atom, _getGlobalState, runInAction, transaction } from './graph.js';
 import { $mobx, administration } from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
 
@@ -28,7 +28,17 @@ export class ObservableMap<K, V> extends Map<K, V> {
   }
 
   private observe(key: K, fields = this.fields) {
-    if (!_isComputingDerivation()) return;
+    const observer = _getGlobalState().active;
+    if (!observer) return;
+    // A discarded render must not allocate persistent entries for missing keys.
+    if (observer.capture) {
+      const version = this.all.version;
+      observer.capture.push(() => {
+        this.observe(key, fields);
+        return this.all.version !== version;
+      });
+      return;
+    }
     let atom = fields.get(key);
     if (!atom) {
       atom = new Atom();
