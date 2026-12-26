@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
 const core = '@xmob/core';
+const queries = '@xmob/queries';
 const ui = ['react', 'solid-js'];
 const budget = 6 * 1024;
 const modelStore =
@@ -10,6 +11,10 @@ const view = '{renderComponent as component}';
 const mounted = modelStore + "export {mountFetch, mountTimer} from '@xmob/core/model';";
 const cases = [
   ['Core (all exports)', core, '*', [], budget],
+  ['Queries (external core)', queries, '*', [core]],
+  ['Queries including core', queries, '*'],
+  ['Query only', queries, '{query}'],
+  ['Client only', queries, '{createQueryClient}'],
   ['Class store', core, '{makeAutoObservable, autorun}'],
   [
     'GitHome imports',
@@ -60,7 +65,17 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   const included = Object.entries(Object.values(result.metafile.outputs)[0].inputs)
     .filter(([, size]) => size.bytesInOutput > 0)
     .map(([path]) => path);
-  const optional = /\/(modules|di|signals|model|runtime)$/.test(pkg);
+  if (pkg !== queries && included.some((path) => path.includes('packages/queries/'))) {
+    throw new Error('Queries bundled into ' + name);
+  }
+  if (
+    pkg === queries &&
+    (included.some((path) => !/packages\/(core|queries)\/dist\//.test(path)) ||
+      (names !== '*' && included.some((path) => path.endsWith('/mutation.js'))) ||
+      (name === 'Client only' && included.some((path) => path.endsWith('/query.js'))))
+  )
+    throw new Error('Unexpected dependencies in ' + name);
+  const optional = pkg === queries || /\/(modules|di|signals|model|runtime)$/.test(pkg);
   if (
     !optional &&
     included.some((path) =>

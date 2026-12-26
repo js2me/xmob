@@ -55,6 +55,7 @@ export default defineConfig({
       items: [
         { text: 'Choosing a lifetime', link: '/scopes' },
         { text: 'Dependency injection', link: '/di' },
+        { text: 'Queries and mutations', link: '/queries' },
         { text: 'Microfrontends', link: '/modules' },
       ],
     },

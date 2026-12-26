@@ -29,6 +29,9 @@ importers:
       '@xmob/core':
         specifier: workspace:*
         version: link:packages/core
+      '@xmob/queries':
+        specifier: workspace:*
+        version: link:packages/queries
       '@xmob/react':
         specifier: workspace:*
         version: link:packages/react
@@ -82,6 +85,12 @@ importers:
         version: 3.5.48(typescript@5.9.3)
 
   packages/core: {}
+
+  packages/queries:
+    dependencies:
+      '@xmob/core':
+        specifier: workspace:^
+        version: link:../core
 
   packages/react:
     dependencies:

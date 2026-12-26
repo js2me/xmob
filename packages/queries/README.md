@@ -1,0 +1,32 @@
+# @xmob/queries
+
+Reactive queries and mutations for [xmob](https://github.com/js2me/xmob). A client shares cached results and in-flight requests across consumers with the same key.
+
+```sh
+npm install @xmob/core @xmob/queries
+```
+
+```ts
+import { createQueryClient, query, mutation } from '@xmob/queries';
+
+const client = createQueryClient();
+const names = ['Ada'];
+const list = query({ client, key: ['names'], fn: async () => [...names] });
+const add = mutation(async (name: string) => names.push(name), {
+  client,
+  onSuccess: () => client.invalidateQueries(['names']),
+});
+
+try {
+  await add.mutate('Lin');
+  console.log(list.data); // ['Ada', 'Lin']
+} finally {
+  list.destroy();
+  add.destroy();
+  client.destroy();
+}
+```
+
+In an xmob model, omit `client` to use the nearest `QUERY_CLIENT` provider. The root injector creates a client on demand. The model's scope disposes its subscriptions automatically. React and Solid can read the same query state in JSX.
+
+See [queries and mutations](https://github.com/js2me/xmob/blob/main/docs/queries.md) for reactive keys, client overrides, server rendering and cancellation.

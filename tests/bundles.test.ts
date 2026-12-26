@@ -1,7 +1,8 @@
 import { build } from 'esbuild';
 import { expect, test } from 'vitest';
 
-type Runtime = typeof import('@xmob/core') &
+type Runtime = typeof import('@xmob/queries') &
+  typeof import('@xmob/core') &
   typeof import('@xmob/core/di') &
   typeof import('@xmob/core/model') &
   typeof import('@xmob/core/modules') & {
@@ -13,6 +14,7 @@ async function bundle(minify: boolean): Promise<Runtime> {
     stdin: {
       contents: `
         export * from '@xmob/core';
+        export * from '@xmob/queries';
         export * from '@xmob/core/di';
         export * from '@xmob/core/model';
         export * from '@xmob/core/modules';
@@ -153,4 +155,36 @@ test('a separately built model can register work in its host and inject across m
   expect(events).toEqual(['request Ada', 'mount Ada']);
   root.destroy();
   expect(events).toEqual(['request Ada', 'mount Ada', 'abort', 'stop']);
+});
+
+test('a remote can bind its own query token to the host cache and detach cleanly', async () => {
+  const [shell, remote] = await Promise.all([bundle(false), bundle(true)]);
+  const root = shell.createInjector();
+  const client = root.get(shell.QUERY_CLIENT);
+  const host = shell.createModuleHost(root);
+  const key = ['projects', 1];
+  client.setQueryData(key, 'initial');
+  const seen: string[] = [];
+  const load = () => ({
+    mount() {
+      const item = remote.query({ key, fn: () => 'unused', staleTime: Infinity });
+      remote.signals.effect(() => {
+        seen.push(item.data!);
+      });
+    },
+  });
+  try {
+    expect(shell.QUERY_CLIENT).not.toBe(remote.QUERY_CLIENT);
+    const providers = [{ provide: remote.QUERY_CLIENT, useValue: client }];
+    const first = host.connect('projects', load, providers);
+    await first.ready;
+    client.setQueryData(key, 'updated');
+    first.disconnect();
+    client.setQueryData(key, 'detached');
+    client.setQueryData(key, 'reconnected');
+    await host.connect('projects', load, providers).ready;
+    expect(seen).toEqual(['initial', 'updated', 'reconnected']);
+  } finally {
+    root.destroy();
+  }
 });

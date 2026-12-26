@@ -59,7 +59,7 @@ jobs:
         with:
           script: |
             const base = 'https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/';
-            for (const name of ['core', 'react', 'solid', 'vite-plugin']) {
+            for (const name of ['core', 'queries', 'react', 'solid', 'vite-plugin']) {
               const id = await core.getIDToken('npm:registry.npmjs.org');
               const response = await fetch(base + '@xmob%2f' + name, {
                 method: 'POST',

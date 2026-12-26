@@ -12,7 +12,7 @@ To preview the version PR, run `pnpm version-packages` in a disposable checkout.
 
 ## npm authentication
 
-The first public release (`0.1.0`) was published from the npm CLI. All four packages use [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for subsequent releases. GitHub Actions requests a short-lived npm credential using `id-token: write`. The repository needs no npm token secret.
+The first public release (`0.1.0`) was published from the npm CLI. The original four packages use [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for subsequent releases. GitHub Actions requests a short-lived npm credential using `id-token: write`. The repository needs no npm token secret.
 
 Each package trusts the GitHub repository `js2me/xmob` and the workflow file `version-or-publish.yml` with permission to run `npm publish`. Leave the environment empty. Update the publisher settings on npm if the repository or workflow is renamed.
 

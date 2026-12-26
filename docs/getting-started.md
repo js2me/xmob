@@ -79,5 +79,6 @@ Check a file and click **Pending only**. The list hides the checked file and upd
 - [Run the examples in your browser](examples.md) to compare React and Solid or disconnect a microfrontend.
 - [Create a store](stores.md) to share data between views or use xmob without JSX.
 - [Give a view a model](models.md) to keep local state and inject a parent.
+- [Use queries and mutations](queries.md) to share loaded data and update the cache after a save.
 - [Set up server rendering](ssr.md) to render full HTML and start browser work on mount.
 - [Find an API by package](api.md) to check imports and available options.

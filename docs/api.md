@@ -52,6 +52,10 @@ See [signals and effects](signals.md). The public types are `Signal`, `WritableS
 
 [`createModuleHost(parent?)`](modules.md) returns a host with `connect`, `disconnect` and `destroy`. The public types are `ModuleLoader`, `Microfrontend`, `ModuleContext` and `Connection`.
 
+## @xmob/queries
+
+[Queries and mutations](queries.md) use `query(options)`, `mutation(fn, options?)` and `createQueryClient(options?)`. These factories return `Query<TData, TError>`, `Mutation<TData, TVariables, TError>` and `QueryClient`. Provide a client through `QUERY_CLIENT` or pass `client` in the options. Extend `BaseQueryClient` to customize the default implementation.
+
 ## @xmob/vite-plugin
 
 Import the default or named `xmob` function. `XmobOptions` controls the [framework selection and compatibility aliases](vite.md#options). The plugin runs at build time.

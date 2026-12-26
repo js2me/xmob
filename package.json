@@ -28,6 +28,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@xmob/core": "workspace:*",
+    "@xmob/queries": "workspace:*",
     "@xmob/react": "workspace:*",
     "@xmob/solid": "workspace:*",
     "@xmob/vite-plugin": "workspace:*",
