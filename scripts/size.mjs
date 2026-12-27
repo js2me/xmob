@@ -40,6 +40,8 @@ const cases = [
   ['Solid class model + DI', '@xmob/solid/runtime', view, ui, budget, modelStore],
   ['React class + DI + fetch/timers', '@xmob/react/runtime', view, ui, budget, mounted],
   ['Solid class + DI + fetch/timers', '@xmob/solid/runtime', view, ui, budget, mounted],
+  ['React class + timers + child DI', '@xmob/react/runtime', '*', ui, budget, mounted],
+  ['Solid class + timers + child DI', '@xmob/solid/runtime', '*', ui, budget, mounted],
   ['React adapter', '@xmob/react', '*', [...ui, core]],
   ['Solid adapter', '@xmob/solid', '*', [...ui, core]],
   ['React auto tracking + core', '@xmob/react', '{useObserver}', ui],

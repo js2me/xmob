@@ -61,6 +61,8 @@ export const FileRow = component(Row, (row) => <li>{row.props.file}</li>);
 
 The plugin resolves static imports of `component` and `observer` in application JavaScript and TypeScript, including aliases, namespace imports and re-exports. It leaves type-only imports alone. These bindings require the plugin in the build that processes the source file. Use the same plugin in Vitest when tests render views.
 
+Inside a [nested JSX function](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model), call `const model = inject(Model)` to read the closest matching model. Use a direct import from `@xmob/core` or `@xmob/core/di`. Named aliases and namespace imports work. The plugin binds direct calls in the view body to its framework context. Capture the result for use in event handlers.
+
 ## Constructor calls
 
 In application JavaScript and TypeScript, `xmob()` recognizes standalone constructor statements that call the global `fetch`, `setTimeout` or `setInterval`. The same rules apply to `window` and `globalThis`, to `void` statements and to fetch chains ending in `.then()`, `.catch()` or `.finally()`.

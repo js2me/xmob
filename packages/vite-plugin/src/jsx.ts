@@ -12,15 +12,23 @@ import { walk } from './traverse.js';
 type Component = NodePath<ArrowFunctionExpression | FunctionDeclaration | FunctionExpression>;
 
 const coreModules = ['@xmob/core', 'virtual:xmob/core'];
+const injectionModules = [...coreModules, '@xmob/core/di'];
 const observerModules = ['@xmob/react', 'mobx-react-lite', 'mobx-react', ...coreModules];
 
-function isImportedCall(callee: NodePath, names: string[], modules: string[]): boolean {
+function isImportedCall(
+  callee: NodePath,
+  names: string[],
+  modules: string[],
+  allowGlobal = true,
+): boolean {
   if (callee.isIdentifier()) {
     const binding = callee.scope.getBinding(callee.node.name)?.path;
-    if (!binding) return names.includes(callee.node.name);
+    if (!binding) return allowGlobal && names.includes(callee.node.name);
     if (!binding.isImportSpecifier() || !binding.parentPath.isImportDeclaration()) return false;
     const imported = binding.node.imported;
     return (
+      binding.node.importKind !== 'type' &&
+      binding.parentPath.node.importKind !== 'type' &&
       modules.includes(binding.parentPath.node.source.value) &&
       names.includes(imported.type === 'Identifier' ? imported.name : imported.value)
     );
@@ -34,16 +42,18 @@ function isImportedCall(callee: NodePath, names: string[], modules: string[]): b
   if (!name || !names.includes(name) || !object.isIdentifier()) return false;
   const binding = object.scope.getBinding(object.node.name)?.path;
   return (
-    (!binding && object.node.name === 'React' && modules.includes('react')) ||
+    (allowGlobal && !binding && object.node.name === 'React' && modules.includes('react')) ||
     !!(
-      (binding?.isImportNamespaceSpecifier() || binding?.isImportDefaultSpecifier()) &&
+      (binding?.isImportNamespaceSpecifier() ||
+        (allowGlobal && binding?.isImportDefaultSpecifier())) &&
       binding.parentPath.isImportDeclaration() &&
+      binding.parentPath.node.importKind !== 'type' &&
       modules.includes(binding.parentPath.node.source.value)
     )
   );
 }
 
-function isTransparent(path: NodePath): boolean {
+function isTransparent(path: NodePath<Node | null | undefined>): boolean {
   return (
     path.isParenthesizedExpression() ||
     path.isTSAsExpression() ||
@@ -68,7 +78,7 @@ function enclosingWrapper(path: NodePath): { value: NodePath; observed: boolean 
       return { value: parent, observed: true };
     }
     if (value.key !== 0) break;
-    if (isImportedCall(callee, ['observer'], observerModules)) {
+    if (isImportedCall(callee, ['observer', 'useObserver'], observerModules)) {
       return { value: parent, observed: true };
     }
     if (!isImportedCall(callee, ['memo', 'forwardRef'], ['react'])) break;
@@ -77,10 +87,10 @@ function enclosingWrapper(path: NodePath): { value: NodePath; observed: boolean 
   return { value, observed: false };
 }
 
-function componentKind(path: Component): false | 'confirmed' | 'candidate' {
+function componentKind(path: Component): false | 'confirmed' | 'candidate' | 'observed' {
   if (path.node.async || path.node.generator) return false;
   const { value, observed } = enclosingWrapper(path);
-  if (observed) return false;
+  if (observed) return 'observed';
 
   const parent = value.parentPath;
   const declaration =
@@ -96,7 +106,7 @@ function componentKind(path: Component): false | 'confirmed' | 'candidate' {
   if (id?.type === 'Identifier') {
     const binding = (declaration ?? path).scope.getBinding(id.name);
     if (binding?.referencePaths.some((reference) => enclosingWrapper(reference).observed)) {
-      return false;
+      return 'observed';
     }
     if (
       binding?.referencePaths.some(
@@ -113,14 +123,7 @@ function rendersJsx(path: NodePath<Node | null | undefined>, seen: Set<Node>): b
   if (!path.node || seen.has(path.node)) return false;
   seen.add(path.node);
   if (path.isJSXElement() || path.isJSXFragment()) return true;
-  if (
-    path.isParenthesizedExpression() ||
-    path.isTSAsExpression() ||
-    path.isTSSatisfiesExpression() ||
-    path.isTSNonNullExpression() ||
-    path.isTSTypeAssertion() ||
-    path.isTSInstantiationExpression()
-  ) {
+  if (isTransparent(path)) {
     return rendersJsx(path.get('expression') as NodePath, seen);
   }
   if (path.isConditionalExpression()) {
@@ -164,31 +167,49 @@ function rendersJsx(path: NodePath<Node | null | undefined>, seen: Set<Node>): b
   return false;
 }
 
-function inspectBody(
-  body: NodePath,
-  seen = new Set<Node>(),
-): { jsx: boolean; observed: boolean } {
+function inspectBody(body: NodePath, seen = new Set<Node>()) {
   let jsx = !body.isBlockStatement() && rendersJsx(body, seen);
-  let observed =
-    body.isCallExpression() &&
-    isImportedCall(body.get('callee'), ['useObserver'], observerModules);
+  let observed = false;
+  const injections: Node[] = [];
+  function inspectCall(callee: NodePath) {
+    while (isTransparent(callee)) callee = callee.get('expression') as NodePath;
+    if (isImportedCall(callee, ['inject'], injectionModules, false)) {
+      injections.push(callee.node);
+    } else if (!observed) {
+      observed =
+        isImportedCall(callee, ['useObserver'], observerModules) ||
+        isImportedCall(
+          callee,
+          ['useInjectedObserver', 'useInjection'],
+          ['@xmob/react/runtime'],
+        );
+    }
+  }
+  if (body.isCallExpression()) inspectCall(body.get('callee'));
   body.traverse({
+    // Constructors and callbacks have their own execution context.
     Function(path) {
+      path.skip();
+    },
+    Class(path) {
       path.skip();
     },
     ReturnStatement(path) {
       if (!jsx) jsx = rendersJsx(path.get('argument'), seen);
     },
     CallExpression(path) {
-      if (!observed)
-        observed = isImportedCall(path.get('callee'), ['useObserver'], observerModules);
+      inspectCall(path.get('callee'));
     },
   });
-  return { jsx, observed };
+  return { jsx, observed, injections };
 }
 
-export function observeReactComponents(ast: File, output: MagicString): string | undefined {
-  const components: Component[] = [];
+export function transformComponents(
+  ast: File,
+  output: MagicString,
+  framework: 'react' | 'solid',
+) {
+  const components: { path: Component; track: boolean; injections: Node[] }[] = [];
   const identifiers = new Set<string>();
   walk(ast, {
     Identifier(path) {
@@ -205,27 +226,48 @@ export function observeReactComponents(ast: File, output: MagicString): string |
       ) {
         const kind = componentKind(path);
         if (!kind) return;
-        const { jsx, observed } = inspectBody(path.get('body') as NodePath);
-        if ((jsx || kind === 'confirmed') && !observed) components.push(path);
+        const { jsx, observed, injections } = inspectBody(path.get('body') as NodePath);
+        if (!jsx && kind === 'candidate') return;
+        const track = framework === 'react' && kind !== 'observed' && !observed;
+        if (track || injections.length) components.push({ path, track, injections });
       }
     },
   });
   if (!components.length) return;
 
-  const base = 'useXmobObserver';
-  let local = base;
-  for (let index = 1; identifiers.has(local); index++) local = base + index;
+  function unique(base: string) {
+    let local = base;
+    for (let index = 1; identifiers.has(local); index++) local = base + index;
+    return local;
+  }
 
-  for (const path of components) {
+  const imports = new Map<string, Set<string>>();
+  const read = unique('__xmobInject');
+  for (const { path, track, injections } of components) {
+    // Read the framework context once at the top, even if a lookup is conditional.
+    // Keep the call and its arguments in place for Solid's lazy JSX expressions.
+    const helper = !injections.length
+      ? 'useObserver'
+      : track
+        ? 'useInjectedObserver'
+        : 'useInjection';
+    const local = unique(helper.replace('use', 'useXmob'));
+    const source = injections.length ? '@xmob/' + framework + '/runtime' : '@xmob/react';
+    if (!imports.has(source)) imports.set(source, new Set());
+    imports.get(source)!.add(helper + ' as ' + local);
+    for (const callee of injections) output.overwrite(callee.start!, callee.end!, read);
+    const wrap = local + '(' + (injections.length ? read : '()') + ' => ';
     const body = path.node.body;
     if (body.type === 'BlockStatement') {
       const directive = body.directives.at(-1);
-      output.appendLeft(directive?.end ?? body.start! + 1, `\nreturn ${local}(() => {`);
+      output.appendLeft(directive?.end ?? body.start! + 1, '\nreturn ' + wrap + '{');
       output.prependLeft(body.end! - 1, '\n});\n');
     } else {
-      output.appendLeft(body.start!, `${local}(() => `);
+      output.appendLeft(body.start!, wrap);
       output.prependLeft(body.end!, ')');
     }
   }
-  return local;
+  for (const [source, helpers] of imports) {
+    output.append('\nimport { ' + [...helpers].join(', ') + " } from '" + source + "';\n");
+  }
 }

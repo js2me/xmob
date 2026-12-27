@@ -46,6 +46,8 @@ export function Review({ file }: { file: string }) {
 
 Changing `key` gives a new file a fresh draft. Omit `key` to reuse the model across file changes. React synchronizes props in place before paint. An actual remount or Fast Refresh can replace the model.
 
+Use [`inject(Draft)` in a nested JSX function](models.md#inject-a-parent-model) to read the enclosing editor’s draft. React updates the child when its observable reads change.
+
 ## Explicit tracking
 
 Use `observer` when the plugin cannot recognize a React component. A function returning only text has no JSX return to identify.

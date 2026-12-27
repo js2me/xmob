@@ -2,6 +2,7 @@
 
 import {
   type Context,
+  type Lookup,
   contextKey,
   getCurrentInjector,
   pending,
@@ -114,8 +115,6 @@ function fail(message: string, token: Token<any>): never {
   throw Error(message + String((token as Function).name ?? token));
 }
 
-// The third argument carries a pending render through ancestor lookups, even outside run().
-type Lookup = <T>(token: Token<T>, options: InjectOptions, queue?: Setup) => T | null;
 type Recipe =
   Exclude<Provider, Type<any>> | { useFactory: () => any } | { useClass: Type<any> };
 

@@ -29,6 +29,12 @@ In Solid, the plugin connects observable tracking to Solid's external source API
 
 Static imports of `component` and `observer` from `@xmob/core` bind to the renderer selected for that build. Import aliases, namespace imports and re-exports are supported. Type-only imports stay unchanged. Independently built React and Solid apps can share state on one page.
 
+### Injection in JSX functions
+
+In a synchronous `.tsx` or `.jsx` component, [`const model = inject(Model)`](models.md#inject-a-parent-model) resolves against the nearest enclosing `component`. The transform recognizes direct calls imported from `@xmob/core` or `@xmob/core/di`, including named aliases and namespace access. It also handles `observer` and `component` views. It reads the framework context once per render, so conditional lookups keep the same React hook order.
+
+Import `inject` directly from xmob in the view file. Calls inside separate helpers, event handlers and asynchronous callbacks keep their ordinary [DI context rules](di.md#resolve-dependencies). Capture the injected value in the component body and pass it to those callbacks.
+
 ## Constructor calls
 
 The transform looks for standalone statements in class constructors. During preparation of a component model or its injected services, recognized statements wait for client mount. The framework owns cancellation and cleanup.

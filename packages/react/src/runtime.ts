@@ -1,6 +1,11 @@
-import { runInAction, type ComponentOptions, type ModelType } from '@xmob/core';
-import type { Injector } from '@xmob/core/di';
-import { createModel } from '@xmob/core/model';
+import {
+  runInAction,
+  type ComponentOptions,
+  type ModelType,
+  type inject,
+  type Injector,
+} from '@xmob/core';
+import { createModel, prepareView } from '@xmob/core/model';
 import {
   createContext,
   createElement,
@@ -10,12 +15,77 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { useTrackedRender } from './tracking.js';
 
 const Context = /* @__PURE__ */ createContext<Injector | undefined>(undefined);
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+// A replayed layout effect needs a new scope. React 18 can flush a child's
+// external-store update before a regular state update during hydration. Use
+// the same synchronous priority for the provider and its consumers.
+function createRevision() {
+  let value = 0;
+  let notify: (() => void) | undefined;
+  return {
+    get: () => value,
+    subscribe(listener: () => void) {
+      notify = listener;
+      return () => {
+        notify = undefined;
+      };
+    },
+    retry() {
+      value++;
+      notify?.();
+    },
+  };
+}
+
+// Wait through Strict Mode's passive replay before starting a surviving view.
+function useActivation(
+  scope: { activate(): void; readonly needsActivation?: boolean } | undefined,
+) {
+  const [, update] = useState(0);
+  useEffect(() => {
+    // Resolving an already active model needs no scheduled work on updates.
+    if (!scope || scope.needsActivation === false) return;
+    let current = true;
+    queueMicrotask(() => {
+      if (!current) return;
+      try {
+        runInAction(() => scope.activate());
+      } catch (error) {
+        // Deliver startup errors to the nearest React error boundary.
+        update(() => {
+          throw error;
+        });
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [scope, update]);
+}
+
+function useViewInjector() {
+  const view = prepareView(useContext(Context));
+  useActivation(view);
+  return view.inject;
+}
+
+/** @internal An explicit observer or model view already tracks its reads. */
+export function useInjection<T>(render: (read: typeof inject) => T): T {
+  return render(useViewInjector());
+}
+
+/** @internal A plain JSX function also needs a staged React subscription. */
+export function useInjectedObserver<T>(render: (read: typeof inject) => T): T {
+  const read = useViewInjector();
+  return useTrackedRender(() => render(read), 'Observer', true);
+}
 
 /** Internal bridge selected by the xmob Vite plugin. */
 export function renderComponent<P extends object, M extends object>(
@@ -30,7 +100,8 @@ export function renderComponent<P extends object, M extends object>(
   function Component(props: P) {
     const inherited = useContext(Context);
     const parent = options.injector ?? inherited;
-    const [generation, setGeneration] = useState(0);
+    const [revision] = useState(createRevision);
+    const generation = useSyncExternalStore(revision.subscribe, revision.get, revision.get);
     // Render a detached model immediately, including during SSR and hydration.
     // Only a committed tree may subscribe or become reachable from the parent.
     const scope = useMemo(
@@ -43,40 +114,24 @@ export function renderComponent<P extends object, M extends object>(
 
     useCommit(() => {
       if (!scope) return;
-      const retry = () => setGeneration((n) => n + 1);
       // React can replay layout effects after a StrictMode or Suspense cleanup.
       if (scope.injector.destroyed) {
-        retry();
+        revision.retry();
         return;
       }
       // The host can close its injector without unmounting the React root.
-      const unlink = options.injector?.onDestroy(retry);
+      const unlink = options.injector?.onDestroy(revision.retry);
       return () => {
         unlink?.();
         scope.destroy();
       };
-    }, [scope]);
+    }, [scope, revision]);
 
     useCommit(() => {
       scope?.update(props);
     }, [scope, props]);
 
-    // During hydration StrictMode can replay layout effects in a later task.
-    // Wait through the passive replay, then activate only the surviving scope.
-    useEffect(() => {
-      if (!scope) return;
-      queueMicrotask(() => {
-        try {
-          // As in Solid, let all mount writes settle before reactions run.
-          runInAction(() => scope.injector.activate());
-        } catch (error) {
-          // Deliver startup errors to the nearest React error boundary.
-          setGeneration(() => {
-            throw error;
-          });
-        }
-      });
-    }, [scope]);
+    useActivation(scope?.injector);
 
     if (!scope) return null;
     return createElement(

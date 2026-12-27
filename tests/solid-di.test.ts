@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { computed } from '@xmob/core';
+import { autorun, computed } from '@xmob/core';
 import { DestroyRef, inject } from '@xmob/core/di';
 import { effect, signal } from '@xmob/core/signals';
-import { renderComponent } from '@xmob/solid/runtime';
+import { renderComponent, useInjection } from '@xmob/solid/runtime';
 import { enableObservableTracking, disableObservableTracking } from '@xmob/solid';
-import { createSignal, createComponent, createRoot, type JSX } from 'solid-js';
+import { createMemo, createSignal, createComponent, createRoot, type JSX } from 'solid-js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
 beforeEach(enableObservableTracking);
@@ -118,4 +118,49 @@ test('changing accounts cancels old work and prevents late results from replacin
   requests.get('three')!.finish('after unmount');
   await Promise.resolve();
   expect(avatar.url()).toBe('new');
+});
+
+test('a lazy JSX read after mount resolves once and cleans up with the enclosing owner', () => {
+  const [visible, show] = createSignal(false);
+  const count = signal(0);
+  const events: number[] = [];
+  class Status {}
+  class Logger {
+    status = inject(Status);
+    constructor() {
+      autorun(() => events.push(count()));
+    }
+  }
+  let status!: Status;
+  let lookup!: () => Logger | undefined;
+  function Subcomp() {
+    return useInjection((read) => {
+      lookup = createMemo(() => (visible() ? read(Logger) : undefined));
+      return null;
+    });
+  }
+  const Badge = renderComponent(
+    Status,
+    (model) => {
+      status = model;
+      return createComponent(Subcomp, {});
+    },
+    { providers: [Logger] },
+  );
+  const dispose = createRoot((stop) => {
+    createComponent(Badge, {});
+    return stop;
+  });
+  expect(lookup()).toBeUndefined();
+  expect(events).toEqual([]);
+  show(true);
+  const service = lookup()!;
+  expect(service.status).toBe(status);
+  show(false);
+  show(true);
+  expect(lookup()).toBe(service);
+  count.set(1);
+  dispose();
+  count.set(2);
+  expect(events).toEqual([0, 1]);
 });

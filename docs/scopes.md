@@ -12,7 +12,7 @@ Give state to the smallest owner that needs to keep it. In a review screen, a ro
 
 ## Views and models
 
-Use [`component(Model, view)`](models.md) to create a model per mount. The constructor receives a stable props object. A child calls `inject(ParentModel)` in a field initializer to read its nearest ancestor. The [file review](examples.md#file-review) uses that pattern to avoid passing the selection through every row.
+Use [`component(Model, view)`](models.md) to create a model per mount. The constructor receives a stable props object. Call `inject(ParentModel)` in a child JSX function or a child model field initializer to read the nearest matching ancestor. The [file review](examples.md#file-review) uses that pattern to avoid passing the selection through every row.
 
 ## Dependency injection
 

@@ -32,7 +32,7 @@ async function runExample(
     (path) => entry.modules[path].renderedLength > 0,
   );
   expect(modules.some((path) => path.includes('/node_modules/mobx/'))).toBe(false);
-  if (fixture) {
+  if (fixture === 'plain' || fixture === 'observer') {
     expect(
       modules.filter(
         (path) =>
@@ -151,3 +151,40 @@ for (const fixture of ['plain', 'observer']) {
     15_000,
   );
 }
+
+test.each(['react', 'solid'])(
+  'plain %s functions read the nearest model and update independently',
+  (framework) =>
+    runExample(
+      framework,
+      async (document) => {
+        const labels = () =>
+          Array.from(document.querySelectorAll('button'), (el) => el.textContent);
+        const counts = () =>
+          Array.from(document.querySelectorAll('span'), (el) => el.textContent);
+        await vi.waitFor(() =>
+          expect(labels()).toEqual([
+            '- / a / 0',
+            'a / nested / 0',
+            '- / b / 0',
+            'b / nested / 0',
+          ]),
+        );
+        const buttons = document.querySelectorAll('button');
+        buttons[1].click();
+        buttons[2].click();
+        buttons[2].click();
+        await vi.waitFor(() =>
+          expect(labels()).toEqual([
+            '- / a / 0',
+            'a / nested / 1',
+            '- / b / 2',
+            'b / nested / 0',
+          ]),
+        );
+        expect(counts()).toEqual(['0', '1', '2', '0']);
+      },
+      'injected',
+    ),
+  15_000,
+);

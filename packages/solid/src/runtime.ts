@@ -1,6 +1,5 @@
-import type { ComponentOptions, ModelType } from '@xmob/core';
-import type { Injector } from '@xmob/core/di';
-import { createModel, type ModelScope } from '@xmob/core/model';
+import type { ComponentOptions, ModelType, inject, Injector } from '@xmob/core';
+import { createModel, prepareView, type ModelScope } from '@xmob/core/model';
 import {
   createComponent,
   createComputed,
@@ -13,6 +12,13 @@ import {
 } from 'solid-js';
 
 const Context = /* @__PURE__ */ createContext<Injector>();
+
+/** @internal Capture the owner once, including for lazy JSX expressions. */
+export function useInjection<T>(render: (read: typeof inject) => T): T {
+  const view = prepareView(useContext(Context));
+  onMount(view.activate);
+  return render(view.inject);
+}
 
 /** Internal bridge selected by the xmob Vite plugin. */
 export function renderComponent<P extends object, M extends object>(

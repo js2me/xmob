@@ -42,7 +42,9 @@ root.destroy();
 
 ## Resolve dependencies
 
-Use constructor field initializers or call `scope.run(() => inject(Token))`. The current context exists only on the synchronous call stack. Capture dependencies before `await`. If you need late lookup, keep the injector, check its signal and use `scope.get(Token)`. `optional: true` returns `null` for a missing provider. `self` restricts lookup to the starting scope and `skipSelf` starts with the parent. Cycles and access to destroyed scopes throw.
+In a [nested JSX function](models.md#inject-a-parent-model), call `inject(Token)` directly in the component body. The Vite plugin reads the nearest model's injector for that view. Use the returned object in event handlers and asynchronous callbacks.
+
+In ordinary TypeScript, use constructor field initializers during model or service construction, or call `scope.run(() => inject(Token))`. The current context exists only on the synchronous call stack. Capture dependencies before `await`. If you need late lookup, keep the injector, check its signal and use `scope.get(Token)`. `optional: true` returns `null` for a missing provider. `self` restricts lookup to the starting scope and `skipSelf` starts with the parent. Cycles and access to destroyed scopes throw.
 
 Register additional providers with `scope.provide([...])` before resolving their tokens. The last declaration wins for an unresolved token. Resolving a service in a parent cannot see providers declared only in its children.
 

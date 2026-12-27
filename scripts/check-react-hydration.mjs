@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { JSDOM } from 'jsdom';
+import { act, createElement, StrictMode } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createServer } from 'vite';
+
+// Run in the installed consumer. React 18 can replay the provider's effects
+// after the child's useSyncExternalStore subscription has requested a render.
+const server = await createServer({
+  root: resolve('examples/react'),
+  logLevel: 'silent',
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+});
+let dom, root;
+try {
+  const { FileList } = await server.ssrLoadModule('/@fs/' + resolve('examples/file-list.tsx'));
+  const page = createElement(
+    StrictMode,
+    null,
+    createElement(FileList, {
+      framework: 'React',
+      files: ['index.ts'],
+    }),
+  );
+  dom = new JSDOM('<main>' + renderToString(page) + '</main>');
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { hydrateRoot } = await import('react-dom/client');
+  const container = document.querySelector('main');
+  const count = container.querySelector('output');
+  assert.equal(count.textContent, '1 remaining');
+  const errors = [];
+  await act(async () => {
+    root = hydrateRoot(container, page, { onRecoverableError: (error) => errors.push(error) });
+  });
+  await act(async () => container.querySelector('input').click());
+  assert.deepEqual(errors, []);
+  assert.equal(container.querySelector('output'), count);
+  assert.equal(count.textContent, '0 remaining');
+  console.log('Hydration passed');
+} finally {
+  await act(async () => root?.unmount());
+  dom?.window.close();
+  await server.close();
+}

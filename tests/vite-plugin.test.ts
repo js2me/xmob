@@ -503,3 +503,95 @@ test('dynamic lookups in a MobX compatibility namespace keep DI out of a store b
     else expect(compiled.lookup(key), key).toBeDefined();
   }
 });
+
+test.each(['react', 'solid'] as const)(
+  'binds direct inject calls in %s views with aliases, namespaces and conditional reads',
+  async (framework) => {
+    const source = `'use client';
+      import { component, inject as read, observer } from '@xmob/core';
+      import * as di from '@xmob/core/di';
+      const __xmobInject = 0, useXmobInjection = 1, useXmobInjectedObserver = 2;
+      export function Subcomp(props) {
+        'use strict';
+        if (!props.show) return null;
+        const model = read(Status, { self: true });
+        return <button onClick={() => model.reset()}>{model.label}{di.inject(Time).seconds}</button>;
+      }
+      export const Inline = () => <>{di['inject'](Status).label}</>;
+      export const Wrapped = observer(() => <p>{read(Status).seconds}</p>);
+      export const Badge = component(Status, () => <output>{read(Status).label}<Subcomp /></output>);
+      export default () => <b>{(read)(Status).seconds}</b>;`;
+    const plugin = xmob({ framework });
+    const result = (await transform(source, 'Badge.tsx', plugin))!;
+    expect(result.code).toMatch(/^'use client';/);
+    const helper = framework === 'react' ? 'useXmobInjectedObserver1' : 'useXmobInjection1';
+    expect(result.code).toContain('return ' + helper + '(__xmobInject1 => {');
+    expect(result.code).toContain('const model = __xmobInject1(Status, { self: true })');
+    expect(result.code).toContain('__xmobInject1(Time).seconds');
+    expect(result.code).toContain('observer(() => useXmobInjection1(');
+    expect(result.code).toContain('component(Status, () => useXmobInjection1(');
+    expect(result.code).toContain('(__xmobInject1)(Status).seconds');
+    expect(result.code).toContain('<>{__xmobInject1(Status).label}</>');
+    expect(result.code).not.toContain('useXmobObserver(');
+    expect(result.code.match(/from '@xmob\/(?:react|solid)\/runtime'/g)).toHaveLength(1);
+    expect(result.code).toContain("from '@xmob/" + framework + "/runtime'");
+    expect(result.map.sourcesContent).toEqual([source]);
+    expect(await transform(result.code, 'Badge.tsx', plugin)).toBeUndefined();
+    await compile(result.code, { loader: 'tsx', jsx: 'automatic' });
+  },
+);
+
+test.each(['react', 'solid'] as const)(
+  'leaves unrelated, shadowed and non-render injection in %s untouched',
+  async (framework) => {
+    const source = `import { inject } from '@xmob/core';
+      import { inject as external } from 'other';
+      import * as service from 'other';
+      class Store {
+        value = inject(Token);
+        constructor() { inject(Token); }
+      }
+      function read() { return inject(Token); }
+      function View({inject}) { return <b>{inject(Token)}</b>; }
+      function Another() {
+        class Local { value = inject(Token); }
+        return <button onClick={() => inject(Token)}>{external(Token)}{service.inject(Token)}</button>;
+      }
+      async function Async() { return <>{inject(Token)}</> }
+      function* Generator() { yield <>{inject(Token)}</> }
+      export const element = <View />;`;
+    const plugin = xmob({ framework });
+    const result = (await transform(source, 'App.tsx', plugin))!;
+    expect(result.code).not.toContain('/runtime');
+    expect(result.code).not.toContain('__xmobInject');
+    expect(result.code.match(/inject\(Token\)/g)).toHaveLength(9);
+    const view =
+      "import { inject } from '@xmob/core'; export default () => <span>{inject(Token)}</span>";
+    for (const id of [
+      'App.tsx?raw',
+      'App.jsx?worker',
+      '/node_modules/View.tsx',
+      'App.tsx?url',
+    ]) {
+      expect(await transform(view, id, plugin)).toBeUndefined();
+    }
+    expect(await transform(view, 'App.tsx', xmob({ framework: false }))).toBeUndefined();
+  },
+);
+
+test('binds React memo and forwardRef and keeps the original hook order', async () => {
+  const source = `import { memo, forwardRef, useState } from 'react';
+    import { inject } from '@xmob/core';
+    export const Row = memo(forwardRef((props, ref) => {
+      const [show] = useState(true);
+      if (!show) return null;
+      return <span ref={ref}>{inject(Store).value}</span>;
+    }));`;
+  const result = (await transform(source))!;
+  expect(result.code).toMatch(
+    /return useXmobInjectedObserver\(__xmobInject => \{\s*const \[show\]/,
+  );
+  expect(result.code).toContain('if (!show) return null;');
+  expect(result.code).toContain('ref={ref}>{__xmobInject(Store).value}');
+  expect(await transform(result.code)).toBeUndefined();
+});

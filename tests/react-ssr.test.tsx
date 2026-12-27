@@ -2,7 +2,7 @@ import { PassThrough } from 'node:stream';
 import { autorun, createAtom, reaction, when } from '@xmob/core';
 import { createInjector, inject, InjectionToken, DestroyRef } from '@xmob/core/di';
 import { effect } from '@xmob/core/signals';
-import { renderComponent } from '@xmob/react/runtime';
+import { renderComponent, useInjectedObserver } from '@xmob/react/runtime';
 import { enableStaticRendering, isUsingStaticRendering, observer } from '@xmob/react';
 import { Suspense, useState, type ReactNode } from 'react';
 import { renderToString, renderToStaticMarkup, renderToPipeableStream } from 'react-dom/server';
@@ -112,7 +112,10 @@ test('streaming SSR preserves each parent model across concurrent Suspense retri
   class Child {
     parent = inject(Parent);
   }
-  const User = renderComponent(Child, ({ parent }) => <b>{parent.name}</b>);
+  function Label() {
+    return useInjectedObserver((read) => <b>{read(Child).parent.name}</b>);
+  }
+  const User = renderComponent(Child, () => <Label />);
 
   async function stream(name: string) {
     const injector = createInjector([{ provide: account, useValue: name }]);
@@ -165,4 +168,36 @@ test('streaming SSR preserves each parent model across concurrent Suspense retri
   expect(a).toContain('<b>Ada</b>');
   expect(b).toContain('<b>Lin</b>');
   expect(started).not.toHaveBeenCalled();
+});
+
+test('injecting a new provider during SSR leaves no active subscription or injection context', () => {
+  const started = vi.fn();
+  class Audit {
+    constructor() {
+      autorun(started);
+      effect(started);
+      when(() => true, started);
+    }
+  }
+  const root = createInjector([Audit]);
+  class Status {
+    label = 'ready';
+  }
+  function Subcomp() {
+    return useInjectedObserver((read) => {
+      read(Audit);
+      return <span>{read(Status).label}</span>;
+    });
+  }
+  const Badge = renderComponent(Status, () => <Subcomp />, { injector: root });
+  try {
+    expect(renderToStaticMarkup(<Badge />)).toBe('<span>ready</span>');
+    expect(started).not.toHaveBeenCalled();
+    expect(() => inject(Status)).toThrow(/context/);
+    const stop = autorun(started);
+    stop();
+    expect(started).toHaveBeenCalledOnce();
+  } finally {
+    root.destroy();
+  }
 });

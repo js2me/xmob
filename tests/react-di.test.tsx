@@ -10,8 +10,16 @@ import {
 } from '@xmob/core';
 import { createInjector, DestroyRef, inject, InjectionToken } from '@xmob/core/di';
 import { effect } from '@xmob/core/signals';
-import { renderComponent } from '@xmob/react/runtime';
-import { Component, StrictMode, Suspense, act, useLayoutEffect, type ReactNode } from 'react';
+import { renderComponent, useInjectedObserver } from '@xmob/react/runtime';
+import {
+  Component,
+  StrictMode,
+  Suspense,
+  act,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -593,4 +601,116 @@ test('mount failures reach the nearest React error boundary and abort the model'
   } finally {
     report.mockRestore();
   }
+});
+
+test('a plain child only starts a lazy service when its own Suspense boundary commits', async () => {
+  const value = observable.box(1);
+  const observed = vi.fn();
+  const released = vi.fn();
+  onBecomeObserved(value, observed);
+  onBecomeUnobserved(value, released);
+  const events: string[] = [];
+  class Service {
+    constructor() {
+      autorun(() => events.push('start'));
+      effect((cleanup) => cleanup(() => events.push('stop')));
+    }
+  }
+  const host = createInjector([Service]);
+  class Panel {
+    value = value;
+  }
+  let ready = false;
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  function Gate() {
+    if (!ready) throw pending;
+    return null;
+  }
+  function Subcomp() {
+    return useInjectedObserver((read) => {
+      const [show, toggle] = useState(true);
+      if (!show) return <button onClick={() => toggle(true)}>hidden</button>;
+      read(Service);
+      const panel = read(Panel, { self: true });
+      return (
+        <>
+          <button onClick={() => toggle(false)}>{panel.value.get()}</button>
+          <Gate />
+        </>
+      );
+    });
+  }
+  const Page = renderComponent(
+    Panel,
+    () => (
+      <Suspense fallback="wait">
+        <Subcomp />
+      </Suspense>
+    ),
+    { injector: host },
+  );
+  try {
+    await render(
+      <StrictMode>
+        <Page />
+      </StrictMode>,
+    );
+    expect(element.textContent).toBe('wait');
+    expect(events).toEqual([]);
+    expect(observed).not.toHaveBeenCalled();
+    await act(async () => {
+      ready = true;
+      resume();
+    });
+    expect(element.textContent).toBe('1');
+    expect(events).toEqual(['start']);
+    await act(() => value.set(2));
+    expect(element.textContent).toBe('2');
+    await act(() => element.querySelector('button')!.click());
+    expect(element.textContent).toBe('hidden');
+    await act(() => element.querySelector('button')!.click());
+    expect(element.textContent).toBe('2');
+    await render(null);
+    expect(released).toHaveBeenCalledTimes(observed.mock.calls.length);
+    expect(events).toEqual(['start']);
+  } finally {
+    host.destroy();
+  }
+  expect(events).toEqual(['start', 'stop']);
+});
+
+test('a child can request a provider for the first time after its parent commits', async () => {
+  const events: string[] = [];
+  const visible = observable.box(false);
+  class Service {
+    constructor() {
+      effect((cleanup) => {
+        events.push('start');
+        cleanup(() => events.push('stop'));
+      });
+    }
+  }
+  class Panel {}
+  function Toolbar() {
+    return useInjectedObserver((read) => {
+      read(Panel);
+      if (!visible.get()) return null;
+      read(Service);
+      return <b>shown</b>;
+    });
+  }
+  const Page = renderComponent(Panel, () => <Toolbar />, { providers: [Service] });
+  await render(<Page />);
+  expect(events).toEqual([]);
+  await act(() => visible.set(true));
+  expect(element.textContent).toBe('shown');
+  await act(() => visible.set(false));
+  expect(element.textContent).toBe('');
+  await act(() => visible.set(true));
+  expect(events).toEqual(['start']);
+  await render(null);
+  expect(events).toEqual(['start', 'stop']);
 });

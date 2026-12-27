@@ -33,4 +33,6 @@ Keep reads in reactive JSX expressions. A primitive captured during setup is a s
 
 The server renders the model without starting constructor subscriptions or the optional `onMount(signal)` method. With `xmob()`, standalone constructor calls to `fetch`, `setTimeout` and `setInterval` also wait for client mount. Model cleanup aborts requests and clears timers. Use `onMount` for custom clients or when you need a timer handle. See [client work and SSR](https://github.com/js2me/xmob/blob/main/docs/ssr.md).
 
+In a nested JSX function, import `inject` from `@xmob/core` and call [`const model = inject(Model)`](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model). It returns the nearest matching model. Use the captured model in event handlers.
+
 Existing `mobx-solid` imports can use the plugin's `compat` setting. See [the shared JSX](https://github.com/js2me/xmob/blob/main/examples/file-list.tsx) and [migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).

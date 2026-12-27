@@ -33,8 +33,19 @@ class Results implements OnMount {
   }
 }
 
-const Page = component(Results, (model) => <output>{model.title}</output>, {
-  providers: [Feed],
-});
+function Subcomp() {
+  const status = inject(Results);
+  return <>{status.title}</>;
+}
+
+const Page = component(
+  Results,
+  () => (
+    <output>
+      <Subcomp />
+    </output>
+  ),
+  { providers: [Feed] },
+);
 
 export const view = () => <Page id="one" />;

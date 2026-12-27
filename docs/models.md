@@ -37,7 +37,7 @@ export const Note = component(Editor, (editor) => (
 
 ## Inject a parent model
 
-A model registers itself in its own injector under its class. A nested model can inject that class. The following toolbar always edits the selection of its enclosing panel, even if two panels appear on the same page.
+Each `component(Model, view)` registers its model under the class. With [`xmob()` in Vite](vite.md#tracking-jsx), call `inject(Model)` directly in a nested JSX function. The button below always clears the selection of its closest panel, even when two panels share the page.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -46,16 +46,14 @@ class Selection {
   files = observable.set<string>();
 }
 
-class Toolbar {
-  selection = inject(Selection);
-  clear = () => this.selection.files.clear();
+function Clear() {
+  const selection = inject(Selection);
+  return (
+    <button disabled={!selection.files.size} onClick={() => selection.files.clear()}>
+      Clear selection
+    </button>
+  );
 }
-
-const Clear = component(Toolbar, (bar) => (
-  <button disabled={!bar.selection.files.size} onClick={bar.clear}>
-    Clear selection
-  </button>
-));
 
 export const Panel = component(Selection, (selection) => (
   <section>
@@ -66,7 +64,9 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-Call `inject()` during model construction or another synchronous [injection context](di.md#resolve-dependencies). The view can use the resulting fields directly.
+The function shares the enclosing injector. It can read the same providers, tokens and `DestroyRef`. Removing only `Clear` leaves the selection alive. Read observable fields in JSX and capture the injected object in event handlers.
+
+For a child with its own state or cleanup, use another `component`. Its model can declare `selection = inject(Selection)` in a field initializer. The [file review example](examples.md#file-review) uses both forms.
 
 ## Component options
 

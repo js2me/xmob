@@ -4,7 +4,7 @@ import type { File } from '@babel/types';
 import MagicString from 'magic-string';
 import type { Plugin, PluginOption } from 'vite';
 import { deferConstructorTasks } from './mount.js';
-import { observeReactComponents } from './react.js';
+import { transformComponents } from './jsx.js';
 import { walk } from './traverse.js';
 
 const aliases = {
@@ -112,12 +112,12 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
         const output = new MagicString(code);
         bindComponents(ast, output);
         if (mayHaveTasks) deferConstructorTasks(ast, output);
-        if (jsx && framework === 'react') {
-          const local = observeReactComponents(ast, output);
-          if (local)
-            output.append(`\nimport { useObserver as ${local} } from '@xmob/react';\n`);
-        } else if (
+        if (jsx && (framework === 'react' || code.includes('inject'))) {
+          transformComponents(ast, output, framework);
+        }
+        if (
           jsx &&
+          framework === 'solid' &&
           !ast.program.body.some(
             (node) => node.type === 'ImportDeclaration' && node.source.value === solidEntry,
           ) &&

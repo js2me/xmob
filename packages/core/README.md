@@ -119,6 +119,8 @@ class Greeting {
 export const Hello = component(Greeting, (model) => <h1>Hello {model.props.name}</h1>);
 ```
 
+Nested JSX functions can [read the nearest model](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model) with `const greeting = inject(Greeting)`. The parent owns the instance.
+
 For custom work, define `onMount()` or `onMount(signal: AbortSignal)` on the model. The method can use `inject()` before the first `await` and can return a cleanup function directly or through a promise. The optional `OnMount` type is exported by `@xmob/core`. See [lifetime and SSR examples](https://github.com/js2me/xmob/blob/main/docs/ssr.md).
 
 The plugin binds `component` and the optional compatibility wrapper `observer` to the current framework. Both require `xmob()` in the consuming build. For headless tests or custom hosts, `createModel(Model, props, options?)` from `@xmob/core/model` returns `{ model, injector, update, destroy }`. Call `update` with the next full props object and `destroy` when finished. Custom renderers can pass `{ deferred: true }` to prepare a detached model and call `injector.activate()` once the view commits. Headless models start immediately by default.

@@ -27,6 +27,7 @@ try {
     '--no-fund',
     '--ignore-scripts',
     ...readdirSync(app).filter((name) => name.endsWith('.tgz')),
+    'jsdom@27',
     'typescript@5.9',
     '@types/node@24',
     'react@' + react,
@@ -60,6 +61,8 @@ try {
     ]);
     run('node', ['node_modules/vite/bin/vite.js', 'build', 'examples/' + framework]);
   }
+  cpSync('scripts/check-react-hydration.mjs', join(app, 'check-react-hydration.mjs'));
+  run('node', ['check-react-hydration.mjs']);
 } finally {
   rmSync(app, { recursive: true, force: true });
 }

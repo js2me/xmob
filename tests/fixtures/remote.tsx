@@ -22,15 +22,17 @@ class Panel {
   }
 }
 
-export function mount({ injector }: ModuleContext) {
-  const View = component(
-    Panel,
-    (panel) => (
-      <button onClick={panel.increment}>
-        {panel.shared.count}/{panel.local}
-      </button>
-    ),
-    { injector },
+function CounterButton() {
+  const panel = inject(Panel);
+  const shared = inject(Counter);
+  return (
+    <button onClick={panel.increment}>
+      {shared.count}/{panel.local}
+    </button>
   );
+}
+
+export function mount({ injector }: ModuleContext) {
+  const View = component(Panel, () => <CounterButton />, { injector });
   return render(() => <View />, document.getElementById('remote')!);
 }

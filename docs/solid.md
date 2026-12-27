@@ -40,7 +40,7 @@ The Solid memo tracks both sources. Keep mixed computations in Solid when they d
 
 ## Component lifetime
 
-A [component model](models.md) follows its Solid owner. Props update in place and children remain lazy so nested models can inject their parent. To start a new lifetime when an ID changes, use a keyed Solid boundary such as `<Show keyed when={id()}>` with a function child.
+A [component model](models.md) follows its Solid owner. Props update in place. Call [`const model = inject(Model)`](models.md#inject-a-parent-model) in a nested function and read its fields inside JSX. To start a new lifetime when an ID changes, use a keyed Solid boundary such as `<Show keyed when={id()}>` with a function child.
 
 ## Hydrate server HTML
 
