@@ -1,6 +1,6 @@
 # @xmob/core
 
-Reactive stores with no runtime dependencies. Use ESM and an ES2022 runtime.
+`@xmob/core` is a **drop-in replacement for MobX** in apps that use the [supported APIs](https://github.com/js2me/xmob/blob/main/docs/migration.md#compatibility-boundary). It has no runtime dependencies. Use ESM and an ES2022 runtime.
 
 ```sh
 npm install @xmob/core

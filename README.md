@@ -5,7 +5,11 @@
 [![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
-MobX-style mutable stores for TypeScript, React and Solid. The full core, including dependency injection, fits in **6 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
+xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](docs/migration.md#compatibility-boundary). The full core, including dependency injection, fits in **6 KiB gzip** and has no runtime dependencies.
+
+The [GitHome migration](https://github.com/js2me/githome/pull/3) changed imports and enabled [Vite aliases](docs/migration.md#mobx-imports) for third-party packages. The business logic stayed the same. [All 1,153 tests and 628 browser checks passed](https://github.com/js2me/githome/actions/runs/52121918402/job/161169275563).
+
+For React and Solid, add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
 [Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Queries](docs/queries.md) · [Routing](docs/routing.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
 
