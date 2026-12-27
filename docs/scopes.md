@@ -26,6 +26,8 @@ An [`autorun` or `reaction`](reactions.md) declared in a model or service stops 
 
 Start with data that produces the same HTML on the server and client. Use the Vite plugin for standalone constructor requests and timers, `onMount(signal)` for custom clients, and `autorun` for work that follows changing inputs. See [server rendering and hydration](ssr.md).
 
-## Microfrontends
+<div id="microfrontends"></div>
 
-[`createModule()`](modules.md) gives each connection its own child injector. Connect a panel to share the application's services. Disconnect it to drop its local state while retaining the host's state.
+## Application modules
+
+[`createModule()`](modules.md) gives each connection its own child injector. A plugin or panel can share application services and keep its own state. Disconnecting releases its subscriptions and local services. The parent injector stays alive.

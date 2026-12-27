@@ -45,7 +45,7 @@ The [Vite alias](migration.md#mobx-imports) loads the store namespace and the Mo
 
 ## @xmob/core/modules
 
-[`createModule(parent?)`](modules.md) returns `connect`, `disconnect` and `destroy` for managing microfrontends. A `ModuleLoader` supplies a `Module` whose `mount` function receives a `ModuleContext`. Calling `connect` returns a `ModuleConnection`.
+[`createModule(parent?)`](modules.md) returns `connect`, `disconnect` and `destroy` for managing local plugins, lazy features and microfrontends. A `ModuleLoader` supplies a `Module` whose `mount` function receives a `ModuleContext`. Calling `connect` returns a `ModuleConnection`.
 
 ## @xmob/queries
 

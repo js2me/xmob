@@ -130,7 +130,7 @@ Invalidation marks all matching entries stale and reloads active queries. `refet
 
 ## Choose the cache lifetime
 
-A model releases its queries and mutations on unmount. The shared cache belongs to the injector that provides `QUERY_CLIENT`. Override the token in a child injector to isolate a [microfrontend](modules.md) or a test.
+A model releases its queries and mutations on unmount. The shared cache belongs to the injector that provides `QUERY_CLIENT`. Override the token in a child injector to isolate the cache for a [module](modules.md) or a test.
 
 ```ts
 import { createInjector } from '@xmob/core';

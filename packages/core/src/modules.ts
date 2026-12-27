@@ -22,7 +22,7 @@ export interface ModuleConnection extends ModuleContext {
   disconnect(): void;
 }
 
-/** Creates a scope for connecting microfrontends, with one active connection per ID. */
+/** Connects application modules with one active connection per ID. */
 export function createModule(parent?: Injector) {
   const host = createInjector([], parent);
   const connections = new Map<string, ModuleConnection>();

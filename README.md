@@ -11,7 +11,7 @@ The [GitHome migration](https://github.com/js2me/githome/pull/3) changed imports
 
 For React and Solid, add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
-[Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Queries](docs/queries.md) · [Routing](docs/routing.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
+[Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Queries](docs/queries.md) · [Routing](docs/routing.md) · [Modules](docs/modules.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
 
 ```sh
 npm install @xmob/core
@@ -155,7 +155,7 @@ The React and Solid examples share [the same JSX](examples/file-list.tsx) and [t
 
 ## Documentation
 
-Run `pnpm run docs` to open the Docusite guide at `/xmob/` on the local server. The [examples page](docs/examples.md) embeds the React, Solid and microfrontend apps with their source code. Run the command again after changing an example to refresh its embedded build.
+Run `pnpm run docs` to open the Docusite guide at `/xmob/` on the local server. The [examples page](docs/examples.md) includes the React and Solid demos and a lazy progress panel, each with its source code. Run the command again after changing an example to refresh its embedded build.
 
 `pnpm docs:build` checks the TypeScript snippets and builds the site in `docs/.vitepress/dist`. Preview it with `pnpm docs:serve`. Successful [CI builds on main](https://github.com/js2me/xmob/actions/workflows/main.yml?query=branch%3Amain) keep a downloadable `xmob-docs` artifact for seven days. Serve the extracted files under `/xmob/`.
 
@@ -218,7 +218,7 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 ## Development
 
 - `pnpm test:mobx` runs the [shared reactivity tests](docs/testing.md#compare-reactivity-with-mobx) on MobX 6 and 7. `pnpm check` runs them on xmob.
-- `pnpm examples:build` builds the React, Solid and microfrontend examples.
+- `pnpm examples:build` builds the React, Solid and module examples.
 - `pnpm test:compatibility 18 6` installs packed archives outside the workspace, checks types, builds both views with React 18, Solid and Vite 6, and hydrates the React example under Strict Mode. CI also checks React 19 with Vite 7 and 8.
 - Run `pnpm exec changeset` for a package change. See [release and Pages setup](.changeset/README.md).
 

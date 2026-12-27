@@ -297,7 +297,7 @@ export function shutdown() {
 }
 ```
 
-Use the cleanup returned by `afterOpen` to disconnect a [microfrontend](modules.md). Leaving while the loader is pending prevents a late mount.
+Use the cleanup returned by `afterOpen` to disconnect a [module](modules.md#load-a-feature-on-demand) when the route closes. Leaving while the loader is pending prevents a late mount.
 
 ```ts
 import { createModule, type ModuleLoader } from '@xmob/core/modules';

@@ -142,6 +142,6 @@ Development builds include descriptive errors and support `configure({ enforceAc
 ## Optional APIs
 
 - `@xmob/core/mobx` supplies the store namespace for the Vite plugin’s opt-in `mobx` alias.
-- `@xmob/core/modules` loads and disconnects modules with isolated services.
+- [`@xmob/core/modules`](https://js2me.github.io/xmob/modules.html) connects local plugins, lazy features and microfrontends. Each connection owns its services and subscriptions.
 
 See [scopes and module lifetimes](https://github.com/js2me/xmob/blob/main/docs/scopes.md) and [compatibility](https://github.com/js2me/xmob/blob/main/docs/migration.md).

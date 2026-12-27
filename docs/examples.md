@@ -26,9 +26,11 @@ Both builds use the same [view](../examples/file-list.tsx) and [models](../examp
 
 Run `pnpm dev:react` or `pnpm dev:solid` to edit the example locally. See [component models](models.md) for prop updates and parent lookup.
 
-## Connect a microfrontend
+<div id="connect-a-microfrontend"></div>
 
-Choose **Microfrontend**, click **Review next file**, then connect the progress panel. The panel starts at zero. Review two more files and reconnect the panel. The host still shows three files while the new panel starts at zero again.
+## Connect a module
+
+Choose **Modules**, click **Review next file**, then connect the progress panel. The panel starts at zero. Review two more files and reconnect the panel. The host still shows three files while the new panel starts at zero again.
 
 ::: code-group
 
@@ -40,4 +42,4 @@ Choose **Microfrontend**, click **Review next file**, then connect the progress 
 
 :::
 
-Run `pnpm dev:modules` to try the [host](../examples/modules/main.ts) and [panel](../examples/modules/progress.ts) locally. See [microfrontends](modules.md) for cancellation and cleanup.
+Run `pnpm dev:modules` to try the [host](../examples/modules/main.ts) and [panel](../examples/modules/progress.ts) locally. See [Modular architecture](modules.md) for local plugins, cancellation and cleanup.

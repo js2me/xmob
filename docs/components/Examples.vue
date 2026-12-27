@@ -5,7 +5,7 @@ import { withBase } from 'vitepress';
 const demos = [
   { name: 'React', path: 'react' },
   { name: 'Solid', path: 'solid' },
-  { name: 'Microfrontend', path: 'modules' },
+  { name: 'Modules', path: 'modules' },
 ];
 const selected = ref(demos[0]);
 const reset = ref(0);

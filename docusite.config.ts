@@ -56,7 +56,7 @@ export default defineConfig({
         { text: 'Dependency injection', link: '/di' },
         { text: 'Queries and mutations', link: '/queries' },
         { text: 'Routing and navigation', link: '/routing' },
-        { text: 'Microfrontends', link: '/modules' },
+        { text: 'Modular architecture', link: '/modules' },
       ],
     },
     {
