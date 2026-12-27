@@ -1,4 +1,4 @@
-import { signal, type WritableSignal } from '@xmob/core/signals';
+import { refBox, type IObservableValue } from '@xmob/core';
 import type { Disposer, Location } from './history.js';
 import type { GuardResult, RouteHooks } from './types.js';
 
@@ -6,7 +6,7 @@ export type Pending = 'opening' | 'closing' | undefined;
 
 // URL routes and query-controlled overlays participate in a single commit.
 export interface Change {
-  route: { depth: number; order: number; pending: WritableSignal<Pending> };
+  route: { depth: number; order: number; pending: IObservableValue<Pending> };
   phase: Pending;
   check?: (signal: AbortSignal) => GuardResult | Promise<GuardResult>;
   publish(): void;
@@ -46,7 +46,7 @@ export function runAll(tasks: Disposer[]) {
 
 /** The activation signal outlives individual navigation guards and updates. */
 export class Lifetime {
-  readonly active = signal<AbortSignal | undefined>(undefined);
+  readonly active = refBox<AbortSignal | undefined>(undefined);
   private live?: { controller: AbortController; data: Snapshot; cleanup?: Disposer };
 
   constructor(private hooks: RouteHooks<any, any>) {}

@@ -57,6 +57,4 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-The setter runs inside an action. Keep writes out of the getter. Reading the same computed recursively throws `Computed cycle`. For an external side effect, use a [reaction](reactions.md).
-
-The [signals entry point](signals.md) also exports a function called `computed`. That version returns a callable signal and accepts `equal`. The core version returns an object with `get()` and accepts `equals`.
+The setter runs inside an action. Keep writes out of the getter. Reading the same computed recursively throws `Circular computed`. For an external side effect, use a [reaction](reactions.md).

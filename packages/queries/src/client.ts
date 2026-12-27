@@ -1,5 +1,4 @@
-import { runInAction } from '@xmob/core';
-import { getCurrentInjector, InjectionToken } from '@xmob/core/di';
+import { getCurrentInjector, InjectionToken, runInAction } from '@xmob/core';
 import { hashKey } from './key.js';
 import type {
   FetchOptions,

@@ -21,7 +21,7 @@ export const FileList = component(Review, (review) => (
     <h1>File review</h1>
     <p>
       <Remaining />
-      <button aria-pressed={review.pendingOnly()} onClick={review.toggleFilter}>
+      <button aria-pressed={review.pendingOnly} onClick={review.toggleFilter}>
         Pending only
       </button>
     </p>

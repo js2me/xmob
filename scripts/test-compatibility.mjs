@@ -40,6 +40,26 @@ try {
     'vite-plugin-solid@2',
   ]);
 
+  // Resolve the installed package through Node, including its public exports map.
+  run('node', [
+    '--input-type=module',
+    '--eval',
+    `
+      import assert from 'node:assert/strict';
+      import * as core from '@xmob/core';
+      import { observable } from '@xmob/core/mobx';
+      import { query } from '@xmob/queries';
+      import { createRouter } from '@xmob/routing';
+      assert.equal(observable, core.observable);
+      assert.equal(typeof query, 'function');
+      assert.equal(typeof createRouter, 'function');
+      assert.throws(() => import.meta.resolve('@xmob/core/signals'), {
+        code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+      });
+      for (const name of ['signal', 'batch', 'effect']) assert.equal(name in core, false);
+    `,
+  ]);
+
   for (const framework of ['react', 'solid']) {
     console.log('Checking ' + framework + ' with Vite ' + vite);
     run('node', [

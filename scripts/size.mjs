@@ -29,8 +29,8 @@ const cases = [
     core,
     '{observable, actionBound, computed, runInAction, reaction, observableRef, compareShallow, action, compareStructural, computedStruct, autorun, untracked, configure, observableShallow}',
   ],
-  ['signal', core + '/signals', '{signal}'],
-  ['Signals', core + '/signals', '*'],
+  ['Reference box', core, '{refBox}', [], 1024],
+  ['Scoped autorun', core, '{autorun}'],
   ['DI', core, di],
   ['Modules including DI', core + '/modules', '*'],
   ['Model scope including DI', core + '/model', '{createModel}'],
@@ -73,12 +73,17 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   const code = result.outputFiles[0].contents;
   const gzip = gzipSync(code, { level: 9 }).length;
   const [output] = Object.values(result.metafile.outputs);
-  if (pkg === core && names === '*' && output.exports.length !== 69) {
-    throw new Error(`Expected all 69 core exports, got ${output.exports.length}`);
+  if (pkg === core && names === '*' && output.exports.length !== 67) {
+    throw new Error(`Expected all 67 core exports, got ${output.exports.length}`);
   }
   const included = Object.entries(output.inputs)
     .filter(([, size]) => size.bytesInOutput > 0)
     .map(([path]) => path);
+  if (
+    (pkg === queries || pkg === routing) &&
+    output.imports.some(({ path }) => path.startsWith(core + '/'))
+  )
+    throw new Error(name + ' must import only the main core entry');
   if (pkg !== queries && included.some((path) => path.includes('packages/queries/'))) {
     throw new Error('Queries bundled into ' + name);
   }
@@ -107,17 +112,19 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
       throw new Error('Unexpected dependencies in ' + name);
   }
   const optional =
-    pkg === routing || pkg === queries || /\/(modules|di|signals|model|runtime)$/.test(pkg);
+    pkg === routing || pkg === queries || /\/(modules|di|model|runtime)$/.test(pkg);
+  const subscriptions = included.some((path) => path.endsWith('/effects.js'));
   const withDI = pkg === core && (names === '*' || names === di);
-  if (names === di && included.some((path) => !/\/(di|context)\.js$/.test(path))) {
+  if (names === di && included.some((path) => !/\/(di|context|shared)\.js$/.test(path))) {
     throw new Error('DI pulled in unrelated code');
   }
   if (
     !optional &&
     included.some(
       (path) =>
-        /\/(signals|modules|model|mount|runtime)\.js$/.test(path) ||
-        (!withDI && /\/(context|di)\.js$/.test(path)),
+        /\/(modules|model|mount|runtime)\.js$/.test(path) ||
+        (!withDI &&
+          (path.endsWith('/di.js') || (!subscriptions && path.endsWith('/context.js')))),
     )
   ) {
     throw new Error('Optional features bundled into ' + name);
@@ -125,7 +132,7 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   if (
     !extra &&
     /\/(model|runtime)$/.test(pkg) &&
-    included.some((path) => /\/(collections|signals|modules)\.js$/.test(path))
+    included.some((path) => /\/(collections|modules)\.js$/.test(path))
   ) {
     throw new Error('A model pulled in unrelated features: ' + name);
   }
@@ -136,10 +143,10 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
     throw new Error('Unexpected runtime dependency in ' + name);
   }
   if (
-    name === 'signal' &&
-    included.some((path) => /\/(observable|collections|di|modules)\.js$/.test(path))
+    (names === '{refBox}' || pkg === queries || pkg === routing) &&
+    included.some((path) => /\/(collections|objects|modules|model|mount)\.js$/.test(path))
   ) {
-    throw new Error('A standalone signal pulled in unrelated code');
+    throw new Error('Reference storage pulled in unrelated code: ' + name);
   }
   console.log(
     name.padEnd(32),

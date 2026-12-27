@@ -1,5 +1,4 @@
-import { inject } from '@xmob/core';
-import { effect } from '@xmob/core/signals';
+import { autorun, inject } from '@xmob/core';
 import { Reviewed, Target } from './contracts';
 
 class Progress {
@@ -14,7 +13,7 @@ export function mount() {
   const label = document.createElement('output');
   inject(Target).append(label);
 
-  effect(() => {
+  autorun(() => {
     label.textContent = `Since connecting: ${progress.count() - progress.startedAt}`;
   });
   return () => label.remove();

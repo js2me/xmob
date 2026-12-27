@@ -1,6 +1,5 @@
 import { JSDOM } from 'jsdom';
-import { autorun, reaction } from '@xmob/core';
-import { signal } from '@xmob/core/signals';
+import { autorun, configure, createInjector, observable, reaction, refBox } from '@xmob/core';
 import {
   blockHistoryWhile,
   createBrowserHistory,
@@ -60,7 +59,7 @@ test('memory history retains keys and state on POP and discards forward entries 
 
 test('subscriptions receive one complete location, blockers are disposable and retry rechecks them', async () => {
   const history = createMemoryHistory();
-  const dirty = signal(true);
+  const dirty = refBox(true);
   const ctrl = new AbortController();
   const observed: number[] = [];
   const stop = reaction(
@@ -70,7 +69,11 @@ test('subscriptions receive one complete location, blockers are disposable and r
     },
   );
   const blocker = vi.fn();
-  const release = blockHistoryWhile(() => dirty(), { history, blocker, signal: ctrl.signal });
+  const release = blockHistoryWhile(() => dirty.get(), {
+    history,
+    blocker,
+    signal: ctrl.signal,
+  });
   const also = history.block(blocker);
   expect(history.isBlocked).toBe(true);
   expect(await history.push('/next', { a: 1 })).toBe(false);
@@ -96,7 +99,7 @@ test('subscriptions receive one complete location, blockers are disposable and r
   expect(observed).toEqual([1, 2, 1, 0, 1, 0]);
   release();
   stop();
-  const dispose = blockHistoryWhile(() => dirty(), history);
+  const dispose = blockHistoryWhile(() => dirty.get(), history);
   expect(history.blockersCount).toBe(1);
   history.destroy();
   expect(history.blockersCount).toBe(0);
@@ -416,5 +419,51 @@ test('refusing Back to an entry created before the router preserves the whole br
   } finally {
     history.destroy();
     dom.window.close();
+  }
+});
+
+test('the owning scope releases the blocker, history listener and tracked reads together', async () => {
+  const owner = createInjector();
+  const dirty = observable.box(true);
+  const history = createMemoryHistory();
+  const when = vi.fn(dirty.get);
+  const stop = owner.run(() => blockHistoryWhile(when, history));
+  expect(history.blockersCount).toBe(1);
+  owner.destroy();
+  expect(history.blockersCount).toBe(0);
+  dirty.set(false);
+  dirty.set(true);
+  expect(when).toHaveBeenCalledOnce();
+  expect(await history.push('/new')).toBe(true);
+  history.destroy();
+  stop();
+});
+
+test('routing publishes location, params and guard transitions inside actions', async () => {
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  configure({ enforceActions: 'always' });
+  try {
+    const state = { from: ['/a'] };
+    const history = createMemoryHistory();
+    const router = createRouter({ history });
+    const page = router.route('/files');
+    const child = page.extend('one');
+    const overlay = router.virtual<{ tags: string[] }>();
+    await router.start();
+    await router.navigate({ url: '/files/one', state });
+    expect(child.isOpened).toBe(true);
+    expect(history.location.state).toBe(state);
+    const params = { tags: ['one'] };
+    await overlay.open({ params });
+    expect(overlay.params).toBe(params);
+    await overlay.close();
+    child.destroy();
+    await router.ready;
+    router.destroy();
+    history.destroy();
+    expect(warning).not.toHaveBeenCalled();
+  } finally {
+    configure({ enforceActions: 'never' });
+    warning.mockRestore();
   }
 });

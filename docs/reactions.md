@@ -1,6 +1,6 @@
 # Reactions
 
-A reaction runs code when observed data changes. For a value that other code should read, prefer a [computed value](computed.md). For work that must clean up before restarting, use a [scoped effect](signals.md).
+A reaction runs code when observed data changes. For a value that other code should read, prefer a [computed value](computed.md). Use [`onCleanup`](#restart-work-when-inputs-change) for resources that need to be released before restarting.
 
 ## Track synchronous reads with autorun
 
@@ -59,6 +59,60 @@ await ready;
 
 `when(predicate, effect)` runs the effect once and returns a disposer. Without an effect, `when` returns a promise. Calling `ready.cancel()`, aborting a supplied signal or reaching the timeout rejects the promise with `WHEN_CANCELLED`, `WHEN_ABORTED` or `WHEN_TIMEOUT` respectively. Handle these outcomes when work can be interrupted.
 
+## Restart work when inputs change
+
+`autorun` tracks synchronous reads. Read the prop before the first asynchronous step, then attach a cleanup to the current run. Here a new file ID aborts the old request. Closing the model aborts the last request too.
+
+```tsx
+import { autorun, component, makeAutoObservable } from '@xmob/core';
+
+class Preview {
+  text = 'Loading…';
+
+  constructor(readonly props: { id: string }) {
+    makeAutoObservable(this, { props: false });
+    autorun(({ onCleanup }) => {
+      const id = props.id;
+      const controller = new AbortController();
+      const { signal } = controller;
+      onCleanup(() => controller.abort());
+      this.text = 'Loading…';
+
+      fetch('/files/' + encodeURIComponent(id), { signal })
+        .then((response) => {
+          if (!response.ok) throw new Error('File unavailable');
+          return response.text();
+        })
+        .then((text) => {
+          if (!signal.aborted) this.text = text;
+        })
+        .catch(() => {
+          if (!signal.aborted) this.text = 'Unable to load this file';
+        });
+    });
+  }
+}
+
+export const FilePreview = component(Preview, (model) => <pre>{model.text}</pre>);
+```
+
+Each run can register several cleanups. They run in reverse order without tracking reads. The third argument of a `reaction` effect also exposes `onCleanup`. When the selector returns an equal value, the existing effect stays active.
+
+```ts
+import { observable, reaction } from '@xmob/core';
+
+const url = observable.box('wss://example.com/events');
+const stop = reaction(
+  url.get,
+  (next, previous, { onCleanup }) => {
+    const socket = new WebSocket(next);
+    onCleanup(() => socket.close());
+  },
+  { fireImmediately: true },
+);
+stop();
+```
+
 ## Scheduling and disposal
 
 | Option      | Behavior                                                                                                |
@@ -70,6 +124,8 @@ await ready;
 
 `autorun` and `reaction` support these options. A reaction reads its first selector value synchronously once the surrounding batch ends, even with a scheduler. `when` has its own `timeout`, `signal` and `onError` options.
 
-Call the returned disposer when the owner closes. Inside a component model constructor, the adapters defer subscriptions until mount and dispose them with the model. A standalone subscription, including one created later in an event handler, needs its own owner.
+Inside an [injection context](di.md), all three subscriptions stop with the current injector. A component model and its providers defer startup until mount, so server rendering and discarded renders never start them. Use `injector.run(() => autorun(...))` to choose an owner explicitly. Destroying the owner rejects a pending `when` promise with `WHEN_ABORTED`.
 
-An unhandled error stops the failing subscription. Other queued reactions still get a chance to run. A loop of reactions that continuously write their own inputs can raise `Reaction cycle`. Prefer a getter for derived data.
+Outside a scope, call the returned disposer yourself or supply an `AbortSignal`. The `manualCleanup: true` option lets you control disposal inside a scope too. It still respects deferred startup and abort signals.
+
+An unhandled error stops the failing subscription. Other queued reactions still get a chance to run. A loop of reactions that continuously write their own inputs can raise `Circular reaction`. Prefer a getter for derived data.

@@ -37,7 +37,6 @@ export default defineConfig({
         { text: 'Actions and async work', link: '/actions' },
         { text: 'Computed values', link: '/computed' },
         { text: 'Reactions', link: '/reactions' },
-        { text: 'Signals and effects', link: '/signals' },
       ],
     },
     {

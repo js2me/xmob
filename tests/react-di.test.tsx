@@ -9,7 +9,6 @@ import {
   when,
 } from '@xmob/core';
 import { createInjector, DestroyRef, inject, InjectionToken } from '@xmob/core/di';
-import { effect } from '@xmob/core/signals';
 import { renderComponent, useInjectedObserver } from '@xmob/react/runtime';
 import {
   Component,
@@ -48,10 +47,10 @@ test('nested models share parent services, keep live props and dispose on key ch
     name = inject(Name);
     scope = inject(DestroyRef);
     constructor(readonly props: { label: string; extra?: string }) {
-      effect(() => {
+      autorun(() => {
         active.add(this);
       });
-      effect(() => {
+      autorun(() => {
         log.push(props.label + (props.extra ?? ''));
       });
     }
@@ -206,7 +205,7 @@ test('a parent disconnected between render and commit cannot start a late subscr
   const start = vi.fn();
   class Panel {
     constructor() {
-      effect(start);
+      autorun(start);
     }
   }
   const Page = renderComponent(Panel, () => <p>late</p>, { injector: parent });
@@ -239,7 +238,7 @@ test.each([false, true])(
       value = 1;
       constructor(readonly props: { title: string }) {
         makeAutoObservable(this);
-        effect((cleanup) => {
+        autorun(({ onCleanup: cleanup }) => {
           started();
           cleanup(ended);
         });
@@ -297,7 +296,7 @@ test('the first client commit already contains the view before model effects run
   const log: string[] = [];
   class Model {
     constructor(readonly props: { title: string }) {
-      effect(() => {
+      autorun(() => {
         log.push('start ' + element.textContent);
       });
     }
@@ -330,7 +329,7 @@ test('an abandoned tree does not activate views, services or reactions, even thr
   const events: string[] = [];
   class Service {
     constructor() {
-      effect(() => {
+      autorun(() => {
         events.push('service ' + source.get());
       });
     }
@@ -349,7 +348,7 @@ test('an abandoned tree does not activate views, services or reactions, even thr
         () => source.get() > 0,
         () => events.push('when'),
       );
-      effect(() => {
+      autorun(() => {
         events.push('effect ' + source.get());
       });
     }
@@ -396,7 +395,7 @@ test('committing a snapshot rechecks stale fields, map keys and computed values'
   class Model {
     constructor() {
       makeAutoObservable(this);
-      effect(() => {
+      autorun(() => {
         value.set(1);
         rows.set('current', 2);
       });
@@ -437,7 +436,7 @@ test('retrying a suspended view prepares a fresh model and starts only its own e
   class Model {
     constructor(readonly props: { name: string }) {
       makeAutoObservable(this);
-      effect((cleanup) => {
+      autorun(({ onCleanup: cleanup }) => {
         const id = props.name;
         starts.push(id);
         cleanup(() => stops.push(id));
@@ -491,7 +490,7 @@ test('destroying the host disconnects a mounted model and drops its view subscri
   onBecomeUnobserved(count, released);
   class Model {
     constructor() {
-      effect((cleanup) => cleanup(stopped));
+      autorun(({ onCleanup: cleanup }) => cleanup(stopped));
     }
   }
   const Page = renderComponent(Model, () => <p>{count.get()}</p>, { injector: root });
@@ -535,7 +534,7 @@ test('StrictMode and discarded Suspense renders open a custom connection only on
   const subscribed = vi.fn();
   class Model {
     constructor() {
-      effect(subscribed);
+      autorun(subscribed);
     }
     onMount(signal: AbortSignal) {
       start(signal);
@@ -613,7 +612,7 @@ test('a plain child only starts a lazy service when its own Suspense boundary co
   class Service {
     constructor() {
       autorun(() => events.push('start'));
-      effect((cleanup) => cleanup(() => events.push('stop')));
+      autorun(({ onCleanup: cleanup }) => cleanup(() => events.push('stop')));
     }
   }
   const host = createInjector([Service]);
@@ -687,7 +686,7 @@ test('a child can request a provider for the first time after its parent commits
   const visible = observable.box(false);
   class Service {
     constructor() {
-      effect((cleanup) => {
+      autorun(({ onCleanup: cleanup }) => {
         events.push('start');
         cleanup(() => events.push('stop'));
       });

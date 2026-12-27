@@ -1,11 +1,11 @@
-import { runInAction, transaction, _isComputingDerivation } from './graph.js';
+import { runInAction, transaction, state } from './graph.js';
 
 type Fn = (this: any, ...args: any[]) => any;
 type Context = ClassMethodDecoratorContext<any, Fn> | ClassFieldDecoratorContext<any, Fn>;
 
 export function wrapAction(fn: Fn, auto = false) {
   function wrapped(this: unknown, ...args: any[]) {
-    const batch = auto && _isComputingDerivation() ? transaction : runInAction;
+    const batch = auto && state.active ? transaction : runInAction;
     return batch(() => fn.apply(this, args));
   }
   actions.add(wrapped);

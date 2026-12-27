@@ -1,7 +1,7 @@
 {
   "name": "@xmob/core",
   "version": "0.1.2",
-  "description": "Lightweight observable state, computed values and actions with optional DI and signals",
+  "description": "Lightweight observable state, computed values and actions with optional DI",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -21,11 +21,6 @@
       "import": "./dist/di.js",
       "default": "./dist/di.js"
     },
-    "./signals": {
-      "types": "./dist/signals.d.ts",
-      "import": "./dist/signals.js",
-      "default": "./dist/signals.js"
-    },
     "./model": {
       "types": "./dist/model.d.ts",
       "import": "./dist/model.js",
@@ -35,6 +30,11 @@
       "types": "./dist/modules.d.ts",
       "import": "./dist/modules.js",
       "default": "./dist/modules.js"
+    },
+    "./mobx": {
+      "types": "./dist/mobx.d.ts",
+      "import": "./dist/mobx.js",
+      "default": "./dist/mobx.js"
     }
   },
   "repository": {

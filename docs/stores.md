@@ -27,6 +27,17 @@ The first run prints `Ada 0 1`. The final run prints `Lin 1 2`. Keep the value r
 
 For a single value, use `const count = observable.box(0)`, then `count.get()` and `count.set(1)`. A field such as `review.done` already supports assignment.
 
+By default `observable.box(value)` converts nested plain objects and collections. Use `observable.box(value, { deep: false })` for a snapshot whose identity must stay intact. The named import `refBox(value)` creates the same reference-only box and lets a bundler omit collection conversion.
+
+```ts
+import { refBox } from '@xmob/core';
+
+const response = { name: 'Ada' };
+const user = refBox(response);
+console.log(user.get() === response); // true
+user.set({ name: 'Lin' }); // replacing the reference notifies observers
+```
+
 ## Give a class behavior
 
 `makeAutoObservable(this)` instruments the existing instance. It turns fields into observable values, getters into computed values, methods into auto actions and synchronous generator methods into flows.

@@ -11,11 +11,11 @@ export class ObservableMap<K, V> extends Map<K, V> {
   #keysAtom = new Atom();
   #presence = new Map<K, Atom>();
 
-  declare private options?: CreateObservableOptions;
+  #options?: CreateObservableOptions;
 
   constructor(initial?: IObservableMapInitialValues<K, V>, options?: CreateObservableOptions) {
     super();
-    this.options = options;
+    this.#options = options;
 
     administration(this).set($mobx, this.#all);
     if (initial) this.merge(initial);
@@ -45,7 +45,7 @@ export class ObservableMap<K, V> extends Map<K, V> {
   override set(key: K, value: V) {
     const added = !super.has(key);
     if (added || !Object.is(value, super.get(key))) {
-      super.set(key, enhance(value, this.options));
+      super.set(key, enhance(value, this.#options));
       this.#changed(key, added);
     }
     return this;
@@ -110,11 +110,11 @@ export class ObservableMap<K, V> extends Map<K, V> {
 
 export class ObservableSet<T> extends Set<T> {
   #atom = new Atom();
-  declare private options?: CreateObservableOptions;
+  #options?: CreateObservableOptions;
 
   constructor(initial?: Iterable<T>, options?: CreateObservableOptions) {
     super();
-    this.options = options;
+    this.#options = options;
 
     administration(this).set($mobx, this.#atom);
     if (initial) this.replace(initial);
@@ -149,7 +149,7 @@ export class ObservableSet<T> extends Set<T> {
 
   override add(value: T) {
     if (!super.has(value)) {
-      super.add(enhance(value, this.options));
+      super.add(enhance(value, this.#options));
       this.#atom.reportChanged();
     }
     return this;

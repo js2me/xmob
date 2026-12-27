@@ -414,7 +414,7 @@ test('does not move consumed results, custom clients, shadowed names or nested c
         setInterval(task, 100);
         fetch(url).custom();
         use(fetch(url));
-        effect(() => { fetch(url); });
+        autorun(() => { fetch(url); });
         this.handle = () => { window.setInterval(task, 100); };
         if (x) { const fetch = client.fetch; fetch(url); }
         class Inner { static { fetch(url); } }
@@ -479,9 +479,10 @@ test('dynamic lookups in a MobX compatibility namespace keep DI out of a store b
           if (id === entry)
             return `
             import * as mobx from 'mobx';
+            import { $mobx, _getGlobalState, _isComputingDerivation } from 'mobx';
             import {observable} from '@xmob/core';
             export const lookup = key => mobx[key];
-            export {observable};
+            export {observable, $mobx, _getGlobalState, _isComputingDerivation};
           `;
         },
       },
@@ -492,13 +493,44 @@ test('dynamic lookups in a MobX compatibility namespace keep DI out of a store b
   if (!('output' in output)) throw Error('Expected output');
   const chunk = output.output[0];
   if (chunk.type !== 'chunk') throw Error('Missing entry chunk');
-  expect(chunk.code).not.toContain('@xmob/di/');
+  // A subscription can find an existing owner without importing the injector.
+  expect(chunk.code).not.toContain('@xmob/di');
+  expect(
+    Object.keys(chunk.modules).filter(
+      (path) => path.endsWith('/core/dist/di.js') && chunk.modules[path].renderedLength,
+    ),
+  ).toEqual([]);
   const compiled = await import(
     'data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64')
   );
   expect(compiled.lookup('observable')).toBe(compiled.observable);
+  // Third-party helpers such as yummies/mobx statically import these hooks.
+  const core = await import('@xmob/core');
+  for (const key of ['$mobx', '_getGlobalState', '_isComputingDerivation']) {
+    expect(core).not.toHaveProperty(key);
+    expect(compiled.lookup(key)).toBe(compiled[key]);
+  }
+  const count = core.refBox(1);
+  const log: number[] = [];
+  const stop = core.autorun(() => {
+    expect(compiled._isComputingDerivation()).toBe(true);
+    log.push(count.get());
+  });
+  try {
+    expect(compiled._isComputingDerivation()).toBe(false);
+    core.runInAction(() => {
+      count.set(2);
+      expect(log).toEqual([1]);
+      const graph = compiled._getGlobalState();
+      expect(graph.inBatch).toBeGreaterThan(0);
+      for (const pending of graph.pendingReactions.splice(0)) pending.runReaction_();
+      expect(log).toEqual([1, 2]);
+    });
+  } finally {
+    stop();
+  }
   const di = await import('@xmob/core/di');
-  for (const key of Object.keys(await import('@xmob/core'))) {
+  for (const key of Object.keys(core)) {
     if (key in di) expect(compiled.lookup(key)).toBeUndefined();
     else expect(compiled.lookup(key), key).toBeDefined();
   }

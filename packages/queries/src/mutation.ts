@@ -1,5 +1,4 @@
-import { getCurrentInjector } from '@xmob/core/di';
-import { signal } from '@xmob/core/signals';
+import { getCurrentInjector, refBox, runInAction } from '@xmob/core';
 import { resolveClient } from './client.js';
 import type { QueryClient } from './types.js';
 
@@ -47,7 +46,7 @@ export function mutation<TData, TVariables = void, TError = Error>(
   const client = resolveClient(options.client);
   const controller = new AbortController();
   const context = { client, signal: controller.signal };
-  const state = signal<{
+  const state = refBox<{
     status: MutationStatus;
     isPending: boolean;
     variables?: TVariables;
@@ -59,7 +58,7 @@ export function mutation<TData, TVariables = void, TError = Error>(
   let group = { latest: 0, pending: 0 };
   function reset() {
     group = { latest: 0, pending: 0 };
-    state.set(idle);
+    runInAction(() => state.set(idle));
   }
 
   let unregister: (() => void) | undefined;
@@ -93,7 +92,9 @@ export function mutation<TData, TVariables = void, TError = Error>(
     const calls = group;
     const id = ++calls.latest;
     calls.pending++;
-    state.set({ status: 'pending', variables, error: null, isPending: true });
+    runInAction(() =>
+      state.set({ status: 'pending', variables, error: null, isPending: true }),
+    );
 
     let result:
       { status: 'success'; data: TData; error: null } | { status: 'error'; error: TError };
@@ -107,36 +108,38 @@ export function mutation<TData, TVariables = void, TError = Error>(
     } finally {
       if (calls === group) {
         const isPending = --calls.pending > 0;
-        if (id === calls.latest) state.set({ ...result!, variables, isPending });
-        else if (!isPending) state.update((s) => ({ ...s, isPending }));
+        runInAction(() => {
+          if (id === calls.latest) state.set({ ...result, variables, isPending });
+          else if (!isPending) state.set({ ...state.get(), isPending });
+        });
       }
     }
   }
 
   return {
     get variables() {
-      return state().variables;
+      return state.get().variables;
     },
     get data() {
-      return state().data;
+      return state.get().data;
     },
     get error() {
-      return state().error;
+      return state.get().error;
     },
     get status() {
-      return state().status;
+      return state.get().status;
     },
     get isIdle() {
-      return state().status === 'idle';
+      return state.get().status === 'idle';
     },
     get isPending() {
-      return state().isPending;
+      return state.get().isPending;
     },
     get isSuccess() {
-      return state().status === 'success';
+      return state.get().status === 'success';
     },
     get isError() {
-      return state().status === 'error';
+      return state.get().status === 'error';
     },
     mutate,
     reset,

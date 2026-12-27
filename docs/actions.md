@@ -60,7 +60,7 @@ export async function loadFiles(load: () => Promise<string[]>) {
 }
 ```
 
-For requests tied to changing props, cancel the previous request and check the signal before applying results. See [effects and cleanup](signals.md#restart-work-when-inputs-change).
+For requests tied to changing props, cancel the previous request and check the signal before applying results. See [reactions and cleanup](reactions.md#restart-work-when-inputs-change).
 
 ## Cancel a flow
 

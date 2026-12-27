@@ -31,7 +31,7 @@ export const Note = component(Editor, (editor) => (
 ```
 
 - Pass `<Note title="Review" />` to render a view. Two copies get separate drafts.
-- Read `editor.props.title` inside JSX, a getter or an effect to follow changes. Copying a primitive in the constructor takes a snapshot.
+- Read `editor.props.title` inside JSX, a getter or an `autorun` callback to follow changes. Copying a primitive in the constructor takes a snapshot.
 - Props are shallow. Replacing a prop is tracked. Mutating a nested plain object only triggers an update if that object is itself observable.
 - Keep local edits in model fields. Treat the props object as input from the parent.
 
@@ -78,6 +78,6 @@ For a child with its own state or cleanup, use another `component`. Its model ca
 
 ## Startup and cleanup
 
-Keep the constructor deterministic. During rendering the adapters stage model subscriptions. The browser activates them after mount. For custom browser work, define `onMount(signal)`. It can return a cleanup function. A prop update keeps the same lifetime. Use an [effect](signals.md#restart-work-when-inputs-change) to restart work on an input change.
+Keep the constructor deterministic. During rendering the adapters stage model subscriptions. The browser activates them after mount. For custom browser work, define `onMount(signal)`. It can return a cleanup function. A prop update keeps the same lifetime. Use [`autorun` with cleanup](reactions.md#restart-work-when-inputs-change) to restart work on an input change.
 
 See the [SSR guide](ssr.md) for automatically managed timers and fetches. See [testing models](testing.md) to drive the same class without a renderer.

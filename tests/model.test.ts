@@ -1,8 +1,7 @@
-import { autorun, component, observer, reaction, when } from '@xmob/core';
+import { refBox, autorun, component, observer, reaction, when } from '@xmob/core';
 import { createInjector, DestroyRef, inject, InjectionToken } from '@xmob/core/di';
 import { createModel } from '@xmob/core/model';
 import { createModule, type ModuleContext } from '@xmob/core/modules';
-import { effect, signal } from '@xmob/core/signals';
 import { expect, expectTypeOf, test, vi } from 'vitest';
 
 test('models own one shallow props object and apply updates in a batch', () => {
@@ -11,7 +10,7 @@ test('models own one shallow props object and apply updates in a batch', () => {
   type Props = { file: typeof file; name: string; prefix?: string };
   class Row {
     constructor(readonly props: Props) {
-      effect(() => {
+      autorun(() => {
         changes.push((props.prefix ?? '') + props.name);
       });
     }
@@ -34,7 +33,7 @@ test('a microfrontend owns its mounted models and services across reconnects', a
   const workspace = new InjectionToken<string>('workspace');
   const root = createInjector([{ provide: workspace, useValue: 'shared' }]);
   const host = createModule(root);
-  const page = signal(1);
+  const page = refBox(1);
   const log: string[] = [];
   class Request {
     name = inject(workspace);
@@ -51,8 +50,8 @@ test('a microfrontend owns its mounted models and services across reconnects', a
   class Row {
     panel = inject(Panel);
     constructor() {
-      effect((onCleanup) => {
-        log.push('page ' + page());
+      autorun(({ onCleanup }) => {
+        log.push('page ' + page.get());
         onCleanup(() => log.push('cancel'));
       });
     }
@@ -137,8 +136,8 @@ test('a child committing first rolls back a failing parent startup and leaves it
   const childStarted = vi.fn();
   class Parent {
     constructor() {
-      effect((cleanup) => cleanup(stopped));
-      effect(() => {
+      autorun(({ onCleanup: cleanup }) => cleanup(stopped));
+      autorun(() => {
         throw new Error('activation');
       });
     }
@@ -146,7 +145,7 @@ test('a child committing first rolls back a failing parent startup and leaves it
   class Child {
     parent = inject(Parent);
     constructor() {
-      effect(childStarted);
+      autorun(childStarted);
     }
   }
   const parent = createModel(Parent, {}, { injector: host, deferred: true });
@@ -162,18 +161,18 @@ test('a child committing first rolls back a failing parent startup and leaves it
 });
 
 test('a staged model can cancel work before commit and activate remaining tasks only once', async () => {
-  const source = signal(1);
+  const source = refBox(1);
   const skipped = vi.fn();
   const runs: number[] = [];
   class Model {
-    waiting = when(() => source() > 5);
+    waiting = when(() => source.get() > 5);
     constructor() {
       autorun(skipped)();
       reaction(skipped, skipped)();
       when(() => true, skipped, { timeout: 1 })();
-      effect(skipped).destroy();
-      effect(() => {
-        runs.push(source());
+      autorun(skipped, { delay: 1 })();
+      autorun(() => {
+        runs.push(source.get());
       });
     }
   }
@@ -192,13 +191,13 @@ test('a staged model can cancel work before commit and activate remaining tasks 
   expect(skipped).not.toHaveBeenCalled();
 });
 
-test('preparing a model never registers cleanup with an explicitly supplied external effect owner', () => {
+test('a model requested by a deferred view never registers cleanup with the parent', () => {
   const host = createInjector();
   const onDestroy = vi.spyOn(host, 'onDestroy');
   const start = vi.fn();
   class Panel {
     constructor() {
-      effect(start, { injector: host });
+      autorun(start);
     }
   }
   const abandoned = createModel(Panel, {}, { injector: host, deferred: true });
@@ -206,7 +205,7 @@ test('preparing a model never registers cleanup with an explicitly supplied exte
   abandoned.destroy();
   const committed = createModel(Panel, {}, { injector: host, deferred: true });
   committed.injector.activate();
-  expect(onDestroy).toHaveBeenCalledOnce();
+  expect(onDestroy).not.toHaveBeenCalled();
   expect(start).toHaveBeenCalledOnce();
   host.destroy();
 });

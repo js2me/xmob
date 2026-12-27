@@ -71,7 +71,7 @@ class Progress {
 
 | Area        | APIs                                                                                                                                                                                            |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| State       | `observable`, `observable.object`, `observable.box`, `observable.array`, `observable.map`, `observable.set`, `extendObservable`                                                                 |
+| State       | `observable`, `observable.object`, `observable.box`, `refBox`, `observable.array`, `observable.map`, `observable.set`, `extendObservable`                                                       |
 | Annotations | `observable.ref`, `observable.shallow`, `observable.deep`, `observable.struct`, `computed.struct`, `action.bound`, `flow.bound` and their named forms such as `observableRef` and `actionBound` |
 | Derivations | `computed(fn, { equals, set, keepAlive })`, `autorun`, `reaction`, `when`, `untracked`                                                                                                          |
 | Updates     | `action`, `runInAction`, `transaction`, `flow`, `flowResult`, `isFlowCancellationError`                                                                                                         |
@@ -80,6 +80,8 @@ class Progress {
 | Observation | `createAtom`, `Reaction`, `getAtom`, `onBecomeObserved`, `onBecomeUnobserved`, `isObservable`, `isObservableProp`, `isComputed`, `isAction`                                                     |
 
 Plain nested objects, arrays, maps and sets are enhanced recursively. `observable.ref` tracks replacement, `observable.shallow` tracks the immediate container and `observable.struct` compares assignments structurally. Class instances retain their identity. Make their fields observable in their own constructors. Use `observable({})` or `observable.map()` for dynamic keys.
+
+For a snapshot that should keep its original identity, use `refBox(value)`. It works like `observable.box(value, { deep: false })` and supports `.get()` and `.set(next)`. Only replacing the value triggers an update. Importing `refBox` alone leaves collection support out of the bundle.
 
 ## Timing and lifetime
 
@@ -100,6 +102,8 @@ count.set(1);
 await ready;
 stop();
 ```
+
+Use `autorun(({ onCleanup }) => { ... })` to release resources before each rerun and on disposal. The third argument of a `reaction` effect offers the same `onCleanup` method. Subscriptions created in a model or service stop with their injector. Use `injector.run(() => autorun(...))` to choose an owner or `{ manualCleanup: true }` to manage disposal yourself.
 
 `autorun` and `reaction` return disposers and accept `signal`, `delay`, `scheduler` and `onError`. An unhandled reaction error stops that subscription. The queue runs other pending reactions before propagating the first failure. `when` also accepts an effect and returns a disposer, or returns a cancellable promise in the predicate-only form.
 
@@ -131,7 +135,7 @@ Import `createInjector`, `inject`, `Injectable`, `InjectionToken` and `DestroyRe
 
 ## Optional APIs
 
-- `@xmob/core/signals` supplies callable signals, computed values and scoped effects on the same graph.
+- `@xmob/core/mobx` supplies the store namespace for the Vite plugin’s opt-in `mobx` alias.
 - `@xmob/core/modules` loads and disconnects modules with isolated services.
 
 See [scopes and module lifetimes](https://github.com/js2me/xmob/blob/main/docs/scopes.md) and [compatibility](https://github.com/js2me/xmob/blob/main/docs/migration.md).

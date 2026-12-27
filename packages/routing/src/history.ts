@@ -1,4 +1,4 @@
-import { batch, computed, effect, signal, untracked } from '@xmob/core/signals';
+import { autorun, computed, refBox, runInAction, untracked } from '@xmob/core';
 import { runAll } from './lifetime.js';
 import { createPath, parsePath, type Path, type To } from './url.js';
 
@@ -79,13 +79,13 @@ export function entry(
 }
 
 export function createHistory(driver: HistoryDriver, deferred = false): History {
-  const snapshot = signal<HistoryUpdate>({ location: driver.location, action: 'POP' });
-  const url = computed(() => createPath(snapshot().location));
+  const snapshot = refBox<HistoryUpdate>({ location: driver.location, action: 'POP' });
+  const url = computed(() => createPath(snapshot.get().location));
   const listeners = new Set<Listener>();
   const blockers = new Set<Blocker>();
   const cleanups = new Set<Disposer>();
-  const count = signal(0);
-  const blocked = signal<Transition | null>(null);
+  const count = refBox(0);
+  const blocked = refBox<Transition | null>(null);
   let prepare: Prepare | undefined;
   let pending: AbortController | undefined;
   let connected = false;
@@ -95,8 +95,8 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
     if (connected || destroyed) return;
     connected = true;
     driver.connect((location, index) => dispatch({ action: 'POP', location }, index));
-    if (driver.location !== snapshot().location)
-      snapshot.set({ action: 'POP', location: driver.location });
+    if (driver.location !== snapshot.get().location)
+      runInAction(() => snapshot.set({ action: 'POP', location: driver.location }));
   }
   if (!deferred) connect();
 
@@ -150,7 +150,7 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
               return write(action, location, location.state);
             },
           };
-          blocked.set(tx);
+          runInAction(() => blocked.set(tx));
           for (const listener of [...blockers]) {
             if (!signal.aborted && blockers.has(listener)) listener(tx);
           }
@@ -169,7 +169,7 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
           refresh = false;
           continue;
         }
-        batch(() => {
+        runInAction(() => {
           if (!refresh) {
             driver.write(target, index);
             driver.location = target.location;
@@ -223,7 +223,7 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
 
   function publishBlockers() {
     driver.setBlocked?.(!!blockers.size);
-    batch(() => {
+    runInAction(() => {
       count.set(blockers.size);
       if (!blockers.size) blocked.set(null);
     });
@@ -245,25 +245,25 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
 
   return {
     get action() {
-      return snapshot().action;
+      return snapshot.get().action;
     },
     get location() {
-      return snapshot().location;
+      return snapshot.get().location;
     },
     get locationUrl() {
-      return url();
+      return url.get();
     },
     get blockersCount() {
-      return count();
+      return count.get();
     },
     get isBlocked() {
-      return count() > 0;
+      return count.get() > 0;
     },
     get lastBlockedTx() {
-      return blocked();
+      return blocked.get();
     },
     createHref(to) {
-      const path = createPath(parsePath(to, snapshot().location));
+      const path = createPath(parsePath(to, snapshot.get().location));
       return driver.href?.(path) ?? path;
     },
     push: (to, state) => untracked(() => write('PUSH', to, state)),
@@ -302,7 +302,7 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
           }
         };
       },
-      refresh: () => untracked(() => dispatch(snapshot(), driver.index, true)),
+      refresh: () => untracked(() => dispatch(snapshot.get(), driver.index, true)),
       onDestroy(dispose) {
         if (destroyed) dispose();
         else cleanups.add(dispose);
@@ -366,17 +366,11 @@ export function blockHistoryWhile(
 ): Disposer {
   const { history, blocker, signal }: BlockOptions =
     'history' in options ? options : { history: options };
-  if (signal?.aborted) return () => {};
-  const watch = effect((clean) => {
-    if (when()) clean(untracked(() => history.block(blocker ?? (() => {}))));
-  });
-  let remove: Disposer | undefined;
-  function dispose() {
-    remove?.();
-    signal?.removeEventListener('abort', dispose);
-    watch.destroy();
-  }
-  signal?.addEventListener('abort', dispose, { once: true });
-  remove = history[control].onDestroy(dispose);
-  return dispose;
+  return autorun(
+    ({ dispose, onCleanup }) => {
+      onCleanup(history[control].onDestroy(dispose));
+      if (when()) onCleanup(untracked(() => history.block(blocker ?? (() => {}))));
+    },
+    { signal },
+  );
 }

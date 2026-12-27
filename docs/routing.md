@@ -165,13 +165,13 @@ router.destroy();
 The default history uses browser paths in the client and memory on the server. Choose `createHashHistory()` for URLs such as `#/settings`. Pass an explicit `window` to either browser factory for an iframe. A memory history accepts `initialEntries` and `initialIndex`.
 
 ```ts
-import { signal } from '@xmob/core/signals';
+import { observable } from '@xmob/core';
 import { blockHistoryWhile, createBrowserHistory, createRouter } from '@xmob/routing';
 
 const history = createBrowserHistory();
 const router = createRouter({ history });
-const dirty = signal(false);
-const stop = blockHistoryWhile(() => dirty(), {
+const dirty = observable.box(false);
+const stop = blockHistoryWhile(dirty.get, {
   history,
   blocker(tx) {
     if (window.confirm('Discard your edits?')) {
@@ -189,7 +189,7 @@ router.destroy();
 history.destroy();
 ```
 
-`history.listen` receives committed changes with `action` and `location`. `history.block` intercepts a transition and returns an unblock function. Remove the block before calling `retry()`. Read `isBlocked`, `blockersCount` and `lastBlockedTx` reactively. `blockHistoryWhile` can also take a signal for cleanup. A blocker enables the browser’s native unload prompt while active.
+`history.listen` receives committed changes with `action` and `location`. `history.block` intercepts a transition and returns an unblock function. Remove the block before calling `retry()`. Read `isBlocked`, `blockersCount` and `lastBlockedTx` reactively. `blockHistoryWhile` can also take an `AbortSignal` for cleanup. A blocker enables the browser’s native unload prompt while active.
 
 A router owns the history it creates. An explicitly supplied history stays alive after router disposal. Attach only one started router to a history at a time. Write through the history API so entries can be tracked across Back and Forward.
 

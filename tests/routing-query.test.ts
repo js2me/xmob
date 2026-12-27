@@ -181,3 +181,19 @@ test('query writes use navigation guards, malformed codecs reject without changi
   expect(codecs.enum(['low', 'high']).parse('nope')).toBeUndefined();
   router.destroy();
 });
+
+test('standalone URL reads share decoded snapshots without keeping a subscription alive', async () => {
+  const history = createMemoryHistory({ initialEntries: ['/list?tag=one&tag=two'] });
+  const query = createQueryParams({ history });
+  const tags = query.param('tag', codecs.array(codecs.string()));
+  const data = query.data;
+  const value = tags.value;
+  expect(query.data).toBe(data);
+  expect(tags.value).toBe(value);
+  await history.push('/other?tag=one&tag=two');
+  expect(query.data).toBe(data);
+  expect(tags.value).toBe(value);
+  await tags.set(['three']);
+  expect(tags.value).toEqual(['three']);
+  history.destroy();
+});

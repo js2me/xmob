@@ -18,8 +18,9 @@ export function extendObservable<T extends object, P extends object>(
 ): T & P {
   return untracked(() => {
     const fields = administration(target);
-    if (Reflect.ownKeys(props).some((key) => fields.has(key)))
-      throw Error('Already observable');
+    for (const key of Reflect.ownKeys(props)) {
+      if (fields.has(key)) throw Error('Already observable');
+    }
     apply(target, props, annotations, options);
     fields.get($mobx)?.reportChanged();
     return target as T & P;
@@ -36,15 +37,15 @@ function apply(
   return untracked(() => {
     const fields = administration(target);
     if (!fields.get($mobx)) fields.set($mobx, new Atom());
-    const seen = new Set<PropertyKey>();
     for (
       let obj = source;
       obj && obj !== Object.prototype && obj !== Function.prototype;
       obj = target === source && Object.getPrototypeOf(obj)
     ) {
       for (const key of Reflect.ownKeys(obj)) {
-        if (seen.has(key)) continue;
-        seen.add(key);
+        // Installing a member creates an own property. Keep the most derived
+        // implementation when walking the rest of the prototype chain.
+        if (obj !== source && (key === 'constructor' || Object.hasOwn(target, key))) continue;
         const annotation = Object.hasOwn(annotations, key) ? (annotations[key] ?? true) : auto;
         const descriptor = Reflect.getOwnPropertyDescriptor(obj, key)!;
         if (!annotation) {
@@ -92,8 +93,6 @@ function apply(
           );
         }
       }
-      // An own field named constructor is valid. Skip prototype constructors.
-      seen.add('constructor');
     }
     return target;
   });
@@ -131,7 +130,7 @@ export function object<T extends object>(
 // A shallow model can reuse key tracking without including deep collection conversion.
 export function createRecord(
   prototype: object | null,
-  convert: typeof enhance,
+  convert?: typeof enhance,
   options?: CreateObservableOptions,
 ) {
   const keys = new Atom();

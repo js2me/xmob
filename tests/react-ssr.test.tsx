@@ -1,7 +1,6 @@
 import { PassThrough } from 'node:stream';
 import { autorun, createAtom, reaction, when } from '@xmob/core';
 import { createInjector, inject, InjectionToken, DestroyRef } from '@xmob/core/di';
-import { effect } from '@xmob/core/signals';
 import { renderComponent, useInjectedObserver } from '@xmob/react/runtime';
 import { enableStaticRendering, isUsingStaticRendering, observer } from '@xmob/react';
 import { Suspense, useState, type ReactNode } from 'react';
@@ -36,7 +35,7 @@ test('nested model SSR renders request-local dependencies without attaching aban
   class Service {
     name = inject(title);
     constructor() {
-      effect(started);
+      autorun(started);
     }
   }
   class Parent {
@@ -106,7 +105,7 @@ test('streaming SSR preserves each parent model across concurrent Suspense retri
   class Parent {
     name = inject(account);
     constructor() {
-      effect(started);
+      autorun(started);
     }
   }
   class Child {
@@ -175,7 +174,7 @@ test('injecting a new provider during SSR leaves no active subscription or injec
   class Audit {
     constructor() {
       autorun(started);
-      effect(started);
+      reaction(started, started);
       when(() => true, started);
     }
   }

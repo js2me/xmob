@@ -5,9 +5,7 @@ type Runtime = typeof import('@xmob/routing') &
   typeof import('@xmob/queries') &
   typeof import('@xmob/core') &
   typeof import('@xmob/core/model') &
-  typeof import('@xmob/core/modules') & {
-    signals: typeof import('@xmob/core/signals');
-  };
+  typeof import('@xmob/core/modules');
 
 async function bundle(minify: boolean): Promise<Runtime> {
   const result = await build({
@@ -18,7 +16,6 @@ async function bundle(minify: boolean): Promise<Runtime> {
         export * from '@xmob/routing';
         export * from '@xmob/core/model';
         export * from '@xmob/core/modules';
-        export * as signals from '@xmob/core/signals';
       `,
       resolveDir: process.cwd(),
     },
@@ -46,10 +43,10 @@ test('separately bundled modules share tracking and scoped tokens, without shari
   const token = shell.InjectionToken.shared<typeof workspace>('example/v1/workspace');
   const root = shell.createInjector([{ provide: token, useValue: workspace }]);
   const host = shell.createModule(root);
-  const relative = remote.signals.signal(0);
+  const relative = remote.refBox(0);
   const events: number[] = [];
   const totals: number[] = [];
-  const stop = shell.autorun(() => totals.push(total.get() + relative()));
+  const stop = shell.autorun(() => totals.push(total.get() + relative.get()));
   const load = () => ({
     mount() {
       const scope = remote.inject(remote.DestroyRef);
@@ -63,7 +60,7 @@ test('separately bundled modules share tracking and scoped tokens, without shari
       expect(remote.isComputed(total)).toBe(true);
       expect(remote.observable(state)).toBe(workspace);
       expect(remote.toJS(total)).toBe(total.get());
-      remote.signals.effect(() => {
+      remote.autorun(() => {
         expect(remote.inject(remote.DestroyRef)).toBe(scope);
         events.push(total.get());
       });
@@ -107,7 +104,7 @@ test('model preparation defers subscriptions declared by independently bundled s
   class Panel {
     shared = remote.inject(Service);
     constructor() {
-      shell.signals.effect(() => {
+      shell.autorun(() => {
         log.push(-count.get());
       });
     }
@@ -168,7 +165,7 @@ test('a remote can bind its own query token to the host cache and detach cleanly
   const load = () => ({
     mount() {
       const item = remote.query({ key, fn: () => 'unused', staleTime: Infinity });
-      remote.signals.effect(() => {
+      remote.autorun(() => {
         seen.push(item.data!);
       });
     },
@@ -203,7 +200,7 @@ test('a remote router shares the host history and releases it on module disconne
       async mount() {
         const router = remote.inject(remote.ROUTER);
         const file = router.route('/files/:id');
-        remote.signals.effect(() => {
+        remote.autorun(() => {
           if (file.params) seen.push(file.params.id);
         });
         await router.start();
@@ -222,5 +219,44 @@ test('a remote router shares the host history and releases it on module disconne
   } finally {
     history.destroy();
     root.destroy();
+  }
+});
+
+test('a remote query follows host navigation only while its model is mounted', async () => {
+  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
+  const router = host.createRouter();
+  const project = router.route('/projects/:id');
+  const requests: string[] = [];
+  class Preview {
+    item = remote.query(() => {
+      const id = project.params?.id;
+      if (!id) return null;
+      return {
+        key: ['project', id],
+        fn() {
+          requests.push(id);
+          return id;
+        },
+      };
+    });
+  }
+  const view = host.createModel(Preview, {}, { deferred: true });
+  const waitFor = (id: string) =>
+    host.when(() => view.model.item.data === id, { timeout: 1000 });
+  try {
+    await router.start();
+    await project.open({ params: { id: '1' } });
+    expect(requests).toEqual([]);
+    view.injector.activate();
+    await waitFor('1');
+    await project.open({ params: { id: '2' } });
+    await waitFor('2');
+    view.destroy();
+    await project.open({ params: { id: '3' } });
+    expect(project.params?.id).toBe('3');
+    expect(requests).toEqual(['1', '2']);
+  } finally {
+    view.destroy();
+    router.destroy();
   }
 });

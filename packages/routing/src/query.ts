@@ -1,4 +1,4 @@
-import { computed, untracked } from '@xmob/core/signals';
+import { computed, untracked } from '@xmob/core';
 import {
   buildSearchString,
   parseSearchString,
@@ -32,9 +32,19 @@ export interface QueryParams {
   param<T>(name: string, codec: QueryCodec<T>): QueryParam<T>;
 }
 
+// Plain reads of a computed value do not retain subscriptions. Reuse the last
+// decoded URL value until its source changes, even outside a tracked view.
+export function decodeField<T, R>(source: () => T, parse: (input: T) => R) {
+  let cached: { input: T; result: R } | undefined;
+  return computed(() => {
+    const input = source();
+    if (!cached || cached.input !== input) cached = { input, result: parse(input) };
+    return cached.result;
+  });
+}
+
 export function createQueryParams({ history }: { history: History }): QueryParams {
-  const search = computed(() => history.location.search);
-  const data = computed(() => parseSearchString(search()));
+  const data = decodeField(() => history.location.search, parseSearchString);
 
   async function set(values: QueryInput, options: QueryOptions = {}) {
     const current = untracked(() => history.location);
@@ -45,7 +55,7 @@ export function createQueryParams({ history }: { history: History }): QueryParam
     );
   }
   function update(patch: QueryInput, options?: QueryOptions) {
-    return set({ ...untracked(data), ...patch }, options);
+    return set({ ...untracked(data.get), ...patch }, options);
   }
   function createUrl(patch: QueryInput, path?: string) {
     const current = path === undefined ? history.location : parsePath(path, history.location);
@@ -55,7 +65,7 @@ export function createQueryParams({ history }: { history: History }): QueryParam
 
   return {
     get data() {
-      return data();
+      return data.get();
     },
     set,
     update,
@@ -64,18 +74,18 @@ export function createQueryParams({ history }: { history: History }): QueryParam
     },
     createUrl,
     param<T>(name: string, codec: QueryCodec<T>): QueryParam<T> {
-      const raw = computed(() => data()[name]);
-      const value = computed(() => codec.parse(raw()));
+      const raw = computed(() => data.get()[name]);
+      const value = decodeField(raw.get, (input) => codec.parse(input));
       const patch = (next: T | null | undefined) => ({
         [name]: next == null ? undefined : codec.serialize(next),
       });
       return {
         name,
         get rawValue() {
-          return raw();
+          return raw.get();
         },
         get value() {
-          return value();
+          return value.get();
         },
         async set(next, options) {
           return update(patch(next), { replace: true, ...options });

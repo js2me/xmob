@@ -1,6 +1,5 @@
-import { autorun, reaction } from '@xmob/core';
+import { refBox, autorun, reaction } from '@xmob/core';
 import { createInjector } from '@xmob/core/di';
-import { signal } from '@xmob/core/signals';
 import {
   createMemoryHistory,
   createRouter,
@@ -275,11 +274,11 @@ test('query schemas inherit, can override a parent field and accept custom codec
 
 test('checkOpened is local and reactive, visibility changes release only that lifetime', async () => {
   const { router } = setup('/a');
-  const visible = signal(false);
+  const visible = refBox(false);
   const cleanup = vi.fn();
   const other = router.route('/a');
   const route = router.route('/:section', {
-    checkOpened: ({ params }) => params.section === 'a' && visible(),
+    checkOpened: ({ params }) => params.section === 'a' && visible.get(),
     afterOpen: () => cleanup,
   });
   const events: boolean[] = [];
@@ -342,12 +341,12 @@ test('two SSR requests and injected routers have independent histories and deter
 test('imperative navigation does not subscribe its caller to the router', async () => {
   const { router } = setup('/users/42?tab=files');
   const user = router.route('/users/:id');
-  const via = signal(0);
+  const via = refBox(0);
   await router.start();
   let runs = 0;
   let task: Promise<boolean> | undefined;
   const stop = autorun(() => {
-    const n = via();
+    const n = via.get();
     if (++runs > 4) return;
     if (n === 0) task = user.open({ params: { id: 1 }, mergeQuery: true });
     else if (n === 1) task = user.update({ params: { id: 2 } });

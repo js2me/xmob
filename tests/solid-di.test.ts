@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { autorun, computed } from '@xmob/core';
+import { refBox, autorun, computed } from '@xmob/core';
 import { DestroyRef, inject } from '@xmob/core/di';
-import { effect, signal } from '@xmob/core/signals';
 import { renderComponent, useInjection } from '@xmob/solid/runtime';
 import { enableObservableTracking, disableObservableTracking } from '@xmob/solid';
 import { createMemo, createSignal, createComponent, createRoot, type JSX } from 'solid-js';
@@ -17,7 +16,7 @@ test('Solid inputs update the same model and dispose with the owner', () => {
     scope = inject(DestroyRef);
     title = computed(() => this.props.repo.toUpperCase());
     constructor(readonly props: { repo: string }) {
-      effect(() => {
+      autorun(() => {
         log.push(this.title.get());
       });
     }
@@ -81,9 +80,9 @@ test('changing accounts cancels old work and prevents late results from replacin
       requests.set(id, { signal, finish });
     });
   class Avatar {
-    url = signal('');
+    url = refBox('');
     constructor(readonly props: { account: string }) {
-      effect((onCleanup) => {
+      autorun(({ onCleanup }) => {
         const controller = new AbortController();
         onCleanup(() => controller.abort());
         void load(props.account, controller.signal).then((url) => {
@@ -111,24 +110,24 @@ test('changing accounts cancels old work and prevents late results from replacin
   await Promise.resolve();
   requests.get('one')!.finish('old');
   await Promise.resolve();
-  expect(avatar.url()).toBe('new');
+  expect(avatar.url.get()).toBe('new');
   change('three');
   unmount();
   expect(requests.get('three')!.signal.aborted).toBe(true);
   requests.get('three')!.finish('after unmount');
   await Promise.resolve();
-  expect(avatar.url()).toBe('new');
+  expect(avatar.url.get()).toBe('new');
 });
 
 test('a lazy JSX read after mount resolves once and cleans up with the enclosing owner', () => {
   const [visible, show] = createSignal(false);
-  const count = signal(0);
+  const count = refBox(0);
   const events: number[] = [];
   class Status {}
   class Logger {
     status = inject(Status);
     constructor() {
-      autorun(() => events.push(count()));
+      autorun(() => events.push(count.get()));
     }
   }
   let status!: Status;

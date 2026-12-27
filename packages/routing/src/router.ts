@@ -1,5 +1,11 @@
-import { InjectionToken } from '@xmob/core/di';
-import { batch, computed, signal, untracked } from '@xmob/core/signals';
+import {
+  computed,
+  createAtom,
+  InjectionToken,
+  refBox,
+  runInAction,
+  untracked,
+} from '@xmob/core';
 import { webHistory } from './browser.js';
 import { buildSearchString, parseSearchString } from './codecs.js';
 import {
@@ -65,7 +71,7 @@ async function prepare(
   const changes: Change[] = [];
   for (const route of routes) {
     const next = matches.get(route) ?? null;
-    const previous = route.hit();
+    const previous = route.hit.get();
     if (previous === next) continue;
     const { params, query } = next ?? previous!;
     const guard = next ? route.options.beforeOpen : route.options.beforeClose;
@@ -84,11 +90,11 @@ async function prepare(
   if (signal.aborted) return false as const;
   changes.sort((a, b) => phaseOrder(a) - phaseOrder(b) || a.route.order - b.route.order);
   const clear = () =>
-    batch(() => {
+    runInAction(() => {
       for (const { route } of changes) route.pending.set(undefined);
     });
   signal.addEventListener('abort', clear, { once: true });
-  batch(() => {
+  runInAction(() => {
     for (const { route, phase } of changes) route.pending.set(phase);
   });
   for (const { check } of changes) {
@@ -149,18 +155,23 @@ export function createRouter(options: RouterOptions = {}): Router {
       : webHistory(false, { onError: report }, true));
   const query = createQueryParams({ history });
   const paths = new Set<PathRoute>();
-  const revision = signal(0);
-  const records = computed(() => {
-    revision();
-    return [...paths].sort(deepestFirst);
-  });
-  const virtuals = signal<readonly Virtual<any, any>[]>([]);
+  const registry = createAtom('routes');
+  let sorted: PathRoute[] | undefined;
+  function records() {
+    registry.reportObserved();
+    return (sorted ??= [...paths].sort(deepestFirst));
+  }
+  function invalidateRoutes() {
+    sorted = undefined;
+    registry.reportChanged();
+  }
+  const virtuals = refBox<readonly Virtual<any, any>[]>([]);
   const matches = computed(() =>
-    [...records(), ...virtuals()]
+    [...records(), ...virtuals.get()]
       .filter((route) => route.isOpened)
       .sort((a, b) => a.depth - b.depth || a.order - b.order),
   );
-  const settled = signal(false);
+  const settled = refBox(false);
   const cleanups: Disposer[] = [];
   let ready = Promise.resolve(false);
   let detach: Disposer | undefined;
@@ -174,10 +185,10 @@ export function createRouter(options: RouterOptions = {}): Router {
 
   function register(route: PathRoute) {
     if (destroyed) throw new Error('Router destroyed');
-    batch(() => {
+    runInAction(() => {
       paths.add(route);
-      revision.update((n) => n + 1);
-      route.parent?.descendants.update((children) => [...children, route]);
+      invalidateRoutes();
+      route.parent?.descendants.set([...route.parent.children, route]);
       bindSignal(route.options.signal, route.destroy, route.cleanups);
       if (detach && !route.disposed) {
         route.watch();
@@ -192,8 +203,8 @@ export function createRouter(options: RouterOptions = {}): Router {
     for (const route of removed) {
       for (const child of route.children) removed.add(child);
     }
-    batch(() => {
-      root.parent?.descendants.update((children) => children.filter((route) => route !== root));
+    runInAction(() => {
+      root.parent?.descendants.set(root.parent.children.filter((route) => route !== root));
       try {
         release([...removed]);
       } finally {
@@ -211,7 +222,7 @@ export function createRouter(options: RouterOptions = {}): Router {
       route.descendants.set([]);
       tasks.push(...route.cleanups.splice(0), () => route.sync());
     }
-    revision.update((n) => n + 1);
+    invalidateRoutes();
     runAll(tasks);
   }
 
@@ -220,11 +231,11 @@ export function createRouter(options: RouterOptions = {}): Router {
     destroyed = true;
     detach?.();
     detach = undefined;
-    batch(() => {
+    runInAction(() => {
       settled.set(false);
       runAll([
         ...cleanups.splice(0),
-        ...virtuals().map((route) => route.destroy),
+        ...virtuals.get().map((route) => route.destroy),
         () => release([...paths]),
         ...(!options.history ? [history.destroy] : []),
       ]);
@@ -250,10 +261,10 @@ export function createRouter(options: RouterOptions = {}): Router {
       return history.location;
     },
     get matches() {
-      return matches();
+      return matches.get();
     },
     get isNotFound() {
-      return settled() && !records().some((route) => route.isOpened);
+      return settled.get() && !records().some((route) => route.isOpened);
     },
     get ready() {
       return ready;
@@ -266,9 +277,9 @@ export function createRouter(options: RouterOptions = {}): Router {
     virtual<P extends object, M>(options: VirtualOptions<P, M> = {}) {
       if (destroyed) throw new Error('Router destroyed');
       const route: Virtual<P, M> = new Virtual<P, M>(owner, options, () => {
-        virtuals.update((list) => list.filter((item) => item !== route));
+        virtuals.set(virtuals.get().filter((item) => item !== route));
       });
-      virtuals.update((list) => [...list, route]);
+      runInAction(() => virtuals.set([...virtuals.get(), route]));
       bindSignal(options.signal, route.destroy, route.cleanups);
       if (detach && !options.signal?.aborted) {
         route.start();
@@ -281,10 +292,10 @@ export function createRouter(options: RouterOptions = {}): Router {
       if (destroyed) return Promise.resolve(false);
       if (!detach) {
         detach = history[control].attach((update, signal) =>
-          prepare(records(), virtuals(), update, signal, () => settled.set(true)),
+          prepare(records(), virtuals.get(), update, signal, () => settled.set(true)),
         );
         for (const route of records()) route.watch();
-        for (const route of virtuals()) route.start();
+        for (const route of virtuals.get()) route.start();
         ready = history[control].refresh();
       }
       return ready;

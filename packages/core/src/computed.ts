@@ -107,7 +107,7 @@ export const isComputedProp = (target: object, key: PropertyKey) =>
 
 type Getter = (this: any) => any;
 
-function decorator(options: IComputedValueOptions<any>) {
+function decorator(options?: IComputedValueOptions<any>) {
   function apply(get: Getter, context: ClassGetterDecoratorContext) {
     const key = context.name;
     context.addInitializer(function (this: any) {
@@ -135,7 +135,7 @@ function createComputed<T>(
 ): IComputedValue<T>;
 function createComputed(read: Getter | IComputedValueOptions<any>, options: any = {}): any {
   if (typeof read !== 'function') return decorator(read);
-  if (options.addInitializer) return decorator({})(read, options);
+  if (options.addInitializer) return decorator()(read, options);
   return new Derived(read, options);
 }
 

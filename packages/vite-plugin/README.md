@@ -83,7 +83,7 @@ During preparation of a component model or its injected services, the entire sta
 
 - The declaring scope clears timers and aborts requests when it closes. A signal from `Request` or `RequestInit` is combined with the scope signal using `AbortSignal.any`.
 - The transform skips local bindings, custom methods like `api.fetch()`, field initializers, nested callbacks and results used by another expression, including `const id = setInterval(...)`. Those calls keep their original behavior.
-- For a custom client, an assigned result or a sequence that must run together, put the code in the model's [`onMount(signal)` method](https://github.com/js2me/xmob/blob/main/docs/ssr.md). For work that depends on changing props, use a scoped effect.
+- For a custom client, an assigned result or a sequence that must run together, put the code in the model's [`onMount(signal)` method](https://github.com/js2me/xmob/blob/main/docs/ssr.md). For work that depends on changing props, use [`autorun` with `onCleanup`](https://github.com/js2me/xmob/blob/main/docs/reactions.md#restart-work-when-inputs-change).
 
 ## Transform rules
 

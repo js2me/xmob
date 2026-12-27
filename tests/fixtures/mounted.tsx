@@ -1,5 +1,4 @@
-import { component, inject, makeAutoObservable, type OnMount } from '@xmob/core';
-import { effect } from '@xmob/core/signals';
+import { autorun, component, inject, makeAutoObservable, type OnMount } from '@xmob/core';
 
 export const events: string[] = [];
 
@@ -15,7 +14,7 @@ class Results implements OnMount {
 
   constructor(readonly props: { id: string }) {
     makeAutoObservable(this);
-    effect(() => {
+    autorun(() => {
       events.push('effect');
     });
     void fetch(window.location.origin + '/' + props.id, { headers: { accept: 'text/plain' } })

@@ -1,8 +1,9 @@
 import { transaction, isAtom, type Atom, type IAtom, type Lambda } from './graph.js';
 
-export const $mobx = Symbol.for('@xmob/fields/v1');
-export const registry: WeakMap<object, Map<any, Atom>> = ((globalThis as any)[$mobx] ??=
-  new WeakMap());
+import { $mobx, state } from './shared.js';
+
+export { $mobx };
+export const registry = (state.fields ??= new WeakMap());
 
 const listen =
   (event: 'observed' | 'unobserved') =>

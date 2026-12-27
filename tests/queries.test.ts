@@ -1,12 +1,12 @@
-import { autorun, makeAutoObservable } from '@xmob/core';
+import { autorun, configure, isObservable, makeAutoObservable, refBox } from '@xmob/core';
 import { createInjector } from '@xmob/core/di';
 import { createModel } from '@xmob/core/model';
 import { createModule } from '@xmob/core/modules';
-import { signal } from '@xmob/core/signals';
 import {
   BaseQueryClient,
   QUERY_CLIENT,
   createQueryClient,
+  mutation,
   query,
   type Query,
   type QueryClient,
@@ -51,7 +51,7 @@ test('static and reactive queries share one flight for equivalent keys and detac
 
 test('A → B → A ignores obsolete results and errors even when the transport ignores abort', async () => {
   const client = clientForTest();
-  const account = signal('A');
+  const account = refBox('A');
   const flights: {
     resolve: (s: string) => void;
     reject: (e: Error) => void;
@@ -59,7 +59,7 @@ test('A → B → A ignores obsolete results and errors even when the transport 
   }[] = [];
   const avatar = query(() => ({
     client,
-    key: ['avatar', account()],
+    key: ['avatar', account.get()],
     fn: ({ signal }) =>
       new Promise<string>((resolve, reject) => flights.push({ resolve, reject, signal })),
   }));
@@ -82,12 +82,12 @@ test('A → B → A ignores obsolete results and errors even when the transport 
 test('a reactive configuration can pause, switch clients and feed other queries', async () => {
   const a = clientForTest();
   const b = clientForTest();
-  const account = signal<QueryClient | null>(null);
-  const enabled = signal(false);
+  const account = refBox<QueryClient | null>(null);
+  const enabled = refBox(false);
   const fn = vi.fn(async () => 42);
   const item = query(() => {
-    const client = account();
-    return client && { client, key: ['item'], fn, enabled: enabled() };
+    const client = account.get();
+    return client && { client, key: ['item'], fn, enabled: enabled.get() };
   });
   expect(item.isLoading).toBe(false);
   a.setQueryData(['item'], 7);
@@ -355,10 +355,10 @@ test('client lifetimes work with structural implementations and reactive client 
 
 test('reactive option errors drop the old key and recover when the inputs are fixed', async () => {
   const client = clientForTest();
-  const id = signal(1);
+  const id = refBox(1);
   const item = query(() => {
-    if (!id()) throw new Error('Missing ID');
-    const key = [id()];
+    if (!id.get()) throw new Error('Missing ID');
+    const key = [id.get()];
     return { client, key, fn: () => key[0] };
   });
   await item.refetch();
@@ -392,4 +392,29 @@ test('manual refresh is cancelled on scope disposal while a standalone prefetch 
   finish(2);
   await prefetch;
   expect(client.getQueryData(key)).toBe(2);
+});
+
+test('query and mutation keep the original payload and publish in actions', async () => {
+  const client = clientForTest();
+  const payload = { items: [{ id: 1 }] };
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  configure({ enforceActions: 'always' });
+  try {
+    const item = query(() => ({ client, key: ['item'], fn: () => payload }));
+    const write = mutation((input: typeof payload) => input, { client });
+    const stop = autorun(() => [item.data, write.data]);
+    await item.refetch();
+    await write.mutate(payload);
+    expect(item.data).toBe(payload);
+    expect(write.data).toBe(payload);
+    expect(write.variables).toBe(payload);
+    expect(isObservable(payload.items)).toBe(false);
+    stop();
+    write.destroy();
+    item.destroy();
+    expect(warning).not.toHaveBeenCalled();
+  } finally {
+    configure({ enforceActions: 'never' });
+    warning.mockRestore();
+  }
 });

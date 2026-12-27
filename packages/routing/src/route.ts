@@ -1,5 +1,4 @@
-import { reaction } from '@xmob/core';
-import { computed, signal, untracked } from '@xmob/core/signals';
+import { computed, reaction, refBox, untracked } from '@xmob/core';
 import { compile, match, parse, type ParamData } from 'path-to-regexp';
 import {
   buildSearchString,
@@ -8,6 +7,7 @@ import {
   type QuerySchema,
   type RawQuery,
 } from './codecs.js';
+import { decodeField } from './query.js';
 import type { Disposer, Location } from './history.js';
 import { Lifetime, type Pending, type Snapshot } from './lifetime.js';
 import type { NavigationOptions, Router, RouteOptions } from './types.js';
@@ -45,14 +45,14 @@ function join(parent: string, path: string) {
 
 export class PathRoute {
   readonly lifetime: Lifetime;
-  readonly hit = signal<Hit | null>(null);
-  readonly pending = signal<Pending>(undefined);
+  readonly hit = refBox<Hit | null>(null);
+  readonly pending = refBox<Pending>(undefined);
   readonly order: number;
   readonly depth: number;
   readonly pathDeclaration: string;
   readonly schema: QuerySchema;
   readonly base: string;
-  readonly descendants = signal<readonly PathRoute[]>([]);
+  readonly descendants = refBox<readonly PathRoute[]>([]);
   readonly meta: unknown;
   readonly isIndex: boolean;
   readonly cleanups: Disposer[] = [];
@@ -84,10 +84,13 @@ export class PathRoute {
     this.prefix = match(pattern, { end: false });
     this.build = compile(pattern);
     this.opened = computed(() => {
-      const hit = this.hit();
+      const hit = this.hit.get();
       return !!hit && (!this.options.checkOpened || this.options.checkOpened(hit));
     });
-    this.decoded = computed(() => decodeQuery(this.schema, owner.router.query.data));
+    this.decoded = decodeField(
+      () => owner.router.query.data,
+      (data) => decodeQuery(this.schema, data),
+    );
   }
 
   watch() {
@@ -96,35 +99,35 @@ export class PathRoute {
         reaction(
           () => this.isOpened,
           () => this.sync(),
-          { onError: this.owner.report },
+          { onError: this.owner.report, manualCleanup: true },
         ),
       );
     }
   }
 
   get path() {
-    return this.hit()?.path ?? null;
+    return this.hit.get()?.path ?? null;
   }
   get params() {
-    return this.hit()?.params ?? null;
+    return this.hit.get()?.params ?? null;
   }
   get query() {
-    return this.hit()?.query ?? this.decoded();
+    return this.hit.get()?.query ?? this.decoded.get();
   }
   get signal() {
-    return this.lifetime.active();
+    return this.lifetime.active.get();
   }
   get isOpened() {
-    return this.opened();
+    return this.opened.get();
   }
   get isOpening() {
-    return this.pending() === 'opening';
+    return this.pending.get() === 'opening';
   }
   get isClosing() {
-    return this.pending() === 'closing';
+    return this.pending.get() === 'closing';
   }
   get children() {
-    return this.descendants();
+    return this.descendants.get();
   }
   get hasOpenedChildren(): boolean {
     return this.children.some((child) => child.isOpened || child.hasOpenedChildren);
@@ -174,13 +177,13 @@ export class PathRoute {
     const raw = match.params;
     const params = this.options.params ? this.options.params(raw, this.meta) : raw;
     if (!params) return null;
-    const prev = this.hit();
+    const prev = this.hit.get();
     if (prev?.location === location && prev.path === match.path) return prev;
     return { path: match.path, raw, params, location, query: decodeQuery(this.schema, query) };
   }
 
   sync() {
-    this.lifetime.sync(this.isOpened ? this.hit() : null);
+    this.lifetime.sync(this.isOpened ? this.hit.get() : null);
   }
 
   extend(path: string, options?: Options) {
@@ -225,7 +228,7 @@ export class PathRoute {
   };
 
   update = async (options: Target = {}) => {
-    const active = untracked(() => this.isOpened && this.hit());
+    const active = untracked(() => this.isOpened && this.hit.get());
     if (!active) return false;
     return this.owner.router.navigate({
       url: untracked(() => this.url(options, active)),

@@ -9,7 +9,7 @@ React and Solid render the model, props and injected services into HTML. The bro
 | Initial state or a derived label                       | A field, constructor or getter that can run during SSR                                |
 | Start a request or timer once after mount              | A standalone constructor call to `fetch`, `setTimeout` or `setInterval` with `xmob()` |
 | A custom client, a browser event or an assigned handle | A model method named `onMount(signal)`                                                |
-| Work that follows a changing input                     | A scoped [effect](signals.md#restart-work-when-inputs-change) with cleanup            |
+| Work that follows a changing input                     | [`autorun` with cleanup](reactions.md#restart-work-when-inputs-change)                |
 
 ## Automatic requests and timers
 
@@ -74,7 +74,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 The signal aborts before the returned cleanup runs. An async `onMount` can also resolve to a cleanup function. If the scope closed during the wait, xmob runs the late cleanup immediately. Capture dependencies before `await` and check `signal.aborted` before applying late results.
 
-Changing props keeps the model and does not restart `onMount`. Use an effect to replace a connection when its URL changes. Providers can supply services to a model. The `onMount` hook belongs to the component model itself.
+Changing props keeps the model and does not restart `onMount`. Use `autorun` to replace a connection when its URL changes. Providers can supply services to a model. The `onMount` hook belongs to the component model itself.
 
 ## Per-request state
 
@@ -133,6 +133,6 @@ Use your framework's data transport to pass the same project name to both calls.
 
 ## Render retries
 
-Constructors, getters and provider factories can run more than once. Both adapters defer `effect`, `autorun`, `reaction` and `when` created during model and service preparation. A discarded render starts none of them. A committed consumer activates a shared service once for its declaring scope.
+Constructors, getters and provider factories can run more than once. Both adapters defer `autorun`, `reaction` and `when` created during model and service preparation. A discarded render starts none of them. A committed consumer activates a shared service once for its declaring scope.
 
 In React, supplying a `fallback` value, including `null`, explicitly opts into client-only construction. Reserve it for a legacy constructor that needs the DOM immediately. Omit the option to render the full view on the server.

@@ -133,6 +133,9 @@ importers:
       '@babel/types':
         specifier: ^7.29.20
         version: 7.29.20
+      '@xmob/core':
+        specifier: workspace:^
+        version: link:../core
       magic-string:
         specifier: ^0.30.21
         version: 0.30.21

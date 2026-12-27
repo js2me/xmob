@@ -1,22 +1,21 @@
-import { createInjector } from '@xmob/core';
+import { autorun, createInjector, refBox } from '@xmob/core';
 import { createModule } from '@xmob/core/modules';
-import { effect, signal } from '@xmob/core/signals';
 import { Reviewed, Target } from './contracts';
 import '../style.css';
 
-const count = signal(0);
-const root = createInjector([{ provide: Reviewed, useValue: count.asReadonly() }]);
+const count = refBox(0);
+const root = createInjector([{ provide: Reviewed, useValue: count.get }]);
 const { connect, disconnect } = createModule(root);
 const total = document.querySelector('output')!;
 const toggle = document.querySelector('input')!;
 const panel = document.querySelector('section')!;
 
 root.run(() =>
-  effect(() => {
-    total.textContent = `Files reviewed: ${count()}`;
+  autorun(() => {
+    total.textContent = `Files reviewed: ${count.get()}`;
   }),
 );
-document.querySelector('button')!.onclick = () => count.update((n) => n + 1);
+document.querySelector('button')!.onclick = () => count.set(count.get() + 1);
 
 toggle.onchange = async () => {
   if (!toggle.checked) return disconnect('progress');

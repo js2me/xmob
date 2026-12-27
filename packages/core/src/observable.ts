@@ -141,11 +141,11 @@ export const observable = /* @__PURE__ */ Object.assign(createObservable, {
 export const isBoxedObservable = (value: unknown): value is IObservableValue<any> =>
   isAtom(value) && value[atomKind] === 'box';
 export const isObservableArray = (value: unknown): value is IObservableArray<any> =>
-  Array.isArray(value) && isObservable(value);
+  isObservable(value) && Array.isArray(value);
 export const isObservableMap = (value: unknown): value is ObservableMap<any, any> =>
-  value instanceof Map && isObservable(value);
+  isObservable(value) && value instanceof Map;
 export const isObservableSet = (value: unknown): value is ObservableSet<any> =>
-  value instanceof Set && isObservable(value);
+  isObservable(value) && value instanceof Set;
 export const isObservableObject = (value: unknown): value is object =>
   isObservable(value) &&
   !(isAtom(value) || value instanceof Map || value instanceof Set || Array.isArray(value));
@@ -155,21 +155,24 @@ export class Box<T> extends Atom implements IObservableValue<T> {
   declare get: () => T;
   declare set: (value: T) => void;
 
-  constructor(value: T, wrap: typeof enhance, options?: Options) {
+  constructor(value: T, wrap?: typeof enhance, options?: Options) {
     super();
-    value = wrap(value, options);
+    if (wrap) value = wrap(value, options);
     this.get = () => {
       this.reportObserved();
       return value;
     };
     this.set = (next) => {
       if (!equals(value, next, options?.equals)) {
-        value = wrap(next, options);
+        value = wrap ? wrap(next, options) : next;
         this.reportChanged();
       }
     };
   }
 }
+
+/** A reference-only observable.box that can be imported without collection support. */
+export const refBox = <T>(value: T): IObservableValue<T> => new Box(value);
 
 export function box<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
 export function box<T>(

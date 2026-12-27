@@ -1,7 +1,7 @@
 import { inject, Injector, type InjectOptions, type Token } from './di.js';
 import type { ComponentOptions, ModelType } from './component.js';
-import { deferSubscription, failInitialization, type Lookup, type Setup } from './context.js';
-import { _getGlobalState, runInAction } from './graph.js';
+import { failInitialization, type Lookup, type Setup } from './context.js';
+import { runInAction } from './graph.js';
 import { createRecord } from './objects.js';
 import { mountModel } from './mount.js';
 
@@ -12,17 +12,6 @@ export interface ModelScope<P extends object, M extends object> {
   readonly model: M;
   update(props: P): void;
   destroy(): void;
-}
-
-function prepare<T>(deferred: boolean | undefined, read: () => T) {
-  const state = _getGlobalState();
-  const previous = state.defer;
-  try {
-    if (deferred) state.defer = deferSubscription;
-    return read();
-  } finally {
-    state.defer = previous;
-  }
 }
 
 /**
@@ -44,7 +33,7 @@ export function prepareView(owner: Injector | undefined) {
   }
   function read<T>(token: Token<T>, options?: InjectOptions) {
     if (!owner) return inject(token, options);
-    const value = prepare(true, () => (owner.get as Lookup)(token, options, tasks));
+    const value = (owner.get as Lookup)(token, options, tasks);
     // Solid can evaluate a JSX expression for the first time after mount.
     if (mounted) activate();
     return value;
@@ -65,7 +54,7 @@ export function createModel<P extends object, M extends object>(
   options: ComponentOptions & { deferred?: boolean } = {},
 ): ModelScope<P, M> {
   const injector = new Injector(options.providers, options.injector, options.deferred);
-  const props: P = createRecord(Object.prototype, (value) => value);
+  const props: P = createRecord(Object.prototype);
   // Pass lazy children through without evaluating them outside the model scope.
   const children = Object.getOwnPropertyDescriptor(initial, 'children');
   if (children?.get) Object.defineProperty(props, 'children', { get: children.get });
@@ -86,7 +75,7 @@ export function createModel<P extends object, M extends object>(
   try {
     update(initial);
     injector.provide([{ provide: Model, useFactory: () => new Model(props) }]);
-    const model = prepare(options.deferred, () => injector.get(Model));
+    const model = injector.get(Model);
     mountModel(injector, model);
     return { injector, model, update, destroy: () => injector.destroy() };
   } catch (error) {

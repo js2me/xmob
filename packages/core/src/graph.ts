@@ -1,5 +1,9 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
+import { $mobx as atomKind, state } from './shared.js';
+
+export { atomKind, state };
+
 export type Lambda = () => void;
 export type IEqualsComparer<T> = (a: T, b: T) => boolean;
 export interface IAtom {
@@ -11,33 +15,13 @@ export interface IReactionPublic {
 }
 export type IReactionDisposer = Lambda & Disposable;
 
-// Separately bundled applications in the same realm share synchronous tracking only.
-interface Graph {
-  active: Reaction | undefined;
-  inBatch: number;
-  revision: number;
-  actions: number;
-  enforceActions: 'never' | 'always' | 'observed';
-  pendingReactions: Reaction[];
-  defer: ((start: Lambda, stop: Lambda) => void) | undefined;
-  isRunningReactions: boolean;
-}
-export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/graph/v1')] ??= {
-  actions: 0,
-  pendingReactions: [],
-  enforceActions: 'never',
-  revision: 0,
-  inBatch: 0,
-  isRunningReactions: false,
-});
-
 export const configure = (options: { enforceActions?: typeof state.enforceActions }) => {
   state.enforceActions = options.enforceActions || state.enforceActions;
 };
 
-const flush = () => {
+export function flush() {
   const queue = state.pendingReactions;
-  if (!queue.length || state.isRunningReactions || state.inBatch) return;
+  if (!queue.length || state.inBatch || state.isRunningReactions) return;
   state.isRunningReactions = true;
   try {
     let rounds = 100;
@@ -57,7 +41,7 @@ const flush = () => {
   } finally {
     state.isRunningReactions = false;
   }
-};
+}
 
 export const runInAction = <T>(fn: () => T): T =>
   transaction(() => {
@@ -68,9 +52,6 @@ export const runInAction = <T>(fn: () => T): T =>
       state.actions--;
     }
   });
-
-export const _getGlobalState = () => state;
-export const _isComputingDerivation = () => !!state.active;
 
 export const untracked = <T>(fn: () => T): T => withObserver(fn);
 function withObserver<T>(fn: () => T, observer?: Reaction) {
@@ -98,13 +79,12 @@ export function equals<T>(a: T, b: T, compare: IEqualsComparer<T> = Object.is) {
 }
 
 // Cross-bundle inspection cannot rely on instanceof.
-export const atomKind = Symbol.for('@xmob/atom/v1');
 export const isAtom = (value: unknown): value is Atom =>
   !!value && Object.hasOwn(value, atomKind);
 
 export class Reaction implements IReactionPublic {
   sources = new Map<Atom, number>();
-  declare prior?: Map<Atom, number>;
+  declare old?: Map<Atom, number>;
   stale = false;
   disposed = false;
   declare output?: Atom;
@@ -135,13 +115,6 @@ export class Reaction implements IReactionPublic {
     return false;
   }
 
-  schedule_() {
-    if (this.stale || this.disposed) return;
-    this.stale = true;
-    state.pendingReactions.push(this);
-    flush();
-  }
-
   runReaction_() {
     if (this.stale && !this.disposed && (!this.sources.size || this.changed())) {
       this.stale = true;
@@ -152,7 +125,7 @@ export class Reaction implements IReactionPublic {
   track<T>(fn: () => T): T | undefined {
     if (this.disposed) return;
     return transaction(() => {
-      const old = (this.prior = this.sources);
+      const old = (this.old = this.sources);
       this.sources = new Map();
       this.stale = false;
 
@@ -162,7 +135,7 @@ export class Reaction implements IReactionPublic {
         if (!this.#onError) throw error;
         untracked(() => this.#onError!(error, this));
       } finally {
-        this.prior = undefined;
+        this.old = undefined;
         this.detach(old);
       }
     });
@@ -205,7 +178,7 @@ export interface KeyedAtom extends Atom {
 }
 
 export class Atom implements IAtom {
-  readonly [atomKind]: string = 'atom';
+  readonly [atomKind]: string | true = true;
   version = 0;
   observers = new Set<Reaction>();
   declare observed?: Set<Lambda>;
@@ -242,7 +215,7 @@ export class Atom implements IAtom {
     for (const r of this.observers) {
       // New dependencies take effect after tracking. A first read followed by a
       // write (e.g. attaching a DOM ref) must not schedule its own observer.
-      if (r.stale || r.prior?.has(this) === false) continue;
+      if (r.stale || r.old?.has(this) === false) continue;
       r.stale = true;
       if (r.output) r.output.notify();
       else state.pendingReactions.push(r);
@@ -256,7 +229,6 @@ export class Atom implements IAtom {
         (this.observers.size && state.enforceActions === 'observed'))
     )
       console.warn('Use action');
-    state.revision++;
     this.version++;
     this.notify();
     flush();

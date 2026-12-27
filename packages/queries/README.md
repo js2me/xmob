@@ -6,7 +6,7 @@ Reactive queries and mutations for [xmob](https://github.com/js2me/xmob). A clie
 npm install @xmob/core @xmob/queries
 ```
 
-Use `@xmob/core` 0.1.1 or a compatible patch release. Pass the same client to a query and its mutation so the mutation can refresh the cached result.
+Install `@xmob/queries` and `@xmob/core` together. Pass the same client to a query and its mutation so the mutation can refresh the cached result.
 
 ```ts
 import { createQueryClient, query, mutation } from '@xmob/queries';

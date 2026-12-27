@@ -52,7 +52,7 @@ Register additional providers with `scope.provide([...])` before resolving their
 
 `DestroyRef.signal` aborts at the start of shutdown. Children close before the parent's cleanup callbacks. Callbacks run in reverse registration order. Services created by the injector can implement `[Symbol.dispose]()` or `ngOnDestroy()`. An exception in one callback does not prevent other callbacks from running. Cleanup is synchronous and repeated destruction is safe.
 
-An `effect` created in an injection context joins that lifetime by default. Pass `{ injector }` to set the owner explicitly or `{ manualCleanup: true }` to take responsibility for `destroy()`. A manually owned effect that outlives its injector loses the injection context.
+[`autorun`, `reaction` and `when`](reactions.md) use the current injector as their owner. Their synchronous callbacks can call `inject()` on every run. Use `injector.run(() => autorun(...))` to choose an owner explicitly. With `{ manualCleanup: true }`, call the returned disposer yourself. Capture dependencies up front if a subscription can outlive its injector.
 
 ## Override a service in a test
 

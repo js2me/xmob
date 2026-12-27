@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
-MobX-style mutable stores for TypeScript, React and Solid. The full core, including dependency injection, weighs **5.99 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
+MobX-style mutable stores for TypeScript, React and Solid. The full core, including dependency injection, fits in **6 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
 [Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Queries](docs/queries.md) · [Routing](docs/routing.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
 
@@ -35,7 +35,7 @@ export function CounterButton() {
 }
 ```
 
-Mutate observable state in place. Assign fields, edit nested objects, push to arrays and use `Map.set` or `Set.add`. Methods on an auto-observable store batch their writes. Use `runInAction` to group updates after an `await`. Signals are optional.
+Mutate observable state in place. Assign fields, edit nested objects, push to arrays and use `Map.set` or `Set.add`. Methods on an auto-observable store batch their writes. Use `runInAction` to group updates after an `await`.
 
 ## A model per component
 
@@ -70,7 +70,7 @@ export const Panel = component(Review, (review) => (
 ));
 ```
 
-Each `<Panel title="Files" />` gets its own model. Props update in place. A nested function such as `Next` can [inject the nearest model](docs/models.md#inject-a-parent-model) directly. Unmounting releases the scope and its effects.
+Each `<Panel title="Files" />` gets its own model. Props update in place. A nested function such as `Next` can [inject the nearest model](docs/models.md#inject-a-parent-model) directly. Unmounting releases the scope and its subscriptions.
 
 ### Client work and SSR
 
@@ -122,7 +122,7 @@ export const Badge = component(Status, () => (
 
 `Subcomp` reads the `Status` instance owned by the closest `Badge`. Reading the label and timer in JSX keeps them reactive in React and Solid.
 
-Use the optional `onMount()` method for custom clients, browser APIs and calls whose return value you need. It can return a cleanup function. Use [an effect](docs/signals.md#restart-work-when-inputs-change) for work that should restart when props change.
+Use the optional `onMount()` method for custom clients, browser APIs and calls whose return value you need. It can return a cleanup function. Use [`autorun` with `onCleanup`](docs/reactions.md#restart-work-when-inputs-change) for work that should restart when props change.
 
 The plugin leaves assigned results such as `this.timer = setTimeout(...)`, field initializers and nested callbacks in place. These still run wherever your code calls them. See the [exact rules](packages/vite-plugin/README.md#constructor-calls).
 
@@ -192,7 +192,6 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 | Import                                                | Purpose                                                                                                         |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | [`@xmob/core`](packages/core/README.md)               | Stores, actions, reactions, flows, [dependency injection](docs/di.md) and Vite-bound `component` and `observer` |
-| [`@xmob/core/signals`](docs/signals.md)               | Callable `signal`, `computed`, `effect`, `batch` and `untracked`                                                |
 | [`@xmob/core/modules`](docs/modules.md)               | Cancelable module loading and a child injector per connection                                                   |
 | [`@xmob/queries`](docs/queries.md)                    | Reactive queries, mutations and a shared cache per client                                                       |
 | [`@xmob/routing`](docs/routing.md)                    | Typed routes, navigation history, guards and URL query parameters                                               |
@@ -200,7 +199,7 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 
 Install the [React](packages/react/README.md) or [Solid](packages/solid/README.md) adapter for the plugin to load. Import store and view APIs from `@xmob/core`. Add `@xmob/queries` for shared server data and `@xmob/routing` for navigation as needed. The plugin binds `component` and `observer` per build, so different frameworks can run on the same page.
 
-The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking exclude the model runtime, DI, modules and signals. Choosing `component` adds scoped models and DI. See [migrating from MobX and mobx-view-model](docs/migration.md) for compatibility and migration steps.
+The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking exclude the model runtime, the injector and modules. Choosing `component` adds scoped models and DI. See [migrating from MobX and mobx-view-model](docs/migration.md) for compatibility and migration steps.
 
 ## Development
 
@@ -214,19 +213,19 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 69 `@xmob/core` exports including DI, before UI binding     |         17,759 |      6,129 |
-| `makeAutoObservable` and `autorun`                              |          9,609 |      3,555 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         11,458 |      4,173 |
-| `signal` alone                                                  |          1,675 |        822 |
-| DI exports alone                                                |          3,065 |      1,321 |
-| Scoped model including DI                                       |          6,502 |      2,596 |
-| React runtime with tracking, model and child DI                 |         10,153 |      3,891 |
-| Solid runtime with tracking, model and child DI                 |          9,032 |      3,472 |
-| React class model with `makeAutoObservable` and `inject`        |         15,064 |      5,393 |
-| Solid class model with `makeAutoObservable` and `inject`        |         14,041 |      4,975 |
-| React class model including fetch and timers                    |         15,486 |      5,557 |
-| Solid class model including fetch and timers                    |         14,464 |      5,143 |
-| React class model with fetch, timers and child DI               |         15,978 |      5,733 |
-| Solid class model with fetch, timers and child DI               |         14,853 |      5,289 |
+| All 67 `@xmob/core` exports including DI, before UI binding     |         17,522 |      6,143 |
+| `makeAutoObservable` and `autorun`                              |          9,760 |      3,669 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         11,604 |      4,296 |
+| `refBox` alone                                                  |          1,484 |        757 |
+| DI exports alone                                                |          2,951 |      1,290 |
+| Scoped model including DI                                       |          5,944 |      2,432 |
+| React runtime with tracking, model and child DI                 |          9,476 |      3,707 |
+| Solid runtime with tracking, model and child DI                 |          8,363 |      3,281 |
+| React class model with `makeAutoObservable` and `inject`        |         14,367 |      5,203 |
+| Solid class model with `makeAutoObservable` and `inject`        |         13,349 |      4,792 |
+| React class model including fetch and timers                    |         14,798 |      5,359 |
+| Solid class model including fetch and timers                    |         13,780 |      4,955 |
+| React class model with fetch, timers and child DI               |         15,280 |      5,541 |
+| Solid class model with fetch, timers and child DI               |         14,156 |      5,097 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

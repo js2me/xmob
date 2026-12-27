@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, test, vi } from 'vitest';
-import { effect } from '@xmob/core/signals';
 import * as di from '@xmob/core/di';
 import {
+  autorun,
   createInjector,
   inject,
   Injectable,
@@ -239,7 +239,7 @@ test('a failed deferred factory discards its own work and can retry with a new c
       provide: service,
       useFactory() {
         const attempt = ++attempts;
-        effect(() => events.push(attempt));
+        autorun(() => events.push(attempt));
         if (attempt === 1) throw Error('retry');
         return 'cached';
       },
@@ -279,7 +279,7 @@ test('deferred get forwards its queue through multiple scopes even without a cur
   const events: string[] = [];
   const key = new InjectionToken('key', {
     factory() {
-      effect(() => events.push('start'));
+      autorun(() => events.push('start'));
       return inject(Injector);
     },
   });
@@ -294,29 +294,6 @@ test('deferred get forwards its queue through multiple scopes even without a cur
   host.destroy();
 });
 
-test('a legacy remote can add startup callbacks to a plain Set before the first commit', () => {
-  // The 0.1.1 signals entry point only knows about the shared pending Set.
-  const pending = Symbol.for('@xmob/di/pending/v1');
-  const start = vi.fn();
-  class Service {
-    constructor() {
-      const scope = inject(Injector) as Injector & { [pending]: Set<() => void> };
-      scope[pending].add(start);
-    }
-  }
-  const host = createInjector([Service]);
-  const abandoned = new Injector([], host, true);
-  const instance = abandoned.get(Service);
-  abandoned.destroy();
-  const consumer = new Injector([], host, true);
-  expect(consumer.get(Service)).toBe(instance);
-  expect(start).not.toHaveBeenCalled();
-  consumer.activate();
-  host.get(Service);
-  expect(start).toHaveBeenCalledOnce();
-  host.destroy();
-});
-
 test('a failed startup preserves the original error alongside cleanup failures', () => {
   const injector = new Injector([], undefined, true);
   const start = Error('start');
@@ -325,7 +302,7 @@ test('a failed startup preserves the original error alongside cleanup failures',
     throw cleanup;
   });
   injector.run(() =>
-    effect(() => {
+    autorun(() => {
       throw start;
     }),
   );
@@ -358,12 +335,12 @@ test('a failed factory that destroys its injector does not restore a stale queue
   expect(injector.destroyed).toBe(true);
 });
 
-test('a startup task can cancel a later effect in the same queue', () => {
+test('a startup task can cancel a later subscription in the same queue', () => {
   const skipped = vi.fn();
   const service = new InjectionToken('service', {
     factory() {
-      effect(() => later.destroy());
-      const later = effect(skipped);
+      autorun(() => later());
+      const later = autorun(skipped);
       return true;
     },
   });

@@ -4,19 +4,19 @@ Start with `@xmob/core`. Its store API works in TypeScript without a renderer. F
 
 ## @xmob/core
 
-| Task                                                        | Exports                                                                                                                  |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| [Create observable state](stores.md)                        | `observable`, `observable.object`, `observable.box`, `makeAutoObservable`, `makeObservable`, `extendObservable`          |
-| [Choose conversion depth](stores.md#choose-what-to-observe) | `observable.deep`, `observable.ref`, `observable.shallow`, `observable.struct`                                           |
-| [Use standard decorators](stores.md#standard-decorators)    | `observableDeep`, `observableRef`, `observableShallow`, `observableStruct`, `computedStruct`, `actionBound`, `flowBound` |
-| [Manage collections](collections.md)                        | `observable.array`, `observable.map`, `observable.set`, `ObservableMap`, `ObservableSet`                                 |
-| [Work with dynamic data](collections.md#dynamic-fields)     | `keys`, `values`, `entries`, `get`, `has`, `set`, `remove`, `toJS`                                                       |
-| [Batch updates](actions.md)                                 | `action`, `action.bound`, `runInAction`, `transaction`, `untracked`, `configure`                                         |
-| [Run asynchronous steps](actions.md#cancel-a-flow)          | `flow`, `flow.bound`, `flowResult`, `FlowCancellationError`, `isFlowCancellationError`                                   |
-| [Derive values](computed.md)                                | `computed`, `computed.struct`, `comparer`, `compareDefault`, `compareIdentity`, `compareShallow`, `compareStructural`    |
-| [Subscribe to changes](reactions.md)                        | `autorun`, `reaction`, `when`                                                                                            |
-| [Connect an external source](atoms.md)                      | `createAtom`, `getAtom`, `Atom`, `Reaction`, `onBecomeObserved`, `onBecomeUnobserved`                                    |
-| [Define views](models.md)                                   | `component`, `observer`, `ComponentOptions`, `ModelType`, `OnMount`                                                      |
+| Task                                                        | Exports                                                                                                                   |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| [Create observable state](stores.md)                        | `observable`, `observable.object`, `observable.box`, `refBox`, `makeAutoObservable`, `makeObservable`, `extendObservable` |
+| [Choose conversion depth](stores.md#choose-what-to-observe) | `observable.deep`, `observable.ref`, `observable.shallow`, `observable.struct`                                            |
+| [Use standard decorators](stores.md#standard-decorators)    | `observableDeep`, `observableRef`, `observableShallow`, `observableStruct`, `computedStruct`, `actionBound`, `flowBound`  |
+| [Manage collections](collections.md)                        | `observable.array`, `observable.map`, `observable.set`, `ObservableMap`, `ObservableSet`                                  |
+| [Work with dynamic data](collections.md#dynamic-fields)     | `keys`, `values`, `entries`, `get`, `has`, `set`, `remove`, `toJS`                                                        |
+| [Batch updates](actions.md)                                 | `action`, `action.bound`, `runInAction`, `transaction`, `untracked`, `configure`                                          |
+| [Run asynchronous steps](actions.md#cancel-a-flow)          | `flow`, `flow.bound`, `flowResult`, `FlowCancellationError`, `isFlowCancellationError`                                    |
+| [Derive values](computed.md)                                | `computed`, `computed.struct`, `comparer`, `compareDefault`, `compareIdentity`, `compareShallow`, `compareStructural`     |
+| [Subscribe to changes](reactions.md)                        | `autorun`, `reaction`, `when`                                                                                             |
+| [Connect an external source](atoms.md)                      | `createAtom`, `getAtom`, `Atom`, `Reaction`, `onBecomeObserved`, `onBecomeUnobserved`                                     |
+| [Define views](models.md)                                   | `component`, `observer`, `ComponentOptions`, `ModelType`, `OnMount`                                                       |
 
 ### Inspect a value
 
@@ -26,23 +26,16 @@ Start with `@xmob/core`. Its store API works in TypeScript without a renderer. F
 
 - Stores and containers use `CreateObservableOptions`, `AnnotationsMap`, `AnnotationMapEntry`, `IObservableValue`, `IObservableArray`, `IObservableMapInitialValues` and `IObservableSetInitialValues`.
 - Computed values use `IComputedValue`, `IWritableComputedValue`, `IComputedValueOptions` and `IEqualsComparer`.
-- Subscriptions expose `IAutorunOptions`, `IReactionOptions`, `IWhenOptions`, `IReactionDisposer`, `IReactionPublic`, `IAtom` and `Lambda`.
+- Subscriptions expose `IAutorunOptions`, `IReactionOptions`, `IWhenOptions`, `IReactionDisposer`, `IReactionPublic`, `IReactionContext`, `IAtom` and `Lambda`.
 - `CancellablePromise` describes the returned promises of flows and predicate-only `when` calls.
 
 ### Dependency injection
 
 [Create scopes and services](di.md) with `createInjector`, `Injector`, `Injectable`, `InjectionToken`, `inject`, `DestroyRef`, `getCurrentInjector` and `runInInjectionContext`. Use `Type`, `Token`, `Provider` and `InjectOptions` for reusable provider definitions. The same exports are available from `@xmob/core/di` for compatibility.
 
-## @xmob/core/signals
+## @xmob/core/mobx
 
-| Export                        | Usage                                                                |
-| ----------------------------- | -------------------------------------------------------------------- |
-| `signal(initial, { equal }?)` | Call to read. Use `set`, `update` and `asReadonly` to manage writes. |
-| `computed(read, { equal }?)`  | Read a lazy derivation by calling it                                 |
-| `effect(run, options?)`       | Register cleanup in the callback and call `destroy()` to stop        |
-| `batch(fn)`, `untracked(fn)`  | Group writes or avoid adding a dependency                            |
-
-See [signals and effects](signals.md). The public types are `Signal`, `WritableSignal`, `SignalOptions`, `EffectRef` and `EffectOptions`.
+The [Vite alias](migration.md#mobx-imports) loads the store namespace and the MobX integration hooks from this entry. Use the main `@xmob/core` entry for application code.
 
 ## @xmob/core/model
 

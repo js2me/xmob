@@ -1,5 +1,4 @@
-import { getCurrentInjector } from '@xmob/core/di';
-import { effect, signal, untracked } from '@xmob/core/signals';
+import { autorun, getCurrentInjector, refBox, runInAction } from '@xmob/core';
 import { emptyState, resolveClient } from './client.js';
 import { hashKey } from './key.js';
 import type { Query, QueryClient, QueryOptions, QueryState, QueryUpdater } from './types.js';
@@ -17,7 +16,7 @@ export function query<T, E = Error>(source: Source<T>): Query<T, E> {
 
 class QueryView<T, E> implements Query<T, E> {
   private readonly owner = getCurrentInjector();
-  private readonly snapshot = signal<QueryState<T> | undefined>(undefined);
+  private readonly snapshot = refBox<QueryState<T> | undefined>(undefined);
   private binding?: Binding<T>;
   private release?: () => void;
   private stop: () => void;
@@ -26,16 +25,16 @@ class QueryView<T, E> implements Query<T, E> {
 
   constructor(private source: Source<T>) {
     // Class fields precede parameter properties and makeAutoObservable. Wait for
-    // the first read or end of construction. UI effects already wait for commit.
+    // the first read or end of construction. UI subscriptions already wait for commit.
     let constructing = true;
-    const subscription = effect(
+    const unsubscribe = autorun(
       () => {
         if (constructing && typeof source === 'function') {
-          const ready = signal(false);
-          ready();
+          const ready = refBox(false);
+          ready.get();
           this.activate = () => {
             this.activate = undefined;
-            ready.set(true);
+            runInAction(() => ready.set(true));
           };
           queueMicrotask(() => this.activate?.());
           return;
@@ -47,10 +46,12 @@ class QueryView<T, E> implements Query<T, E> {
           if (constructing) throw error;
           // A reactive input may become valid again. Release the previous key
           // without tearing down tracking or throwing from the startup microtask.
-          untracked(() => this.bind(undefined, { ...emptyState<T>(), status: 'error', error }));
+          runInAction(() =>
+            this.bind(undefined, { ...emptyState<T>(), status: 'error', error }),
+          );
           return;
         }
-        untracked(() => this.bind(next));
+        runInAction(() => this.bind(next));
       },
       { manualCleanup: true },
     );
@@ -58,7 +59,7 @@ class QueryView<T, E> implements Query<T, E> {
     const unregister = this.owner?.onDestroy(() => this.destroy());
     this.stop = () => {
       unregister?.();
-      subscription.destroy();
+      unsubscribe();
     };
   }
 
@@ -88,7 +89,9 @@ class QueryView<T, E> implements Query<T, E> {
     this.release = undefined;
     this.binding = next;
     if (next) {
-      this.release = next.client.subscribe(next.options, (state) => this.snapshot.set(state));
+      this.release = next.client.subscribe(next.options, (state) =>
+        runInAction(() => this.snapshot.set(state)),
+      );
     } else this.snapshot.set(fallback ?? emptyState());
   }
 
@@ -102,7 +105,7 @@ class QueryView<T, E> implements Query<T, E> {
 
   private get state() {
     this.activate?.();
-    const state = this.snapshot();
+    const state = this.snapshot.get();
     if (state) return state;
     // Server and speculative renders may inspect the cache without subscribing.
     const next = !this.closed && this.read();

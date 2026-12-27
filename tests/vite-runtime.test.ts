@@ -36,7 +36,7 @@ async function runExample(
     expect(
       modules.filter(
         (path) =>
-          /\/(context|di|signals|model|mount|modules|component|runtime)\.js$/.test(path) &&
+          /\/(context|di|model|mount|modules|component|runtime)\.js$/.test(path) &&
           path.includes('/dist/'),
       ),
     ).toEqual([]);
@@ -126,7 +126,7 @@ test(
 
 for (const fixture of ['plain', 'observer']) {
   test.each(['react', 'solid'])(
-    'production %s ' + fixture + ' view updates without model, DI or signals code',
+    'production %s ' + fixture + ' view updates without model or DI code',
     (framework) =>
       runExample(
         framework,

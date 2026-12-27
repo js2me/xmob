@@ -1,5 +1,4 @@
-import { reaction } from '@xmob/core';
-import { batch, signal, untracked } from '@xmob/core/signals';
+import { reaction, refBox, runInAction, untracked } from '@xmob/core';
 import type { RawQuery } from './codecs.js';
 import type { Disposer, Location } from './history.js';
 import { Lifetime, runAll, waitForGuard, type Change, type Pending } from './lifetime.js';
@@ -7,8 +6,8 @@ import type { RouteOwner } from './route.js';
 import type { VirtualOptions, VirtualRoute } from './types.js';
 
 export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
-  private readonly value = signal<P | null>(null);
-  readonly pending = signal<Pending>(undefined);
+  private readonly value = refBox<P | null>(null);
+  readonly pending = refBox<Pending>(undefined);
   readonly depth = 0;
   readonly order: number;
   private readonly lifetime: Lifetime;
@@ -31,22 +30,22 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
     return this.owner.router.query.data;
   }
   get params() {
-    return this.value();
+    return this.value.get();
   }
   get meta() {
     return this.options.meta as M;
   }
   get signal() {
-    return this.lifetime.active();
+    return this.lifetime.active.get();
   }
   get isOpened() {
-    return this.value() !== null;
+    return this.value.get() !== null;
   }
   get isOpening() {
-    return this.pending() === 'opening';
+    return this.pending.get() === 'opening';
   }
   get isClosing() {
-    return this.pending() === 'closing';
+    return this.pending.get() === 'closing';
   }
   get isIndex() {
     return !!this.options.index;
@@ -61,7 +60,7 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
         () => ({ show: checkOpened?.(this), query: afterUpdate && this.query }),
         ({ show, query }, prev) => {
           if (this.disposed) return;
-          if (!this.transition && this.pending()) {
+          if (!this.transition && this.pending.get()) {
             // A reactive dependency changed during the URL guard.
             this.owner.refresh();
             return;
@@ -85,7 +84,7 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
             });
           }
         },
-        { onError: this.owner.report },
+        { onError: this.owner.report, manualCleanup: true },
       );
       if (this.disposed) stop();
       else this.cleanups.push(stop);
@@ -128,7 +127,7 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
     const previous = this.transition;
     const task = (this.transition = new AbortController());
     // Invalidate a still-pending URL preview before a manual change takes over.
-    if (!previous && this.pending()) this.owner.refresh();
+    if (!previous && this.pending.get()) this.owner.refresh();
     const { signal } = task;
     previous?.abort();
     const params = next ?? this.params;
@@ -137,7 +136,7 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
       const config = this.options;
       const guard = next ? config.beforeOpen : config.beforeClose;
       const handler = next ? config.open : config.close;
-      this.pending.set(next ? 'opening' : 'closing');
+      runInAction(() => this.pending.set(next ? 'opening' : 'closing'));
       for (const hook of [guard, manual && handler]) {
         if (signal.aborted) return false;
         if (!hook) continue;
@@ -155,7 +154,7 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
       }
       if (config.checkOpened && config.checkOpened(this) !== !!next) return false;
       if (signal.aborted) return false;
-      batch(() => {
+      runInAction(() => {
         this.transition = undefined;
         this.pending.set(undefined);
         this.value.set(next);
@@ -167,7 +166,7 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
     } finally {
       if (this.transition === task) {
         this.transition = undefined;
-        this.pending.set(undefined);
+        runInAction(() => this.pending.set(undefined));
         task.abort();
       }
     }
@@ -176,9 +175,9 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
   destroy = () => {
     if (this.disposed) return;
     this.disposed = true;
-    if (!this.transition && this.pending()) this.owner.refresh();
+    if (!this.transition && this.pending.get()) this.owner.refresh();
     this.transition?.abort();
-    batch(() => {
+    runInAction(() => {
       this.value.set(null);
       this.pending.set(undefined);
       runAll([...this.cleanups.splice(0), () => this.lifetime.sync(null)]);
