@@ -82,8 +82,7 @@ Create one root injector per request. A small factory can give the server and cl
 
 ```tsx
 // page.tsx
-import { component } from '@xmob/core';
-import { createInjector, inject, InjectionToken } from '@xmob/core/di';
+import { InjectionToken, component, createInjector, inject } from '@xmob/core';
 
 const Project = new InjectionToken<string>('project');
 

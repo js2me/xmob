@@ -77,17 +77,17 @@ The [production example tests](../tests/vite-runtime.test.ts) build the same JSX
 
 ## Diagnose common failures
 
-| Symptom                                  | What to check                                                                                                                                              |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Add xmob() to your Vite plugins`        | The module importing `component` or `observer` must pass through [the plugin](vite.md). Verify the server and test configurations too.                     |
-| A change never appears in the UI         | Read the observable inside JSX. Avoid a primitive snapshot created during setup. Check that the updated object is the observable returned by `observable`. |
-| A React function returns stale text      | For a primitive-only return, try [explicit tracking](react.md#explicit-tracking).                                                                          |
-| A model keeps old props                  | Read `this.props.id` in a getter or effect. Updating props keeps the instance and preserves its other fields.                                              |
-| A fetch runs on the server               | Check for a field initializer, an assigned result or a custom client. Move it to [`onMount`](ssr.md#custom-startup-with-onmount).                          |
-| `inject() requires an injection context` | Resolve the dependency synchronously during construction or inside `injector.run`, before any `await`.                                                     |
-| `No provider for …`                      | Register the provider on the same scope or an ancestor. Use the same token object or a [shared token](modules.md#independent-bundles).                     |
-| `Injector destroyed`                     | Stop late callbacks and check the owner's abort signal before resolving another service.                                                                   |
-| `Computed cycle` or `Reaction cycle`     | Look for a getter reading itself or an effect repeatedly writing the field it reads.                                                                       |
+| Symptom                                     | What to check                                                                                                                                              |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xmob() needs Vite`                         | The module importing `component` or `observer` must pass through [the plugin](vite.md). Verify the server and test configurations too.                     |
+| A change never appears in the UI            | Read the observable inside JSX. Avoid a primitive snapshot created during setup. Check that the updated object is the observable returned by `observable`. |
+| A React function returns stale text         | For a primitive-only return, try [explicit tracking](react.md#explicit-tracking).                                                                          |
+| A model keeps old props                     | Read `this.props.id` in a getter or effect. Updating props keeps the instance and preserves its other fields.                                              |
+| A fetch runs on the server                  | Check for a field initializer, an assigned result or a custom client. Move it to [`onMount`](ssr.md#custom-startup-with-onmount).                          |
+| `No context`                                | Resolve the dependency synchronously during construction or inside `injector.run`, before any `await`.                                                     |
+| `No provider …`                             | Register the provider on the same scope or an ancestor. Use the same token object or a [shared token](modules.md#independent-bundles).                     |
+| `Already destroyed` or `Injector destroyed` | Stop late callbacks and check the owner's abort signal before resolving another service.                                                                   |
+| `Circular computed` or `Circular reaction`  | Look for a getter reading itself or an effect repeatedly writing the field it reads.                                                                       |
 
 ## Check the repository
 

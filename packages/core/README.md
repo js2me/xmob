@@ -123,9 +123,12 @@ For custom work, define `onMount()` or `onMount(signal: AbortSignal)` on the mod
 
 The plugin binds `component` and the optional compatibility wrapper `observer` to the current framework. Both require `xmob()` in the consuming build. For headless tests or custom hosts, `createModel(Model, props, options?)` from `@xmob/core/model` returns `{ model, injector, update, destroy }`. Call `update` with the next full props object and `destroy` when finished. Custom renderers can pass `{ deferred: true }` to prepare a detached model and call `injector.activate()` once the view commits. Headless models start immediately by default.
 
+## Dependency injection
+
+Import `createInjector`, `inject`, `Injectable`, `InjectionToken` and `DestroyRef` directly from `@xmob/core` alongside your stores. See [providers and lifetimes](https://github.com/js2me/xmob/blob/main/docs/di.md). The same functions, classes and types remain available from `@xmob/core/di`.
+
 ## Optional APIs
 
-- `@xmob/core/di` supplies scopes, injectable services and destruction callbacks.
 - `@xmob/core/signals` supplies callable signals, computed values and scoped effects on the same graph.
 - `@xmob/core/modules` loads and disconnects modules with isolated services.
 

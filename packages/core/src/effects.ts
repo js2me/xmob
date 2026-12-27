@@ -4,7 +4,8 @@ import {
   type IReactionPublic,
   type Lambda,
   Reaction,
-  _getGlobalState,
+  equals,
+  state,
   runInAction,
   transaction,
   untracked,
@@ -25,93 +26,103 @@ export interface IReactionOptions<
   fireImmediately?: Immediate;
 }
 
-function startSubscription(start: Lambda, stop: Lambda) {
-  const defer = _getGlobalState().defer;
-  if (defer) defer(start, stop);
-  else start();
-}
-
+// All three subscriptions own one reaction, timer and abort listener.
+// A reaction compares successive values. A when predicate stops on its first match.
 function watch<T>(
   read: (r: IReactionPublic) => T,
-  effect: ((next: T, old: T, r: IReactionPublic) => void) | undefined,
-  options: IReactionOptions<T>,
+  effect?: (next: T, old: T, r: IReactionPublic) => void,
+  options: IReactionOptions<T> & IWhenOptions = {},
+  once?: Lambda,
+  reject?: (e: unknown) => void,
 ): IReactionDisposer {
-  const { signal, scheduler, delay, onError } = options;
+  const signal = options.signal;
+  let value: T, timer: ReturnType<typeof setTimeout>;
   let first = true;
-  let value: T;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const r = new Reaction(options.name ?? '', schedule);
-  const stop = () => {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', stop);
-    r.dispose();
-  };
-  const dispose = Object.assign(stop, { [Symbol.dispose]: stop });
-  const handle = { dispose };
-
-  function run() {
-    if (r.disposed) return;
+  const tracker = new Reaction(options.name ?? '', () => {
     try {
-      transaction(() => {
-        const next = r.track(() => read(handle)) as T;
-        if (!effect || r.disposed) return;
-        const old = value;
-        const changed = first
-          ? options.fireImmediately
-          : !untracked(() => (options.equals ?? Object.is)(old, next));
-        first = false;
-        value = next;
-        if (changed) runInAction(() => effect(next, old, handle));
-      });
+      if (first && effect) run();
+      else if (options.scheduler) options.scheduler.call(undefined, run);
+      else if (options.delay) timer = setTimeout(run, options.delay);
+      else run();
     } catch (error) {
-      if (onError) {
-        try {
-          return untracked(() => onError(error));
-        } catch (handlerError) {
-          error = handlerError;
-        }
-      }
       stop();
       throw error;
     }
-  }
+  });
 
-  function schedule() {
-    if (first && effect) run();
-    else if (scheduler) {
+  const stop = () => {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+    tracker.dispose();
+  };
+  const abort = () => {
+    stop();
+    reject?.(Error('WHEN_ABORTED'));
+  };
+  stop[Symbol.dispose] = stop;
+  const handle = { dispose: stop };
+
+  const run = () => {
+    try {
+      transaction(() => {
+        const next = tracker.track(once ? (read as () => T) : () => read(handle)) as T;
+        if (tracker.disposed) return;
+        if (effect) {
+          const old = value;
+          const fire = first ? options.fireImmediately : !equals(old, next, options.equals);
+          value = next;
+          first = false;
+          if (fire) runInAction(() => effect(next, old, handle));
+        } else if (next && once) {
+          stop();
+          runInAction(once);
+        }
+      });
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  function fail(e: unknown) {
+    const handler = reject || options.onError;
+    if (once) stop();
+    if (handler) {
       try {
-        scheduler(run);
+        return untracked(() => handler(e));
       } catch (error) {
-        stop();
-        throw error;
+        e = error;
       }
-    } else if (delay) timer = setTimeout(run, delay);
-    else run();
+    }
+    stop();
+    throw e;
   }
 
-  startSubscription(() => {
-    if (r.disposed || signal?.aborted) return;
-    signal?.addEventListener('abort', stop, { once: true });
-    r.schedule_();
-  }, stop);
-  return dispose;
+  const start = () => {
+    if (tracker.disposed || signal?.aborted) return abort();
+    signal?.addEventListener('abort', abort);
+    if (options.timeout != null && once)
+      timer = setTimeout(fail, options.timeout, Error('WHEN_TIMEOUT'));
+    tracker.schedule_();
+  };
+  const defer = state.defer;
+  if (!defer) start();
+  else defer(start, abort);
+  return stop;
 }
 
-export function autorun(view: (r: IReactionPublic) => unknown, options: IAutorunOptions = {}) {
+export function autorun(view: (r: IReactionPublic) => unknown, options?: IAutorunOptions) {
   return watch(view, undefined, options);
 }
 
-export function reaction<T, Immediate extends boolean = false>(
+export const reaction: <T, Immediate extends boolean = false>(
   expression: (r: IReactionPublic) => T,
   effect: (
     next: T,
     old: Immediate extends true ? T | undefined : T,
     r: IReactionPublic,
   ) => void,
-  options: IReactionOptions<T, Immediate> = {},
-) {
-  return watch(expression, effect, options);
-}
+  options?: IReactionOptions<T, Immediate>,
+) => IReactionDisposer = watch;
 
 export interface IWhenOptions {
   name?: string;
@@ -133,64 +144,19 @@ export function when(
 ): IReactionDisposer;
 export function when(
   predicate: () => boolean,
-  effect: Lambda | IWhenOptions = {},
-  options: IWhenOptions = {},
+  effect?: Lambda | IWhenOptions,
+  options?: IWhenOptions,
 ): CancellablePromise<void> | IReactionDisposer {
-  if (typeof effect !== 'function') {
-    let cancel!: Lambda;
-    const promise = new Promise<void>((resolve, reject) => {
-      const dispose = waitFor(predicate, resolve, { ...effect, onError: reject }, reject);
+  if (typeof effect === 'function') return watch(predicate, undefined, options, effect);
+  let cancel!: Lambda;
+  return Object.assign(
+    new Promise<void>((resolve, reject) => {
+      const stop = watch(predicate, undefined, effect, resolve, reject);
       cancel = () => {
-        dispose();
-        reject(new Error('WHEN_CANCELLED'));
+        reject(Error('WHEN_CANCELLED'));
+        stop();
       };
-    });
-    return Object.assign(promise, { cancel });
-  }
-
-  return waitFor(predicate, effect, options);
-}
-
-function waitFor(
-  predicate: () => boolean,
-  effect: Lambda,
-  options: IWhenOptions,
-  rejectAbort?: (error: Error) => void,
-) {
-  const { signal, timeout, onError } = options;
-  let dispose: Lambda | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
-  const stop = () => {
-    stopped = true;
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', abort);
-    dispose?.();
-  };
-  const fail = (error: unknown) => {
-    stop();
-    if (!onError) throw error;
-    onError(error);
-  };
-  const abort = () => {
-    stop();
-    rejectAbort?.(new Error('WHEN_ABORTED'));
-  };
-  startSubscription(() => {
-    if (stopped) return;
-    if (signal?.aborted) return abort();
-    signal?.addEventListener('abort', abort, { once: true });
-    if (timeout != null) timer = setTimeout(() => fail(new Error('WHEN_TIMEOUT')), timeout);
-    dispose = autorun(
-      (r) => {
-        dispose = r.dispose;
-        if (predicate()) {
-          stop();
-          runInAction(effect);
-        }
-      },
-      { onError: fail },
-    );
-  }, abort);
-  return Object.assign(stop, { [Symbol.dispose]: stop });
+    }),
+    { cancel },
+  );
 }

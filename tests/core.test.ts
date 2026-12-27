@@ -27,6 +27,7 @@ import {
   observableShallow,
   observableStruct,
   reaction,
+  Reaction,
   remove,
   runInAction,
   set,
@@ -310,4 +311,147 @@ test('aborting a callback-based when silently disposes it, including before star
   expect(effect).not.toHaveBeenCalled();
   expect(onError).not.toHaveBeenCalled();
   await expect(when(() => true, { signal: controller.signal })).rejects.toThrow('WHEN_ABORTED');
+});
+
+test('mapped and indexed values keep their equality and membership semantics', () => {
+  const key = {};
+  const entries = new Map([[key, { n: 1 }]]);
+  const matching = new Map([[key, { n: 1 }]]);
+  expect(compareStructural(entries, matching)).toBe(true);
+  expect(compareShallow(entries, matching)).toBe(false);
+  expect(compareStructural(entries, new Map([[{}, { n: 1 }]]))).toBe(false);
+  expect(compareStructural(new Map([['x', undefined]]), new Map([['y', undefined]]))).toBe(
+    false,
+  );
+  expect(compareStructural(new Set([1, 2]), new Set([2, 1]))).toBe(false);
+  expect(compareStructural(new Array(1), [])).toBe(false);
+  expect(compareStructural([1], { '0': 1 })).toBe(false);
+  expect(compareStructural(new Date(0), new Date(1))).toBe(false);
+  expect(compareStructural(/abc/gi, /abc/g)).toBe(false);
+});
+
+test('decorated fields, accessors and bound actions stay independent on each instance', () => {
+  class Counter {
+    @observable count = 0;
+    @observable accessor extra = 0;
+    @action.bound increment = function (this: Counter) {
+      this.count++;
+    };
+    @action reset = () => {
+      this.count = 0;
+      this.extra = 2;
+    };
+    @computed get total() {
+      return this.count + this.extra;
+    }
+  }
+  const a = new Counter(),
+    b = new Counter();
+  const values: number[] = [];
+  const stop = autorun(() => values.push(a.total));
+  const { increment } = a;
+  expect(isAction(increment)).toBe(true);
+  expect(isAction(a.reset)).toBe(true);
+  increment.call(b);
+  a.reset();
+  expect(values).toEqual([0, 1, 2]);
+  expect(b.total).toBe(0);
+  stop();
+});
+
+test('deleting a field notifies its readers once and toJS preserves own __proto__ keys', () => {
+  const state = observable<Record<string, number>>({ x: 1 });
+  const seen: string[] = [];
+  const stop = autorun(() => seen.push(keys(state).join() + '/' + state.x));
+  delete state.x;
+  state.x = 2;
+  stop();
+  expect(seen).toEqual(['x/1', '/undefined', 'x/2']);
+  const original = observable({ ['__proto__']: { n: 1 }, constructor: 2 });
+  const plain = toJS(original);
+  expect(Object.hasOwn(plain, '__proto__')).toBe(true);
+  expect(plain.__proto__).toEqual({ n: 1 });
+  expect(Object.getPrototypeOf(plain)).toBe(Object.prototype);
+});
+
+test('private decorated accessors and getters remain reactive on each instance', () => {
+  class Counter {
+    @observable accessor #count = 0;
+    @computed get #sum() {
+      return this.#count + 1;
+    }
+    @action.bound #increment = function (this: Counter) {
+      this.#count++;
+    };
+    get value() {
+      return this.#sum;
+    }
+    get increment() {
+      return this.#increment;
+    }
+  }
+  const first = new Counter();
+  const second = new Counter();
+  const log: number[] = [];
+  const stop = autorun(() => log.push(first.value));
+  const increment = first.increment;
+  increment.call(second);
+  stop();
+  expect(log).toEqual([1, 2]);
+  expect(second.value).toBe(1);
+  expect(Object.keys(first)).toEqual([]);
+});
+
+test('speculative reads of a missing map key only subscribe at commit and are released on disposal', () => {
+  const rows = observable.map<string, number>();
+  const notify = vi.fn();
+  const staged = new Reaction('staged', notify);
+  const read = () => [rows.has('row'), rows.get('row')];
+  const capture: Array<() => boolean> = [];
+  staged.capture = capture;
+  expect(staged.track(read)).toEqual([false, undefined]);
+  expect(isObservableProp(rows, 'row')).toBe(false);
+  rows.set('row', 1);
+  expect(notify).not.toHaveBeenCalled();
+
+  staged.capture = undefined;
+  expect(staged.track(() => capture.map((replay) => replay()))).toEqual([true, true]);
+  expect(isObservableProp(rows, 'row')).toBe(true);
+  rows.set('other', 3);
+  expect(notify).not.toHaveBeenCalled();
+  rows.set('row', 2);
+  expect(notify).toHaveBeenCalledOnce();
+  staged.dispose();
+  expect(isObservableProp(rows, 'row')).toBe(false);
+});
+
+test('toJS copies cyclic collections without copying map keys or filling array holes', () => {
+  const key = {};
+  const rows = observable.map<object, unknown>();
+  const group = observable.set<unknown>();
+  const list = observable.array<unknown>();
+  rows.set(key, group);
+  group.add(list);
+  list[2] = rows;
+  list.length = 5;
+  const result = toJS(rows);
+  const copy = [...(result.get(key) as Set<unknown[]>)][0];
+  expect(result).not.toBe(rows);
+  expect(copy).not.toBe(list);
+  expect(0 in copy).toBe(false);
+  expect(copy[2]).toBe(result);
+  expect(copy).toHaveLength(5);
+  expect(4 in copy).toBe(false);
+});
+
+test('field names from decorator contexts remain valid store annotations', () => {
+  const state = observable(
+    { kind: 'task', addInitializer: 1 },
+    { kind: observableRef, addInitializer: observableRef },
+  );
+  const seen: string[] = [];
+  const stop = autorun(() => seen.push(state.kind + state.addInitializer));
+  state.addInitializer++;
+  stop();
+  expect(seen).toEqual(['task1', 'task2']);
 });

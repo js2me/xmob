@@ -23,13 +23,15 @@ export default defineConfig({
 
 The Vitest setting lets Vite apply the aliases inside bundled dependencies. Adapt the list to packages importing MobX in your project. For React use `compat: ['mobx', 'mobx-react-lite']` with the React plugin. Only exact package names match. Dependencies externalized by SSR or Node may bypass Vite. Check the final bundle for multiple reactive runtimes.
 
+The `mobx` alias exposes the store API only. This keeps dependency injection out of bundles even when a dependency reads `mobx[name]` dynamically. Import DI directly from `@xmob/core`. Named store imports from `@xmob/core` also let the bundler omit DI.
+
 For TypeScript, switch direct imports or add the corresponding entries to `compilerOptions.paths` alongside your existing mappings.
 
 ```json
 {
   "compilerOptions": {
     "paths": {
-      "mobx": ["./node_modules/@xmob/core/dist/index.d.ts"],
+      "mobx": ["./node_modules/@xmob/vite-plugin/dist/mobx.d.ts"],
       "mobx-solid": ["./node_modules/@xmob/solid/dist/index.d.ts"]
     }
   }
@@ -41,8 +43,7 @@ For TypeScript, switch direct imports or add the corresponding entries to `compi
 Use `component(Model, view, options?)` from `@xmob/core` in both React and Solid. Define the component at module scope. The model constructor receives live props. Put `inject` in the model's fields or constructor. The view only renders the supplied model.
 
 ```tsx
-import { component } from '@xmob/core';
-import { inject } from '@xmob/core/di';
+import { component, inject } from '@xmob/core';
 
 class Images {
   avatar(id: string) {

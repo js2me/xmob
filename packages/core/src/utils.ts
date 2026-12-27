@@ -64,24 +64,28 @@ export function toJS<T>(value: T): T {
     if (isAtom(item) && 'get' in item) return copy((item.get as () => unknown)());
     if (seen.has(item)) return seen.get(item);
     const result: any =
-      item instanceof Map
-        ? new Map()
-        : item instanceof Set
-          ? new Set()
+      item instanceof Set
+        ? new Set()
+        : item instanceof Map
+          ? new Map()
           : Array.isArray(item)
-            ? []
+            ? Array(item.length)
             : {};
     seen.set(item, result);
-    if (item instanceof Map) item.forEach((v, k) => result.set(k, copy(v)));
-    else if (item instanceof Set) item.forEach((v) => result.add(copy(v)));
-    else
-      for (const k of Object.keys(item))
-        Object.defineProperty(result, k, {
-          value: copy(item[k]),
+    // Preserve the length and copy only present indices and custom keys.
+    for (const [k, v] of Array.isArray(item) ? Object.entries(item) : entries(item)) {
+      if (item instanceof Set) result.add(copy(v));
+      else if (item instanceof Map) result.set(k, copy(v));
+      else {
+        // Assignment would invoke inherited setters such as __proto__.
+        Object.defineProperty(result, k as PropertyKey, {
+          value: copy(v),
           enumerable: true,
           writable: true,
           configurable: true,
         });
+      }
+    }
     return result;
   }
   return copy(value);

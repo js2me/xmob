@@ -1,4 +1,4 @@
-import { inject } from '@xmob/core/di';
+import { inject } from '@xmob/core';
 import { effect } from '@xmob/core/signals';
 import { Reviewed, Target } from './contracts';
 

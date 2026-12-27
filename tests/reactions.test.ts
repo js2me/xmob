@@ -8,6 +8,7 @@ import {
   reaction,
   runInAction,
   onBecomeUnobserved,
+  when,
 } from '@xmob/core';
 
 test('subscriptions created inside a batch first see the committed state', () => {
@@ -184,4 +185,61 @@ test('a failed unobserved callback does not strand other resources', () => {
   expect(stop).toThrow('release');
   stop();
   expect(cleaned).toHaveBeenCalledTimes(2);
+});
+
+test('when releases observers on a predicate error or a failing callback', async () => {
+  const flag = observable.box(false);
+  const release = vi.fn();
+  const onError = vi.fn();
+  onBecomeUnobserved(flag, release);
+  const task = when(() => {
+    flag.get();
+    throw Error('predicate');
+  });
+  await expect(task).rejects.toThrow('predicate');
+  const stop = when(
+    () => flag.get(),
+    () => {
+      throw Error('callback');
+    },
+    { onError },
+  );
+  flag.set(true);
+  expect(onError).toHaveBeenCalledOnce();
+  expect(onError.mock.calls[0]?.[0]).toMatchObject({ message: 'callback' });
+  stop();
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
+test('when invokes its predicate without the autorun handle, including after a change', async () => {
+  const flag = observable.box(false);
+  const ready = vi.fn(() => flag.get());
+  const wait = when(ready);
+  flag.set(true);
+  await wait;
+  expect(ready.mock.calls).toEqual([[], []]);
+});
+
+test('custom schedulers run unbound and scheduled work respects disposal', () => {
+  const source = observable.box(0);
+  const events: number[] = [];
+  const tasks: Array<() => void> = [];
+  function scheduler(this: unknown, run: () => void) {
+    expect(this).toBeUndefined();
+    tasks.push(run);
+  }
+  const stop = reaction(
+    () => source.get(),
+    (value) => events.push(value),
+    { scheduler },
+  );
+  source.set(1);
+  source.set(2);
+  expect(tasks).toHaveLength(1);
+  tasks.shift()!();
+  expect(events).toEqual([2]);
+  source.set(3);
+  stop();
+  tasks.shift()!();
+  expect(events).toEqual([2]);
 });

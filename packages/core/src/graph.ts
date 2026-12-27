@@ -12,76 +12,55 @@ export interface IReactionPublic {
 export type IReactionDisposer = Lambda & Disposable;
 
 // Separately bundled applications in the same realm share synchronous tracking only.
-const graphKey = Symbol.for('@xmob/graph/v1');
-const initial = {
-  active: undefined as Reaction | undefined,
-  inBatch: 0,
-  revision: 0,
+interface Graph {
+  active: Reaction | undefined;
+  inBatch: number;
+  revision: number;
+  actions: number;
+  enforceActions: 'never' | 'always' | 'observed';
+  pendingReactions: Reaction[];
+  defer: ((start: Lambda, stop: Lambda) => void) | undefined;
+  isRunningReactions: boolean;
+}
+export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/graph/v1')] ??= {
   actions: 0,
-  enforceActions: 'never' as 'never' | 'always' | 'observed',
-  pendingReactions: [] as Reaction[],
-  // A rendering host can stage the first run of newly created subscriptions.
-  defer: undefined as ((start: Lambda, stop: Lambda) => void) | undefined,
+  pendingReactions: [],
+  enforceActions: 'never',
+  revision: 0,
+  inBatch: 0,
   isRunningReactions: false,
+});
+
+export const configure = (options: { enforceActions?: typeof state.enforceActions }) => {
+  state.enforceActions = options.enforceActions || state.enforceActions;
 };
 
-const state: typeof initial = ((globalThis as any)[graphKey] ??= initial);
-
-export function configure(options: { enforceActions?: typeof state.enforceActions }) {
-  if (options.enforceActions) state.enforceActions = options.enforceActions;
-}
-
-export const _getGlobalState = () => state;
-export const _isComputingDerivation = () => !!state.active;
-
-function flush() {
+const flush = () => {
   const queue = state.pendingReactions;
-  if (state.inBatch || state.isRunningReactions || !queue.length) return;
+  if (!queue.length || state.isRunningReactions || state.inBatch) return;
   state.isRunningReactions = true;
   try {
-    let rounds = 0;
+    let rounds = 100;
     const errors: unknown[] = [];
     while (queue.length) {
-      if (++rounds > 100) {
-        for (const r of queue.splice(0)) r.stale = false;
-        throw new Error('Reaction cycle');
-      }
       for (const r of queue.splice(0)) {
         try {
-          r.runReaction_();
-        } catch (error) {
-          errors.push(error);
+          if (rounds) r.runReaction_();
+          else r.stale = false;
+        } catch (e) {
+          errors.push(e);
         }
       }
+      if (!rounds--) throw Error('Circular reaction');
     }
     if (errors.length) throw errors[0];
   } finally {
     state.isRunningReactions = false;
   }
-}
+};
 
-export function transaction<T>(fn: () => T, context?: unknown): T {
-  state.inBatch++;
-  try {
-    return fn.call(context);
-  } finally {
-    state.inBatch--;
-    flush();
-  }
-}
-
-export function untracked<T>(fn: () => T): T {
-  const previous = state.active;
-  state.active = undefined;
-  try {
-    return fn();
-  } finally {
-    state.active = previous;
-  }
-}
-
-export function runInAction<T>(fn: () => T): T {
-  return transaction(() => {
+export const runInAction = <T>(fn: () => T): T =>
+  transaction(() => {
     state.actions++;
     try {
       return untracked(fn);
@@ -89,86 +68,62 @@ export function runInAction<T>(fn: () => T): T {
       state.actions--;
     }
   });
+
+export const _getGlobalState = () => state;
+export const _isComputingDerivation = () => !!state.active;
+
+export const untracked = <T>(fn: () => T): T => withObserver(fn);
+function withObserver<T>(fn: () => T, observer?: Reaction) {
+  const previous = state.active;
+  state.active = observer;
+  try {
+    return fn();
+  } finally {
+    state.active = previous;
+  }
+}
+
+export const transaction = <T>(fn: () => T, context?: unknown): T => {
+  state.inBatch++;
+  try {
+    return fn.call(context);
+  } finally {
+    state.inBatch--;
+    flush();
+  }
+};
+
+export function equals<T>(a: T, b: T, compare: IEqualsComparer<T> = Object.is) {
+  return untracked(() => compare(a, b));
 }
 
 // Cross-bundle inspection cannot rely on instanceof.
 export const atomKind = Symbol.for('@xmob/atom/v1');
-export function isAtom(value: unknown): value is Atom {
-  return value != null && Object.hasOwn(value, atomKind);
-}
-
-export class Atom implements IAtom {
-  readonly [atomKind]: string = 'atom';
-  version = 0;
-  observers = new Set<Reaction>();
-  observed?: Set<Lambda>;
-  unobserved?: Set<Lambda>;
-  refresh?: Lambda;
-  release?: Lambda;
-
-  reportObserved() {
-    const observer = state.active;
-    if (!observer || observer.disposed) return false;
-    if (observer.capture) {
-      const version = this.version;
-      observer.capture.push(() => this.reportObserved() && this.version !== version);
-      return true;
-    }
-    if (!this.observers.size) this.observed?.forEach((fn) => untracked(fn));
-    this.observers.add(observer);
-    observer.sources.set(this, this.version);
-    return true;
-  }
-
-  // Propagate dirtiness immediately. Values are checked lazily when a consumer reads.
-  notify() {
-    for (const r of this.observers) {
-      // New dependencies take effect after tracking. A first read followed by a
-      // write (e.g. attaching a DOM ref) must not schedule its own observer.
-      if (r.stale || (r.prior && !r.prior.has(this))) continue;
-      r.stale = true;
-      if (r.output) r.output.notify();
-      else state.pendingReactions.push(r);
-    }
-  }
-
-  reportChanged() {
-    if (
-      !state.actions &&
-      (state.enforceActions === 'always' ||
-        (state.enforceActions === 'observed' && this.observers.size))
-    ) {
-      console.warn('Changing observable state outside an action');
-    }
-    this.version++;
-    state.revision++;
-    this.notify();
-    flush();
-  }
-}
-
-export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda): IAtom {
-  const atom = new Atom();
-  if (observed) atom.observed = new Set([observed]);
-  if (unobserved) atom.unobserved = new Set([unobserved]);
-  return atom;
-}
+export const isAtom = (value: unknown): value is Atom =>
+  !!value && Object.hasOwn(value, atomKind);
 
 export class Reaction implements IReactionPublic {
   sources = new Map<Atom, number>();
-  prior?: Map<Atom, number>;
+  declare prior?: Map<Atom, number>;
   stale = false;
   disposed = false;
-  output?: Atom;
+  declare output?: Atom;
   // Collect reads without pinning a speculative render to its data sources.
   // Replaying each read reports whether the rendered value may have changed.
-  capture?: Array<() => boolean>;
+  declare capture?: Array<() => boolean>;
 
+  declare readonly name: string;
+  #invalidate: Lambda;
+  #onError?: (error: any, reaction: Reaction) => void;
   constructor(
-    readonly name: string,
-    private invalidate: Lambda,
-    private onError?: (error: any, reaction: Reaction) => void,
-  ) {}
+    name: string,
+    invalidate: Lambda,
+    onError?: (error: any, reaction: Reaction) => void,
+  ) {
+    this.name = name;
+    this.#onError = onError;
+    this.#invalidate = invalidate;
+  }
 
   // A computed can be dirty yet equal to its previous value.
   changed() {
@@ -188,27 +143,25 @@ export class Reaction implements IReactionPublic {
   }
 
   runReaction_() {
-    if (!this.disposed && this.stale && (!this.sources.size || this.changed())) {
+    if (this.stale && !this.disposed && (!this.sources.size || this.changed())) {
       this.stale = true;
-      this.invalidate();
+      this.#invalidate();
     }
   }
 
   track<T>(fn: () => T): T | undefined {
     if (this.disposed) return;
     return transaction(() => {
-      const previous = state.active;
       const old = (this.prior = this.sources);
       this.sources = new Map();
       this.stale = false;
-      state.active = this;
+
       try {
-        return fn();
+        return withObserver(fn, this);
       } catch (error) {
-        if (!this.onError) throw error;
-        untracked(() => this.onError!(error, this));
+        if (!this.#onError) throw error;
+        untracked(() => this.#onError!(error, this));
       } finally {
-        state.active = previous;
         this.prior = undefined;
         this.detach(old);
       }
@@ -216,23 +169,23 @@ export class Reaction implements IReactionPublic {
   }
 
   detach(old = this.sources) {
-    let errors: unknown[] | undefined;
-    function release(fn: Lambda) {
+    const errors: unknown[] = [];
+    const release = (fn: Lambda) => {
       try {
         untracked(fn);
-      } catch (error) {
-        (errors ??= []).push(error);
+      } catch (e) {
+        errors.push(e);
       }
-    }
-    for (const atom of old.keys()) {
-      if (old !== this.sources && this.sources.has(atom)) continue;
+    };
+    for (const [atom] of old) {
+      if (this.sources !== old && this.sources.has(atom)) continue;
       if (atom.observers.delete(this) && !atom.observers.size) {
         if (atom.release) release(atom.release);
         atom.unobserved?.forEach(release);
       }
     }
     old.clear();
-    if (errors) throw errors[0];
+    if (errors.length) throw errors[0];
   }
 
   dispose() {
@@ -243,4 +196,76 @@ export class Reaction implements IReactionPublic {
   [Symbol.dispose]() {
     this.dispose();
   }
+}
+
+// ObservableMap can defer creating a per-key atom until a snapshot commits.
+// Keep the extra arguments internal to the graph and collections.
+export interface KeyedAtom extends Atom {
+  reportObserved(fields?: Map<any, Atom>, key?: unknown): boolean;
+}
+
+export class Atom implements IAtom {
+  readonly [atomKind]: string = 'atom';
+  version = 0;
+  observers = new Set<Reaction>();
+  declare observed?: Set<Lambda>;
+  declare unobserved?: Set<Lambda>;
+  declare refresh?: Lambda;
+  declare release?: Lambda;
+
+  reportObserved(): boolean;
+  reportObserved(this: KeyedAtom, fields?: Map<any, Atom>, key?: unknown): boolean {
+    const observer = state.active;
+    if (!observer || observer.disposed) return false;
+    if (observer.capture) {
+      const version = this.version;
+      observer.capture.push(() => this.reportObserved(fields, key) && version !== this.version);
+      return true;
+    }
+
+    let atom: Atom | undefined = this;
+    if (fields) {
+      atom = fields.get(key);
+      if (!atom) {
+        fields.set(key, (atom = new Atom()));
+        atom.release = () => fields.delete(key);
+      }
+    }
+    if (!atom.observers.size) atom.observed?.forEach(untracked);
+    atom.observers.add(observer);
+    observer.sources.set(atom, atom.version);
+    return true;
+  }
+
+  // Propagate dirtiness immediately. Values are checked lazily when a consumer reads.
+  notify() {
+    for (const r of this.observers) {
+      // New dependencies take effect after tracking. A first read followed by a
+      // write (e.g. attaching a DOM ref) must not schedule its own observer.
+      if (r.stale || r.prior?.has(this) === false) continue;
+      r.stale = true;
+      if (r.output) r.output.notify();
+      else state.pendingReactions.push(r);
+    }
+  }
+
+  reportChanged() {
+    if (
+      !state.actions &&
+      (state.enforceActions === 'always' ||
+        (this.observers.size && state.enforceActions === 'observed'))
+    )
+      console.warn('Use action');
+    state.revision++;
+    this.version++;
+    this.notify();
+    flush();
+  }
+}
+
+export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda): IAtom {
+  const atom = new Atom();
+  atom.observed = observed && new Set([observed]);
+  atom.unobserved = unobserved && new Set([unobserved]);
+  return atom;
 }

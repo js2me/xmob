@@ -29,6 +29,10 @@ Start with `@xmob/core`. Its store API works in TypeScript without a renderer. F
 - Subscriptions expose `IAutorunOptions`, `IReactionOptions`, `IWhenOptions`, `IReactionDisposer`, `IReactionPublic`, `IAtom` and `Lambda`.
 - `CancellablePromise` describes the returned promises of flows and predicate-only `when` calls.
 
+### Dependency injection
+
+[Create scopes and services](di.md) with `createInjector`, `Injector`, `Injectable`, `InjectionToken`, `inject`, `DestroyRef`, `getCurrentInjector` and `runInInjectionContext`. Use `Type`, `Token`, `Provider` and `InjectOptions` for reusable provider definitions. The same exports are available from `@xmob/core/di` for compatibility.
+
 ## @xmob/core/signals
 
 | Export                        | Usage                                                                |
@@ -39,10 +43,6 @@ Start with `@xmob/core`. Its store API works in TypeScript without a renderer. F
 | `batch(fn)`, `untracked(fn)`  | Group writes or avoid adding a dependency                            |
 
 See [signals and effects](signals.md). The public types are `Signal`, `WritableSignal`, `SignalOptions`, `EffectRef` and `EffectOptions`.
-
-## @xmob/core/di
-
-[Dependency injection](di.md) supplies `createInjector`, `Injector`, `Injectable`, `InjectionToken`, `inject`, `DestroyRef`, `getCurrentInjector` and `runInInjectionContext`. Use `Type`, `Token`, `Provider` and `InjectOptions` for reusable provider definitions.
 
 ## @xmob/core/model
 

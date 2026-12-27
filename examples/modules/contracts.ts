@@ -1,4 +1,4 @@
-import { InjectionToken } from '@xmob/core/di';
+import { InjectionToken } from '@xmob/core';
 import type { Signal } from '@xmob/core/signals';
 
 export const Reviewed = InjectionToken.shared<Signal<number>>('review/v1/count');

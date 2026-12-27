@@ -1,5 +1,4 @@
-import { observable } from '@xmob/core';
-import { createInjector, InjectionToken } from '@xmob/core/di';
+import { InjectionToken, createInjector, observable } from '@xmob/core';
 import { createModule } from '@xmob/core/modules';
 import { createRoot } from 'react-dom/client';
 

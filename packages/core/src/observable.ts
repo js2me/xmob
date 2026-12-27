@@ -1,4 +1,4 @@
-import { Atom, atomKind, isAtom, type IEqualsComparer, untracked } from './graph.js';
+import { Atom, atomKind, isAtom, type IEqualsComparer, equals } from './graph.js';
 import { compareStructural } from './compare.js';
 import { administration, isObservable } from './metadata.js';
 import {
@@ -26,50 +26,21 @@ interface Options extends CreateObservableOptions {
   shallow?: boolean;
 }
 
-function plain(value: object) {
+// The second argument of observable() is a set of annotations for a record,
+// but an options object for collections. Nested values receive no annotations.
+function convert(value: any, collections?: Options, options?: Options, annotations?: any) {
+  if (isObservable(value)) return value;
+  if (Array.isArray(value)) return array(value, collections);
+  if (value instanceof Set) return new ObservableSet(value, collections);
+  if (value instanceof Map) return new ObservableMap(value, collections);
   const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
+  return proto && proto !== Object.prototype ? value : object(value, annotations, options);
 }
 
 export function enhance<T>(value: T, options?: Options): T {
-  if (options?.deep === false || !value || typeof value !== 'object' || isObservable(value))
-    return value;
+  if (options?.deep === false) return value;
   const child = options?.shallow ? { deep: false } : undefined;
-  if (Array.isArray(value)) return array(value, child) as T;
-  if (value instanceof Map) return new ObservableMap(value, child) as T;
-  if (value instanceof Set) return new ObservableSet(value, child) as T;
-  return plain(value) ? object(value, undefined, child) : value;
-}
-
-export class Box<T> extends Atom implements IObservableValue<T> {
-  override readonly [atomKind] = 'box';
-  private value: T;
-
-  constructor(
-    value: T,
-    private convert: typeof enhance,
-    private options?: Options,
-  ) {
-    super();
-    this.value = convert(value, options);
-  }
-
-  get() {
-    this.reportObserved();
-    return this.value;
-  }
-
-  set(next: T) {
-    if (untracked(() => (this.options?.equals ?? Object.is)(this.value, next))) return;
-    this.value = this.convert(next, this.options);
-    this.reportChanged();
-  }
-}
-
-function box<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
-function box<T>(value?: T, options?: CreateObservableOptions): IObservableValue<T | undefined>;
-function box<T>(value?: T, options?: CreateObservableOptions) {
-  return new Box(value, enhance, options);
+  return typeof value === 'object' && value ? convert(value, child, child) : value;
 }
 
 export function install(
@@ -80,9 +51,9 @@ export function install(
 ) {
   administration(target).set(key, atom);
   Object.defineProperty(target, key, {
-    get: atom.get.bind(atom),
-    set: atom.set.bind(atom),
+    get: atom.get,
     enumerable,
+    set: atom.set,
     configurable: true,
   });
 }
@@ -94,15 +65,13 @@ function annotation(config: Options) {
     context: Field,
   ): any {
     const key = context.name;
-    if (context.kind === 'field') {
-      context.addInitializer(function (this: any) {
-        install(this, key, new Box(this[key], enhance, config), true);
+    if (!_target)
+      return void context.addInitializer(function (this: any) {
+        install(this, key, box(this[key], config) as Box<any>, true);
       });
-      return;
-    }
     return {
       init(this: object, initial: any) {
-        administration(this).set(key, new Box(initial, enhance, config));
+        administration(this).set(key, box(initial, config) as Box<any>);
       },
       get(this: object) {
         return (administration(this).get(key) as Box<any>).get();
@@ -112,7 +81,8 @@ function annotation(config: Options) {
       },
     };
   }
-  return Object.assign(decorate, { config });
+  decorate.config = config;
+  return decorate;
 }
 
 export const observableRef = /* @__PURE__ */ annotation({ deep: false });
@@ -146,14 +116,10 @@ function createObservable<T extends object>(
 ): T;
 function createObservable<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
 function createObservable(value: any, args?: any, options?: CreateObservableOptions): any {
-  if (args?.kind === 'accessor' || args?.kind === 'field') return observableDeep(value, args);
-  if (isObservable(value)) return value;
-  if (Array.isArray(value)) return array(value, args);
-  if (value instanceof Map) return new ObservableMap(value, args);
-  if (value instanceof Set) return new ObservableSet(value, args);
-  if (value && typeof value === 'object')
-    return plain(value) ? object(value, args, options) : value;
-  return box(value, args);
+  if (typeof args?.kind === 'string') return observableDeep(value, args);
+  return typeof value === 'object' && value
+    ? convert(value, args, options, args)
+    : box(value, args);
 }
 
 export const observable = /* @__PURE__ */ Object.assign(createObservable, {
@@ -183,3 +149,33 @@ export const isObservableSet = (value: unknown): value is ObservableSet<any> =>
 export const isObservableObject = (value: unknown): value is object =>
   isObservable(value) &&
   !(isAtom(value) || value instanceof Map || value instanceof Set || Array.isArray(value));
+
+export class Box<T> extends Atom implements IObservableValue<T> {
+  override readonly [atomKind] = 'box';
+  declare get: () => T;
+  declare set: (value: T) => void;
+
+  constructor(value: T, wrap: typeof enhance, options?: Options) {
+    super();
+    value = wrap(value, options);
+    this.get = () => {
+      this.reportObserved();
+      return value;
+    };
+    this.set = (next) => {
+      if (!equals(value, next, options?.equals)) {
+        value = wrap(next, options);
+        this.reportChanged();
+      }
+    };
+  }
+}
+
+export function box<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
+export function box<T>(
+  value?: T,
+  options?: CreateObservableOptions,
+): IObservableValue<T | undefined>;
+export function box<T>(value?: T, options?: CreateObservableOptions) {
+  return new Box(value, enhance, options);
+}

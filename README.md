@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
-MobX-style mutable stores for TypeScript, React and Solid. The core weighs **5.79 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
+MobX-style mutable stores for TypeScript, React and Solid. The full core, including dependency injection, weighs **5.99 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
 [Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Queries](docs/queries.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
 
@@ -42,8 +42,7 @@ Mutate observable state in place. Assign fields, edit nested objects, push to ar
 Use `component` when a view needs its own instance. Keep dependencies in the model. The view receives a ready instance and returns JSX.
 
 ```tsx
-import { component, makeAutoObservable } from '@xmob/core';
-import { inject } from '@xmob/core/di';
+import { component, inject, makeAutoObservable } from '@xmob/core';
 
 class Review {
   done = 0;
@@ -180,14 +179,13 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 
 ## Entry points
 
-| Import                                                | Purpose                                                                                                    |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [`@xmob/core`](packages/core/README.md)               | Objects, collections, actions, computed values, reactions, flows and Vite-bound `component` and `observer` |
-| [`@xmob/core/di`](docs/di.md)                         | Hierarchical injectors, providers and `DestroyRef`                                                         |
-| [`@xmob/core/signals`](docs/signals.md)               | Callable `signal`, `computed`, `effect`, `batch` and `untracked`                                           |
-| [`@xmob/core/modules`](docs/modules.md)               | Cancelable module loading and a child injector per connection                                              |
-| [`@xmob/queries`](docs/queries.md)                    | Reactive queries, mutations and a shared cache per client                                                  |
-| [`@xmob/vite-plugin`](packages/vite-plugin/README.md) | Framework detection, tracking and optional MobX import aliases                                             |
+| Import                                                | Purpose                                                                                                         |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [`@xmob/core`](packages/core/README.md)               | Stores, actions, reactions, flows, [dependency injection](docs/di.md) and Vite-bound `component` and `observer` |
+| [`@xmob/core/signals`](docs/signals.md)               | Callable `signal`, `computed`, `effect`, `batch` and `untracked`                                                |
+| [`@xmob/core/modules`](docs/modules.md)               | Cancelable module loading and a child injector per connection                                                   |
+| [`@xmob/queries`](docs/queries.md)                    | Reactive queries, mutations and a shared cache per client                                                       |
+| [`@xmob/vite-plugin`](packages/vite-plugin/README.md) | Framework detection, tracking and optional MobX import aliases                                                  |
 
 Install the [React](packages/react/README.md) or [Solid](packages/solid/README.md) adapter for the plugin to load. Import store and view APIs from `@xmob/core`. For shared server data, install `@xmob/queries` separately. The plugin binds `component` and `observer` per build, so different frameworks can run on the same page.
 
@@ -205,16 +203,17 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All `@xmob/core` exports before Vite binds the UI               |         17,395 |      5,932 |
-| `makeAutoObservable` and `autorun`                              |         11,209 |      3,971 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         13,489 |      4,683 |
-| `signal` alone                                                  |          1,755 |        834 |
-| Scoped model including DI                                       |          7,184 |      2,714 |
-| React `component` with tracking, model and DI                   |         10,208 |      3,817 |
-| Solid `component` with tracking, model and DI                   |          9,442 |      3,498 |
-| React class model with `makeAutoObservable` and `inject`        |         17,105 |      5,920 |
-| Solid class model with `makeAutoObservable` and `inject`        |         16,340 |      5,612 |
-| React class model including fetch and timers                    |         17,529 |      6,088 |
-| Solid class model including fetch and timers                    |         16,762 |      5,768 |
+| All 69 `@xmob/core` exports including DI, before UI binding     |         17,759 |      6,129 |
+| `makeAutoObservable` and `autorun`                              |          9,609 |      3,555 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         11,458 |      4,173 |
+| `signal` alone                                                  |          1,675 |        822 |
+| DI exports alone                                                |          3,065 |      1,321 |
+| Scoped model including DI                                       |          6,461 |      2,588 |
+| React `component` with tracking, model and DI                   |          9,376 |      3,625 |
+| Solid `component` with tracking, model and DI                   |          8,612 |      3,320 |
+| React class model with `makeAutoObservable` and `inject`        |         14,766 |      5,284 |
+| Solid class model with `makeAutoObservable` and `inject`        |         13,998 |      4,965 |
+| React class model including fetch and timers                    |         15,188 |      5,449 |
+| Solid class model including fetch and timers                    |         14,421 |      5,131 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

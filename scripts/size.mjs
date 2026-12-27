@@ -5,8 +5,9 @@ const core = '@xmob/core';
 const queries = '@xmob/queries';
 const ui = ['react', 'solid-js'];
 const budget = 6 * 1024;
-const modelStore =
-  "export {makeAutoObservable} from '@xmob/core'; export {inject} from '@xmob/core/di';";
+const modelStore = "export {makeAutoObservable, inject} from '@xmob/core';";
+const di =
+  '{createInjector, Injector, Injectable, InjectionToken, inject, DestroyRef, getCurrentInjector, runInInjectionContext}';
 const view = '{renderComponent as component}';
 const mounted = modelStore + "export {mountFetch, mountTimer} from '@xmob/core/model';";
 const cases = [
@@ -23,7 +24,7 @@ const cases = [
   ],
   ['signal', core + '/signals', '{signal}'],
   ['Signals', core + '/signals', '*'],
-  ['DI', core + '/di', '*'],
+  ['DI', core, di],
   ['Modules including DI', core + '/modules', '*'],
   ['Model scope including DI', core + '/model', '{createModel}'],
   ['React component + tracking', '@xmob/react/runtime', '*', ui],
@@ -62,7 +63,11 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   });
   const code = result.outputFiles[0].contents;
   const gzip = gzipSync(code, { level: 9 }).length;
-  const included = Object.entries(Object.values(result.metafile.outputs)[0].inputs)
+  const [output] = Object.values(result.metafile.outputs);
+  if (pkg === core && names === '*' && output.exports.length !== 69) {
+    throw new Error(`Expected all 69 core exports, got ${output.exports.length}`);
+  }
+  const included = Object.entries(output.inputs)
     .filter(([, size]) => size.bytesInOutput > 0)
     .map(([path]) => path);
   if (pkg !== queries && included.some((path) => path.includes('packages/queries/'))) {
@@ -76,10 +81,16 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   )
     throw new Error('Unexpected dependencies in ' + name);
   const optional = pkg === queries || /\/(modules|di|signals|model|runtime)$/.test(pkg);
+  const withDI = pkg === core && (names === '*' || names === di);
+  if (names === di && included.some((path) => !/\/(di|context)\.js$/.test(path))) {
+    throw new Error('DI pulled in unrelated code');
+  }
   if (
     !optional &&
-    included.some((path) =>
-      /\/(context|di|signals|modules|model|mount|runtime)\.js$/.test(path),
+    included.some(
+      (path) =>
+        /\/(signals|modules|model|mount|runtime)\.js$/.test(path) ||
+        (!withDI && /\/(context|di)\.js$/.test(path)),
     )
   ) {
     throw new Error('Optional features bundled into ' + name);

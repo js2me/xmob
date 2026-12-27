@@ -133,7 +133,7 @@ Invalidation marks all matching entries stale and reloads active queries. `refet
 A model releases its queries and mutations on unmount. The shared cache belongs to the injector that provides `QUERY_CLIENT`. Override the token in a child injector to isolate a [microfrontend](modules.md) or a test.
 
 ```ts
-import { createInjector } from '@xmob/core/di';
+import { createInjector } from '@xmob/core';
 import { createQueryClient, QUERY_CLIENT } from '@xmob/queries';
 
 const root = createInjector();

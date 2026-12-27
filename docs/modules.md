@@ -6,7 +6,7 @@ Try the [live example](examples.md#connect-a-microfrontend) or run `pnpm dev:mod
 
 ```ts
 // host.ts
-import { createInjector, InjectionToken } from '@xmob/core/di';
+import { createInjector, InjectionToken } from '@xmob/core';
 import { createModule } from '@xmob/core/modules';
 
 const Workspace = InjectionToken.shared<string>('example/v1/workspace');
@@ -30,7 +30,7 @@ A `ModuleLoader` returns a `Module` or a `Promise<Module>`. With a dynamic impor
 
 ```ts
 // review.ts
-import { inject, InjectionToken } from '@xmob/core/di';
+import { inject, InjectionToken } from '@xmob/core';
 import type { ModuleContext } from '@xmob/core/modules';
 
 const Workspace = InjectionToken.shared<string>('example/v1/workspace');
@@ -70,8 +70,7 @@ The [integration test](../tests/microfrontends.test.ts) builds a [React host](..
 Pass the module injector as the parent of the view. Create the root component in `mount` so that each connection captures its own injector. Here the host supplies a DOM node under the shared `Target` token.
 
 ```tsx
-import { component } from '@xmob/core';
-import { inject, InjectionToken } from '@xmob/core/di';
+import { InjectionToken, component, inject } from '@xmob/core';
 import type { ModuleContext } from '@xmob/core/modules';
 import { createRoot } from 'react-dom/client';
 

@@ -1,9 +1,11 @@
 # Dependency injection
 
+Import stores and DI from `@xmob/core`. Named store imports let bundlers omit unused DI code. Existing imports from `@xmob/core/di` share the same tokens, classes and injection context.
+
 Create one root per application or server request. Providers are lazy singletons owned by their declaring injector. A child can override a provider without changing the parent's instance.
 
 ```ts
-import { createInjector, inject, Injectable, InjectionToken, DestroyRef } from '@xmob/core/di';
+import { createInjector, inject, Injectable, InjectionToken, DestroyRef } from '@xmob/core';
 
 const Workspace = new InjectionToken<string>('workspace');
 
@@ -55,7 +57,7 @@ An `effect` created in an injection context joins that lifetime by default. Pass
 Use a typed token when a consumer depends on a contract. Supply a different value in a child injector. The parent keeps its original service.
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core/di';
+import { createInjector, inject, InjectionToken } from '@xmob/core';
 
 const Clock = new InjectionToken<() => number>('clock');
 const root = createInjector([{ provide: Clock, useValue: Date.now }]);

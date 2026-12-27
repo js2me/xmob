@@ -40,8 +40,7 @@ export const Note = component(Editor, (editor) => (
 A model registers itself in its own injector under its class. A nested model can inject that class. The following toolbar always edits the selection of its enclosing panel, even if two panels appear on the same page.
 
 ```tsx
-import { component, observable } from '@xmob/core';
-import { inject } from '@xmob/core/di';
+import { component, inject, observable } from '@xmob/core';
 
 class Selection {
   files = observable.set<string>();

@@ -1,4 +1,4 @@
-import { createInjector } from '@xmob/core/di';
+import { createInjector } from '@xmob/core';
 import { createModule } from '@xmob/core/modules';
 import { effect, signal } from '@xmob/core/signals';
 import { Reviewed, Target } from './contracts';

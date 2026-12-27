@@ -2,9 +2,6 @@ import { runInAction, transaction, _isComputingDerivation } from './graph.js';
 
 type Fn = (this: any, ...args: any[]) => any;
 type Context = ClassMethodDecoratorContext<any, Fn> | ClassFieldDecoratorContext<any, Fn>;
-const actions = new WeakSet<Fn>();
-
-export const isAction = (value: unknown) => actions.has(value as Fn);
 
 export function wrapAction(fn: Fn, auto = false) {
   function wrapped(this: unknown, ...args: any[]) {
@@ -15,27 +12,28 @@ export function wrapAction(fn: Fn, auto = false) {
   return wrapped;
 }
 
-function decorate(fn: Fn | undefined, context: Context, bind: boolean): any {
-  if (context.kind === 'field')
+export function actionBound(fn: Fn | undefined, context: Context): any {
+  if (!fn)
     return function (this: unknown, initial: Fn) {
-      return wrapAction(bind ? initial.bind(this) : initial);
+      return wrapAction(initial.bind(this));
     };
-  if (!bind) return wrapAction(fn!);
   context.addInitializer(function (this: any) {
-    this[context.name] = wrapAction(fn!.bind(this));
+    this[context.name] = wrapAction(fn.bind(this));
   });
 }
 
-export function actionBound(fn: Fn | undefined, context: Context): any {
-  return decorate(fn, context, true);
+export function action(fn: Fn | undefined, context: Context): any;
+export function action<F extends Fn>(fn: F): F;
+export function action<F extends Fn>(name: string, fn: F): F;
+export function action(name: string): typeof action;
+export function action(fn: string | Fn | undefined, second?: Fn | Context): any {
+  if (typeof fn === 'string') fn = second as Fn;
+  // A field decorator receives undefined and returns an initializer.
+  if (fn) return wrapAction(fn);
+  return action;
 }
 
-function createAction(fn: Fn | undefined, context: Context): any;
-function createAction<F extends Fn>(fn: F): F;
-function createAction<F extends Fn>(name: string, fn: F): F;
-function createAction(name: string): typeof createAction;
-function createAction(fn: string | Fn | undefined, second?: Fn | Context): any {
-  if (typeof fn === 'string') return second ? wrapAction(second as Fn) : createAction;
-  return second ? decorate(fn, second as Context, false) : wrapAction(fn!);
-}
-export const action = /* @__PURE__ */ Object.assign(createAction, { bound: actionBound });
+const actions = new WeakSet<Fn>();
+
+export const isAction = (value: unknown) => actions.has(value as Fn);
+action.bound = actionBound;

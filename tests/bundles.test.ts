@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 
 type Runtime = typeof import('@xmob/queries') &
   typeof import('@xmob/core') &
-  typeof import('@xmob/core/di') &
   typeof import('@xmob/core/model') &
   typeof import('@xmob/core/modules') & {
     signals: typeof import('@xmob/core/signals');
@@ -15,7 +14,6 @@ async function bundle(minify: boolean): Promise<Runtime> {
       contents: `
         export * from '@xmob/core';
         export * from '@xmob/queries';
-        export * from '@xmob/core/di';
         export * from '@xmob/core/model';
         export * from '@xmob/core/modules';
         export * as signals from '@xmob/core/signals';

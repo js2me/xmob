@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { parse, type ParserPlugin } from '@babel/parser';
 import type { File } from '@babel/types';
 import MagicString from 'magic-string';
@@ -7,7 +8,7 @@ import { observeReactComponents } from './react.js';
 import { walk } from './traverse.js';
 
 const aliases = {
-  mobx: '@xmob/core',
+  mobx: fileURLToPath(new URL('./mobx.js', import.meta.url)),
   'mobx-react-lite': '@xmob/react',
   'mobx-solid': '@xmob/solid',
 } as const;

@@ -1,15 +1,16 @@
 import {
   Atom,
   atomKind,
+  equals,
   isAtom,
   Reaction,
-  _getGlobalState,
+  state,
   runInAction,
   untracked,
   type IEqualsComparer,
 } from './graph.js';
 import { compareStructural } from './compare.js';
-import { administration, isObservableProp } from './metadata.js';
+import { administration, registry } from './metadata.js';
 
 export interface IComputedValueOptions<T> {
   name?: string;
@@ -27,96 +28,82 @@ export interface IWritableComputedValue<T> extends IComputedValue<T> {
 
 export class Derived<T> extends Atom {
   override readonly [atomKind] = 'computed';
-  private tracker: Reaction;
-  private value!: T;
-  private error: unknown;
-  private failed = false;
-  private running = false;
-  private ready = false;
+  declare get: () => T;
+  declare set: (value: T) => void;
 
-  constructor(
-    private read: () => T,
-    private options: IComputedValueOptions<T> = {},
-  ) {
+  constructor(read: () => T, options: IComputedValueOptions<T> = {}) {
     super();
-    this.tracker = new Reaction(options.name ?? '', () => {});
-    this.tracker.output = this;
+    const tracker = new Reaction(options.name ?? '', () => {});
+    tracker.output = this;
+    // A failed read caches the thrown value until its dependencies change.
+    let value: T;
+    let ready: boolean, running: boolean, failed: boolean;
+
+    const evaluate = () => {
+      running = true;
+      try {
+        return read();
+      } finally {
+        running = false;
+      }
+    };
+
     if (!options.keepAlive)
       this.release = () => {
-        this.ready = false;
-        this.value = undefined as T;
-        this.error = undefined;
-        this.tracker.detach();
+        ready = false;
+        value = undefined as T;
+        tracker.detach();
       };
-  }
 
-  private evaluate() {
-    if (this.running) throw new Error('Computed cycle');
-    this.running = true;
-    try {
-      return this.read();
-    } finally {
-      this.running = false;
-    }
-  }
-
-  override refresh = () => {
-    const tracker = this.tracker;
-    if (this.ready && (!tracker.stale || !tracker.changed())) return;
-    try {
-      const next = tracker.track(() => this.evaluate()) as T;
-      if (
-        !this.ready ||
-        this.failed ||
-        !untracked(() => (this.options.equals ?? Object.is)(this.value, next))
-      ) {
-        this.value = next;
+    this.refresh = () => {
+      if (!ready || (tracker.stale && tracker.changed())) {
+        try {
+          const next = tracker.track(evaluate) as T;
+          if (!failed && ready && equals(value, next, options.equals)) return;
+          failed = false;
+          value = next;
+        } catch (cause) {
+          failed = true;
+          value = cause as T;
+        }
         this.version++;
+        ready = true;
       }
-      this.failed = false;
-      this.error = undefined;
-    } catch (error) {
-      this.failed = true;
-      this.error = error;
-      this.version++;
-    }
-    this.ready = true;
-  };
+    };
 
-  get() {
-    if (this.running) throw new Error('Computed cycle');
-    const observer = _getGlobalState().active;
-    if (observer?.capture) {
-      // A getter may throw during render or change before commit. Subscribe
-      // even when the view handled an error, and surface changes on a new render.
-      let value: T;
-      let rendered = false;
-      observer.capture.push(() => {
-        this.refresh();
-        this.reportObserved();
-        return !rendered || this.failed || !Object.is(value, this.value);
-      });
-      value = untracked(() => this.evaluate());
-      rendered = true;
+    this.get = () => {
+      if (running) throw Error('Circular computed');
+      const observer = state.active;
+      if (observer?.capture) {
+        // If the render catches an exception, the sentinel still forces
+        // another read at commit, even if the new result is undefined.
+        let snapshot: unknown = {};
+        observer.capture.push(() => {
+          this.refresh!();
+          this.reportObserved();
+          return failed || !Object.is(value, snapshot);
+        });
+        return (snapshot = untracked(evaluate));
+      }
+      // Only non-keepAlive computations have a release callback.
+      if (!observer && !this.observers.size && this.release) return evaluate();
+      this.refresh!();
+      this.reportObserved();
+      if (failed) throw value;
       return value;
-    }
-    if (!observer && !this.observers.size && !this.options.keepAlive) return this.evaluate();
-    this.refresh();
-    this.reportObserved();
-    if (this.failed) throw this.error;
-    return this.value;
-  }
+    };
 
-  set(value: T) {
-    if (!this.options.set) throw new Error('Read-only computed');
-    runInAction(() => this.options.set!(value));
+    this.set = (next) => {
+      if (!options.set) throw Error('No setter');
+      runInAction(() => options.set!(next));
+    };
   }
 }
 
 export const isComputed = (value: unknown): value is IComputedValue<unknown> =>
   isAtom(value) && value[atomKind] === 'computed';
 export const isComputedProp = (target: object, key: PropertyKey) =>
-  isObservableProp(target, key) && isComputed(administration(target).get(key));
+  isComputed(registry.get(target)?.get(key));
 
 type Getter = (this: any) => any;
 
@@ -130,7 +117,8 @@ function decorator(options: IComputedValueOptions<any>) {
       return (administration(this).get(key) as Derived<any>).get();
     };
   }
-  return Object.assign(apply, { options });
+  apply.options = options;
+  return apply;
 }
 
 export const computedStruct = /* @__PURE__ */ decorator({ equals: compareStructural });
@@ -147,7 +135,8 @@ function createComputed<T>(
 ): IComputedValue<T>;
 function createComputed(read: Getter | IComputedValueOptions<any>, options: any = {}): any {
   if (typeof read !== 'function') return decorator(read);
-  return options.kind === 'getter' ? decorator({})(read, options) : new Derived(read, options);
+  if (options.addInitializer) return decorator({})(read, options);
+  return new Derived(read, options);
 }
 
 export const computed = /* @__PURE__ */ Object.assign(createComputed, {

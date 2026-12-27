@@ -19,7 +19,7 @@ export default defineConfig({
 });
 ```
 
-This configuration lets a non-UI package resolve `mobx` to `@xmob/core`. The other aliases are `mobx-react-lite` to `@xmob/react` and `mobx-solid` to `@xmob/solid`. Deep imports and externalized dependencies bypass these aliases. See [migration](migration.md#mobx-imports) for TypeScript and Vitest.
+This configuration maps `mobx` to the store exports of `@xmob/core`. Import dependency injection APIs from `@xmob/core` directly. The other aliases are `mobx-react-lite` to `@xmob/react` and `mobx-solid` to `@xmob/solid`. Deep imports and externalized dependencies bypass these aliases. See [migration](migration.md#mobx-imports) for TypeScript and Vitest.
 
 ## Tracking JSX
 

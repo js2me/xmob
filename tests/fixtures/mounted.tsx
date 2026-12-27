@@ -1,5 +1,4 @@
-import { component, makeAutoObservable, type OnMount } from '@xmob/core';
-import { inject } from '@xmob/core/di';
+import { component, inject, makeAutoObservable, type OnMount } from '@xmob/core';
 import { effect } from '@xmob/core/signals';
 
 export const events: string[] = [];

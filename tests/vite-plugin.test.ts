@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path';
 import { transform as compile } from 'esbuild';
 import { build, mergeConfig, resolveConfig } from 'vite';
 import type { Plugin } from 'vite';
@@ -269,10 +270,14 @@ test('is opt-in for bare MobX aliases and dedupes the core runtime', async () =>
 
   for (const [plugin, expected] of [
     [xmob(), {}],
-    [aliasOnly, { mobx: '@xmob/core', 'mobx-solid': '@xmob/solid' }],
+    [aliasOnly, { mobx: expect.stringMatching(/[/\\]mobx\.js$/), 'mobx-solid': '@xmob/solid' }],
     [
       xmob({ compat: true }),
-      { mobx: '@xmob/core', 'mobx-solid': '@xmob/solid', 'mobx-react-lite': '@xmob/react' },
+      {
+        mobx: expect.stringMatching(/[/\\]mobx\.js$/),
+        'mobx-solid': '@xmob/solid',
+        'mobx-react-lite': '@xmob/react',
+      },
     ],
   ] as const) {
     const config = await resolveConfig(
@@ -300,7 +305,11 @@ test('is opt-in for bare MobX aliases and dedupes the core runtime', async () =>
         .filter(({ find }) => find instanceof RegExp && find.test(id))
         .map(({ replacement }) => [id, replacement]),
     );
-    expect(Object.fromEntries(matches)).toEqual(expected);
+    const aliases = Object.fromEntries(matches);
+    expect(aliases).toEqual(expected);
+    // Vite's optimizer resolves imports inside third-party packages without
+    // running the plugin's virtual module loader.
+    if (aliases.mobx) expect(isAbsolute(aliases.mobx)).toBe(true);
   }
 });
 test.each(['react', 'solid'] as const)(
@@ -452,4 +461,45 @@ test('constructor helpers work with decorators, JSX and the existing file filter
   ])
     expect(await transform(plain, id)).toBeUndefined();
   expect(await transform(plain, 'test.js', xmob({ framework: false }))).toBeUndefined();
+});
+
+test('dynamic lookups in a MobX compatibility namespace keep DI out of a store bundle', async () => {
+  const entry = '/fixture/compat.js';
+  const result = await build({
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [
+      xmob({ framework: false, compat: ['mobx'] }),
+      {
+        name: 'compat-fixture',
+        resolveId(id) {
+          if (id === entry) return entry;
+        },
+        load(id) {
+          if (id === entry)
+            return `
+            import * as mobx from 'mobx';
+            import {observable} from '@xmob/core';
+            export const lookup = key => mobx[key];
+            export {observable};
+          `;
+        },
+      },
+    ],
+    build: { write: false, lib: { entry, formats: ['es'], fileName: 'compat' } },
+  });
+  const output = Array.isArray(result) ? result[0] : result;
+  if (!('output' in output)) throw Error('Expected output');
+  const chunk = output.output[0];
+  if (chunk.type !== 'chunk') throw Error('Missing entry chunk');
+  expect(chunk.code).not.toContain('@xmob/di/');
+  const compiled = await import(
+    'data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64')
+  );
+  expect(compiled.lookup('observable')).toBe(compiled.observable);
+  const di = await import('@xmob/core/di');
+  for (const key of Object.keys(await import('@xmob/core'))) {
+    if (key in di) expect(compiled.lookup(key)).toBeUndefined();
+    else expect(compiled.lookup(key), key).toBeDefined();
+  }
 });

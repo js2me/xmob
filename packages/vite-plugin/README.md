@@ -43,7 +43,7 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 | `framework` | Detect the Solid plugin, otherwise use React. Set `'react'` or `'solid'` explicitly to override. `false` disables source transforms for alias-only use. |
 | `compat`    | Default `false`. Pass `true` for all aliases or an array of exact package names.                                                                        |
 
-`xmob({ compat: ['mobx', 'mobx-react-lite'] })` redirects `mobx` to `@xmob/core` and `mobx-react-lite` to `@xmob/react`. The third supported alias is `mobx-solid` to `@xmob/solid`. Deep imports and other package names are unchanged. Vite aliases only apply to modules that Vite processes. See [TypeScript and Vitest configuration](https://github.com/js2me/xmob/blob/main/docs/migration.md).
+`xmob({ compat: ['mobx', 'mobx-react-lite'] })` redirects `mobx` to the store API of `@xmob/core` and `mobx-react-lite` to `@xmob/react`. The third supported alias is `mobx-solid` to `@xmob/solid`. Deep imports and other package names are unchanged. Vite aliases only apply to modules that Vite processes. See [TypeScript and Vitest configuration](https://github.com/js2me/xmob/blob/main/docs/migration.md).
 
 ## Shared application code
 

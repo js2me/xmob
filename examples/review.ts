@@ -1,5 +1,4 @@
-import { observable } from '@xmob/core';
-import { inject } from '@xmob/core/di';
+import { inject, observable } from '@xmob/core';
 import { signal } from '@xmob/core/signals';
 
 export class Review {
