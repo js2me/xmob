@@ -57,4 +57,4 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-The setter runs inside an action. Keep writes out of the getter. Reading the same computed recursively throws `Circular computed` ([`xmob 3` in production](testing.md#production-error-codes)). For an external side effect, use a [reaction](reactions.md).
+The setter runs inside an action. Keep writes out of the getter. Reading the same computed recursively throws [`Circular computed` (xmob 3)](errors/3.md). A write without a setter throws [`No setter` (xmob 4)](errors/4.md). For an external side effect, use a [reaction](reactions.md).

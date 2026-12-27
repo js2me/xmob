@@ -7,7 +7,11 @@ import ts from 'typescript';
 const examples = new Map();
 const solidJsx = '/** @jsxImportSource solid-js */';
 let shared = 0;
-for (const page of readdirSync('docs')) {
+const pages = [
+  ...readdirSync('docs'),
+  ...readdirSync('docs/errors').map((name) => 'errors/' + name),
+];
+for (const page of pages) {
   if (!page.endsWith('.md') || page === 'changelog.md') continue;
   const markdown = readFileSync(resolve('docs', page), 'utf8');
   for (const block of markdown.matchAll(/^```(tsx?)[^\n]*\n([\s\S]*?)^```$/gm)) {

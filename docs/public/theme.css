@@ -20,3 +20,28 @@
     animation: none;
   }
 }
+
+.vp-doc #error-codes ~ table td:first-child code {
+  white-space: nowrap;
+}
+
+/* Keep the prompt readable and the copy button visible on touch screens. */
+.vp-doc .vp-code-group div.language-text {
+  overflow: visible;
+}
+
+.vp-doc .vp-code-group .language-text > button.copy {
+  top: auto;
+  bottom: calc(100% + 4px);
+  opacity: 1;
+}
+
+.vp-doc .vp-code-group .language-text > .lang {
+  display: none;
+}
+
+.vp-doc .vp-code-group .language-text code {
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

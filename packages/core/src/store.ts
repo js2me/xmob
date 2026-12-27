@@ -13,15 +13,7 @@ export {
 } from './observable.js';
 export type { CreateObservableOptions, IObservableValue } from './observable.js';
 export { action, actionBound, isAction } from './action.js';
-export {
-  Atom,
-  Reaction,
-  createAtom,
-  configure,
-  runInAction,
-  transaction,
-  untracked,
-} from './graph.js';
+export { Atom, Reaction, configure, runInAction, transaction, untracked } from './graph.js';
 export type {
   IAtom,
   IEqualsComparer,
@@ -51,6 +43,7 @@ export type {
   IObservableMapInitialValues,
   IObservableSetInitialValues,
 } from './collections.js';
+export { keys, values, entries, get, has, set, remove, toJS } from './utils.js';
 export { autorun, reaction, when } from './effects.js';
 export type {
   IAutorunOptions,
@@ -60,13 +53,13 @@ export type {
   CancellablePromise,
 } from './effects.js';
 export {
+  createAtom,
   getAtom,
   onBecomeObserved,
   onBecomeUnobserved,
   isObservable,
   isObservableProp,
 } from './metadata.js';
-export { keys, values, entries, get, has, set, remove, toJS } from './utils.js';
 export { makeObservable, makeAutoObservable, extendObservable } from './objects.js';
 export type { AnnotationsMap, AnnotationMapEntry } from './objects.js';
 export {

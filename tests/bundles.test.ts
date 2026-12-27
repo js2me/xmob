@@ -267,7 +267,11 @@ test.each([
 ])('$mode bundle keeps errors and releases cancelled subscriptions', async ({ minify }) => {
   const api = await bundle(minify);
   const check = (code: number, message: string, run: () => unknown) =>
-    expect(run).toThrow(new Error(minify ? 'xmob ' + code : message));
+    expect(run).toThrow(
+      new Error(
+        `${minify ? 'xmob ' + code : message}\nhttps://js2me.github.io/xmob/errors/${code}.html`,
+      ),
+    );
 
   check(1, 'xmob() needs Vite', () => api.component(class {}, () => null));
 
@@ -316,6 +320,20 @@ test.each([
   pending.cancel();
   await expect(pending).rejects.toThrow('WHEN_CANCELLED');
   expect(released).toHaveBeenCalledOnce();
+});
+
+test('production core links to the guides without bundling development diagnostics', async () => {
+  const { outputFiles } = await build({
+    entryPoints: ['@xmob/core'],
+    bundle: true,
+    format: 'esm',
+    target: 'es2022',
+    minify: true,
+    write: false,
+  });
+  const source = outputFiles[0].text;
+  expect(source).toContain('https://js2me.github.io/xmob/errors/');
+  expect(source).not.toMatch(/Circular computed|No provider|Use action/);
 });
 
 test('only development builds warn about writes outside actions', async () => {

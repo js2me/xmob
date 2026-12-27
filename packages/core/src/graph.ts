@@ -15,32 +15,12 @@ export interface IReactionPublic {
 }
 export type IReactionDisposer = Lambda & Disposable;
 
-export const configure = (options: { enforceActions?: typeof state.enforceActions }) => {
-  if (DEV && options.enforceActions) state.enforceActions = options.enforceActions;
-};
-
-export function flush() {
-  const queue = state.pendingReactions;
-  // The batch holds newly scheduled reactions for the next round. Older
-  // bundles on the same graph can still own the queue via isRunningReactions.
-  if (queue.length && !state.inBatch && !state.isRunningReactions)
-    transaction(() => {
-      let rounds = 100;
-      const errors: unknown[] = [];
-      while (queue.length) {
-        for (const r of queue.splice(0)) {
-          try {
-            if (rounds) r.runReaction_();
-            else r.stale = false;
-          } catch (e) {
-            errors.push(e);
-          }
-        }
-        if (!rounds--) fail(2);
+export const configure: (options: { enforceActions?: typeof state.enforceActions }) => void =
+  DEV
+    ? (options) => {
+        if (options.enforceActions) state.enforceActions = options.enforceActions;
       }
-      if (errors.length) throw errors[0];
-    });
-}
+    : () => {};
 
 export const runInAction = <T>(fn: () => T): T =>
   transaction(() => {
@@ -52,7 +32,9 @@ export const runInAction = <T>(fn: () => T): T =>
     }
   });
 
-export const untracked = <T>(fn: () => T): T => withObserver(fn);
+export function untracked<T>(fn: () => T): T {
+  return withObserver(fn);
+}
 function withObserver<T>(fn: () => T, observer?: Reaction) {
   const previous = state.active;
   state.active = observer;
@@ -140,12 +122,15 @@ export class Reaction implements IReactionPublic {
   }
 
   detach(old = this.sources) {
-    const errors: unknown[] = [];
+    // Finish every cleanup, retaining only the first failure, even a thrown undefined.
+    let rethrow: Lambda | undefined;
     const release = (fn: Lambda) => {
       try {
         untracked(fn);
       } catch (e) {
-        errors.push(e);
+        rethrow ??= () => {
+          throw e;
+        };
       }
     };
     for (const [atom] of old) {
@@ -156,7 +141,7 @@ export class Reaction implements IReactionPublic {
       }
     }
     old.clear();
-    if (errors.length) throw errors[0];
+    rethrow?.();
   }
 
   dispose() {
@@ -236,9 +221,27 @@ export class Atom implements IAtom {
   }
 }
 
-export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda): IAtom {
-  const atom = new Atom();
-  atom.observed = observed && new Set([observed]);
-  atom.unobserved = unobserved && new Set([unobserved]);
-  return atom;
+export function flush() {
+  const queue = state.pendingReactions;
+  // The batch holds newly scheduled reactions for the next round. Older
+  // bundles on the same graph can still own the queue via isRunningReactions.
+  if (queue.length && !state.inBatch && !state.isRunningReactions)
+    transaction(() => {
+      let rounds = 100;
+      let rethrow: Lambda | undefined;
+      while (queue.length) {
+        for (const r of queue.splice(0)) {
+          try {
+            if (rounds) r.runReaction_();
+            else r.stale = false;
+          } catch (e) {
+            rethrow ??= () => {
+              throw e;
+            };
+          }
+        }
+        if (!rounds--) fail(2);
+      }
+      rethrow?.();
+    });
 }

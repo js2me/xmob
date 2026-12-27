@@ -26,7 +26,7 @@ export function watchWidth(element: HTMLElement) {
 
 Call `watchWidth(element)` in the browser after mount and retain the disposer it returns. The first tracked read starts the observer. Disposing the last reader disconnects it. Calling `reportObserved()` outside tracking returns `false`.
 
-`getAtom(target, key?)` retrieves an existing atom. Use a property name for a field and pass a box or computed value directly. A missing atom throws. To test a value first, use `isObservable`, `isObservableProp` or `isComputedProp`.
+`getAtom(target, key?)` retrieves an existing atom. Use a property name for a field and pass a box or computed value directly. A missing atom throws [`No observable` (xmob 5)](errors/5.md). To test a value first, use `isObservable`, `isObservableProp` or `isComputedProp`.
 
 ## Listen to an existing observable
 

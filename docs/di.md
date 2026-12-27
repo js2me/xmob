@@ -48,9 +48,9 @@ The model's list accepts the same providers as `createInjector()`. An explicit `
 
 In a [nested JSX function](models.md#inject-a-parent-model), call `inject(Token)` directly in the component body. The Vite plugin reads the nearest model's injector for that view. Use the returned object in event handlers and asynchronous callbacks.
 
-In ordinary TypeScript, use constructor field initializers during model or service construction, or call `scope.run(() => inject(Token))`. The current context exists only on the synchronous call stack. Capture dependencies before `await`. If you need late lookup, keep the injector, check its signal and use `scope.get(Token)`. `optional: true` returns `null` for a missing provider. `self` restricts lookup to the starting scope and `skipSelf` starts with the parent. Cycles and access to destroyed scopes throw.
+In ordinary TypeScript, use constructor field initializers during model or service construction, or call `scope.run(() => inject(Token))`. The current context exists only on the synchronous call stack. Capture dependencies before `await`. If you need late lookup, keep the injector, check its signal and use `scope.get(Token)`. `optional: true` returns `null` for a missing provider. `self` restricts lookup to the starting scope and `skipSelf` starts with the parent. See [missing injection context](errors/8.md), [missing provider](errors/11.md) and [circular dependency](errors/10.md) for lookup failures.
 
-Register additional providers with `scope.provide([...])` before resolving their tokens. The last declaration wins for an unresolved token. Resolving a service in a parent cannot see providers declared only in its children.
+Register additional providers with `scope.provide([...])` before resolving their tokens. A later replacement throws [`Already resolved` (xmob 9)](errors/9.md). The last declaration wins for an unresolved token. Resolving a service in a parent cannot see providers declared only in its children.
 
 ### Register a service from constructor inputs
 
@@ -79,7 +79,7 @@ For a value that follows changing props, [inject a factory and use a computed ge
 
 ## Release services
 
-`DestroyRef.signal` aborts at the start of shutdown. Children close before the parent's cleanup callbacks. Callbacks run in reverse registration order. Services created by the injector can implement `[Symbol.dispose]()` or `ngOnDestroy()`. An exception in one callback does not prevent other callbacks from running. Cleanup is synchronous and repeated destruction is safe.
+`DestroyRef.signal` aborts at the start of shutdown. Late lookups throw [`Already destroyed` (xmob 7)](errors/7.md). Children close before the parent's cleanup callbacks. Callbacks run in reverse registration order. Services created by the injector can implement `[Symbol.dispose]()` or `ngOnDestroy()`. An exception in one callback does not prevent other callbacks from running. Cleanup is synchronous and repeated destruction is safe.
 
 [`autorun`, `reaction` and `when`](reactions.md) use the current injector as their owner. Their synchronous callbacks can call `inject()` on every run. Use `injector.run(() => autorun(...))` to choose an owner explicitly. With `{ manualCleanup: true }`, call the returned disposer yourself. Capture dependencies up front if a subscription can outlive its injector.
 

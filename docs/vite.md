@@ -1,6 +1,6 @@
 # Vite plugin
 
-`@xmob/vite-plugin` supports Vite 6, 7 and 8. Install it as a development dependency. Add `xmob()` next to your framework plugin in the browser, SSR and UI test configurations. See the [React and Solid configurations](getting-started.md#add-xmob-to-an-existing-app).
+`@xmob/vite-plugin` supports Vite 6, 7 and 8. Install it as a development dependency. Add `xmob()` next to your framework plugin in the browser, SSR and UI test configurations. See the [React and Solid configurations](getting-started.md#add-xmob-to-an-existing-app). If a view runs without the transform, see [`xmob() needs Vite` (xmob 1)](errors/1.md).
 
 ## Options
 

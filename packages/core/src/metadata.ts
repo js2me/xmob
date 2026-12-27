@@ -1,16 +1,13 @@
-import {
-  transaction,
-  isAtom,
-  type Atom,
-  type KeyedAtom,
-  type IAtom,
-  type Lambda,
-} from './graph.js';
+import { transaction, isAtom, Atom, type KeyedAtom, type IAtom, type Lambda } from './graph.js';
 
 import { $mobx, fail, state } from './shared.js';
 
 export { $mobx };
 export const registry = (state.fields ??= new WeakMap());
+
+export const administration = (target: object) => {
+  return registry.get(target) || registry.set(target, new Map()).get(target)!;
+};
 
 const listen =
   (event: 'observed' | 'unobserved') =>
@@ -27,22 +24,23 @@ const listen =
 export const onBecomeObserved = /* @__PURE__ */ listen('observed');
 export const onBecomeUnobserved = /* @__PURE__ */ listen('unobserved');
 
-export const getAtom = (target: object, key?: any): IAtom => {
-  if (isAtom(target)) return target;
-  const atom = registry.get(target)?.get(key ?? $mobx);
-  if (!atom) fail(5);
-  return atom;
-};
-
-export const administration = (target: object) => {
-  return registry.get(target) || registry.set(target, new Map()).get(target)!;
-};
-
 export const isObservable = (target: unknown): boolean =>
   isAtom(target) || registry.has(target as object);
 
 export const isObservableProp = (target: object, key: PropertyKey) =>
   !!registry.get(target)?.get(key);
+
+export const getAtom = (target: object, key?: any): IAtom => {
+  if (isAtom(target)) return target;
+  return registry.get(target)?.get(key ?? $mobx) || fail(5);
+};
+
+export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda): IAtom {
+  const atom = new Atom();
+  if (observed) onBecomeObserved(atom, observed);
+  if (unobserved) onBecomeUnobserved(atom, unobserved);
+  return atom;
+}
 
 // Object membership and map.has share a lazy index, separate from value reads.
 // Notify the old value, membership and enumeration together in the caller’s batch.

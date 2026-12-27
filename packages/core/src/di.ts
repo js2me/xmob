@@ -24,11 +24,6 @@ export type Provider<T = any> =
 
 const provider = Symbol.for('@xmob/di');
 
-export const Injectable = (options?: { providedIn?: 'root' | null }) => (type: Type<any>) => {
-  if (options?.providedIn === 'root')
-    (type as Type<any> & { [provider]: Recipe })[provider] = { useClass: type };
-};
-
 type Cleanup = () => void;
 
 export class DestroyRef {
@@ -57,6 +52,11 @@ export class DestroyRef {
   }
 }
 
+export const Injectable = (options?: { providedIn?: 'root' | null }) => (type: Type<any>) => {
+  if (options?.providedIn === 'root')
+    (type as Type<any> & { [provider]: Recipe })[provider] = { useClass: type };
+};
+
 export class InjectionToken<T> {
   declare readonly type: T;
   declare readonly description: string;
@@ -83,21 +83,11 @@ export interface InjectOptions {
 export function inject<T>(token: Token<T>, options?: InjectOptions & { optional?: false }): T;
 export function inject<T>(token: Token<T>, options?: InjectOptions): T | null;
 export function inject<T>(token: Token<T>, options?: InjectOptions): T | null {
-  const scope = getCurrentInjector();
-  if (!scope) fail(8);
-  return scope.get(token, options);
+  return (state.context ?? fail(8)).get(token, options);
 }
 
-export const runInInjectionContext = <T>(injector: Injector, fn: () => T): T => {
-  assertAlive(injector);
-  const previous = getCurrentInjector();
-  state.context = injector;
-  try {
-    return fn();
-  } finally {
-    state.context = previous;
-  }
-};
+export const runInInjectionContext = <T>(injector: Injector, fn: () => T): T =>
+  injector.run(fn);
 
 type Recipe =
   Exclude<Provider, Type<any>> | { useFactory: () => any } | { useClass: Type<any> };
@@ -151,7 +141,14 @@ export class Injector extends DestroyRef implements Disposable {
   }
 
   run<T>(fn: () => T): T {
-    return runInInjectionContext(this, fn);
+    assertAlive(this);
+    const previous = state.context;
+    state.context = this;
+    try {
+      return fn();
+    } finally {
+      state.context = previous;
+    }
   }
 
   get<T>(token: Token<T>, options?: InjectOptions & { optional?: false }): T;
@@ -159,17 +156,16 @@ export class Injector extends DestroyRef implements Disposable {
   get<T>(
     token: Token<T>,
     options: InjectOptions = {},
-    queue = getCurrentInjector()?.pending ?? this.pending,
+    queue = state.context?.pending ?? this.pending,
   ): T | null {
     assertAlive(this);
     const { optional, self, skipSelf } = options;
     if (!skipSelf) {
       const use = (token as any)[provider] as Recipe | true | undefined;
       if (use === true) return this as unknown as T;
-      const definitions = this.#definitions;
-      let entry = definitions.get(token);
+      let entry = this.#definitions.get(token);
       if (!entry && !this.parent && use && Object.hasOwn(token, provider))
-        definitions.set(token, (entry = { use }));
+        this.#definitions.set(token, (entry = { use }));
       if (entry) {
         const factory = entry.use;
         if (factory) {

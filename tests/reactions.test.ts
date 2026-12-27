@@ -54,6 +54,35 @@ test('a failed reaction cannot strand a sibling in the pending queue', () => {
   expect(seen).toEqual([0, 1, 2]);
 });
 
+test.each(['reaction', 'cleanup'])(
+  'multiple %s failures preserve the first thrown value',
+  (phase) => {
+    const source = observable.box(false);
+    const failures = [undefined, new Error('second')];
+    const seen: unknown[] = [];
+    for (const failure of failures) {
+      const fail = () => {
+        seen.push(failure);
+        throw failure;
+      };
+      if (phase === 'reaction') reaction(() => source.get(), fail);
+      else onBecomeUnobserved(source, fail);
+    }
+    const stop = autorun(() => source.get());
+    const caught: unknown[] = [];
+    try {
+      if (phase === 'reaction') source.set(true);
+      else stop();
+    } catch (error) {
+      caught.push(error);
+    } finally {
+      stop();
+    }
+    expect(seen).toEqual(failures);
+    expect(caught).toStrictEqual([undefined]);
+  },
+);
+
 test('dirty diamonds update once and computed equality gates downstream work', () => {
   const source = observable.box(0);
   const even = computed(() => source.get() % 2 === 0);

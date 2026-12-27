@@ -108,7 +108,7 @@ class Queue {
 | `observable.struct`               | Assigning a structurally different value. Treat the assigned object as immutable.   |
 | `false`                           | Exclude the member from automatic annotation                                        |
 
-Use a reference for opaque clients or cyclic external data. Recursive conversion expects acyclic input. For keys added at runtime, use [an observable object or map](collections.md). To add known fields to an existing instance, `extendObservable(target, { enabled: true })` returns the same target with the new fields. Repeating an existing observable key throws.
+Use a reference for opaque clients or cyclic external data. Recursive conversion expects acyclic input. For keys added at runtime, use [an observable object or map](collections.md). To add known fields to an existing instance, `extendObservable(target, { enabled: true })` returns the same target with the new fields. Repeating an existing observable key throws [`Already observable` (xmob 6)](errors/6.md).
 
 ## Standard decorators
 

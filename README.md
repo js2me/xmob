@@ -211,6 +211,10 @@ Install the [React](packages/react/README.md) or [Solid](packages/solid/README.m
 
 The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking exclude the model runtime, the injector and modules. Choosing `component` adds scoped models and DI. See [migrating from MobX and mobx-view-model](docs/migration.md) for compatibility and migration steps.
 
+## Error codes
+
+Core errors link to the [error code reference](https://js2me.github.io/xmob/errors/). Each page includes a failing example, a fix and copyable AI prompts for diagnosis or repair. For example, [`xmob 3`](https://js2me.github.io/xmob/errors/3.html) means a computed getter depends on itself.
+
 ## Development
 
 - `pnpm test:mobx` runs the [shared reactivity tests](docs/testing.md#compare-reactivity-with-mobx) on MobX 6 and 7. `pnpm check` runs them on xmob.
@@ -224,19 +228,19 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 67 `@xmob/core` exports including DI, before UI binding     |         17,330 |      6,143 |
-| `makeAutoObservable` and `autorun`                              |          9,842 |      3,722 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         11,639 |      4,341 |
-| `refBox` alone                                                  |          1,402 |        732 |
-| DI exports alone                                                |          2,835 |      1,257 |
-| Scoped model including DI                                       |          5,763 |      2,396 |
-| React runtime with tracking, model and child DI                 |          9,324 |      3,664 |
-| Solid runtime with tracking, model and child DI                 |          8,207 |      3,236 |
-| React class model with `makeAutoObservable` and `inject`        |         14,327 |      5,245 |
-| Solid class model with `makeAutoObservable` and `inject`        |         13,311 |      4,831 |
-| React class model including fetch and timers                    |         14,759 |      5,405 |
-| Solid class model including fetch and timers                    |         13,741 |      4,993 |
-| React class model with fetch, timers and child DI               |         15,241 |      5,576 |
-| Solid class model with fetch, timers and child DI               |         14,118 |      5,133 |
+| All 67 `@xmob/core` exports including DI, before UI binding     |         17,314 |      6,144 |
+| `makeAutoObservable` and `autorun`                              |          9,891 |      3,757 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         11,683 |      4,369 |
+| `refBox` alone                                                  |          1,459 |        764 |
+| DI exports alone                                                |          2,899 |      1,289 |
+| Scoped model including DI                                       |          5,789 |      2,407 |
+| React runtime with tracking, model and child DI                 |          9,330 |      3,668 |
+| Solid runtime with tracking, model and child DI                 |          8,215 |      3,237 |
+| React class model with `makeAutoObservable` and `inject`        |         14,343 |      5,255 |
+| Solid class model with `makeAutoObservable` and `inject`        |         13,325 |      4,843 |
+| React class model including fetch and timers                    |         14,795 |      5,429 |
+| Solid class model including fetch and timers                    |         13,777 |      5,011 |
+| React class model with fetch, timers and child DI               |         15,277 |      5,601 |
+| Solid class model with fetch, timers and child DI               |         14,154 |      5,156 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

@@ -137,7 +137,7 @@ Import `createInjector`, `inject`, `Injectable`, `InjectionToken` and `DestroyRe
 
 ## Diagnostics
 
-Development builds include descriptive errors and support `configure({ enforceActions: 'observed' })` to warn about writes outside actions. Production builds omit those warnings and use [short error codes](https://github.com/js2me/xmob/blob/main/docs/testing.md#production-error-codes). Cancellation and timeout messages stay the same.
+Development builds include descriptive errors and support `configure({ enforceActions: 'observed' })` to warn about writes outside actions. Production builds omit those warnings and use [short error codes](https://js2me.github.io/xmob/errors/). Both modes link directly to an explanation, a fix and two AI prompts. For example, [`xmob 3`](https://js2me.github.io/xmob/errors/3.html) identifies a recursive computed getter. Cancellation and timeout messages stay the same.
 
 ## Optional APIs
 

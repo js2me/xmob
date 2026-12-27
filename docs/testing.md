@@ -77,35 +77,23 @@ The [production example tests](../tests/vite-runtime.test.ts) build the same JSX
 
 ## Diagnose common failures
 
-| Symptom                                     | What to check                                                                                                                                              |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `xmob() needs Vite`                         | The module importing `component` or `observer` must pass through [the plugin](vite.md). Verify the server and test configurations too.                     |
-| A change never appears in the UI            | Read the observable inside JSX. Avoid a primitive snapshot created during setup. Check that the updated object is the observable returned by `observable`. |
-| A React function returns stale text         | For a primitive-only return, try [explicit tracking](react.md#explicit-tracking).                                                                          |
-| A model keeps old props                     | Read `this.props.id` in a getter or `autorun` callback. Updating props keeps the instance and preserves its other fields.                                  |
-| A fetch runs on the server                  | Check for a field initializer, an assigned result or a custom client. Move it to [`onMount`](ssr.md#custom-startup-with-onmount).                          |
-| `No context`                                | Resolve the dependency synchronously during construction or inside `injector.run`, before any `await`.                                                     |
-| `No provider …`                             | Register the provider on the same scope or an ancestor. Use the same token object or a [shared token](modules.md#independent-bundles).                     |
-| `Already destroyed` or `Injector destroyed` | Stop late callbacks and check the owner's abort signal before resolving another service.                                                                   |
-| `Circular computed` or `Circular reaction`  | Look for a getter reading itself or an effect repeatedly writing the field it reads.                                                                       |
+| Symptom                                                                  | What to check                                                                                                                                              |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`xmob() needs Vite`](errors/1.md)                                       | The module importing `component` or `observer` must pass through [the plugin](vite.md). Verify the server and test configurations too.                     |
+| A change never appears in the UI                                         | Read the observable inside JSX. Avoid a primitive snapshot created during setup. Check that the updated object is the observable returned by `observable`. |
+| A React function returns stale text                                      | For a primitive-only return, try [explicit tracking](react.md#explicit-tracking).                                                                          |
+| A model keeps old props                                                  | Read `this.props.id` in a getter or `autorun` callback. Updating props keeps the instance and preserves its other fields.                                  |
+| A fetch runs on the server                                               | Check for a field initializer, an assigned result or a custom client. Move it to [`onMount`](ssr.md#custom-startup-with-onmount).                          |
+| [`No context`](errors/8.md)                                              | Resolve the dependency synchronously during construction or inside `injector.run`, before any `await`.                                                     |
+| [`No provider …`](errors/11.md)                                          | Register the provider on the same scope or an ancestor. Use the same token object or a [shared token](modules.md#independent-bundles).                     |
+| [`Already destroyed`](errors/7.md) or `Injector destroyed`               | Stop late callbacks and check the owner's abort signal before resolving another service.                                                                   |
+| [`Circular computed`](errors/3.md) or [`Circular reaction`](errors/2.md) | Look for a getter reading itself or an effect repeatedly writing the field it reads.                                                                       |
 
 ## Production error codes
 
-The core reports descriptive errors during development. Production builds use the codes below and omit `enforceActions` warnings. Browser bundlers such as Vite select the mode via `process.env.NODE_ENV`. Direct browser imports without a global `process` use production mode.
+Open the link in the error or look up the number in the [error code reference](errors/index.md). Each page includes a reproduction, a fix and separate AI prompts for diagnosis and repair. For example, [`xmob 3`](errors/3.md) identifies a recursive computed getter.
 
-| Code      | Development message  | What to check                                                             |
-| --------- | -------------------- | ------------------------------------------------------------------------- |
-| `xmob 1`  | `xmob() needs Vite`  | Enable the [Vite plugin](vite.md) for the module that defines the view.   |
-| `xmob 2`  | `Circular reaction`  | Break the loop of writes between reactions.                               |
-| `xmob 3`  | `Circular computed`  | Check for a getter depending on itself, including through other getters.  |
-| `xmob 4`  | `No setter`          | Provide a setter or write to the source observable.                       |
-| `xmob 5`  | `No observable`      | Check the target and property passed to `getAtom` or an observation hook. |
-| `xmob 6`  | `Already observable` | Assign the existing field directly instead of extending it again.         |
-| `xmob 7`  | `Already destroyed`  | Check the lifetime of the injector.                                       |
-| `xmob 8`  | `No context`         | Call `inject` inside a model, provider or `injector.run`.                 |
-| `xmob 9`  | `Already resolved …` | Register overrides before resolving the token.                            |
-| `xmob 10` | `Circular …`         | Check whether a provider directly or indirectly requests itself.          |
-| `xmob 11` | `No provider …`      | Check the token identity and provider scope.                              |
+Development builds include the full message. Production builds use `xmob` followed by the code and omit [`enforceActions` warnings](actions.md#check-action-boundaries). Both include the same documentation URL on the next line. Browser bundlers such as Vite select the mode via `process.env.NODE_ENV`. Direct browser imports without a global `process` use production mode.
 
 Errors thrown by your own code pass through unchanged. `WHEN_ABORTED`, `WHEN_CANCELLED`, `WHEN_TIMEOUT` and `FLOW_CANCELLED` keep their messages in both modes.
 
