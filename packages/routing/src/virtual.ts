@@ -1,5 +1,5 @@
 import { reaction, refBox, runInAction, untracked } from '@xmob/core';
-import type { RawQuery } from './codecs.js';
+import type { RawQuery } from './search.js';
 import type { Disposer, Location } from './history.js';
 import { Lifetime, runAll, waitForGuard, type Change, type Pending } from './lifetime.js';
 import type { RouteOwner } from './route.js';

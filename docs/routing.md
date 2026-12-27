@@ -6,21 +6,28 @@ Install `@xmob/routing` to make URLs and navigation state available to xmob stor
 npm install @xmob/core @xmob/routing
 ```
 
+Routes and raw query parameters work without Zod. The typed query example below uses [Zod](https://zod.dev/) as an optional peer dependency.
+
+```sh
+npm install 'zod@^4.1.1'
+```
+
 ## Declare routes
 
 Create one router per application. Declare the initial routes, then await `start()` before rendering. This checks the current URL, including links opened in a new tab. Repeated calls share the startup result.
 
 ```ts
 import { autorun } from '@xmob/core';
-import { codecs, createRouter } from '@xmob/routing';
+import { createRouter } from '@xmob/routing';
+import { z } from 'zod';
 
 const router = createRouter();
 const home = router.route('/');
 const users = router.route('/users');
 const user = users.extend('/:id', {
   query: {
-    tab: codecs.enum(['profile', 'files']),
-    page: codecs.number(1),
+    tab: z.enum(['profile', 'files']).optional(),
+    page: z.coerce.number().int().positive().catch(1),
   },
 });
 const pages = router.group({ home, users }, { index: home });
@@ -103,24 +110,19 @@ The new location and route state become observable together. `afterOpen` receive
 
 ## Work with query parameters
 
-`router.query` exposes raw URL values. A route’s `query` reads typed values from its schema. You can also use a history and individual fields without a router.
+`router.query` exposes raw URL values. You can also use a history and individual fields without a router or a schema.
 
 ```ts
-import { codecs, createMemoryHistory, createQueryParams, type QueryCodec } from '@xmob/routing';
+import { createMemoryHistory, createQueryParams } from '@xmob/routing';
 
 const history = createMemoryHistory({ initialEntries: ['/catalog?page=2#items'] });
 const query = createQueryParams({ history });
-const page = query.param('page', codecs.number(1));
-const color: QueryCodec<string> = {
-  parse: (raw) => (typeof raw === 'string' ? raw.toUpperCase() : 'BLUE'),
-  serialize: (value) => value.toLowerCase(),
-};
+const tag = query.param('tag');
 
-console.log(page.value, page.rawValue); // 2, "2"
-await page.set(3);
-await query.param('color', color).set('GREEN');
-await query.update({ tag: ['books', 'music'] });
-console.log(history.locationUrl); // /catalog?page=3&color=green&tag=books&tag=music#items
+await tag.set(['books', 'music']);
+console.log(tag.value); // ['books', 'music']
+await query.update({ page: 3 });
+console.log(history.locationUrl); // /catalog?page=3&tag=books&tag=music#items
 await query.delete(['tag']);
 history.destroy();
 ```
@@ -128,7 +130,46 @@ history.destroy();
 - `set` replaces the search string, `update` merges keys and `delete` removes them. These methods push by default. A single field’s `set` replaces by default. Override either behavior with `{ replace }`.
 - Use `query.createUrl(patch, path?)` or `field.createUrl(value)` for links. Query writes preserve the fragment and go through navigation guards.
 - Raw values are strings, repeated keys are arrays and absent keys are undefined. Use `null`, `undefined` or an empty array to remove a key. `parseSearchString` and `buildSearchString` use `URLSearchParams`.
-- The scalar codecs are `string()`, `number()`, `boolean()`, `date()`, `enum(values)` and `json<T>()`. They read the first occurrence and accept an optional default for missing or invalid input. JSON parsing alone cannot validate a TypeScript shape. Use a custom codec when validation matters. `array(codec)` reads repeated keys and defaults to an empty array.
+
+### Validate query parameters with Zod
+
+Pass a map of Zod fields to `query` as in the first example, or pass a Zod object to validate several fields together. TypeScript infers the parsed values for route state, guards and writes. You can share a field schema with `query.param`.
+
+```ts
+import { createMemoryHistory, createRouter } from '@xmob/routing';
+import { z } from 'zod';
+
+const history = createMemoryHistory({ initialEntries: ['/catalog?page=2&tag=books'] });
+const router = createRouter({ history });
+const pageNumber = z.coerce.number().int().positive().catch(1);
+const catalog = router.route('/catalog', {
+  query: z
+    .object({
+      page: pageNumber,
+      tag: z.array(z.string()).default([]),
+      archived: z.stringbool().default(false),
+      from: z.coerce.date().optional(),
+      to: z.coerce.date().optional(),
+    })
+    .refine(({ from, to }) => !from || !to || from <= to),
+});
+
+await router.start();
+const page = router.query.param('page', pageNumber);
+console.log(page.value, page.rawValue); // 2, "2"
+console.log(catalog.query.tag); // ['books']
+await page.set(3);
+await catalog.update({ query: { archived: true } });
+// /catalog?page=3&tag=books&archived=true
+
+router.destroy();
+history.destroy();
+```
+
+- Scalars read the first occurrence. Use `z.coerce.number()` for numeric strings and `z.stringbool()` for flags such as `false` and `0`. An array field receives all occurrences, including a single item.
+- A missing key passes `undefined` to the schema. Use `.optional()` to allow it, `.default(value)` for a missing value or `.catch(value)` for a validation fallback. An unhandled validation error rejects navigation before guards run or history changes. A standalone field validates when you read `.value`.
+- Each matched route checks its own schema. A child inherits parsed parent fields and can override them. A Zod object runs its refinements and applies its unknown-key policy. Use synchronous schemas.
+- Writes call the field’s `.encode()` with its parsed value. Dates use ISO strings. For custom formats such as JSON, use [`z.codec()`](https://zod.dev/codecs) with both `decode` and `encode`. A one-way `.transform()` works for reads and throws on writes.
 
 ## Virtual routes
 

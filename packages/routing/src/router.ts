@@ -7,7 +7,7 @@ import {
   untracked,
 } from '@xmob/core';
 import { webHistory } from './browser.js';
-import { buildSearchString, parseSearchString } from './codecs.js';
+import { buildSearchString, parseSearchString } from './search.js';
 import {
   control,
   createMemoryHistory,
@@ -17,7 +17,7 @@ import {
 } from './history.js';
 import { runAll, waitForGuard, type Change } from './lifetime.js';
 import { createQueryParams } from './query.js';
-import { PathRoute, type Hit, type RouteOwner } from './route.js';
+import { PathRoute, type Hit, type PathHit, type RouteOwner } from './route.js';
 import type {
   Navigable,
   RouteCollection,
@@ -35,19 +35,24 @@ function resolve(routes: readonly PathRoute[], { location }: HistoryUpdate) {
   // cannot consume the literal part of an active child's URL.
   for (const route of routes) {
     if (matches.has(route)) continue;
-    const hit = route.resolve(location, raw);
+    const hit = route.resolve(location);
     if (!hit) continue;
     // A parent can be active only through a *declared*, fully matched child.
-    const branch = new Map([[route, hit]]);
+    const branch: [PathRoute, PathHit][] = [[route, hit]];
     let parent = route.parent;
     while (parent && !matches.has(parent)) {
-      const prefix = parent.resolve(location, raw, hit.raw);
+      const prefix = parent.resolve(location, hit.raw);
       if (!prefix) break;
-      branch.set(parent, prefix);
+      branch.push([parent, prefix]);
       parent = parent.parent;
     }
-    if (!parent || matches.has(parent)) {
-      for (const [node, data] of branch) matches.set(node, data);
+    if (parent && !matches.has(parent)) continue;
+    // Only a fully matched branch can reject navigation on query validation.
+    // Parse each parent once and pass its result down to the children.
+    let ancestor = parent ? matches.get(parent) : undefined;
+    for (const [node, data] of branch.reverse()) {
+      ancestor = node.withQuery(data, raw, ancestor);
+      matches.set(node, ancestor);
     }
   }
   return { matches, raw };

@@ -1,12 +1,7 @@
 import { computed, reaction, refBox, untracked } from '@xmob/core';
 import { compile, match, parse, type ParamData } from 'path-to-regexp';
-import {
-  buildSearchString,
-  decodeQuery,
-  encodeQuery,
-  type QuerySchema,
-  type RawQuery,
-} from './codecs.js';
+import { buildSearchString, type RawQuery } from './search.js';
+import { createRouteQuery, encodeQuery, type QuerySchema } from './schema.js';
 import { decodeField } from './query.js';
 import type { Disposer, Location } from './history.js';
 import { Lifetime, type Pending, type Snapshot } from './lifetime.js';
@@ -19,6 +14,8 @@ export interface Hit extends Snapshot {
   path: string;
   raw: ParamData;
 }
+
+export type PathHit = Omit<Hit, 'query'>;
 
 export interface RouteOwner {
   router: Router;
@@ -50,13 +47,13 @@ export class PathRoute {
   readonly order: number;
   readonly depth: number;
   readonly pathDeclaration: string;
-  readonly schema: QuerySchema;
   readonly base: string;
   readonly descendants = refBox<readonly PathRoute[]>([]);
   readonly meta: unknown;
   readonly isIndex: boolean;
   readonly cleanups: Disposer[] = [];
   disposed = false;
+  private readonly schema;
   private readonly exact;
   private readonly prefix;
   private readonly build;
@@ -72,7 +69,7 @@ export class PathRoute {
     this.order = owner.nextOrder();
     this.depth = parent ? parent.depth + 1 : 0;
     this.pathDeclaration = join(parent?.pathDeclaration ?? '', path);
-    this.schema = { ...parent?.schema, ...options.query };
+    this.schema = createRouteQuery(options.query, parent?.schema.fields);
     const base = options.baseUrl ?? parent?.base ?? owner.baseUrl;
     this.base = base ? parsePath(base).pathname.replace(/\/+$/, '') : '';
     this.meta = options.meta;
@@ -89,7 +86,7 @@ export class PathRoute {
     });
     this.decoded = decodeField(
       () => owner.router.query.data,
-      (data) => decodeQuery(this.schema, data),
+      (data) => this.schema.parse(data, parent?.query),
     );
   }
 
@@ -111,7 +108,7 @@ export class PathRoute {
   get params() {
     return this.hit.get()?.params ?? null;
   }
-  get query() {
+  get query(): Snapshot['query'] {
     return this.hit.get()?.query ?? this.decoded.get();
   }
   get signal() {
@@ -161,7 +158,7 @@ export class PathRoute {
     return params ? { path: match.path, params } : null;
   }
 
-  resolve(location: Location, query: RawQuery, childParams?: ParamData): Hit | null {
+  resolve(location: Location, childParams?: ParamData): PathHit | null {
     let pathname = location.pathname;
     if (childParams) {
       // An optional parent segment must not swallow a child's first segment.
@@ -177,9 +174,13 @@ export class PathRoute {
     const raw = match.params;
     const params = this.options.params ? this.options.params(raw, this.meta) : raw;
     if (!params) return null;
+    return { path: match.path, raw, params, location };
+  }
+
+  withQuery(hit: PathHit, raw: RawQuery, parent?: Hit): Hit {
     const prev = this.hit.get();
-    if (prev?.location === location && prev.path === match.path) return prev;
-    return { path: match.path, raw, params, location, query: decodeQuery(this.schema, query) };
+    if (prev?.location === hit.location && prev.path === hit.path) return prev;
+    return { ...hit, query: this.schema.parse(raw, parent?.query) };
   }
 
   sync() {
@@ -207,7 +208,7 @@ export class PathRoute {
     const merge = options.mergeQuery ?? !!current;
     const query = {
       ...(merge && this.owner.router.query.data),
-      ...encodeQuery(this.schema, options.query ?? {}),
+      ...encodeQuery(this.schema.fields, options.query ?? {}),
     };
     return (
       path + buildSearchString(query) + withHash(options.hash ?? current?.location.hash ?? '')

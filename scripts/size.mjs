@@ -6,6 +6,7 @@ const queries = '@xmob/queries';
 const routing = '@xmob/routing';
 const ui = ['react', 'solid-js'];
 const budget = 6 * 1024;
+const search = '{parseSearchString,buildSearchString}';
 const modelStore = "export {makeAutoObservable, inject} from '@xmob/core';";
 const di =
   '{createInjector, Injector, Injectable, InjectionToken, inject, DestroyRef, getCurrentInjector, runInInjectionContext}';
@@ -22,7 +23,7 @@ const cases = [
   ['Router only', routing, '{createRouter}'],
   ['Memory history only', routing, '{createMemoryHistory}'],
   ['URL query only', routing, '{createQueryParams}'],
-  ['URL codecs only', routing, '{codecs}'],
+  ['URL search helpers only', routing, search],
   ['Class store', core, '{makeAutoObservable, autorun}'],
   [
     'GitHome imports',
@@ -98,7 +99,7 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
     throw new Error('Routing bundled into ' + name);
   }
   if (pkg === routing) {
-    const onlyUrl = names === '{createQueryParams}' || names === '{codecs}';
+    const onlyUrl = names === '{createQueryParams}' || names === search;
     const noRouter = onlyUrl || names === '{createMemoryHistory}';
     if (
       included.some(
@@ -106,7 +107,7 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
           !/packages\/(core|routing)\/dist\/|\/path-to-regexp\/dist\//.test(path) ||
           (noRouter && /path-to-regexp|\/(router|route|virtual|browser|di)\.js$/.test(path)) ||
           (onlyUrl && path.endsWith('/history.js')) ||
-          (names === '{codecs}' && !path.endsWith('/codecs.js')),
+          (names === search && !path.endsWith('/search.js')),
       )
     )
       throw new Error('Unexpected dependencies in ' + name);

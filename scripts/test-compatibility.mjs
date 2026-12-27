@@ -46,13 +46,25 @@ try {
     '--eval',
     `
       import assert from 'node:assert/strict';
+      import { readFileSync } from 'node:fs';
       import * as core from '@xmob/core';
       import { observable } from '@xmob/core/mobx';
       import { query } from '@xmob/queries';
-      import { createRouter } from '@xmob/routing';
+      import * as routing from '@xmob/routing';
       assert.equal(observable, core.observable);
       assert.equal(typeof query, 'function');
-      assert.equal(typeof createRouter, 'function');
+      const pkg = JSON.parse(readFileSync('node_modules/@xmob/routing/package.json', 'utf8'));
+      assert.equal(pkg.peerDependenciesMeta.zod.optional, true);
+      assert.equal(pkg.dependencies.zod, undefined);
+      assert.equal('codecs' in routing, false);
+      const router = routing.createRouter();
+      const list = router.route('/list');
+      await router.start();
+      await list.open({ query: { page: 2 } });
+      await router.query.param('tag').set(['one', 'two']);
+      assert.deepEqual(list.query.tag, ['one', 'two']);
+      assert.equal(list.query.page, '2');
+      router.destroy();
       assert.throws(() => import.meta.resolve('@xmob/core/signals'), {
         code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
       });
@@ -76,6 +88,8 @@ try {
       ...(framework === 'react'
         ? ['react-jsx']
         : ['preserve', '--jsxImportSource', 'solid-js']),
+      // Check routing declarations in a consumer without the optional Zod peer.
+      'node_modules/@xmob/routing/dist/index.d.ts',
       'examples/' + framework + '/main.tsx',
       'examples/' + framework + '/vite.config.ts',
     ]);

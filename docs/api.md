@@ -53,7 +53,7 @@ The [Vite alias](migration.md#mobx-imports) loads the store namespace and the Mo
 
 [Routing and navigation](routing.md) start with `createRouter(options?)` or the `ROUTER` injection token. Declare typed paths with `router.route`, overlays with `router.virtual` and groups with `router.group`. Call `start()` to resolve the initial URL. The public types include `Router`, `Route`, `VirtualRoute`, `RouteGroup`, `PathParams`, `InputParams` and `Navigation`.
 
-Use `createBrowserHistory`, `createHashHistory`, `createMemoryHistory` and `blockHistoryWhile` independently. Read URL fields with `createQueryParams`, `codecs` or a custom `QueryCodec<T>`.
+Use `createBrowserHistory`, `createHashHistory`, `createMemoryHistory` and `blockHistoryWhile` independently. Use `createQueryParams` for raw URL values. For typed query parameters, pass Zod schemas to `query.param(name, schema)` or the route’s `query` option. Zod is an optional peer dependency.
 
 ## @xmob/vite-plugin
 

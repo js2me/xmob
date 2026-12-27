@@ -21,14 +21,6 @@ export { createPath, parsePath } from './url.js';
 export type { Path, To } from './url.js';
 export { createQueryParams } from './query.js';
 export type { QueryParam, QueryParams, QueryOptions } from './query.js';
-export { codecs, buildSearchString, parseSearchString } from './codecs.js';
-export type {
-  QueryCodec,
-  QuerySchema,
-  QueryInput,
-  QueryData,
-  QueryValue,
-  QueryValues,
-  RawQuery,
-  RawValue,
-} from './codecs.js';
+export { buildSearchString, parseSearchString } from './search.js';
+export type { QueryInput, QueryValue, RawQuery, RawValue } from './search.js';
+export type { QuerySchema, QueryData, QueryValues } from './schema.js';

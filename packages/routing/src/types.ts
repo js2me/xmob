@@ -1,4 +1,5 @@
-import type { QueryData, QueryInput, QuerySchema, QueryValues, RawQuery } from './codecs.js';
+import type { QueryInput, RawQuery } from './search.js';
+import type { Inherit, QueryData, QuerySchema, QueryValues } from './schema.js';
 import type { Disposer, History, Location, Redirect } from './history.js';
 import type { QueryParams } from './query.js';
 
@@ -82,7 +83,6 @@ type WithParams<P> = keyof P extends never
   : {} extends P
     ? { params?: P }
     : { params: P };
-type Inherit<S, C> = Simplify<Omit<S, keyof C> & C>;
 
 export interface UrlOptions<Q = QueryInput> {
   query?: Q;
@@ -126,7 +126,7 @@ export interface RouteOptions<
   Output extends object = PathParams<P>,
   Meta = unknown,
   Parent extends QuerySchema = {},
-> extends RouteHooks<NoInfer<Output>, QueryData<Inherit<Parent, NoInfer<S>>>> {
+> extends RouteHooks<NoInfer<Output>, NoInfer<QueryData<Inherit<Parent, S>>>> {
   query?: S;
   baseUrl?: string;
   meta?: Meta;
@@ -135,7 +135,7 @@ export interface RouteOptions<
   params?: (raw: PathParams<P>, meta: NoInfer<Meta>) => Output | null | false;
   checkOpened?: (
     context: PathMatch<NoInfer<Output>> & {
-      query: QueryData<Inherit<Parent, NoInfer<S>>>;
+      query: NoInfer<QueryData<Inherit<Parent, S>>>;
       location: Location;
     },
   ) => boolean;

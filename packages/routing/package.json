@@ -21,7 +21,13 @@
     "path-to-regexp": "^8.4.2"
   },
   "peerDependencies": {
-    "@xmob/core": "workspace:^"
+    "@xmob/core": "workspace:^",
+    "zod": "^4.1.1"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",

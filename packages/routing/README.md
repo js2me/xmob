@@ -6,14 +6,24 @@ Typed routes, navigation history and URL query parameters for xmob. The same rou
 npm install @xmob/core @xmob/routing
 ```
 
+Routes and raw query parameters work without Zod. The typed query example below uses [Zod](https://zod.dev/) as an optional peer dependency.
+
+```sh
+npm install 'zod@^4.1.1'
+```
+
 ```ts
 import { autorun } from '@xmob/core';
-import { codecs, createRouter } from '@xmob/routing';
+import { createRouter } from '@xmob/routing';
+import { z } from 'zod';
 
 const router = createRouter();
 const users = router.route('/users');
 const user = users.extend('/:id', {
-  query: { tab: codecs.enum(['profile', 'files']), page: codecs.number(1) },
+  query: {
+    tab: z.enum(['profile', 'files']).optional(),
+    page: z.coerce.number().int().positive().catch(1),
+  },
 });
 
 await router.start();
@@ -28,6 +38,8 @@ await user.update({ query: { page: 2 } });
 stop();
 router.destroy();
 ```
+
+Pass a `z.object(...)` as `query` to validate several fields together. Use `router.query.param('page')` to read the raw value or `router.query.param('page', z.coerce.number().default(1))` to read and write a number.
 
 Create one router per app or server request. Guards can cancel or redirect a transition before the active routes change. Use `createMemoryHistory({ initialEntries: [url] })` to start at a request URL without a browser.
 

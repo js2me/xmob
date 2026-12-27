@@ -1,14 +1,8 @@
 import { refBox, autorun, reaction } from '@xmob/core';
 import { createInjector } from '@xmob/core/di';
-import {
-  createMemoryHistory,
-  createRouter,
-  codecs,
-  ROUTER,
-  type Router,
-  type QueryCodec,
-} from '@xmob/routing';
+import { createMemoryHistory, createRouter, ROUTER, type Router } from '@xmob/routing';
 import { expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
+import { z } from 'zod';
 
 function setup(url = '/', baseUrl?: string) {
   const history = createMemoryHistory({ initialEntries: [url] });
@@ -20,11 +14,14 @@ function setup(url = '/', baseUrl?: string) {
   return { history, router };
 }
 
-test('a single options object types every inherited path segment and query codec', () => {
+test('a single options object types every inherited path segment and query field', () => {
   const { router } = setup();
-  const org = router.route('/orgs/:orgId', { query: { page: codecs.number(1) } });
+  const org = router.route('/orgs/:orgId', { query: { page: z.coerce.number().default(1) } });
   const file = org.extend('/files{/:fileId}', {
-    query: { tab: codecs.enum(['info', 'changes']), tags: codecs.array(codecs.string()) },
+    query: {
+      tab: z.enum(['info', 'changes']).optional(),
+      tags: z.array(z.string()).default([]),
+    },
     meta: { title: 'Files' },
     beforeOpen({ params, query }) {
       expectTypeOf(params.orgId).toEqualTypeOf<string>();
@@ -51,7 +48,7 @@ test('a single options object types every inherited path segment and query codec
     void file.open();
     // @ts-expect-error The inherited path parameter is required
     file.createUrl({ params: { fileId: 2 } });
-    // @ts-expect-error An enum codec restricts writes
+    // @ts-expect-error An enum restricts writes
     void file.update({ query: { tab: 'new' } });
     // @ts-expect-error The parent query schema is inherited
     void file.open({ params: { orgId: 'a' }, query: { page: '1' } });
@@ -78,7 +75,7 @@ test('start is explicit and idempotent, deep links activate every match and pare
     },
   });
   const user = users.extend('/:id', {
-    query: { tab: codecs.enum(['profile', 'files']), page: codecs.number(1) },
+    query: { tab: z.enum(['profile', 'files']).optional(), page: z.coerce.number().default(1) },
     afterOpen() {
       log.push('child');
     },
@@ -243,18 +240,20 @@ test('dynamic registration rechecks the URL, group.open delegates to its index, 
   expect(() => child.extend('/nested')).toThrow();
 });
 
-test('query schemas inherit, can override a parent field and accept custom codecs', async () => {
+test('query schemas inherit Zod fields and can override a parent field', async () => {
   const { router, history } = setup();
-  const mode: QueryCodec<'on' | 'off'> = {
-    parse: (raw) => (raw === 'yes' ? 'on' : 'off'),
-    serialize: (flag) => (flag === 'on' ? 'yes' : 'no'),
-  };
-  const users = router.route('/users', { query: { mode, page: codecs.string() } });
+  const mode = z
+    .codec(z.enum(['yes', 'no']), z.enum(['on', 'off']), {
+      decode: (raw) => (raw === 'yes' ? 'on' : 'off'),
+      encode: (flag) => (flag === 'on' ? 'yes' : 'no'),
+    })
+    .default('off');
+  const users = router.route('/users', { query: { mode, page: z.string().optional() } });
   const user = users.extend('/:id', {
     query: {
-      page: codecs.number(1),
-      active: codecs.boolean(false),
-      ids: codecs.array(codecs.number()),
+      page: z.coerce.number().default(1),
+      active: z.stringbool().default(false),
+      ids: z.array(z.coerce.number()).default([]),
     },
   });
   expectTypeOf(user.query.mode).toEqualTypeOf<'on' | 'off'>();
@@ -264,7 +263,7 @@ test('query schemas inherit, can override a parent field and accept custom codec
     params: { id: 1 },
     query: { mode: 'on', page: 2, active: false, ids: [2, 3] },
   });
-  expect(history.locationUrl).toBe('/users/1?mode=yes&page=2&active=0&ids=2&ids=3');
+  expect(history.locationUrl).toBe('/users/1?mode=yes&page=2&active=false&ids=2&ids=3');
   expect(users.query).toEqual({ mode: 'on', page: '2' });
   expect(user.query).toEqual({ mode: 'on', page: 2, active: false, ids: [2, 3] });
   await user.update({ query: { mode: null } });

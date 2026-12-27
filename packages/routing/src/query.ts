@@ -2,11 +2,11 @@ import { computed, untracked } from '@xmob/core';
 import {
   buildSearchString,
   parseSearchString,
-  type QueryCodec,
   type QueryInput,
   type RawQuery,
   type RawValue,
-} from './codecs.js';
+} from './search.js';
+import { fieldInput, encodeField, type QueryField } from './schema.js';
 import type { History } from './history.js';
 import { createPath, parsePath } from './url.js';
 
@@ -29,7 +29,8 @@ export interface QueryParams {
   update(patch: QueryInput, options?: QueryOptions): Promise<boolean>;
   delete(keys: readonly string[], options?: QueryOptions): Promise<boolean>;
   createUrl(patch: QueryInput, path?: string): string;
-  param<T>(name: string, codec: QueryCodec<T>): QueryParam<T>;
+  param(name: string): QueryParam<RawValue>;
+  param<T>(name: string, schema: QueryField<T>): QueryParam<T>;
 }
 
 // Plain reads of a computed value do not retain subscriptions. Reuse the last
@@ -73,11 +74,13 @@ export function createQueryParams({ history }: { history: History }): QueryParam
       return update(Object.fromEntries(keys.map((key) => [key, null])), options);
     },
     createUrl,
-    param<T>(name: string, codec: QueryCodec<T>): QueryParam<T> {
+    param<T>(name: string, schema?: QueryField<T>): QueryParam<T> {
       const raw = computed(() => data.get()[name]);
-      const value = decodeField(raw.get, (input) => codec.parse(input));
+      const value = decodeField(raw.get, (input) =>
+        schema ? schema.parse(fieldInput(schema, input)) : (input as T),
+      );
       const patch = (next: T | null | undefined) => ({
-        [name]: next == null ? undefined : codec.serialize(next),
+        [name]: encodeField(schema, next),
       });
       return {
         name,
