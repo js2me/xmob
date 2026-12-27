@@ -1,7 +1,17 @@
-import { inject, makeAutoObservable } from '@xmob/core';
+import { inject, makeAutoObservable, observable } from '@xmob/core';
+
+class ReviewedFiles {
+  paths = observable.set<string>();
+
+  toggle(file: string) {
+    if (!this.paths.delete(file)) this.paths.add(file);
+  }
+}
 
 export class Review {
-  reviewed = new Set<string>();
+  static providers = [ReviewedFiles];
+
+  private reviewed = inject(ReviewedFiles);
   pendingOnly = false;
 
   constructor(readonly props: { files: readonly string[]; framework: string }) {
@@ -13,7 +23,7 @@ export class Review {
   };
 
   get pending() {
-    return this.props.files.filter((file) => !this.reviewed.has(file));
+    return this.props.files.filter((file) => !this.reviewed.paths.has(file));
   }
 
   get visible() {
@@ -22,16 +32,15 @@ export class Review {
 }
 
 export class Row {
+  private reviewed = inject(ReviewedFiles);
+
   constructor(readonly props: { file: string }) {}
-  private review = inject(Review);
 
   get checked() {
-    return this.review.reviewed.has(this.props.file);
+    return this.reviewed.paths.has(this.props.file);
   }
 
   toggle = () => {
-    const { file } = this.props;
-    const { reviewed } = this.review;
-    if (!reviewed.delete(file)) reviewed.add(file);
+    this.reviewed.toggle(this.props.file);
   };
 }

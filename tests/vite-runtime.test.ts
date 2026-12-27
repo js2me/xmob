@@ -171,6 +171,12 @@ test.each(['react', 'solid'])(
           ]),
         );
         const buttons = document.querySelectorAll('button');
+        expect(Array.from(buttons, (button) => button.dataset.scope)).toEqual([
+          'local',
+          'override',
+          'local',
+          'override',
+        ]);
         buttons[1].click();
         buttons[2].click();
         buttons[2].click();

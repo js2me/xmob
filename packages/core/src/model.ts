@@ -53,7 +53,7 @@ export function createModel<P extends object, M extends object>(
   initial: NoInfer<P>,
   options: ComponentOptions & { deferred?: boolean } = {},
 ): ModelScope<P, M> {
-  const injector = new Injector(options.providers, options.injector, options.deferred);
+  const injector = new Injector(Model.providers, options.injector, options.deferred);
   const props: P = createRecord(Object.prototype);
   // Pass lazy children through without evaluating them outside the model scope.
   const children = Object.getOwnPropertyDescriptor(initial, 'children');
@@ -73,6 +73,7 @@ export function createModel<P extends object, M extends object>(
   }
 
   try {
+    if (options.providers) injector.provide(options.providers);
     update(initial);
     injector.provide([{ provide: Model, useFactory: () => new Model(props) }]);
     const model = injector.get(Model);

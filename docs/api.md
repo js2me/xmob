@@ -31,6 +31,8 @@ Start with `@xmob/core`. Its store API works in TypeScript without a renderer. F
 
 ### Dependency injection
 
+A [component model](models.md#choose-a-factory-lifetime) can declare `static providers` as a `readonly Provider[]`. The `providers` option on `component` or `createModel` overrides matching tokens for that model.
+
 [Create scopes and services](di.md) with `createInjector`, `Injector`, `Injectable`, `InjectionToken`, `inject`, `DestroyRef`, `getCurrentInjector` and `runInInjectionContext`. Use `Type`, `Token`, `Provider` and `InjectOptions` for reusable provider definitions. The same exports are available from `@xmob/core/di` for compatibility.
 
 ## @xmob/core/mobx

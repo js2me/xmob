@@ -1,5 +1,18 @@
-import { refBox, autorun, component, observer, reaction, when } from '@xmob/core';
-import { createInjector, DestroyRef, inject, InjectionToken } from '@xmob/core/di';
+import {
+  autorun,
+  component,
+  computed,
+  createInjector,
+  DestroyRef,
+  inject,
+  Injectable,
+  InjectionToken,
+  type ModelType,
+  observer,
+  reaction,
+  refBox,
+  when,
+} from '@xmob/core';
 import { createModel } from '@xmob/core/model';
 import { createModule, type ModuleContext } from '@xmob/core/modules';
 import { expect, expectTypeOf, test, vi } from 'vitest';
@@ -29,6 +42,117 @@ test('models own one shallow props object and apply updates in a batch', () => {
   expect(changes).toEqual(['>one', 'two', '+two']);
 });
 
+test('model providers shadow a shared root default and follow the local lifetime', () => {
+  @Injectable({ providedIn: 'root' })
+  class ImagesFactory {
+    ngOnDestroy = vi.fn();
+  }
+  class Avatar {
+    factory = inject(ImagesFactory);
+  }
+  class LocalAvatar extends Avatar {
+    static readonly providers = [ImagesFactory] as const;
+  }
+  const injector = createInjector();
+  const shared = createModel(Avatar, {}, { injector });
+  const sibling = createModel(Avatar, {}, { injector });
+  const local = createModel(LocalAvatar, {}, { injector });
+  const other = createModel(LocalAvatar, {}, { injector });
+  const preview = createModel(Avatar, {}, { injector: local.injector });
+  const factory = local.model.factory;
+  const root = injector.get(ImagesFactory);
+
+  expect(shared.model.factory).toBe(root);
+  expect(sibling.model.factory).toBe(root);
+  expect(factory).not.toBe(root);
+  expect(other.model.factory).not.toBe(factory);
+  expect(preview.model.factory).toBe(factory);
+
+  shared.destroy();
+  local.destroy();
+  expect(factory.ngOnDestroy).toHaveBeenCalledOnce();
+  expect(other.model.factory.ngOnDestroy).not.toHaveBeenCalled();
+  expect(root.ngOnDestroy).not.toHaveBeenCalled();
+  injector.destroy();
+  expect(root.ngOnDestroy).toHaveBeenCalledOnce();
+  expect(other.model.factory.ngOnDestroy).toHaveBeenCalledOnce();
+  expect(factory.ngOnDestroy).toHaveBeenCalledOnce();
+});
+
+test('an observed getter reuses its local factory and only rebuilds images on size changes', () => {
+  class ImagesFactory {
+    create = vi.fn((size: number) => ({ size }));
+  }
+  class Avatar {
+    static providers = [ImagesFactory];
+    private factory = inject(ImagesFactory);
+    constructor(readonly props: { id: string; compact: boolean }) {}
+
+    @computed
+    get images() {
+      return this.factory.create(this.props.compact ? 64 : 128);
+    }
+  }
+  class Preview {
+    avatar = inject(Avatar);
+    factory = inject(ImagesFactory);
+  }
+  const local = createModel(Avatar, { id: 'a', compact: false });
+  const preview = createModel(Preview, {}, { injector: local.injector });
+  const { avatar, factory } = preview.model;
+  expect(factory.create).not.toHaveBeenCalled();
+
+  const seen: number[] = [];
+  preview.injector.run(() => autorun(() => seen.push(avatar.images.size)));
+  const initial = avatar.images;
+  local.update({ id: 'b', compact: false });
+  expect(avatar.images).toBe(initial);
+  local.update({ id: 'b', compact: true });
+  expect(avatar.images).not.toBe(initial);
+  expect(seen).toEqual([128, 64]);
+  expect(factory.create).toHaveBeenCalledTimes(2);
+  local.destroy();
+});
+
+test('static providers resolve before fields and constructor with per-token overrides', () => {
+  const base = new InjectionToken<string>('base');
+  const url = new InjectionToken<string>('url');
+  const alias = new InjectionToken<string>('alias');
+  const fallback = vi.fn(() => '/default');
+  class Client {
+    url = inject(alias);
+  }
+  class LocalClient extends Client {}
+  class Avatar {
+    static providers = [
+      { provide: base, useFactory: fallback },
+      { provide: url, useFactory: () => inject(base) + '/avatar' },
+      { provide: alias, useExisting: url },
+      { provide: Client, useClass: LocalClient },
+    ];
+    client = inject(Client);
+    readonly base: string;
+    constructor() {
+      this.base = inject(base);
+    }
+  }
+  const override = createModel(
+    Avatar,
+    {},
+    { providers: [{ provide: base, useValue: '/test' }] },
+  );
+  expect(override.model.base).toBe('/test');
+  expect(override.model.client).toBeInstanceOf(LocalClient);
+  expect(override.model.client.url).toBe('/test/avatar');
+  expect(fallback).not.toHaveBeenCalled();
+  override.destroy();
+
+  const original = createModel(Avatar, {});
+  expect(original.model.client.url).toBe('/default/avatar');
+  expect(fallback).toHaveBeenCalledOnce();
+  original.destroy();
+});
+
 test('a microfrontend owns its mounted models and services across reconnects', async () => {
   const workspace = new InjectionToken<string>('workspace');
   const root = createInjector([{ provide: workspace, useValue: 'shared' }]);
@@ -42,6 +166,7 @@ test('a microfrontend owns its mounted models and services across reconnects', a
     }
   }
   class Panel {
+    static providers = [Request];
     request = inject(Request);
     ngOnDestroy() {
       log.push('panel');
@@ -62,7 +187,7 @@ test('a microfrontend owns its mounted models and services across reconnects', a
   const panels: Panel[] = [];
   const load = () => ({
     mount({ injector }: ModuleContext) {
-      const panel = createModel(Panel, {}, { injector, providers: [Request] });
+      const panel = createModel(Panel, {}, { injector });
       const row = createModel(Row, {}, { injector: panel.injector });
       expect(row.model.panel).toBe(panel.model);
       expect(row.model.panel.request.name).toBe('shared');
@@ -115,7 +240,9 @@ test('failed startup reports both initialization and cleanup errors', () => {
 });
 
 test('the public component infers model props and gives a clear error without the plugin', () => {
+  class Service {}
   class User {
+    static providers = [Service];
     constructor(readonly props: { id: string }) {}
   }
   const define = () =>
@@ -123,6 +250,10 @@ test('the public component infers model props and gives a clear error without th
       expectTypeOf(user).toEqualTypeOf<User>();
       return user.props.id;
     });
+  class Invalid {
+    static providers = [User]; // Requires props, so it must be provided with a factory.
+  }
+  expectTypeOf<typeof Invalid>().not.toExtend<ModelType<object, object>>();
   type ViewProps = Parameters<ReturnType<typeof define>>[0];
   expectTypeOf<ViewProps['id']>().toEqualTypeOf<string>();
   expectTypeOf<{}>().not.toExtend<ViewProps>();

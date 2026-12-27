@@ -32,6 +32,10 @@ root.destroy();
 
 ## Register providers
 
+For a service shared within one root, use `@Injectable({ providedIn: 'root' })`. For a service owned by a [component model](models.md#choose-a-factory-lifetime), put `static providers = [Service]` on the model. Each mount registers the list before field initializers and the constructor run. A local registration shadows a parent provider or root default.
+
+The model's list accepts the same providers as `createInjector()`. An explicit `providers` option on `component()` or `createModel()` adds entries after the static list, so a test can replace a single service and keep the others.
+
 | Registration                                                       | Lifetime                                                                  |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
 | `Service` or `{ provide: Api, useClass: Service }`                 | Instantiate once on first resolution, dispose with the declaring injector |
@@ -47,6 +51,31 @@ In a [nested JSX function](models.md#inject-a-parent-model), call `inject(Token)
 In ordinary TypeScript, use constructor field initializers during model or service construction, or call `scope.run(() => inject(Token))`. The current context exists only on the synchronous call stack. Capture dependencies before `await`. If you need late lookup, keep the injector, check its signal and use `scope.get(Token)`. `optional: true` returns `null` for a missing provider. `self` restricts lookup to the starting scope and `skipSelf` starts with the parent. Cycles and access to destroyed scopes throw.
 
 Register additional providers with `scope.provide([...])` before resolving their tokens. The last declaration wins for an unresolved token. Resolving a service in a parent cannot see providers declared only in its children.
+
+### Register a service from constructor inputs
+
+If a service needs an initial prop, register it in the model constructor before calling `inject`. Here the client keeps its original URL for this mount.
+
+```ts
+import { inject, Injector } from '@xmob/core';
+
+class Client {
+  constructor(readonly url: string) {}
+}
+
+class Panel {
+  readonly client: Client;
+
+  constructor(readonly props: { url: string }) {
+    inject(Injector).provide([
+      { provide: Client, useFactory: () => new Client(this.props.url) },
+    ]);
+    this.client = inject(Client);
+  }
+}
+```
+
+For a value that follows changing props, [inject a factory and use a computed getter](models.md#choose-a-factory-lifetime).
 
 ## Release services
 

@@ -9,6 +9,7 @@ class Feed {
 }
 
 class Results implements OnMount {
+  static providers = [Feed];
   title = 'ready';
   feed = inject(Feed);
 
@@ -34,17 +35,14 @@ class Results implements OnMount {
 
 function Subcomp() {
   const status = inject(Results);
+  if (inject(Feed) !== status.feed) throw new Error('Expected the nearest feed');
   return <>{status.title}</>;
 }
 
-const Page = component(
-  Results,
-  () => (
-    <output>
-      <Subcomp />
-    </output>
-  ),
-  { providers: [Feed] },
-);
+const Page = component(Results, () => (
+  <output>
+    <Subcomp />
+  </output>
+));
 
 export const view = () => <Page id="one" />;

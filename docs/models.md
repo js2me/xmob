@@ -66,13 +66,91 @@ export const Panel = component(Selection, (selection) => (
 
 The function shares the enclosing injector. It can read the same providers, tokens and `DestroyRef`. Removing only `Clear` leaves the selection alive. Read observable fields in JSX and capture the injected object in event handlers.
 
-For a child with its own state or cleanup, use another `component`. Its model can declare `selection = inject(Selection)` in a field initializer. The [file review example](examples.md#file-review) uses both forms.
+For a child with its own state or cleanup, use another `component`. Its model can declare `selection = inject(Selection)` in a field initializer. The [file review example](examples.md#file-review) shows a nested function reading its parent model and rows reading a list's local service.
+
+## Choose a factory lifetime
+
+An avatar needs an image URL for the current account and a size that follows the layout. Register the factory in the model or at the root. Either way, the model can call `inject(ImagesFactory)` in a field initializer.
+
+```ts
+// images.ts
+export class Images {
+  constructor(
+    private api: string,
+    private size: number,
+  ) {}
+
+  avatar(id: string) {
+    return `${this.api}/avatar/${encodeURIComponent(id)}?size=${this.size}`;
+  }
+}
+```
+
+### One factory per mount
+
+Declare `static providers` on the model. Each `Photo` gets its own injector before the model's fields initialize. The list describes how to create dependencies. The injector creates each service on first use.
+
+```tsx
+import { component, computed, inject } from '@xmob/core';
+import { Images } from './images';
+
+class ImagesFactory {
+  create(size: number) {
+    return new Images('/api', size);
+  }
+}
+
+type Props = { id: string; compact: boolean };
+
+class Avatar {
+  static providers = [ImagesFactory];
+
+  private factory = inject(ImagesFactory);
+
+  constructor(readonly props: Props) {}
+
+  @computed
+  get images() {
+    return this.factory.create(this.props.compact ? 64 : 128);
+  }
+
+  get url() {
+    return this.images.avatar(this.props.id);
+  }
+}
+
+export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
+```
+
+A descendant can call `inject(ImagesFactory)` to get the same factory. To use the current image settings, capture `const avatar = inject(Avatar)` and read `avatar.images` inside JSX.
+
+While the [computed getter](computed.md) is observed, changing `id` reuses its cached `Images`. Changing `compact` recalculates it on the next read. Unobserved reads can create a fresh object each time.
+
+The injector owns the factory. React can call `create()` during hydration and again when it subscribes to the getter. Keep the returned objects safe to discard and start requests in [client work with cleanup](reactions.md#restart-work-when-inputs-change).
+
+### One factory per root
+
+To share the factory, remove `static providers` from `Avatar` and decorate the factory instead. Keep the same model fields, getters and view.
+
+```ts
+import { Injectable } from '@xmob/core';
+import { Images } from './images';
+
+@Injectable({ providedIn: 'root' })
+class ImagesFactory {
+  create(size: number) {
+    return new Images('/api', size);
+  }
+}
+```
+
+Models with the same root injector share one instance. Independent top-level components each start a root unless you pass a common `injector` or render them under a common model. On the server, [create a root per request](ssr.md#per-request-state). A local registration overrides the root default for that subtree.
 
 ## Component options
 
 | Option      | Purpose                                                                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `providers` | Register local dependencies lazily. Each mount owns its providers.                                                                   |
+| `providers` | Add [providers](di.md#register-providers) or override matching tokens from the model's static list.                                  |
 | `injector`  | Choose a parent explicitly, for example a request or module injector. The caller owns the parent.                                    |
 | `fallback`  | In React, opt into client-only construction for legacy code that needs a browser immediately. Omit this option for full server HTML. |
 

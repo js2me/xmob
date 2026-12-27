@@ -111,7 +111,7 @@ For asynchronous writes, use `runInAction` after `await` or wrap a synchronous g
 
 ## React and Solid
 
-With the xmob Vite plugin, read observables directly in JSX. To give each mounted view a model, use `component(Model, view, options?)`. The constructor receives live props and runs in a child injection context. Optional `providers` belong to that component. An explicit `injector` selects an external parent. Both frameworks render the model tree during SSR. With `xmob()`, standalone constructor calls to `fetch`, `setTimeout` and `setInterval` start on client mount and are cancelled with the model. Assigned results and field initializers keep their original timing.
+With the xmob Vite plugin, read observables directly in JSX. To give each mounted view a model, use `component(Model, view, options?)`. The constructor receives live props and runs in a child injection context. Declare `static providers = [Service]` on the model for one service per mount. The optional `providers` argument overrides matching tokens. An explicit `injector` selects an external parent. Both frameworks render the model tree during SSR. With `xmob()`, standalone constructor calls to `fetch`, `setTimeout` and `setInterval` start on client mount and are cancelled with the model. Assigned results and field initializers keep their original timing.
 
 ```tsx
 import { component } from '@xmob/core';
@@ -130,6 +130,8 @@ For custom work, define `onMount()` or `onMount(signal: AbortSignal)` on the mod
 The plugin binds `component` and the optional compatibility wrapper `observer` to the current framework. Both require `xmob()` in the consuming build. For headless tests or custom hosts, `createModel(Model, props, options?)` from `@xmob/core/model` returns `{ model, injector, update, destroy }`. Call `update` with the next full props object and `destroy` when finished. Custom renderers can pass `{ deferred: true }` to prepare a detached model and call `injector.activate()` once the view commits. Headless models start immediately by default.
 
 ## Dependency injection
+
+Use `@Injectable({ providedIn: 'root' })` on a class to share it within one root injector. Each model can instead declare its own [local factory](https://github.com/js2me/xmob/blob/main/docs/models.md#choose-a-factory-lifetime). Both forms support `inject(Service)` in fields, constructors and nested JSX functions.
 
 Import `createInjector`, `inject`, `Injectable`, `InjectionToken` and `DestroyRef` directly from `@xmob/core` alongside your stores. See [providers and lifetimes](https://github.com/js2me/xmob/blob/main/docs/di.md). The same functions, classes and types remain available from `@xmob/core/di`.
 

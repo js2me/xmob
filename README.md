@@ -72,6 +72,12 @@ export const Panel = component(Review, (review) => (
 
 Each `<Panel title="Files" />` gets its own model. Props update in place. A nested function such as `Next` can [inject the nearest model](docs/models.md#inject-a-parent-model) directly. Unmounting releases the scope and its subscriptions.
 
+### Local and shared services
+
+Declare `static providers = [ImagesFactory]` on the model for a factory per mount. To share one factory across models with the same root injector, decorate the factory with `@Injectable({ providedIn: 'root' })` and omit the local registration. In both cases the model reads `private factory = inject(ImagesFactory)` and the view stays `component(Avatar, view)`.
+
+See [how to build an avatar from live props](docs/models.md#choose-a-factory-lifetime) and [how a list shares a service with its rows](examples/review.ts).
+
 ### Client work and SSR
 
 React and Solid render the full view on the server. With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in a model constructor start when the view mounts in the browser. Unmounting aborts pending requests and clears timers.
@@ -218,14 +224,14 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 | [GitHome](https://github.com/js2me/githome) direct core imports |         11,604 |      4,296 |
 | `refBox` alone                                                  |          1,484 |        757 |
 | DI exports alone                                                |          2,951 |      1,290 |
-| Scoped model including DI                                       |          5,944 |      2,432 |
-| React runtime with tracking, model and child DI                 |          9,476 |      3,707 |
-| Solid runtime with tracking, model and child DI                 |          8,363 |      3,281 |
-| React class model with `makeAutoObservable` and `inject`        |         14,367 |      5,203 |
-| Solid class model with `makeAutoObservable` and `inject`        |         13,349 |      4,792 |
-| React class model including fetch and timers                    |         14,798 |      5,359 |
-| Solid class model including fetch and timers                    |         13,780 |      4,955 |
-| React class model with fetch, timers and child DI               |         15,280 |      5,541 |
-| Solid class model with fetch, timers and child DI               |         14,156 |      5,097 |
+| Scoped model including DI                                       |          5,980 |      2,442 |
+| React runtime with tracking, model and child DI                 |          9,512 |      3,716 |
+| Solid runtime with tracking, model and child DI                 |          8,399 |      3,290 |
+| React class model with `makeAutoObservable` and `inject`        |         14,403 |      5,213 |
+| Solid class model with `makeAutoObservable` and `inject`        |         13,385 |      4,802 |
+| React class model including fetch and timers                    |         14,834 |      5,370 |
+| Solid class model including fetch and timers                    |         13,816 |      4,964 |
+| React class model with fetch, timers and child DI               |         15,316 |      5,553 |
+| Solid class model with fetch, timers and child DI               |         14,192 |      5,107 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

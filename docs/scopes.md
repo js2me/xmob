@@ -16,7 +16,7 @@ Use [`component(Model, view)`](models.md) to create a model per mount. The const
 
 ## Dependency injection
 
-A [provider](di.md) belongs to the injector where you register it. Put `providers: [Cache]` on the view that owns the cache. Give an application or request its own `createInjector()` and supply it through the root component's `injector` option. Its owner calls `destroy()` at shutdown.
+A [provider](di.md) belongs to the injector where you register it. Declare `static providers = [Cache]` on the nearest model that owns the cache. Use `@Injectable({ providedIn: 'root' })` for a shared default. [Compare factory lifetimes](models.md#choose-a-factory-lifetime). Give an application or request its own `createInjector()` and supply it through the root component's `injector` option. Its owner calls `destroy()` at shutdown.
 
 ## Subscriptions
 

@@ -10,7 +10,7 @@ import Examples from './components/Examples.vue'
 
 ## File review
 
-Both builds use the same [view](../examples/file-list.tsx) and [models](../examples/review.ts). The list owns a set of reviewed paths. The `Remaining` function and the `Row` model both read the nearest list with `inject(Review)`. Toggle a checkbox to add or remove its path. The `pending` getter filters the files, and the `pendingOnly` field chooses which rows to show.
+Both builds use the same [view](../examples/file-list.tsx) and [models](../examples/review.ts). The `Review` model declares `static providers = [ReviewedFiles]`. The list and its rows inject the same set of reviewed paths through that service. A second list gets its own service. The `Remaining` function reads the nearest list with `inject(Review)`. Toggle a checkbox to add or remove its path. The `pending` getter filters the files, and the `pendingOnly` field chooses which rows to show.
 
 ::: code-group
 

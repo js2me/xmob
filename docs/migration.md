@@ -52,6 +52,8 @@ class Images {
 }
 
 class Avatar {
+  static providers = [Images];
+
   private images = inject(Images);
 
   constructor(readonly props: { id: string }) {}
@@ -61,18 +63,16 @@ class Avatar {
   }
 }
 
-export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />, {
-  providers: [Images],
-});
+export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Render `<Photo id={account.id} />`. A new ID updates the URL on the same model. The [account-switch test](../tests/solid-di.test.ts) uses `autorun` to cancel an old request and ignore late results.
+Render `<Photo id={account.id} />`. A new ID updates the URL on the same model. If the service constructor needs values from props, [inject a factory](models.md#choose-a-factory-lifetime) and use a computed getter. The [account-switch test](../tests/solid-di.test.ts) uses `autorun` to cancel an old request and ignore late results.
 
 | Existing responsibility             | xmob                                                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------- |
 | `withPropsViewModel` and payload    | `component(Model, view)` and `constructor(readonly props: Props)`             |
 | Per-view instance and parent lookup | Each mount owns a model, accessible to descendants with `inject(ParentModel)` |
-| Services scoped to a subtree        | `{ providers: [Images] }` on the nearest common parent                        |
+| Services scoped to a subtree        | `static providers = [Images]` on the nearest common model                     |
 | Connect an external scope           | `{ injector: connection.injector }` on the root component of a module         |
 | Start once on the client            | `onMount(signal: AbortSignal)` on the component model                         |
 | `unmountSignal`                     | `inject(DestroyRef).signal`                                                   |

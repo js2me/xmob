@@ -1,6 +1,10 @@
 import type { Injector, Provider } from './di.js';
 
-export type ModelType<P extends object, M extends object> = new (props: P) => M;
+export type ModelType<P extends object, M extends object> = {
+  new (props: P): M;
+  /** Static providers registered in each model's injector before construction. */
+  readonly providers?: readonly Provider[];
+};
 
 /** Optional model hook. Its synchronous part can use inject(). */
 export interface OnMount {
@@ -8,7 +12,7 @@ export interface OnMount {
 }
 
 export interface ComponentOptions {
-  /** Local providers, created lazily for each mounted model. */
+  /** Additional local providers. Matching tokens override the model's static providers. */
   providers?: readonly Provider[];
   /** An explicit parent scope for an application or microfrontend. */
   injector?: Injector;
