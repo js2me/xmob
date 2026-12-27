@@ -1,0 +1,89 @@
+import { computed, untracked } from '@xmob/core/signals';
+import {
+  buildSearchString,
+  parseSearchString,
+  type QueryCodec,
+  type QueryInput,
+  type RawQuery,
+  type RawValue,
+} from './codecs.js';
+import type { History } from './history.js';
+import { createPath, parsePath } from './url.js';
+
+export interface QueryOptions {
+  replace?: boolean;
+  state?: unknown;
+}
+
+export interface QueryParam<T> {
+  readonly name: string;
+  readonly value: T;
+  readonly rawValue: RawValue;
+  set(value: T | null | undefined, options?: QueryOptions): Promise<boolean>;
+  createUrl(value: T | null | undefined): string;
+}
+
+export interface QueryParams {
+  readonly data: RawQuery;
+  set(data: QueryInput, options?: QueryOptions): Promise<boolean>;
+  update(patch: QueryInput, options?: QueryOptions): Promise<boolean>;
+  delete(keys: readonly string[], options?: QueryOptions): Promise<boolean>;
+  createUrl(patch: QueryInput, path?: string): string;
+  param<T>(name: string, codec: QueryCodec<T>): QueryParam<T>;
+}
+
+export function createQueryParams({ history }: { history: History }): QueryParams {
+  const search = computed(() => history.location.search);
+  const data = computed(() => parseSearchString(search()));
+
+  async function set(values: QueryInput, options: QueryOptions = {}) {
+    const current = untracked(() => history.location);
+    const state = 'state' in options ? options.state : current.state;
+    return history[options.replace ? 'replace' : 'push'](
+      { ...current, search: buildSearchString(values) },
+      state,
+    );
+  }
+  function update(patch: QueryInput, options?: QueryOptions) {
+    return set({ ...untracked(data), ...patch }, options);
+  }
+  function createUrl(patch: QueryInput, path?: string) {
+    const current = path === undefined ? history.location : parsePath(path, history.location);
+    const values = { ...parseSearchString(current.search), ...patch };
+    return createPath({ ...current, search: buildSearchString(values) });
+  }
+
+  return {
+    get data() {
+      return data();
+    },
+    set,
+    update,
+    delete(keys, options) {
+      return update(Object.fromEntries(keys.map((key) => [key, null])), options);
+    },
+    createUrl,
+    param<T>(name: string, codec: QueryCodec<T>): QueryParam<T> {
+      const raw = computed(() => data()[name]);
+      const value = computed(() => codec.parse(raw()));
+      const patch = (next: T | null | undefined) => ({
+        [name]: next == null ? undefined : codec.serialize(next),
+      });
+      return {
+        name,
+        get rawValue() {
+          return raw();
+        },
+        get value() {
+          return value();
+        },
+        async set(next, options) {
+          return update(patch(next), { replace: true, ...options });
+        },
+        createUrl(next) {
+          return createUrl(patch(next));
+        },
+      };
+    },
+  };
+}

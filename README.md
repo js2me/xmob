@@ -7,7 +7,7 @@
 
 MobX-style mutable stores for TypeScript, React and Solid. The full core, including dependency injection, weighs **5.99 KiB gzip** and has no runtime dependencies. Add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
-[Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Queries](docs/queries.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
+[Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Queries](docs/queries.md) · [Routing](docs/routing.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
 
 ```sh
 npm install @xmob/core
@@ -185,9 +185,10 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 | [`@xmob/core/signals`](docs/signals.md)               | Callable `signal`, `computed`, `effect`, `batch` and `untracked`                                                |
 | [`@xmob/core/modules`](docs/modules.md)               | Cancelable module loading and a child injector per connection                                                   |
 | [`@xmob/queries`](docs/queries.md)                    | Reactive queries, mutations and a shared cache per client                                                       |
+| [`@xmob/routing`](docs/routing.md)                    | Typed routes, navigation history, guards and URL query parameters                                               |
 | [`@xmob/vite-plugin`](packages/vite-plugin/README.md) | Framework detection, tracking and optional MobX import aliases                                                  |
 
-Install the [React](packages/react/README.md) or [Solid](packages/solid/README.md) adapter for the plugin to load. Import store and view APIs from `@xmob/core`. For shared server data, install `@xmob/queries` separately. The plugin binds `component` and `observer` per build, so different frameworks can run on the same page.
+Install the [React](packages/react/README.md) or [Solid](packages/solid/README.md) adapter for the plugin to load. Import store and view APIs from `@xmob/core`. Add `@xmob/queries` for shared server data and `@xmob/routing` for navigation as needed. The plugin binds `component` and `observer` per build, so different frameworks can run on the same page.
 
 The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking exclude the model runtime, DI, modules and signals. Choosing `component` adds scoped models and DI. See [migrating from MobX and mobx-view-model](docs/migration.md) for compatibility and migration steps.
 

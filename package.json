@@ -30,6 +30,7 @@
     "@xmob/core": "workspace:*",
     "@xmob/queries": "workspace:*",
     "@xmob/react": "workspace:*",
+    "@xmob/routing": "workspace:*",
     "@xmob/solid": "workspace:*",
     "@xmob/vite-plugin": "workspace:*",
     "docusite": "0.2.0",

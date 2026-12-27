@@ -3,6 +3,7 @@ import { build } from 'esbuild';
 
 const core = '@xmob/core';
 const queries = '@xmob/queries';
+const routing = '@xmob/routing';
 const ui = ['react', 'solid-js'];
 const budget = 6 * 1024;
 const modelStore = "export {makeAutoObservable, inject} from '@xmob/core';";
@@ -16,6 +17,12 @@ const cases = [
   ['Queries including core', queries, '*'],
   ['Query only', queries, '{query}'],
   ['Client only', queries, '{createQueryClient}'],
+  ['Routing (external core)', routing, '*', [core]],
+  ['Routing including core', routing, '*'],
+  ['Router only', routing, '{createRouter}'],
+  ['Memory history only', routing, '{createMemoryHistory}'],
+  ['URL query only', routing, '{createQueryParams}'],
+  ['URL codecs only', routing, '{codecs}'],
   ['Class store', core, '{makeAutoObservable, autorun}'],
   [
     'GitHome imports',
@@ -80,7 +87,25 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
       (name === 'Client only' && included.some((path) => path.endsWith('/query.js'))))
   )
     throw new Error('Unexpected dependencies in ' + name);
-  const optional = pkg === queries || /\/(modules|di|signals|model|runtime)$/.test(pkg);
+  if (pkg !== routing && included.some((path) => path.includes('packages/routing/'))) {
+    throw new Error('Routing bundled into ' + name);
+  }
+  if (pkg === routing) {
+    const onlyUrl = names === '{createQueryParams}' || names === '{codecs}';
+    const noRouter = onlyUrl || names === '{createMemoryHistory}';
+    if (
+      included.some(
+        (path) =>
+          !/packages\/(core|routing)\/dist\/|\/path-to-regexp\/dist\//.test(path) ||
+          (noRouter && /path-to-regexp|\/(router|route|virtual|browser|di)\.js$/.test(path)) ||
+          (onlyUrl && path.endsWith('/history.js')) ||
+          (names === '{codecs}' && !path.endsWith('/codecs.js')),
+      )
+    )
+      throw new Error('Unexpected dependencies in ' + name);
+  }
+  const optional =
+    pkg === routing || pkg === queries || /\/(modules|di|signals|model|runtime)$/.test(pkg);
   const withDI = pkg === core && (names === '*' || names === di);
   if (names === di && included.some((path) => !/\/(di|context)\.js$/.test(path))) {
     throw new Error('DI pulled in unrelated code');

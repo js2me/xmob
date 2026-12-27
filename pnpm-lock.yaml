@@ -35,6 +35,9 @@ importers:
       '@xmob/react':
         specifier: workspace:*
         version: link:packages/react
+      '@xmob/routing':
+        specifier: workspace:*
+        version: link:packages/routing
       '@xmob/solid':
         specifier: workspace:*
         version: link:packages/solid
@@ -100,6 +103,15 @@ importers:
       react:
         specifier: '>=18 <20'
         version: 19.3.1
+
+  packages/routing:
+    dependencies:
+      '@xmob/core':
+        specifier: workspace:^
+        version: link:../core
+      path-to-regexp:
+        specifier: ^8.4.2
+        version: 8.4.2
 
   packages/solid:
     dependencies:
@@ -3207,6 +3219,9 @@ packages:
 
   path-to-regexp@6.3.0:
     resolution: {integrity: sha512-Yhpw4T9C6hPpgPeA28us07OJeqZ5EzQTkbfwuhsUg0c237RomFoETJgmp2sa3F/41gfLE6G5cqcYwznmeEeOlQ==}
+
+  path-to-regexp@8.4.2:
+    resolution: {integrity: sha512-qRcuIdP69NPm4qbACK+aDogI5CBDMi1jKe0ry5rSQJz8JVLsC7jV8XpiJjGRLLol3N+R5ihGYcrPLTno6pAdBA==}
 
   path-type@4.0.0:
     resolution: {integrity: sha512-gDKb8aZMDeD/tZWs9P6+q0J9Mwkdl6xMV8TjnGP3qJVJ06bdMgkbBlLU8IdfOsIsFz2BW1rNVT3XuNEl8zPAvw==}
@@ -7547,6 +7562,8 @@ snapshots:
   path-parse@1.0.7: {}
 
   path-to-regexp@6.3.0: {}
+
+  path-to-regexp@8.4.2: {}
 
   path-type@4.0.0: {}
 

@@ -1,7 +1,8 @@
 import { build } from 'esbuild';
 import { expect, test } from 'vitest';
 
-type Runtime = typeof import('@xmob/queries') &
+type Runtime = typeof import('@xmob/routing') &
+  typeof import('@xmob/queries') &
   typeof import('@xmob/core') &
   typeof import('@xmob/core/model') &
   typeof import('@xmob/core/modules') & {
@@ -14,6 +15,7 @@ async function bundle(minify: boolean): Promise<Runtime> {
       contents: `
         export * from '@xmob/core';
         export * from '@xmob/queries';
+        export * from '@xmob/routing';
         export * from '@xmob/core/model';
         export * from '@xmob/core/modules';
         export * as signals from '@xmob/core/signals';
@@ -183,6 +185,42 @@ test('a remote can bind its own query token to the host cache and detach cleanly
     await host.connect('projects', load, providers).ready;
     expect(seen).toEqual(['initial', 'updated', 'reconnected']);
   } finally {
+    root.destroy();
+  }
+});
+
+test('a remote router shares the host history and releases it on module disconnect', async () => {
+  const [shell, remote] = await Promise.all([bundle(false), bundle(true)]);
+  const root = shell.createInjector();
+  const history = shell.createMemoryHistory();
+  const host = shell.createModule(root);
+  const seen: string[] = [];
+  try {
+    const connection = host.connect('files', () => ({
+      providers: [
+        { provide: remote.ROUTER, useFactory: () => remote.createRouter({ history }) },
+      ],
+      async mount() {
+        const router = remote.inject(remote.ROUTER);
+        const file = router.route('/files/:id');
+        remote.signals.effect(() => {
+          if (file.params) seen.push(file.params.id);
+        });
+        await router.start();
+      },
+    }));
+    expect(await connection.ready).toBe(true);
+    await history.push('/files/1');
+    connection.disconnect();
+    await history.push('/files/2');
+    expect(seen).toEqual(['1']);
+    const next = shell.createRouter({ history });
+    const files = next.route('/files/:id');
+    await next.start();
+    expect(files.params?.id).toBe('2');
+    next.destroy();
+  } finally {
+    history.destroy();
     root.destroy();
   }
 });

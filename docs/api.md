@@ -56,6 +56,12 @@ See [signals and effects](signals.md). The public types are `Signal`, `WritableS
 
 [Queries and mutations](queries.md) use `query(options)`, `mutation(fn, options?)` and `createQueryClient(options?)`. These factories return `Query<TData, TError>`, `Mutation<TData, TVariables, TError>` and `QueryClient`. Provide a client through `QUERY_CLIENT` or pass `client` in the options. Extend `BaseQueryClient` to customize the default implementation.
 
+## @xmob/routing
+
+[Routing and navigation](routing.md) start with `createRouter(options?)` or the `ROUTER` injection token. Declare typed paths with `router.route`, overlays with `router.virtual` and groups with `router.group`. Call `start()` to resolve the initial URL. The public types include `Router`, `Route`, `VirtualRoute`, `RouteGroup`, `PathParams`, `InputParams` and `Navigation`.
+
+Use `createBrowserHistory`, `createHashHistory`, `createMemoryHistory` and `blockHistoryWhile` independently. Read URL fields with `createQueryParams`, `codecs` or a custom `QueryCodec<T>`.
+
 ## @xmob/vite-plugin
 
 Import the default or named `xmob` function. `XmobOptions` controls the [framework selection and compatibility aliases](vite.md#options). The plugin runs at build time.

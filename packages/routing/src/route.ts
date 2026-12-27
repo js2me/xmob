@@ -1,0 +1,238 @@
+import { reaction } from '@xmob/core';
+import { computed, signal, untracked } from '@xmob/core/signals';
+import { compile, match, parse, type ParamData } from 'path-to-regexp';
+import {
+  buildSearchString,
+  decodeQuery,
+  encodeQuery,
+  type QuerySchema,
+  type RawQuery,
+} from './codecs.js';
+import type { Disposer, Location } from './history.js';
+import { Lifetime, type Pending, type Snapshot } from './lifetime.js';
+import type { NavigationOptions, Router, RouteOptions } from './types.js';
+import { parsePath, withHash } from './url.js';
+
+type Options = RouteOptions<string, QuerySchema, object, unknown>;
+type Target = NavigationOptions<object> & { params?: Record<string, unknown> };
+export interface Hit extends Snapshot {
+  path: string;
+  raw: ParamData;
+}
+
+export interface RouteOwner {
+  router: Router;
+  baseUrl: string;
+  nextOrder(): number;
+  refresh(): void;
+  register(route: PathRoute): void;
+  remove(route: PathRoute): void;
+  report(error: unknown): void;
+}
+
+// Match the encoded pathname exposed by the URL API. Preserve escapes already
+// present in literal segments so e.g. %20 never becomes %2520.
+function encodePath(text: string) {
+  return encodeURI(text)
+    .replace(/%25([0-9a-f]{2})/gi, '%$1')
+    .replace(/[?#]/g, encodeURIComponent);
+}
+
+function join(parent: string, path: string) {
+  parent = parent.replace(/\/+$/, '');
+  return parent + (path.startsWith('/') || path.startsWith('{') ? path : '/' + path);
+}
+
+export class PathRoute {
+  readonly lifetime: Lifetime;
+  readonly hit = signal<Hit | null>(null);
+  readonly pending = signal<Pending>(undefined);
+  readonly order: number;
+  readonly depth: number;
+  readonly pathDeclaration: string;
+  readonly schema: QuerySchema;
+  readonly base: string;
+  readonly descendants = signal<readonly PathRoute[]>([]);
+  readonly meta: unknown;
+  readonly isIndex: boolean;
+  readonly cleanups: Disposer[] = [];
+  disposed = false;
+  private readonly exact;
+  private readonly prefix;
+  private readonly build;
+  private readonly opened;
+  private readonly decoded;
+
+  constructor(
+    private owner: RouteOwner,
+    path: string,
+    readonly options: Options = {},
+    readonly parent: PathRoute | null = null,
+  ) {
+    this.order = owner.nextOrder();
+    this.depth = parent ? parent.depth + 1 : 0;
+    this.pathDeclaration = join(parent?.pathDeclaration ?? '', path);
+    this.schema = { ...parent?.schema, ...options.query };
+    const base = options.baseUrl ?? parent?.base ?? owner.baseUrl;
+    this.base = base ? parsePath(base).pathname.replace(/\/+$/, '') : '';
+    this.meta = options.meta;
+    this.isIndex = !!options.index;
+    this.lifetime = new Lifetime(options);
+
+    const pattern = parse(this.pathDeclaration.replace(/\/+$/, '') || '/', { encodePath });
+    this.exact = match(pattern);
+    this.prefix = match(pattern, { end: false });
+    this.build = compile(pattern);
+    this.opened = computed(() => {
+      const hit = this.hit();
+      return !!hit && (!this.options.checkOpened || this.options.checkOpened(hit));
+    });
+    this.decoded = computed(() => decodeQuery(this.schema, owner.router.query.data));
+  }
+
+  watch() {
+    if (this.options.checkOpened) {
+      this.cleanups.push(
+        reaction(
+          () => this.isOpened,
+          () => this.sync(),
+          { onError: this.owner.report },
+        ),
+      );
+    }
+  }
+
+  get path() {
+    return this.hit()?.path ?? null;
+  }
+  get params() {
+    return this.hit()?.params ?? null;
+  }
+  get query() {
+    return this.hit()?.query ?? this.decoded();
+  }
+  get signal() {
+    return this.lifetime.active();
+  }
+  get isOpened() {
+    return this.opened();
+  }
+  get isOpening() {
+    return this.pending() === 'opening';
+  }
+  get isClosing() {
+    return this.pending() === 'closing';
+  }
+  get children() {
+    return this.descendants();
+  }
+  get hasOpenedChildren(): boolean {
+    return this.children.some((child) => child.isOpened || child.hasOpenedChildren);
+  }
+  get isPathMatched() {
+    return !!this.match(this.owner.router.location.pathname, true);
+  }
+
+  private match(pathname: string, prefix: boolean) {
+    if (this.base && pathname !== this.base && !pathname.startsWith(this.base + '/'))
+      return null;
+    const path = pathname.slice(this.base.length) || '/';
+    if (prefix && this.pathDeclaration === '/') return { path: '/', params: {} };
+    try {
+      return (prefix ? this.prefix : this.exact)(path) || null;
+    } catch (error) {
+      // A malformed percent escape in an incoming URL is a failed match.
+      if (error instanceof URIError) return null;
+      throw error;
+    }
+  }
+
+  matchPath(path?: string) {
+    const pathname =
+      path === undefined ? this.owner.router.location.pathname : parsePath(path).pathname;
+    const match = this.match(pathname, false);
+    if (!match) return null;
+    const params = this.options.params
+      ? this.options.params(match.params, this.meta)
+      : match.params;
+    return params ? { path: match.path, params } : null;
+  }
+
+  resolve(location: Location, query: RawQuery, childParams?: ParamData): Hit | null {
+    let pathname = location.pathname;
+    if (childParams) {
+      // An optional parent segment must not swallow a child's first segment.
+      // Use the child's captures to count segments, and keep the original URL
+      // spelling (including escapes) for subsequent parent updates.
+      const path = this.build(childParams);
+      const end = path === '/' ? 1 : path.split('/').length;
+      const prefix = pathname.slice(this.base.length).split('/').slice(0, end).join('/');
+      pathname = pathname.slice(0, this.base.length) + (prefix || '/');
+    }
+    const match = this.match(pathname, false);
+    if (!match) return null;
+    const raw = match.params;
+    const params = this.options.params ? this.options.params(raw, this.meta) : raw;
+    if (!params) return null;
+    const prev = this.hit();
+    if (prev?.location === location && prev.path === match.path) return prev;
+    return { path: match.path, raw, params, location, query: decodeQuery(this.schema, query) };
+  }
+
+  sync() {
+    this.lifetime.sync(this.isOpened ? this.hit() : null);
+  }
+
+  extend(path: string, options?: Options) {
+    if (this.disposed) throw new Error('Route destroyed');
+    const child = new PathRoute(this.owner, path, options, this);
+    this.owner.register(child);
+    return child;
+  }
+
+  private url(options: Target, current?: Hit) {
+    const params: ParamData = Object.create(null);
+    for (const [name, value] of Object.entries({ ...current?.raw, ...options.params })) {
+      if (value != null)
+        params[name] = Array.isArray(value) ? value.map(String) : String(value);
+    }
+    let path = this.base + (this.build(params) || '/');
+    if (current) {
+      const rest = current.location.pathname.slice(this.base.length + current.path.length);
+      if (rest) path = path.replace(/\/$/, '') + '/' + rest.replace(/^\//, '');
+    }
+    const merge = options.mergeQuery ?? !!current;
+    const query = {
+      ...(merge && this.owner.router.query.data),
+      ...encodeQuery(this.schema, options.query ?? {}),
+    };
+    return (
+      path + buildSearchString(query) + withHash(options.hash ?? current?.location.hash ?? '')
+    );
+  }
+
+  createUrl(options: Target = {}) {
+    return this.url(options);
+  }
+
+  open = async (options: Target = {}) => {
+    if (this.disposed) return false;
+    return this.owner.router.navigate({
+      url: untracked(() => this.createUrl(options)),
+      replace: options.replace,
+      state: options.state,
+    });
+  };
+
+  update = async (options: Target = {}) => {
+    const active = untracked(() => this.isOpened && this.hit());
+    if (!active) return false;
+    return this.owner.router.navigate({
+      url: untracked(() => this.url(options, active)),
+      replace: options.replace ?? true,
+      state: 'state' in options ? options.state : active.location.state,
+    });
+  };
+
+  destroy = () => this.owner.remove(this);
+}
