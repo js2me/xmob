@@ -1,6 +1,6 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
-import { $mobx as atomKind, state } from './shared.js';
+import { $mobx as atomKind, DEV, fail, state } from './shared.js';
 
 export { atomKind, state };
 
@@ -16,31 +16,30 @@ export interface IReactionPublic {
 export type IReactionDisposer = Lambda & Disposable;
 
 export const configure = (options: { enforceActions?: typeof state.enforceActions }) => {
-  state.enforceActions = options.enforceActions || state.enforceActions;
+  if (DEV && options.enforceActions) state.enforceActions = options.enforceActions;
 };
 
 export function flush() {
   const queue = state.pendingReactions;
-  if (!queue.length || state.inBatch || state.isRunningReactions) return;
-  state.isRunningReactions = true;
-  try {
-    let rounds = 100;
-    const errors: unknown[] = [];
-    while (queue.length) {
-      for (const r of queue.splice(0)) {
-        try {
-          if (rounds) r.runReaction_();
-          else r.stale = false;
-        } catch (e) {
-          errors.push(e);
+  // The batch holds newly scheduled reactions for the next round. Older
+  // bundles on the same graph can still own the queue via isRunningReactions.
+  if (queue.length && !state.inBatch && !state.isRunningReactions)
+    transaction(() => {
+      let rounds = 100;
+      const errors: unknown[] = [];
+      while (queue.length) {
+        for (const r of queue.splice(0)) {
+          try {
+            if (rounds) r.runReaction_();
+            else r.stale = false;
+          } catch (e) {
+            errors.push(e);
+          }
         }
+        if (!rounds--) fail(2);
       }
-      if (!rounds--) throw Error('Circular reaction');
-    }
-    if (errors.length) throw errors[0];
-  } finally {
-    state.isRunningReactions = false;
-  }
+      if (errors.length) throw errors[0];
+    });
 }
 
 export const runInAction = <T>(fn: () => T): T =>
@@ -116,10 +115,9 @@ export class Reaction implements IReactionPublic {
   }
 
   runReaction_() {
-    if (this.stale && !this.disposed && (!this.sources.size || this.changed())) {
-      this.stale = true;
-      this.#invalidate();
-    }
+    if (this.disposed || !this.stale || (this.sources.size && !this.changed())) return;
+    this.stale = true;
+    this.#invalidate();
   }
 
   track<T>(fn: () => T): T | undefined {
@@ -153,8 +151,8 @@ export class Reaction implements IReactionPublic {
     for (const [atom] of old) {
       if (this.sources !== old && this.sources.has(atom)) continue;
       if (atom.observers.delete(this) && !atom.observers.size) {
-        if (atom.release) release(atom.release);
         atom.unobserved?.forEach(release);
+        if (atom.release && !atom.observers.size) release(atom.release);
       }
     }
     old.clear();
@@ -171,8 +169,7 @@ export class Reaction implements IReactionPublic {
   }
 }
 
-// ObservableMap can defer creating a per-key atom until a snapshot commits.
-// Keep the extra arguments internal to the graph and collections.
+// Per-key subscriptions are only allocated when a tracked read commits.
 export interface KeyedAtom extends Atom {
   reportObserved(fields?: Map<any, Atom>, key?: unknown): boolean;
 }
@@ -205,6 +202,9 @@ export class Atom implements IAtom {
       }
     }
     if (!atom.observers.size) atom.observed?.forEach(untracked);
+    // A first-reader hook may supply the initial data. Compute after the hook
+    // and record the resulting version, including on a committed render.
+    atom.refresh?.();
     atom.observers.add(observer);
     observer.sources.set(atom, atom.version);
     return true;
@@ -224,6 +224,7 @@ export class Atom implements IAtom {
 
   reportChanged() {
     if (
+      DEV &&
       !state.actions &&
       (state.enforceActions === 'always' ||
         (this.observers.size && state.enforceActions === 'observed'))

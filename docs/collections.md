@@ -43,11 +43,13 @@ The output is `undefined`, `2`, then `3`. A read of a missing map key tracks its
 | ------------------------------------------ | ----------------------------------------------- |
 | `map.get(id)`                              | Insert, replace or remove the value at that key |
 | `map.has(id)`                              | Add or remove that key                          |
-| `map.size`, `map.keys()`                   | Change the set of keys                          |
-| `map.values()`, `map.entries()`, iteration | Change any entry                                |
+| `map.size`, `map.keys()`                   | Add, remove or reorder keys                     |
+| `map.values()`, `map.entries()`, iteration | Change an entry or the iteration order          |
 | `set.has(id)`, `set.size`, iteration       | Change set membership                           |
 
-`map.merge(entries)` keeps unrelated entries. `map.replace(entries)` rebuilds the contents. With deep conversion, a plain object inserted into a set can become a different object. Use stable IDs for membership or pass `{ deep: false }` to preserve item identity.
+`map.merge(entries)` keeps unrelated entries. `map.replace(entries)` removes absent keys and follows the new iteration order. Readers of `map.get(id)` and `map.has(id)` skip updates caused only by reordering. Replacing the value at an existing key updates readers of its value and preserves membership.
+
+With deep conversion, a plain object inserted into a set can become a different object. Use stable IDs for membership or pass `{ deep: false }` to preserve item identity.
 
 ## Dynamic fields
 
@@ -61,6 +63,8 @@ set(filters, { state: 'open', owner: 'Lin' });
 remove(filters, 'owner');
 stop();
 ```
+
+Reading a missing field such as `filters.owner` tracks that specific key. Adding `filters.state` leaves that reader idle. The expression `'owner' in filters` responds to adding and removing `owner`. Assigning a new value to an existing `owner` only affects value readers.
 
 `keys`, `values` and `entries` return arrays. `get` and `has` read a key. `set` can write one key, add a value to a set or apply a group of fields in a batch. `remove` deletes an object property, map key or set value. For an array it splices out the given index.
 

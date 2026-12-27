@@ -1,3 +1,4 @@
+import { fail } from './shared.js';
 import {
   Atom,
   atomKind,
@@ -35,9 +36,10 @@ export class Derived<T> extends Atom {
     super();
     const tracker = new Reaction(options.name ?? '', () => {});
     tracker.output = this;
-    // A failed read caches the thrown value until its dependencies change.
+    // An empty cache has no status. A failed read caches the thrown value
+    // (ready = false) until its dependencies change.
     let value: T;
-    let ready: boolean, running: boolean, failed: boolean;
+    let running: boolean, ready: boolean | undefined;
 
     const evaluate = () => {
       running = true;
@@ -50,51 +52,48 @@ export class Derived<T> extends Atom {
 
     if (!options.keepAlive)
       this.release = () => {
-        ready = false;
+        ready = undefined;
         value = undefined as T;
         tracker.detach();
       };
 
     this.refresh = () => {
-      if (!ready || (tracker.stale && tracker.changed())) {
+      if (ready == null || (tracker.stale && tracker.changed())) {
         try {
           const next = tracker.track(evaluate) as T;
-          if (!failed && ready && equals(value, next, options.equals)) return;
-          failed = false;
+          if (ready && equals(value, next, options.equals)) return;
+          ready = true;
           value = next;
         } catch (cause) {
-          failed = true;
+          ready = false;
           value = cause as T;
         }
         this.version++;
-        ready = true;
       }
     };
 
     this.get = () => {
-      if (running) throw Error('Circular computed');
+      if (running) fail(3);
       const observer = state.active;
       if (observer?.capture) {
         // If the render catches an exception, the sentinel still forces
         // another read at commit, even if the new result is undefined.
         let snapshot: unknown = {};
         observer.capture.push(() => {
-          this.refresh!();
           this.reportObserved();
-          return failed || !Object.is(value, snapshot);
+          return !ready || !Object.is(value, snapshot);
         });
         return (snapshot = untracked(evaluate));
       }
       // Only non-keepAlive computations have a release callback.
       if (!observer && !this.observers.size && this.release) return evaluate();
-      this.refresh!();
-      this.reportObserved();
-      if (failed) throw value;
+      if (!this.reportObserved()) this.refresh!();
+      if (!ready) throw value;
       return value;
     };
 
     this.set = (next) => {
-      if (!options.set) throw Error('No setter');
+      if (!options.set) fail(4);
       runInAction(() => options.set!(next));
     };
   }

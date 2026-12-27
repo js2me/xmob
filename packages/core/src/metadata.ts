@@ -1,6 +1,13 @@
-import { transaction, isAtom, type Atom, type IAtom, type Lambda } from './graph.js';
+import {
+  transaction,
+  isAtom,
+  type Atom,
+  type KeyedAtom,
+  type IAtom,
+  type Lambda,
+} from './graph.js';
 
-import { $mobx, state } from './shared.js';
+import { $mobx, fail, state } from './shared.js';
 
 export { $mobx };
 export const registry = (state.fields ??= new WeakMap());
@@ -23,7 +30,7 @@ export const onBecomeUnobserved = /* @__PURE__ */ listen('unobserved');
 export const getAtom = (target: object, key?: any): IAtom => {
   if (isAtom(target)) return target;
   const atom = registry.get(target)?.get(key ?? $mobx);
-  if (!atom) throw Error('No observable');
+  if (!atom) fail(5);
   return atom;
 };
 
@@ -37,9 +44,17 @@ export const isObservable = (target: unknown): boolean =>
 export const isObservableProp = (target: object, key: PropertyKey) =>
   !!registry.get(target)?.get(key);
 
+// Object membership and map.has share a lazy index, separate from value reads.
+// Notify the old value, membership and enumeration together in the caller’s batch.
+export function changeKey(atom: Atom, key: unknown, previous?: Atom) {
+  previous?.reportChanged();
+  registry.get(atom)?.get(key)?.reportChanged();
+  atom.reportChanged();
+}
+
 export function trackKeys<T extends object>(
   source: T,
-  atom: Atom,
+  atom: KeyedAtom,
   handlers: ProxyHandler<T>,
 ): T {
   const proxy = new Proxy(source, {
@@ -50,8 +65,7 @@ export function trackKeys<T extends object>(
       transaction(() => {
         const old = fields.get(key);
         fields.delete(key);
-        old?.reportChanged();
-        atom.reportChanged();
+        changeKey(atom, key, old);
       });
       return true;
     },
@@ -60,7 +74,7 @@ export function trackKeys<T extends object>(
       return Reflect.ownKeys(target);
     },
     has(target, key) {
-      atom.reportObserved();
+      atom.reportObserved(Array.isArray(target) ? undefined : administration(atom), key);
       return key in target;
     },
   });

@@ -86,7 +86,10 @@ function watch<T>(
   stop[Symbol.dispose] = stop;
   const handle = {
     dispose: stop,
-    onCleanup: (fn: Lambda) => (tracker.disposed ? untracked(fn) : cleanups.push(fn)),
+    onCleanup(fn: Lambda) {
+      if (tracker.disposed) untracked(fn);
+      else cleanups.push(fn);
+    },
   };
 
   const evaluate = () => {

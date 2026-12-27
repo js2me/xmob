@@ -1,0 +1,238 @@
+import {
+  action,
+  comparer,
+  computed,
+  isComputedProp,
+  isObservableProp,
+  makeAutoObservable,
+  makeObservable,
+  observable,
+  runInAction,
+} from '@xmob/core';
+import { expect, test, vi } from 'vitest';
+import { record } from './record';
+
+test('a prototype getter is lazy and has a separate cache per instance', () => {
+  const read = vi.fn((count: number) => count * 2);
+  class Counter {
+    count = 0;
+    constructor() {
+      makeAutoObservable(this);
+    }
+    get doubled() {
+      return read(this.count);
+    }
+  }
+  const a = new Counter();
+  const b = new Counter();
+  expect(read).not.toHaveBeenCalled();
+  const view = record(() => [a.doubled, b.doubled]);
+  a.count = 2;
+  b.count = 3;
+  expect(read.mock.calls).toEqual([[0], [0], [2], [3]]);
+  expect(view.values).toEqual([
+    [0, 0],
+    [4, 0],
+    [4, 6],
+  ]);
+});
+
+test('an auto action called from a getter tracks the fields it reads', () => {
+  class Catalog {
+    prices = new Map([
+      ['a', 1],
+      ['b', 2],
+    ]);
+    constructor() {
+      makeAutoObservable(this);
+    }
+    price(id: string) {
+      return this.prices.get(id) ?? 0;
+    }
+    get total() {
+      return this.price('a') + this.price('b');
+    }
+  }
+  const catalog = new Catalog();
+  const view = record(() => catalog.total);
+  catalog.prices.set('a', 5);
+  catalog.prices.delete('b');
+  expect(view.values).toEqual([3, 7, 5]);
+});
+
+test('an explicit action called from a getter samples state without subscribing', () => {
+  class Label {
+    count = 1;
+    prefix = 'a';
+    constructor() {
+      makeAutoObservable(this, { sample: action });
+    }
+    sample() {
+      return this.prefix;
+    }
+    get text() {
+      return this.sample() + this.count;
+    }
+  }
+  const label = new Label();
+  const view = record(() => label.text);
+  label.prefix = 'b';
+  expect(label.text).toBe('a1');
+  label.count++;
+  expect(view.values).toEqual(['a1', 'b2']);
+});
+
+test('makeObservable leaves unlisted fields plain while a computed tracks annotated fields', () => {
+  class Row {
+    id = 1;
+    label = 'one';
+    constructor() {
+      makeObservable(this, { id: observable, text: computed });
+    }
+    get text() {
+      return [this.id, this.label];
+    }
+  }
+  const row = new Row();
+  const view = record(() => row.text);
+  expect(isObservableProp(row, 'label')).toBe(false);
+  expect(isComputedProp(row, 'text')).toBe(true);
+  row.label = 'two';
+  row.id++;
+  expect(view.values).toEqual([
+    [1, 'one'],
+    [2, 'two'],
+  ]);
+});
+
+test('a writable getter on a plain observable object commits both fields in one step', () => {
+  const name = observable({
+    first: 'Ada',
+    last: 'Lovelace',
+    get full() {
+      return this.first + ' ' + this.last;
+    },
+    set full(value: string) {
+      [this.first, this.last] = value.split(' ');
+    },
+  });
+  const view = record(() => [name.first, name.last, name.full]);
+  name.full = 'Grace Hopper';
+  expect(view.values).toEqual([
+    ['Ada', 'Lovelace', 'Ada Lovelace'],
+    ['Grace', 'Hopper', 'Grace Hopper'],
+  ]);
+});
+
+test('computed.struct on a class preserves the snapshot while its nested values are equal', () => {
+  class Progress {
+    completed = 1;
+    constructor() {
+      makeAutoObservable(this, { page: computed.struct });
+    }
+    get page() {
+      return { range: [Math.floor(this.completed / 10)] };
+    }
+  }
+  const progress = new Progress();
+  const view = record(() => progress.page);
+  progress.completed = 9;
+  expect(progress.page).toBe(view.values[0]);
+  progress.completed = 10;
+  expect(view.values).toEqual([{ range: [0] }, { range: [1] }]);
+});
+
+test('a decorated computed can cache a service until its constructor inputs change', () => {
+  class Images {
+    constructor(readonly size: number) {}
+    avatar(id: string) {
+      return id + '/' + this.size;
+    }
+  }
+  class Avatar {
+    @observable accessor id = 'a';
+    @observable accessor compact = false;
+    @computed get images() {
+      return new Images(this.compact ? 64 : 128);
+    }
+    @computed get url() {
+      return this.images.avatar(this.id);
+    }
+  }
+  const avatar = new Avatar();
+  const view = record(() => avatar.url);
+  const first = avatar.images;
+  avatar.id = 'b';
+  expect(avatar.images).toBe(first);
+  avatar.compact = true;
+  expect(avatar.images).not.toBe(first);
+  expect(view.values).toEqual(['a/128', 'b/128', 'b/64']);
+});
+
+test('decorated accessors track only the active branch of a private getter', () => {
+  class Account {
+    @observable accessor signedIn = false;
+    @observable accessor name = 'Ada';
+    @computed get #title() {
+      return this.signedIn ? this.name : 'Guest';
+    }
+    get title() {
+      return this.#title;
+    }
+  }
+  const account = new Account();
+  const view = record(() => account.title);
+  account.name = 'Lin';
+  account.signedIn = true;
+  account.signedIn = false;
+  account.name = 'Sam';
+  expect(view.values).toEqual(['Guest', 'Lin', 'Guest']);
+});
+
+test('moving selection only reruns the previously and newly selected rows', () => {
+  const selected = observable.box<number | null>(null);
+  const rows = [1, 2, 3].map((id) => {
+    const active = computed(() => id === selected.get());
+    return record(() => active.get()).values;
+  });
+  selected.set(2);
+  selected.set(3);
+  selected.set(null);
+  expect(rows).toEqual([[false], [false, true, false], [false, true, false]]);
+});
+
+test('a filtered file list updates its rows independently of the list of matching IDs', () => {
+  const files = observable.map({
+    a: { path: 'a.ts', reviewed: false },
+    b: { path: 'b.ts', reviewed: true },
+    c: { path: 'c.ts', reviewed: false },
+  });
+  const onlyOpen = observable.box(true);
+  const ids = computed(
+    () => [...files.keys()].filter((id) => !onlyOpen.get() || !files.get(id)!.reviewed),
+    {
+      equals: comparer.shallow,
+    },
+  );
+  const list = record(() => ids.get());
+  const paths = record(() => ids.get().map((id) => files.get(id)!.path));
+  files.get('b')!.path = 'hidden.ts';
+  files.get('a')!.path = 'renamed.ts';
+  runInAction(() => {
+    files.get('a')!.reviewed = true;
+    files.get('b')!.reviewed = false;
+  });
+  onlyOpen.set(false);
+  files.get('c')!.reviewed = true;
+  expect(list.values).toEqual([
+    ['a', 'c'],
+    ['b', 'c'],
+    ['a', 'b', 'c'],
+  ]);
+  expect(paths.values).toEqual([
+    ['a.ts', 'c.ts'],
+    ['renamed.ts', 'c.ts'],
+    ['hidden.ts', 'c.ts'],
+    ['renamed.ts', 'hidden.ts', 'c.ts'],
+  ]);
+});

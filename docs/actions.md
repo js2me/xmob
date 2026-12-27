@@ -97,4 +97,4 @@ Use `flow.bound` for an explicitly annotated method. When TypeScript sees the or
 
 ## Check action boundaries
 
-`configure({ enforceActions: 'observed' })` warns about writes to observed state outside actions. Use `'always'` to warn even for unobserved state. The default is `'never'`. This setting affects the shared runtime, so restore it after tests.
+In development, `configure({ enforceActions: 'observed' })` warns about writes to observed state outside actions. Use `'always'` to warn even for unobserved state. The default is `'never'`. This setting affects the shared runtime, so restore it after tests. Production builds omit these warnings. Both modes apply the write.

@@ -18,7 +18,7 @@ stop();
 
 The reader prints `false` and `true`. The first removal changes the length but leaves the computed result unchanged. [`makeAutoObservable`](stores.md#give-a-class-behavior) gives class getters this behavior automatically.
 
-While observed, a computed value caches its answer. When its last reader leaves, xmob releases the cache and subscriptions. Standalone `get()` calls can evaluate the getter every time. Use `keepAlive: true` only when retaining those dependencies for the full lifetime is intentional.
+While observed, a computed value caches its answer. When its last reader leaves, xmob releases the cache and subscriptions. Standalone `get()` calls can evaluate the getter every time, including inside an action. If several statements need the same instance, read it once into a local variable. Use `keepAlive: true` only when retaining those dependencies for the full lifetime is intentional.
 
 ## Compare results
 
@@ -57,4 +57,4 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-The setter runs inside an action. Keep writes out of the getter. Reading the same computed recursively throws `Circular computed`. For an external side effect, use a [reaction](reactions.md).
+The setter runs inside an action. Keep writes out of the getter. Reading the same computed recursively throws `Circular computed` ([`xmob 3` in production](testing.md#production-error-codes)). For an external side effect, use a [reaction](reactions.md).

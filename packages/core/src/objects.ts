@@ -1,8 +1,9 @@
+import { fail } from './shared.js';
 import { Derived } from './computed.js';
 import { action, actionBound, wrapAction } from './action.js';
 import { flow, flowBound } from './flow.js';
-import { Atom, untracked } from './graph.js';
-import { $mobx, administration, trackKeys } from './metadata.js';
+import { Atom, type KeyedAtom, runInAction, transaction, untracked } from './graph.js';
+import { $mobx, administration, changeKey, trackKeys } from './metadata.js';
 import { box, Box, enhance, install, type CreateObservableOptions } from './observable.js';
 
 export type AnnotationMapEntry = boolean | Function;
@@ -16,13 +17,15 @@ export function extendObservable<T extends object, P extends object>(
   annotations?: AnnotationsMap<P>,
   options?: CreateObservableOptions,
 ): T & P {
-  return untracked(() => {
+  return runInAction(() => {
     const fields = administration(target);
-    for (const key of Reflect.ownKeys(props)) {
-      if (fields.has(key)) throw Error('Already observable');
+    const keys = Reflect.ownKeys(props);
+    for (const key of keys) {
+      if (fields.has(key)) fail(6);
     }
     apply(target, props, annotations, options);
-    fields.get($mobx)?.reportChanged();
+    const index = fields.get($mobx)!;
+    for (const key of keys) changeKey(index, key);
     return target as T & P;
   });
 }
@@ -133,16 +136,16 @@ export function createRecord(
   convert?: typeof enhance,
   options?: CreateObservableOptions,
 ) {
-  const keys = new Atom();
+  const keys: KeyedAtom = new Atom();
   const proxy = trackKeys(Object.create(prototype), keys, {
     get(target, key, receiver) {
-      if (!(key in target)) keys.reportObserved();
+      if (!(key in target)) keys.reportObserved(administration(keys), key);
       return Reflect.get(target, key, receiver);
     },
     set(target, key, value, receiver) {
       if (Object.hasOwn(target, key)) return Reflect.set(target, key, value, receiver);
       install(receiver, key, new Box(value, convert, options), true);
-      keys.reportChanged();
+      transaction(() => changeKey(keys, key));
       return true;
     },
   });

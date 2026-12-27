@@ -89,6 +89,35 @@ The [production example tests](../tests/vite-runtime.test.ts) build the same JSX
 | `Already destroyed` or `Injector destroyed` | Stop late callbacks and check the owner's abort signal before resolving another service.                                                                   |
 | `Circular computed` or `Circular reaction`  | Look for a getter reading itself or an effect repeatedly writing the field it reads.                                                                       |
 
+## Production error codes
+
+The core reports descriptive errors during development. Production builds use the codes below and omit `enforceActions` warnings. Browser bundlers such as Vite select the mode via `process.env.NODE_ENV`. Direct browser imports without a global `process` use production mode.
+
+| Code      | Development message  | What to check                                                             |
+| --------- | -------------------- | ------------------------------------------------------------------------- |
+| `xmob 1`  | `xmob() needs Vite`  | Enable the [Vite plugin](vite.md) for the module that defines the view.   |
+| `xmob 2`  | `Circular reaction`  | Break the loop of writes between reactions.                               |
+| `xmob 3`  | `Circular computed`  | Check for a getter depending on itself, including through other getters.  |
+| `xmob 4`  | `No setter`          | Provide a setter or write to the source observable.                       |
+| `xmob 5`  | `No observable`      | Check the target and property passed to `getAtom` or an observation hook. |
+| `xmob 6`  | `Already observable` | Assign the existing field directly instead of extending it again.         |
+| `xmob 7`  | `Already destroyed`  | Check the lifetime of the injector.                                       |
+| `xmob 8`  | `No context`         | Call `inject` inside a model, provider or `injector.run`.                 |
+| `xmob 9`  | `Already resolved …` | Register overrides before resolving the token.                            |
+| `xmob 10` | `Circular …`         | Check whether a provider directly or indirectly requests itself.          |
+| `xmob 11` | `No provider …`      | Check the token identity and provider scope.                              |
+
+Errors thrown by your own code pass through unchanged. `WHEN_ABORTED`, `WHEN_CANCELLED`, `WHEN_TIMEOUT` and `FLOW_CANCELLED` keep their messages in both modes.
+
+## Compare reactivity with MobX
+
+The [reactivity suite](../tests/reactivity/computed.test.ts) checks public store behavior. For example, it records every `autorun` execution and counts getter calls separately. This catches redundant computation even when the final value is correct.
+
+- `pnpm build && pnpm exec vitest run tests/reactivity` runs the suite on xmob.
+- `pnpm test:mobx` runs the same assertions on the pinned MobX 6 and 7 releases. Each version runs in its own Vitest project. The [MobX 7 adapter](../scripts/mobx/mobx7.mjs) maps the renamed exports. Both versions are development dependencies of the workspace only.
+
+CI runs both checks. Keep tests for xmob-specific features outside `tests/reactivity`.
+
 ## Check the repository
 
 Run `pnpm check` for package builds, type checks, tests, gzip budgets and formatting. Run `pnpm docs:build` to type-check the guide examples and build the documentation with embedded apps. Use `pnpm docs:serve` to inspect the output at `/xmob/`.

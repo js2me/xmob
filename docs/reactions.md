@@ -128,4 +128,4 @@ Inside an [injection context](di.md), all three subscriptions stop with the curr
 
 Outside a scope, call the returned disposer yourself or supply an `AbortSignal`. The `manualCleanup: true` option lets you control disposal inside a scope too. It still respects deferred startup and abort signals.
 
-An unhandled error stops the failing subscription. Other queued reactions still get a chance to run. A loop of reactions that continuously write their own inputs can raise `Circular reaction`. Prefer a getter for derived data.
+An unhandled error stops the failing subscription. Other queued reactions still get a chance to run. A loop of reactions that continuously write their own inputs can raise `Circular reaction` ([`xmob 2` in production](testing.md#production-error-codes)). Prefer a getter for derived data.

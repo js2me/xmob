@@ -1,5 +1,5 @@
 import { Atom, type KeyedAtom, runInAction, transaction } from './graph.js';
-import { $mobx, administration, trackKeys } from './metadata.js';
+import { $mobx, administration, changeKey, trackKeys } from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
 
 export type IObservableMapInitialValues<K, V> = Iterable<readonly [K, V]> | Record<string, V>;
@@ -8,8 +8,7 @@ export type IObservableSetInitialValues<T> = Iterable<T>;
 // Derive iterator signatures from the consumer’s lib, including TypeScript 5.5.
 export class ObservableMap<K, V> extends Map<K, V> {
   #all: KeyedAtom = new Atom();
-  #keysAtom = new Atom();
-  #presence = new Map<K, Atom>();
+  #keysAtom: KeyedAtom = new Atom();
 
   #options?: CreateObservableOptions;
 
@@ -27,17 +26,14 @@ export class ObservableMap<K, V> extends Map<K, V> {
   }
 
   override has(key: K) {
-    this.#all.reportObserved(this.#presence, key);
+    this.#keysAtom.reportObserved(administration(this.#keysAtom), key);
     return super.has(key);
   }
 
   #changed(key: K, keys: boolean) {
     transaction(() => {
       administration(this).get(key)?.reportChanged();
-      if (keys) {
-        this.#presence.get(key)?.reportChanged();
-        this.#keysAtom.reportChanged();
-      }
+      if (keys) changeKey(this.#keysAtom, key);
       this.#all.reportChanged();
     });
   }
@@ -58,9 +54,7 @@ export class ObservableMap<K, V> extends Map<K, V> {
   }
 
   override clear() {
-    runInAction(() => {
-      for (const key of super.keys()) this.delete(key);
-    });
+    this.replace([]);
   }
 
   override keys(): ReturnType<Map<K, V>['keys']> {
@@ -101,8 +95,28 @@ export class ObservableMap<K, V> extends Map<K, V> {
   replace(input: IObservableMapInitialValues<K, V>) {
     if (input !== this)
       runInAction(() => {
-        this.clear();
-        this.merge(input);
+        const next = new Map(
+          Symbol.iterator in input ? input : (Object.entries(input) as [K, V][]),
+        );
+        for (const key of super.keys()) if (!next.has(key)) this.delete(key);
+
+        // Keep the matching prefix. Move the rest into order without notifying
+        // individual get/has readers about a change in iteration order alone.
+        const order = super.keys();
+        let moved = false;
+        for (const [key, value] of next) {
+          this.set(key, value);
+          moved ||= order.next().value !== key;
+          if (moved) {
+            const stored = super.get(key)!;
+            super.delete(key);
+            super.set(key, stored);
+          }
+        }
+        if (moved) {
+          this.#all.reportChanged();
+          this.#keysAtom.reportChanged();
+        }
       });
     return this;
   }
@@ -184,9 +198,17 @@ export interface IObservableArray<T> extends Array<T> {
   remove(value: T): boolean;
 }
 
-const mutators = new Set(
-  'sort push shift pop fill unshift reverse splice copyWithin'.split(' '),
-);
+const mutators = new Set([
+  'splice',
+  'sort',
+  'reverse',
+  'copyWithin',
+  'push',
+  'pop',
+  'shift',
+  'unshift',
+  'fill',
+]);
 
 export function array<T = any>(
   initial: readonly T[] = [],

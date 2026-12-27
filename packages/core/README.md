@@ -135,6 +135,10 @@ Use `@Injectable({ providedIn: 'root' })` on a class to share it within one root
 
 Import `createInjector`, `inject`, `Injectable`, `InjectionToken` and `DestroyRef` directly from `@xmob/core` alongside your stores. See [providers and lifetimes](https://github.com/js2me/xmob/blob/main/docs/di.md). The same functions, classes and types remain available from `@xmob/core/di`.
 
+## Diagnostics
+
+Development builds include descriptive errors and support `configure({ enforceActions: 'observed' })` to warn about writes outside actions. Production builds omit those warnings and use [short error codes](https://github.com/js2me/xmob/blob/main/docs/testing.md#production-error-codes). Cancellation and timeout messages stay the same.
+
 ## Optional APIs
 
 - `@xmob/core/mobx` supplies the store namespace for the Vite plugin’s opt-in `mobx` alias.

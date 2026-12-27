@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 type Runtime = typeof import('@xmob/routing') &
   typeof import('@xmob/queries') &
@@ -258,5 +258,80 @@ test('a remote query follows host navigation only while its model is mounted', a
   } finally {
     view.destroy();
     router.destroy();
+  }
+});
+
+test.each([
+  { mode: 'development', minify: false },
+  { mode: 'production', minify: true },
+])('$mode bundle keeps errors and releases cancelled subscriptions', async ({ minify }) => {
+  const api = await bundle(minify);
+  const check = (code: number, message: string, run: () => unknown) =>
+    expect(run).toThrow(new Error(minify ? 'xmob ' + code : message));
+
+  check(1, 'xmob() needs Vite', () => api.component(class {}, () => null));
+
+  const n = api.observable.box(0);
+  const stop = api.reaction(
+    () => n.get(),
+    (next) => n.set(next + 1),
+  );
+  try {
+    check(2, 'Circular reaction', () => n.set(1));
+  } finally {
+    stop();
+  }
+  const recursive = api.computed((): number => recursive.get());
+  check(3, 'Circular computed', () => recursive.get());
+  const readOnly = api.observable({
+    get value() {
+      return n.get();
+    },
+  });
+  check(4, 'No setter', () => Reflect.set(readOnly, 'value', 1));
+  check(5, 'No observable', () => api.getAtom({}));
+  const state = api.observable({ n: 1 });
+  check(6, 'Already observable', () => api.extendObservable(state, { n: 2 }));
+
+  class Service {}
+  const circular = new api.InjectionToken<number>('loop');
+  const root = api.createInjector([
+    Service,
+    { provide: circular, useFactory: () => api.inject(circular) },
+  ]);
+  try {
+    check(8, 'No context', () => api.inject(Service));
+    root.get(Service);
+    check(9, 'Already resolved Service', () => root.provide([Service]));
+    check(10, 'Circular loop', () => root.get(circular));
+    check(11, 'No provider data', () => root.get(new api.InjectionToken('data')));
+  } finally {
+    root.destroy();
+  }
+  check(7, 'Already destroyed', () => root.get(Service));
+
+  const released = vi.fn();
+  api.onBecomeUnobserved(n, released);
+  const pending = api.when(() => n.get() < 0);
+  pending.cancel();
+  await expect(pending).rejects.toThrow('WHEN_CANCELLED');
+  expect(released).toHaveBeenCalledOnce();
+});
+
+test('only development builds warn about writes outside actions', async () => {
+  const [dev, prod] = await Promise.all([bundle(false), bundle(true)]);
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    dev.configure({ enforceActions: 'always' });
+    prod.observable.box(0).set(1);
+    expect(warning).not.toHaveBeenCalled();
+    const value = dev.observable.box(0);
+    prod.runInAction(() => value.set(1));
+    expect(warning).not.toHaveBeenCalled();
+    value.set(2);
+    expect(warning).toHaveBeenCalledOnce();
+  } finally {
+    dev.configure({ enforceActions: 'never' });
+    warning.mockRestore();
   }
 });

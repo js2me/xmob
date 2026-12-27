@@ -1,3 +1,4 @@
+import { fail } from './shared.js';
 import type { Injector, Provider } from './di.js';
 
 export type ModelType<P extends object, M extends object> = {
@@ -29,7 +30,7 @@ export const component: <P extends object, M extends object, R>(
   view: (model: M) => R,
   options?: ComponentOptions,
 ) => (props: P & { key?: string | number | bigint | null }) => R = () => {
-  throw Error('xmob() needs Vite');
+  fail(1);
 };
 
 /** Explicit compatibility wrapper. Most JSX functions are tracked automatically. */

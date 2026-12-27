@@ -1,6 +1,6 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
-import { state } from './shared.js';
+import { fail, state } from './shared.js';
 import {
   type Lookup,
   assertAlive,
@@ -84,7 +84,7 @@ export function inject<T>(token: Token<T>, options?: InjectOptions & { optional?
 export function inject<T>(token: Token<T>, options?: InjectOptions): T | null;
 export function inject<T>(token: Token<T>, options?: InjectOptions): T | null {
   const scope = getCurrentInjector();
-  if (!scope) throw Error('No context');
+  if (!scope) fail(8);
   return scope.get(token, options);
 }
 
@@ -98,10 +98,6 @@ export const runInInjectionContext = <T>(injector: Injector, fn: () => T): T => 
     state.context = previous;
   }
 };
-
-function fail(message: string, token: Token<any>): never {
-  throw Error(message + String((token as Function).name ?? token));
-}
 
 type Recipe =
   Exclude<Provider, Type<any>> | { useFactory: () => any } | { useClass: Type<any> };
@@ -138,8 +134,7 @@ export class Injector extends DestroyRef implements Disposable {
       typeof provider !== 'function' ? provider : { useClass: provider, provide: provider },
     );
     for (const item of batch) {
-      if (this.#definitions.get(item.provide)?.use === null)
-        fail('Already resolved ', item.provide);
+      if (this.#definitions.get(item.provide)?.use === null) fail(9, item.provide);
     }
     for (const factory of batch) this.#definitions.set(factory.provide, { use: factory });
   }
@@ -167,13 +162,14 @@ export class Injector extends DestroyRef implements Disposable {
     queue = getCurrentInjector()?.pending ?? this.pending,
   ): T | null {
     assertAlive(this);
-    const { optional, self } = options;
-    if (!options.skipSelf) {
+    const { optional, self, skipSelf } = options;
+    if (!skipSelf) {
       const use = (token as any)[provider] as Recipe | true | undefined;
       if (use === true) return this as unknown as T;
-      let entry = this.#definitions.get(token);
+      const definitions = this.#definitions;
+      let entry = definitions.get(token);
       if (!entry && !this.parent && use && Object.hasOwn(token, provider))
-        this.#definitions.set(token, (entry = { use }));
+        definitions.set(token, (entry = { use }));
       if (entry) {
         const factory = entry.use;
         if (factory) {
@@ -202,7 +198,7 @@ export class Injector extends DestroyRef implements Disposable {
             this.pending &&= previous;
           }
         }
-        if (!('value' in entry)) fail('Circular ', token);
+        if (!('value' in entry)) fail(10, token);
         if (entry.pending) {
           if (queue) queue.add(() => this.#start(entry));
           else this.#start(entry);
@@ -211,9 +207,9 @@ export class Injector extends DestroyRef implements Disposable {
         return entry.value;
       }
     }
-    if ((!self || options.skipSelf) && this.parent)
+    if ((!self || skipSelf) && this.parent)
       return (this.parent.get as Lookup)(token, { optional, self }, queue);
-    return optional ? null : fail('No provider ', token);
+    return optional ? null : fail(11, token);
   }
 
   // Detach the original Set before running it. Tasks can cancel later tasks

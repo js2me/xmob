@@ -1,0 +1,102 @@
+import { computed, observable, onBecomeUnobserved, runInAction } from '@xmob/core';
+import { expect, test, vi } from 'vitest';
+import { record } from './record';
+
+test('a long chain shares one evaluation at each level and releases the source', () => {
+  const n = observable.box(2);
+  const released = vi.fn();
+  onBecomeUnobserved(n, released);
+  const calls = Array<number>(64).fill(0);
+  const sum = calls.reduce<{ get(): number }>(
+    (previous, _, i) =>
+      computed(() => {
+        calls[i]++;
+        return previous.get() + 1;
+      }),
+    n,
+  );
+  const left = record(() => sum.get());
+  const right = record(() => sum.get());
+  expect(calls).toEqual(Array(64).fill(1));
+  runInAction(() => {
+    n.set(3);
+    n.set(4);
+  });
+  left.stop();
+  expect(released).not.toHaveBeenCalled();
+  n.set(5);
+  right.stop();
+  n.set(6);
+  expect(released).toHaveBeenCalledOnce();
+  expect(calls).toEqual(Array(64).fill(3));
+  expect(left.values).toEqual([66, 68]);
+  expect(right.values).toEqual([66, 68, 69]);
+});
+
+test('a wide diamond never publishes a mix of old and new branches', () => {
+  const counter = observable.box(0);
+  const read = vi.fn(() => counter.get() + 1);
+  const base = computed(read);
+  const branches = Array.from({ length: 32 }, (_, i) => computed(() => base.get() + i));
+  const total = computed(() => branches.reduce((sum, b) => sum + b.get(), 0));
+  const view = record(() => [branches[31].get(), total.get(), branches[0].get()]);
+  for (let i = 1; i <= 10; i++) counter.set(i);
+  expect(view.values).toEqual(
+    Array.from({ length: 11 }, (_, i) => [32 + i, 528 + i * 32, 1 + i]),
+  );
+  expect(read).toHaveBeenCalledTimes(11);
+});
+
+test('a conditional graph stays in sync with direct evaluation across batches', () => {
+  const plan = observable({ first: 0, second: 1, includeSecond: true });
+  const data = [3, 1, 4, 1, 5];
+  const cells = data.map((n) => observable.box(n));
+  const prices = cells.map((cell) => computed(() => cell.get() % 7));
+  const first = computed(() => prices[plan.first].get());
+  const second = computed(() => (plan.includeSecond ? prices[plan.second].get() : 0));
+  const total = computed(() => first.get() + second.get());
+  const view = record(() => total.get());
+
+  // An independent calculation using plain numbers predicts all notifications,
+  // including changes to a row that is selected twice or skipped completely.
+  const expected = [4];
+  for (let i = 0; i < 100; i++) {
+    const a = i % data.length;
+    const b = Math.floor(i / 3) % data.length;
+    const include = i % 4 !== 0;
+    const index = (i * 3) % data.length;
+    data[index] += (i % 3) + 1;
+    runInAction(() => {
+      plan.first = a;
+      plan.second = b;
+      plan.includeSecond = include;
+      cells[index].set(data[index]);
+    });
+    const sum = (data[a] % 7) + (include ? data[b] % 7 : 0);
+    if (sum !== expected.at(-1)) expected.push(sum);
+    expect(view.values.at(-1), 'batch ' + i).toBe(sum);
+  }
+  expect(view.values).toEqual(expected);
+});
+
+test('switching a group of readers between equal branches releases only the old inputs', () => {
+  const a = observable.box(1);
+  const b = observable.box(1);
+  const chooseB = observable.box(false);
+  const events: string[] = [];
+  onBecomeUnobserved(a, () => events.push('a'));
+  onBecomeUnobserved(b, () => events.push('b'));
+  const readers = Array.from({ length: 12 }, () => {
+    const selected = computed(() => (chooseB.get() ? b : a).get());
+    return record(() => selected.get());
+  });
+  chooseB.set(true);
+  expect(events).toEqual(['a']);
+  a.set(3);
+  b.set(2);
+  for (const reader of readers) {
+    expect(reader.values).toEqual([1, 2]);
+    reader.stop();
+  }
+  expect(events).toEqual(['a', 'b']);
+});

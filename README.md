@@ -213,6 +213,7 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 
 ## Development
 
+- `pnpm test:mobx` runs the [shared reactivity tests](docs/testing.md#compare-reactivity-with-mobx) on MobX 6 and 7. `pnpm check` runs them on xmob.
 - `pnpm examples:build` builds the React, Solid and microfrontend examples.
 - `pnpm test:compatibility 18 6` installs packed archives outside the workspace, checks types, builds both views with React 18, Solid and Vite 6, and hydrates the React example under Strict Mode. CI also checks React 19 with Vite 7 and 8.
 - Run `pnpm exec changeset` for a package change. See [release and Pages setup](.changeset/README.md).
@@ -223,19 +224,19 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 67 `@xmob/core` exports including DI, before UI binding     |         17,522 |      6,143 |
-| `makeAutoObservable` and `autorun`                              |          9,760 |      3,669 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         11,604 |      4,296 |
-| `refBox` alone                                                  |          1,484 |        757 |
-| DI exports alone                                                |          2,951 |      1,290 |
-| Scoped model including DI                                       |          5,980 |      2,442 |
-| React runtime with tracking, model and child DI                 |          9,512 |      3,716 |
-| Solid runtime with tracking, model and child DI                 |          8,399 |      3,290 |
-| React class model with `makeAutoObservable` and `inject`        |         14,403 |      5,213 |
-| Solid class model with `makeAutoObservable` and `inject`        |         13,385 |      4,802 |
-| React class model including fetch and timers                    |         14,834 |      5,370 |
-| Solid class model including fetch and timers                    |         13,816 |      4,964 |
-| React class model with fetch, timers and child DI               |         15,316 |      5,553 |
-| Solid class model with fetch, timers and child DI               |         14,192 |      5,107 |
+| All 67 `@xmob/core` exports including DI, before UI binding     |         17,330 |      6,143 |
+| `makeAutoObservable` and `autorun`                              |          9,842 |      3,722 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         11,639 |      4,341 |
+| `refBox` alone                                                  |          1,402 |        732 |
+| DI exports alone                                                |          2,835 |      1,257 |
+| Scoped model including DI                                       |          5,763 |      2,396 |
+| React runtime with tracking, model and child DI                 |          9,324 |      3,664 |
+| Solid runtime with tracking, model and child DI                 |          8,207 |      3,236 |
+| React class model with `makeAutoObservable` and `inject`        |         14,327 |      5,245 |
+| Solid class model with `makeAutoObservable` and `inject`        |         13,311 |      4,831 |
+| React class model including fetch and timers                    |         14,759 |      5,405 |
+| Solid class model including fetch and timers                    |         13,741 |      4,993 |
+| React class model with fetch, timers and child DI               |         15,241 |      5,576 |
+| Solid class model with fetch, timers and child DI               |         14,118 |      5,133 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

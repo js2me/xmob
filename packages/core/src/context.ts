@@ -1,4 +1,4 @@
-import { state } from './shared.js';
+import { fail, state } from './shared.js';
 import type { DestroyRef, InjectOptions, Injector, Token } from './di.js';
 
 // A prepared injector and each of its services can own a separate queue.
@@ -8,7 +8,7 @@ export type Lookup = <T>(token: Token<T>, options?: InjectOptions, queue?: Setup
 export const getCurrentInjector = () => state.context;
 
 export function assertAlive(owner?: DestroyRef) {
-  if (owner?.destroyed) throw Error('Already destroyed');
+  if (owner?.destroyed) fail(7);
 }
 
 // Both an injector and one run of a reaction can own a stack of resources.

@@ -92,8 +92,9 @@ See [the shared view](../examples/file-list.tsx), [its models](../examples/revie
 
 xmob covers the [documented API subset](api.md). Validate third-party packages that use undocumented MobX internals or require a specific MobX class identity.
 
-- `configure` supports `enforceActions` with `never` (default), `observed` or `always` and emits warnings. Development tools, `spy`, `intercept`, `observe`, legacy TypeScript decorators and global scheduler configuration are outside the current surface.
+- `configure` supports `enforceActions` with `never` (default), `observed` or `always` and emits warnings in development. See [production error codes](testing.md#production-error-codes). Development tools, `spy`, `intercept`, `observe`, legacy TypeScript decorators and global scheduler configuration are outside the current surface.
 - Use standard `@observable accessor` decorators or explicit annotations. Use `observable.ref` for opaque or cyclic external data. Plain object and collection conversion expects acyclic input. `toJS` preserves back-references added after creation.
+- MobX can cache an unobserved computed value for the duration of an action. xmob reevaluates an unobserved getter on each read by default. Read once into a local variable if you need the same object throughout the action. [Observed getters](computed.md) share their cached result.
 - Reactions execute synchronously and track reads before an `await`. Use an action for writes after an asynchronous boundary. Collection iteration can invalidate a whole collection.
 - The React plugin targets synchronous function components in JSX files. React classes and arbitrary factories require a different integration. Solid retains its normal ownership and fine-grained evaluation rules.
 - The two graphs of MobX and xmob are independent. Keep a reactive chain on one runtime, or bridge it explicitly. The alias option leaves packages such as `mobx-view-model` in place.
