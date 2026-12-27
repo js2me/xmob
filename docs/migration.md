@@ -94,10 +94,13 @@ xmob covers the [documented API subset](api.md). Validate third-party packages t
 
 - `configure` supports `enforceActions` with `never` (default), `observed` or `always` and emits warnings in development. See [production error codes](errors/index.md). Development tools, `spy`, `intercept`, `observe`, legacy TypeScript decorators and global scheduler configuration are outside the current surface.
 - Use standard `@observable accessor` decorators or explicit annotations. Use `observable.ref` for opaque or cyclic external data. Plain object and collection conversion expects acyclic input. `toJS` preserves back-references added after creation.
-- MobX can cache an unobserved computed value for the duration of an action. xmob reevaluates an unobserved getter on each read by default. Read once into a local variable if you need the same object throughout the action. [Observed getters](computed.md) share their cached result.
-- Reactions execute synchronously and track reads before an `await`. Use an action for writes after an asynchronous boundary. Collection iteration can invalidate a whole collection.
+- Reactions execute synchronously and track reads before an `await`. Use an action for writes after an asynchronous boundary. Independent reactions can run in a different order than in MobX. If one value depends on another, express that dependency with a [computed getter](computed.md). Collection iteration can invalidate a whole collection.
 - The React plugin targets synchronous function components in JSX files. React classes and arbitrary factories require a different integration. Solid retains its normal ownership and fine-grained evaluation rules.
 - The two graphs of MobX and xmob are independent. Keep a reactive chain on one runtime, or bridge it explicitly. The alias option leaves packages such as `mobx-view-model` in place.
+
+## Upgrading independent bundles
+
+The [computed cache inside actions](computed.md#when-the-cache-is-shared) uses version 3 of the internal graph. If a host and [independently built modules](modules.md#independent-bundles) share state or services, upgrade their copies of `@xmob/core` and deploy the rebuilt bundles together. Protocol 2 and 3 runtimes keep separate reaction queues and injection contexts. Applications with a single copy of core need no setup changes.
 
 ## Migrating from Signals
 
@@ -115,4 +118,4 @@ The undocumented `$mobx`, `_getGlobalState` and `_isComputingDerivation` hooks a
 | `effect(cleanup => ...)`, `ref.destroy()` | `autorun(({ onCleanup }) => ...)`, then call the returned disposer |
 | `batch(fn)`                               | `transaction(fn)`                                                  |
 
-Use a [computed value](computed.md) for derived state. By default, a computed value caches its result while observed. For custom box equality use `observable.box(value, { deep: false, equals })`. Native `AbortSignal` options and Solid's own primitives are unchanged.
+Use a [computed value](computed.md) for derived state. A computed value caches its result while observed and throughout an action or transaction. For custom box equality use `observable.box(value, { deep: false, equals })`. Native `AbortSignal` options and Solid's own primitives are unchanged.

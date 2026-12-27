@@ -124,7 +124,7 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 A descendant can call `inject(ImagesFactory)` to get the same factory. To use the current image settings, capture `const avatar = inject(Avatar)` and read `avatar.images` inside JSX.
 
-While the [computed getter](computed.md) is observed, changing `id` reuses its cached `Images`. Changing `compact` recalculates it on the next read. Unobserved reads can create a fresh object each time.
+Repeated reads of `this.images` return the same `Images` instance within an action or while the [getter is observed](computed.md#when-the-cache-is-shared). Changing `id` only changes the URL. Changing `compact` creates a new `Images` on the next read. For independent reads without subscribers, [use `@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) if you want to retain the object and its input subscriptions.
 
 The injector owns the factory. React can call `create()` during hydration and again when it subscribes to the getter. Keep the returned objects safe to discard and start requests in [client work with cleanup](reactions.md#restart-work-when-inputs-change).
 

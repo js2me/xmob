@@ -1,10 +1,11 @@
+import { ScopeKey } from './shared.js';
 import { getCurrentInjector } from './context.js';
 import type { OnMount } from './component.js';
 import type { Injector } from './di.js';
 
 // Re-enter the declaring scope so inject() works in delayed arguments and hooks.
 function afterMount(owner: Injector, start: () => void) {
-  const queue = owner.pending;
+  const queue = owner[ScopeKey.Pending];
   if (queue) queue.add(() => owner.run(start));
   else owner.run(start);
 }
@@ -39,7 +40,7 @@ export function mountTimer(
   interval = false,
 ) {
   const owner = getCurrentInjector();
-  if (!owner?.pending) return void start();
+  if (!owner?.[ScopeKey.Pending]) return void start();
   afterMount(owner, () => {
     const id = start();
     owner.onDestroy(() => (interval ? clearInterval(id) : clearTimeout(id)));
@@ -51,7 +52,7 @@ export function mountFetch(
   run: (wrap: (request: typeof fetch) => typeof fetch) => Promise<unknown>,
 ) {
   const owner = getCurrentInjector();
-  if (!owner?.pending) return void run((request) => request);
+  if (!owner?.[ScopeKey.Pending]) return void run((request) => request);
   afterMount(owner, () => {
     let signal = owner.signal;
     run((request) => (input, init) => {

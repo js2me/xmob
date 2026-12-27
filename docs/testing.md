@@ -99,7 +99,7 @@ Errors thrown by your own code pass through unchanged. `WHEN_ABORTED`, `WHEN_CAN
 
 ## Compare reactivity with MobX
 
-The [reactivity suite](../tests/reactivity/computed.test.ts) checks public store behavior. For example, it records every `autorun` execution and counts getter calls separately. This catches redundant computation even when the final value is correct.
+The [reactivity suite](../tests/reactivity/computed.test.ts) checks public store behavior. For example, it records every `autorun` execution and counts getter calls separately. This catches redundant computation even when the final value is correct. The [batch cache tests](../tests/reactivity/computed-batch.test.ts) also compare object identity before and after writes and across nested actions.
 
 - `pnpm build && pnpm exec vitest run tests/reactivity` runs the suite on xmob.
 - `pnpm test:mobx` runs the same assertions on the pinned MobX 6 and 7 releases. Each version runs in its own Vitest project. The [MobX 7 adapter](../scripts/mobx/mobx7.mjs) maps the renamed exports. Both versions are development dependencies of the workspace only.

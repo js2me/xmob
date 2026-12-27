@@ -18,7 +18,53 @@ stop();
 
 The reader prints `false` and `true`. The first removal changes the length but leaves the computed result unchanged. [`makeAutoObservable`](stores.md#give-a-class-behavior) gives class getters this behavior automatically.
 
-While observed, a computed value caches its answer. When its last reader leaves, xmob releases the cache and subscriptions. Standalone `get()` calls can evaluate the getter every time, including inside an action. If several statements need the same instance, read it once into a local variable. Use `keepAlive: true` only when retaining those dependencies for the full lifetime is intentional.
+## When the cache is shared
+
+An [action or transaction](actions.md#batch-writes) shares a computed result across repeated reads, even when there are no subscribers. Nested actions use the same cache. Changing an input makes the next read check the result immediately.
+
+```ts
+import { computed, observable, runInAction } from '@xmob/core';
+
+const compact = observable.box(false);
+const images = computed(() => ({ size: compact.get() ? 64 : 128 }));
+
+runInAction(() => {
+  const first = images.get();
+  console.log(images.get() === first); // true
+  compact.set(true);
+  console.log(images.get().size); // 64
+  console.log(images.get() === first); // false
+});
+```
+
+The same rule applies to `@computed` getters and methods wrapped by `makeAutoObservable`. Reading a computed value twice inside another getter also shares the result for that evaluation.
+
+A reaction or view keeps the cache alive while subscribed. At the end of the outermost batch, xmob releases results and dependencies that have no remaining readers. Temporary reads alone never start an external subscription.
+
+### Keep a result between independent reads
+
+Outside a batch, separate reads with no subscribers evaluate independently. Use `@computed({ keepAlive: true })` or `computed(fn, { keepAlive: true })` to keep the same object between calls.
+
+```ts
+import { computed, observable } from '@xmob/core';
+
+class Avatar {
+  @observable accessor compact = false;
+
+  @computed({ keepAlive: true })
+  get images() {
+    return { size: this.compact ? 64 : 128 };
+  }
+}
+
+const avatar = new Avatar();
+const first = avatar.images;
+console.log(avatar.images === first); // true
+avatar.compact = true;
+console.log(avatar.images.size); // 64
+```
+
+`keepAlive` keeps the inputs subscribed after the last reader leaves. Prefer the default for short-lived views that read shared stores or external data sources. React can discard a component model before subscribing. Its initial render shares a temporary result, even with `keepAlive`. A retry or the first subscription can evaluate the getter again.
 
 ## Compare results
 

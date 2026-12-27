@@ -1,6 +1,6 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
-import { fail, state } from './shared.js';
+import { fail, GraphKey, ScopeKey, state } from './shared.js';
 import {
   type Lookup,
   assertAlive,
@@ -22,7 +22,7 @@ export type Provider<T = any> =
   | { provide: Token<T>; useFactory: () => T }
   | { provide: Token<T>; useExisting: Token<T> };
 
-const provider = Symbol.for('@xmob/di');
+const provider = Symbol.for('@xmob/3/di');
 
 type Cleanup = () => void;
 
@@ -83,7 +83,7 @@ export interface InjectOptions {
 export function inject<T>(token: Token<T>, options?: InjectOptions & { optional?: false }): T;
 export function inject<T>(token: Token<T>, options?: InjectOptions): T | null;
 export function inject<T>(token: Token<T>, options?: InjectOptions): T | null {
-  return (state.context ?? fail(8)).get(token, options);
+  return (state[GraphKey.Context] ?? fail(8)).get(token, options);
 }
 
 export const runInInjectionContext = <T>(injector: Injector, fn: () => T): T =>
@@ -95,17 +95,17 @@ type Recipe =
 // Keep the recipe until resolution starts. A null recipe without an own value
 // means the factory is on the stack. A cached undefined is still a value.
 interface Binding {
-  pending?: Setup;
-  use: Recipe | null;
+  [ScopeKey.Pending]?: Setup;
+  [ScopeKey.Recipe]: Recipe | null;
   value?: any;
 }
 
 export class Injector extends DestroyRef implements Disposable {
   #definitions = new Map<Token<any>, Binding>();
 
-  private scopes = new Set<Injector>();
+  private [ScopeKey.Scopes] = new Set<Injector>();
   /** @internal Work waiting for the first committed view. */
-  declare pending?: Setup;
+  declare [ScopeKey.Pending]?: Setup;
   declare readonly parent?: Injector;
 
   constructor(providers?: readonly Provider[], parent?: Injector, deferred?: boolean) {
@@ -113,8 +113,8 @@ export class Injector extends DestroyRef implements Disposable {
     assertAlive(parent);
     this.parent = parent;
     if (providers) this.provide(providers);
-    if (deferred) this.pending = new Set();
-    else parent?.scopes.add(this);
+    if (deferred) this[ScopeKey.Pending] = new Set();
+    else parent?.[ScopeKey.Scopes].add(this);
   }
 
   /** Validate the whole batch before replacing any unresolved bindings. */
@@ -124,16 +124,18 @@ export class Injector extends DestroyRef implements Disposable {
       typeof provider !== 'function' ? provider : { useClass: provider, provide: provider },
     );
     for (const item of batch) {
-      if (this.#definitions.get(item.provide)?.use === null) fail(9, item.provide);
+      if (this.#definitions.get(item.provide)?.[ScopeKey.Recipe] === null)
+        fail(9, item.provide);
     }
-    for (const factory of batch) this.#definitions.set(factory.provide, { use: factory });
+    for (const factory of batch)
+      this.#definitions.set(factory.provide, { [ScopeKey.Recipe]: factory });
   }
 
   destroy() {
-    this.parent?.scopes.delete(this);
+    this.parent?.[ScopeKey.Scopes].delete(this);
     this.#definitions.clear();
-    this.pending = undefined;
-    this.close(this.scopes);
+    this[ScopeKey.Pending] = undefined;
+    this.close(this[ScopeKey.Scopes]);
   }
 
   createChild(providers?: readonly Provider[]) {
@@ -142,12 +144,12 @@ export class Injector extends DestroyRef implements Disposable {
 
   run<T>(fn: () => T): T {
     assertAlive(this);
-    const previous = state.context;
-    state.context = this;
+    const previous = state[GraphKey.Context];
+    state[GraphKey.Context] = this;
     try {
       return fn();
     } finally {
-      state.context = previous;
+      state[GraphKey.Context] = previous;
     }
   }
 
@@ -156,7 +158,7 @@ export class Injector extends DestroyRef implements Disposable {
   get<T>(
     token: Token<T>,
     options: InjectOptions = {},
-    queue = state.context?.pending ?? this.pending,
+    queue = state[GraphKey.Context]?.[ScopeKey.Pending] ?? this[ScopeKey.Pending],
   ): T | null {
     assertAlive(this);
     const { optional, self, skipSelf } = options;
@@ -165,16 +167,16 @@ export class Injector extends DestroyRef implements Disposable {
       if (use === true) return this as unknown as T;
       let entry = this.#definitions.get(token);
       if (!entry && !this.parent && use && Object.hasOwn(token, provider))
-        this.#definitions.set(token, (entry = { use }));
+        this.#definitions.set(token, (entry = { [ScopeKey.Recipe]: use }));
       if (entry) {
-        const factory = entry.use;
+        const factory = entry[ScopeKey.Recipe];
         if (factory) {
-          entry.use = null;
+          entry[ScopeKey.Recipe] = null;
 
           // Keep startup with the singleton. Its first requester can be an
           // abandoned render, and another scope can commit the same service.
-          const previous = this.pending;
-          if (queue) this.pending = new Set();
+          const previous = this[ScopeKey.Pending];
+          if (queue) this[ScopeKey.Pending] = new Set();
           try {
             entry.value = this.run(() => {
               if ('useValue' in factory) return factory.useValue;
@@ -186,16 +188,16 @@ export class Injector extends DestroyRef implements Disposable {
               return value;
             });
             // A failed factory must not retain its abandoned subscriptions.
-            entry.pending = this.pending;
+            entry[ScopeKey.Pending] = this[ScopeKey.Pending];
           } finally {
-            if (!('value' in entry)) entry.use = factory;
+            if (!('value' in entry)) entry[ScopeKey.Recipe] = factory;
             else assertAlive(this);
             // A factory may have destroyed this scope and cleared its queue.
-            this.pending &&= previous;
+            this[ScopeKey.Pending] &&= previous;
           }
         }
         if (!('value' in entry)) fail(10, token);
-        if (entry.pending) {
+        if (entry[ScopeKey.Pending]) {
           if (queue) queue.add(() => this.#start(entry));
           else this.#start(entry);
         }
@@ -210,9 +212,9 @@ export class Injector extends DestroyRef implements Disposable {
 
   // Detach the original Set before running it. Tasks can cancel later tasks
   // by deleting them from this same Set while iteration is in progress.
-  #start(owner: { pending?: Setup }) {
-    const tasks = owner.pending;
-    owner.pending = undefined;
+  #start(owner: { [ScopeKey.Pending]?: Setup }) {
+    const tasks = owner[ScopeKey.Pending];
+    owner[ScopeKey.Pending] = undefined;
     if (tasks) {
       for (const fn of tasks) {
         if (this.destroyed) return;
@@ -224,11 +226,11 @@ export class Injector extends DestroyRef implements Disposable {
   /** Attach a prepared scope only when its owner commits. */
   activate() {
     const parent = this.parent;
-    if (!this.pending) return;
+    if (!this[ScopeKey.Pending]) return;
     if (parent?.destroyed) return this.destroy();
     // React commits children first. Link before starting the parent so a
     // failure there also tears down the child.
-    parent?.scopes.add(this);
+    parent?.[ScopeKey.Scopes].add(this);
     parent?.activate();
     try {
       this.#start(this);

@@ -1,11 +1,11 @@
-import { fail, state } from './shared.js';
+import { fail, GraphKey, state } from './shared.js';
 import type { DestroyRef, InjectOptions, Injector, Token } from './di.js';
 
 // A prepared injector and each of its services can own a separate queue.
 export type Setup = Set<() => void>;
 // A view can request a service before it commits, even through an active ancestor.
 export type Lookup = <T>(token: Token<T>, options?: InjectOptions, queue?: Setup) => T | null;
-export const getCurrentInjector = () => state.context;
+export const getCurrentInjector = () => state[GraphKey.Context];
 
 export function assertAlive(owner?: DestroyRef) {
   if (owner?.destroyed) fail(7);

@@ -56,6 +56,14 @@ try {
       import { generateApi } from '@xmob/queries-api/cli';
       import * as routing from '@xmob/routing';
       assert.equal(observable, core.observable);
+      const count = observable.box(1);
+      const cached = core.computed(() => ({ count: count.get() }));
+      core.runInAction(() => {
+        const first = cached.get();
+        assert.equal(cached.get(), first);
+        count.set(2);
+        assert.equal(cached.get().count, 2);
+      });
       assert.equal(typeof query, 'function');
       assert.equal(typeof infiniteQuery, 'function');
       const ping = new Endpoint({ operationId: 'ping', method: 'GET', path: '/ping' }, {
@@ -92,6 +100,8 @@ try {
       'node_modules/typescript/bin/tsc',
       '--noEmit',
       '--strict',
+      '--isolatedModules',
+      '--verbatimModuleSyntax',
       '--module',
       'ESNext',
       '--moduleResolution',

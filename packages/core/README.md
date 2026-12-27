@@ -89,7 +89,7 @@ For a snapshot that should keep its original identity, use `refBox(value)`. It w
 
 ## Timing and lifetime
 
-Reads during a synchronous tracked function subscribe to its current dependencies. An action batches changes and runs untracked. `transaction` batches while retaining tracking. Computed values are lazy and cache while observed. `computed(fn).get()` reads a value. Supply a `set` option to make it writable.
+Reads during a synchronous tracked function subscribe to its current dependencies. An action batches changes and runs untracked. `transaction` batches while retaining tracking. Computed values are lazy. They share a result while observed and within the same action or transaction. Changing an input updates the result on the next read. For independent reads without observers, [`keepAlive: true`](https://js2me.github.io/xmob/computed.html#keep-a-result-between-independent-reads) retains both the result and its subscriptions. `computed(fn).get()` reads a value. Supply a `set` option to make it writable.
 
 ```ts
 import { observable, reaction, when } from '@xmob/core';

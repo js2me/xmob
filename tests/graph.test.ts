@@ -2,6 +2,10 @@ import { expect, test, vi } from 'vitest';
 import {
   Reaction,
   observable,
+  getAtom,
+  isObservable,
+  isObservableProp,
+  reaction,
   onBecomeObserved,
   onBecomeUnobserved,
   createAtom,
@@ -92,15 +96,170 @@ test('a new reader inside the last-reader hook keeps the computed connected', ()
   expect(released).toHaveBeenCalledOnce();
 });
 
-test('a batch alone does not retain an unobserved computed result in xmob', () => {
-  const count = observable.box(1);
-  const read = vi.fn(() => ({ count: count.get() }));
-  const current = computed(read);
-  runInAction(() => {
-    const first = current.get();
-    expect(current.get()).not.toBe(first);
-    count.set(2);
-    expect(current.get().count).toBe(2);
+test('a speculative render shares a computed result and releases its map keys without committing', () => {
+  const rows = observable.map({ avatar: 128 });
+  const hook = vi.fn();
+  const read = vi.fn(() => ({ size: rows.get('avatar') }));
+  const images = computed(read);
+  onBecomeObserved(images, hook);
+  onBecomeUnobserved(images, hook);
+  const staged = new Reaction('render', hook);
+  staged.capture = [];
+  const render = () => [images.get(), images.get()];
+  const [first, same] = staged.track(render)!;
+  expect(same).toBe(first);
+  expect(isObservableProp(rows, 'avatar')).toBe(false);
+  rows.set('avatar', 64);
+  const [next, again] = staged.track(render)!;
+  expect(next).toEqual({ size: 64 });
+  expect(again).toBe(next);
+  expect(read).toHaveBeenCalledTimes(2);
+  staged.dispose();
+  expect(hook).not.toHaveBeenCalled();
+  expect(isObservableProp(rows, 'avatar')).toBe(false);
+});
+
+test('activating a cached chain subscribes once and picks up data supplied by the first reader', () => {
+  const count = observable.box(0);
+  const first = computed(() => count.get() + 1);
+  const last = computed(() => first.get() * 2);
+  const events: string[] = [];
+  for (const [name, source] of Object.entries({ count, first, last })) {
+    onBecomeObserved(source, () => events.push('+' + name));
+    onBecomeUnobserved(source, () => events.push('-' + name));
+  }
+  onBecomeObserved(count, () => count.set(2));
+  const values: number[] = [];
+  const stop = runInAction(() => {
+    expect(last.get()).toBe(2);
+    expect(events).toEqual([]);
+    return autorun(() => values.push(last.get()));
   });
+  count.set(3);
+  stop();
+  expect(values).toEqual([6, 8]);
+  expect(events).toEqual(['+last', '+first', '+count', '-last', '-first', '-count']);
+});
+
+test('a temporary keyed subscription is released when an action or a reaction fails', () => {
+  const rows = observable.map<string, number>();
+  const item = computed(() => ({ count: rows.get('a') }));
+  for (const phase of ['action', 'reaction']) {
+    expect(() =>
+      runInAction(() => {
+        const before = item.get();
+        rows.set('b', 1);
+        expect(item.get()).toBe(before);
+        rows.set('a', 1);
+        expect(item.get()).toEqual({ count: 1 });
+        const fail = () => {
+          throw Error(phase);
+        };
+        if (phase === 'action') fail();
+        else autorun(fail);
+      }),
+    ).toThrow(phase);
+    expect(isObservableProp(rows, 'a')).toBe(false);
+    rows.clear();
+  }
+});
+
+test('a circular reaction does not retain the batch cache', () => {
+  const rows = observable.map({ a: 1 });
+  const result = computed(() => rows.get('a'));
+  const tick = observable.box(0);
+  const stop = reaction(
+    () => tick.get(),
+    (next) => tick.set(next + 1),
+  );
+  try {
+    expect(() =>
+      runInAction(() => {
+        result.get();
+        tick.set(1);
+      }),
+    ).toThrow(/Circular reaction/);
+  } finally {
+    stop();
+  }
+  expect(isObservableProp(rows, 'a')).toBe(false);
+  expect(result.get()).toBe(1);
+});
+
+test('the global graph and atoms from an incompatible graph are not observables', () => {
+  const previous = { [Symbol.for('@xmob')]: 'computed' };
+  for (const value of [globalThis, previous]) {
+    expect(isObservable(value)).toBe(false);
+    expect(() => getAtom(value)).toThrow(/No observable/);
+  }
+});
+
+test('explicit detach releases a reaction outside a transaction without disposing it', () => {
+  const start = vi.fn();
+  const stop = vi.fn();
+  const source = createAtom('detachable', start, stop);
+  const invalidate = vi.fn();
+  const reader = new Reaction('reader', invalidate);
+  const read = () => source.reportObserved();
+  reader.track(read);
+  reader.detach();
+  source.reportChanged();
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(stop).toHaveBeenCalledOnce();
+  expect(reader.track(read)).toBe(true);
+  source.reportChanged();
+  expect(invalidate).toHaveBeenCalledOnce();
+  reader.dispose();
+  expect(start).toHaveBeenCalledTimes(2);
+  expect(stop).toHaveBeenCalledTimes(2);
+});
+
+test('a staged keepAlive read stays temporary until the view commits', () => {
+  const enter = vi.fn();
+  const leave = vi.fn();
+  const ticks = createAtom('clock', enter, leave);
+  const read = vi.fn(() => {
+    ticks.reportObserved();
+    return {};
+  });
+  const value = computed(read, { keepAlive: true });
+  const staged = new Reaction('preview', vi.fn());
+  const reads: Array<() => boolean> = [];
+  staged.capture = reads;
+  const [first, same] = staged.track(() => [value.get(), value.get()])!;
+  expect(same).toBe(first);
+  expect(read).toHaveBeenCalledOnce();
+  expect(enter).not.toHaveBeenCalled();
+  expect(leave).not.toHaveBeenCalled();
+
+  reads.length = 0;
+  const next = staged.track(() => value.get());
+  expect(next).not.toBe(first);
+  expect(enter).not.toHaveBeenCalled();
+  staged.capture = undefined;
+  expect(staged.track(() => reads.map((replay) => replay()))).toEqual([true]);
+  expect(enter).toHaveBeenCalledOnce();
+  staged.dispose();
+
+  const committed = value.get();
+  expect(value.get()).toBe(committed);
   expect(read).toHaveBeenCalledTimes(3);
+  expect(leave).not.toHaveBeenCalled();
+});
+
+test('replaying a caught error notices recovery even when the next answer is undefined', () => {
+  let failed = true;
+  const value = computed(() => {
+    if (failed) throw undefined;
+    return undefined;
+  });
+  const staged = new Reaction('recovery', vi.fn());
+  const reads: Array<() => boolean> = [];
+  staged.capture = reads;
+  staged.track(() => expect(() => value.get()).toThrow());
+  failed = false;
+  staged.capture = undefined;
+  expect(staged.track(() => reads.map((replay) => replay()))).toEqual([true]);
+  expect(value.get()).toBeUndefined();
+  staged.dispose();
 });

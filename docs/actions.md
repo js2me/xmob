@@ -22,6 +22,8 @@ stop();
 
 The output is `0 0` followed by `4 4`. The nested call to `finish` runs inside the outer batch. An action does not roll back writes on failure.
 
+Repeated reads of a [computed value](computed.md#when-the-cache-is-shared) share one cached result throughout the batch. A read after a write sees the updated value, even before the action finishes.
+
 | API                                | Use                                                                     |
 | ---------------------------------- | ----------------------------------------------------------------------- |
 | `action(fn)` or `action(name, fn)` | Reuse a function that batches writes and leaves its own reads untracked |

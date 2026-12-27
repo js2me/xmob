@@ -11,6 +11,7 @@ import {
   observer,
   reaction,
   refBox,
+  runInAction,
   when,
 } from '@xmob/core';
 import { createModel } from '@xmob/core/model';
@@ -112,6 +113,31 @@ test('an observed getter reuses its local factory and only rebuilds images on si
   expect(seen).toEqual([128, 64]);
   expect(factory.create).toHaveBeenCalledTimes(2);
   local.destroy();
+});
+
+test('a keepAlive getter reuses the service between independent reads of model props', () => {
+  const create = vi.fn((size: number) => ({ size }));
+  class Avatar {
+    constructor(readonly props: { id: string; compact: boolean }) {}
+
+    @computed({ keepAlive: true })
+    get images() {
+      return create(this.props.compact ? 64 : 128);
+    }
+  }
+  const scope = createModel(Avatar, { id: 'a', compact: false });
+  const avatar = scope.model;
+  const first = avatar.images;
+  expect(avatar.images).toBe(first);
+  scope.update({ id: 'b', compact: false });
+  expect(runInAction(() => avatar.images)).toBe(first);
+  scope.update({ id: 'b', compact: true });
+  expect(create).toHaveBeenCalledOnce();
+  const small = avatar.images;
+  expect(small).toEqual({ size: 64 });
+  expect(avatar.images).toBe(small);
+  expect(create).toHaveBeenCalledTimes(2);
+  scope.destroy();
 });
 
 test('static providers resolve before fields and constructor with per-token overrides', () => {

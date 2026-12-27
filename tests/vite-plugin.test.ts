@@ -494,7 +494,7 @@ test('dynamic lookups in a MobX compatibility namespace keep DI out of a store b
   const chunk = output.output[0];
   if (chunk.type !== 'chunk') throw Error('Missing entry chunk');
   // A subscription can find an existing owner without importing the injector.
-  expect(chunk.code).not.toContain('@xmob/di');
+  expect(chunk.code).not.toMatch(/@xmob\/(?:\d+\/)?di/);
   expect(
     Object.keys(chunk.modules).filter(
       (path) => path.endsWith('/core/dist/di.js') && chunk.modules[path].renderedLength,
@@ -518,14 +518,33 @@ test('dynamic lookups in a MobX compatibility namespace keep DI out of a store b
   });
   try {
     expect(compiled._isComputingDerivation()).toBe(false);
-    core.runInAction(() => {
+    const graph = compiled._getGlobalState();
+    const derived = core.computed(() => ({ count: count.get() }));
+    const cached = core.runInAction(() => {
       count.set(2);
+      const current = derived.get();
       expect(log).toEqual([1]);
-      const graph = compiled._getGlobalState();
-      expect(graph.inBatch).toBeGreaterThan(0);
-      for (const pending of graph.pendingReactions.splice(0)) pending.runReaction_();
+
+      // yummies/mobx flushPendingReactions drains the queue inside an action.
+      const saved = graph.inBatch;
+      expect(saved).toBeGreaterThan(0);
+      graph.inBatch = 0;
+      try {
+        graph.isRunningReactions = true;
+        expect(compiled._getGlobalState().inBatch).toBe(0);
+        for (const pending of graph.pendingReactions.splice(0)) pending.runReaction_();
+      } finally {
+        graph.isRunningReactions = false;
+        graph.inBatch = saved;
+      }
+      expect(graph.inBatch).toBe(saved);
       expect(log).toEqual([1, 2]);
+      expect(derived.get()).toBe(current);
+      return current;
     });
+    expect(graph.inBatch).toBe(0);
+    expect(derived.get()).not.toBe(cached);
+    expect(log).toEqual([1, 2]);
   } finally {
     stop();
   }

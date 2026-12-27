@@ -2,6 +2,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
+    "isolatedModules": false,
+    "verbatimModuleSyntax": false,
     "outDir": "dist",
     "tsBuildInfoFile": "dist/build.tsbuildinfo"
   },

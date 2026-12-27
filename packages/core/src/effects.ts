@@ -1,3 +1,4 @@
+import { GraphKey, ScopeKey } from './shared.js';
 import {
   type IEqualsComparer,
   type IReactionDisposer,
@@ -6,7 +7,6 @@ import {
   Reaction,
   equals,
   state,
-  flush,
   runInAction,
   transaction,
   untracked,
@@ -48,8 +48,8 @@ function watch<T>(
   once?: Lambda,
   reject?: (e: unknown) => void,
 ): IReactionDisposer {
-  const owner = state.context;
-  let queue = owner?.pending;
+  const owner = state[GraphKey.Context];
+  let queue = owner?.[ScopeKey.Pending];
   let unregister: Lambda | undefined;
   const cleanups: Lambda[] = [];
   const clean = () => untracked(() => disposeAll(cleanups));
@@ -141,8 +141,7 @@ function watch<T>(
     if (options.timeout != null && once)
       timer = setTimeout(fail, options.timeout, Error('WHEN_TIMEOUT'));
     tracker.stale = true;
-    state.pendingReactions.push(tracker);
-    flush();
+    transaction(() => state[GraphKey.Queue].push(tracker));
   };
   // Destroying a prepared model must also settle a pending when() promise.
   // Only the owner holds a disposer before activation, never an external signal.

@@ -31,21 +31,48 @@ export function fail(
   throw Error('xmob ' + code + url);
 }
 
+// Internal field names are part of the cross-bundle protocol. Inline them
+// with tsc so production and development builds use identical compact keys.
+export const enum GraphKey {
+  Capturing = 'p',
+  Actions = 'n',
+  Context = 's',
+  Fields = 'm',
+  Active = 'r',
+  Batch = 't',
+  Queue = 'q',
+}
+export const enum ScopeKey {
+  Recipe = 'r',
+  Scopes = 'c',
+  Pending = 't',
+}
+export const enum AtomKey {
+  Live = 'a',
+  Observed = 'o',
+  Unobserved = 'e',
+  Refresh = 'r',
+  Release = 'f',
+}
+export const enum ReactionKey {
+  Old = 'p',
+  Output = 'o',
+}
+
 // Bundles in one realm share the graph and current call stack. Each root owns its services.
 export interface Graph {
-  context?: Injector;
-  fields?: WeakMap<object, Map<any, Atom>>;
-  active: Reaction | undefined;
-  inBatch: number;
-  actions: number;
-  isRunningReactions?: boolean;
+  [GraphKey.Capturing]?: Reaction['capture'];
+  [GraphKey.Context]?: Injector;
+  [GraphKey.Fields]?: WeakMap<object, Map<any, Atom>>;
+  [GraphKey.Active]: Reaction | undefined;
+  [GraphKey.Batch]?: Set<Atom>;
+  [GraphKey.Actions]: number;
   enforceActions?: 'never' | 'always' | 'observed';
-  pendingReactions: Reaction[];
+  [GraphKey.Queue]: Reaction[];
 }
-export const $mobx = Symbol.for('@xmob');
+export const $mobx = Symbol.for('@xmob/3/a');
 // A new graph protocol must not reuse the queue of an incompatible bundle.
-export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/2')] ??= {
-  actions: 0,
-  pendingReactions: [],
-  inBatch: 0,
+export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/3')] ??= {
+  [GraphKey.Actions]: 0,
+  [GraphKey.Queue]: [],
 });

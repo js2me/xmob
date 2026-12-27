@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   autorun,
+  computed,
   makeAutoObservable,
   observable,
   onBecomeObserved,
@@ -385,6 +386,45 @@ test('an abandoned tree does not activate views, services or reactions, even thr
   } finally {
     parent.destroy();
   }
+});
+
+test('a suspended render reuses nested keepAlive results without retaining its model', async () => {
+  const size = observable.box(128);
+  const enter = vi.fn();
+  onBecomeObserved(size, enter);
+  const create = vi.fn(() => ({ size: size.get() }));
+  class Avatar {
+    @computed({ keepAlive: true })
+    get images() {
+      return create();
+    }
+    @computed
+    get preview() {
+      return this.images;
+    }
+  }
+  const pending = new Promise<never>(() => {});
+  const renders: boolean[] = [];
+  const Page = renderComponent(Avatar, (avatar) => {
+    renders.push(avatar.preview === avatar.images);
+    throw pending;
+  });
+  await render(
+    <Suspense fallback="wait">
+      <Page />
+    </Suspense>,
+  );
+  expect(element.textContent).toBe('wait');
+  expect(renders.length).toBeGreaterThan(0);
+  expect(renders.every(Boolean)).toBe(true);
+  expect(create).toHaveBeenCalledTimes(renders.length);
+  await render(null);
+  expect(enter).not.toHaveBeenCalled();
+
+  const current = new Avatar();
+  const first = current.preview;
+  expect(current.preview).toBe(first);
+  expect(enter).toHaveBeenCalledOnce();
 });
 
 test('committing a snapshot rechecks stale fields, map keys and computed values', async () => {

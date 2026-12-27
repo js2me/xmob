@@ -230,19 +230,19 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 67 `@xmob/core` exports including DI, before UI binding     |         17,314 |      6,144 |
-| `makeAutoObservable` and `autorun`                              |          9,891 |      3,757 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         11,683 |      4,369 |
-| `refBox` alone                                                  |          1,459 |        764 |
-| DI exports alone                                                |          2,899 |      1,289 |
-| Scoped model including DI                                       |          5,789 |      2,407 |
-| React runtime with tracking, model and child DI                 |          9,330 |      3,668 |
-| Solid runtime with tracking, model and child DI                 |          8,215 |      3,237 |
-| React class model with `makeAutoObservable` and `inject`        |         14,343 |      5,255 |
-| Solid class model with `makeAutoObservable` and `inject`        |         13,325 |      4,843 |
-| React class model including fetch and timers                    |         14,795 |      5,429 |
-| Solid class model including fetch and timers                    |         13,777 |      5,011 |
-| React class model with fetch, timers and child DI               |         15,277 |      5,601 |
-| Solid class model with fetch, timers and child DI               |         14,154 |      5,156 |
+| All 67 `@xmob/core` exports including DI, before UI binding     |         16,937 |      6,144 |
+| `makeAutoObservable` and `autorun`                              |          9,682 |      3,769 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         11,476 |      4,377 |
+| `refBox` alone                                                  |          1,587 |        855 |
+| DI exports alone                                                |          2,717 |      1,253 |
+| Scoped model including DI                                       |          5,751 |      2,463 |
+| React runtime with tracking, model and child DI                 |          9,153 |      3,711 |
+| Solid runtime with tracking, model and child DI                 |          8,037 |      3,267 |
+| React class model with `makeAutoObservable` and `inject`        |         14,006 |      5,250 |
+| Solid class model with `makeAutoObservable` and `inject`        |         12,990 |      4,839 |
+| React class model including fetch and timers                    |         14,444 |      5,419 |
+| Solid class model including fetch and timers                    |         13,425 |      5,010 |
+| React class model with fetch, timers and child DI               |         14,926 |      5,588 |
+| Solid class model with fetch, timers and child DI               |         13,802 |      5,149 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

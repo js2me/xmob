@@ -353,3 +353,26 @@ test('only development builds warn about writes outside actions', async () => {
     warning.mockRestore();
   }
 });
+
+test('a host action shares the remote computed cache and releases it at the outer boundary', async () => {
+  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
+  const rows = host.observable.map({ avatar: 128 });
+  const read = vi.fn(() => ({ size: rows.get('avatar') }));
+  const images = remote.computed(read);
+  const hook = vi.fn();
+  host.onBecomeObserved(images, hook);
+  host.onBecomeUnobserved(images, hook);
+  const last = host.runInAction(() => {
+    const first = images.get();
+    expect(remote.transaction(() => images.get())).toBe(first);
+    rows.set('avatar', 64);
+    const next = remote.runInAction(() => images.get());
+    expect(next.size).toBe(64);
+    expect(images.get()).toBe(next);
+    return next;
+  });
+  expect(host.isObservableProp(rows, 'avatar')).toBe(false);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(remote.runInAction(() => images.get())).not.toBe(last);
+  expect(hook).not.toHaveBeenCalled();
+});

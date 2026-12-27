@@ -1,16 +1,15 @@
 import { transaction, isAtom, Atom, type KeyedAtom, type IAtom, type Lambda } from './graph.js';
-
-import { $mobx, fail, state } from './shared.js';
+import { $mobx, AtomKey, fail, GraphKey, state } from './shared.js';
 
 export { $mobx };
-export const registry = (state.fields ??= new WeakMap());
+export const registry = (state[GraphKey.Fields] ??= new WeakMap());
 
 export const administration = (target: object) => {
   return registry.get(target) || registry.set(target, new Map()).get(target)!;
 };
 
 const listen =
-  (event: 'observed' | 'unobserved') =>
+  (event: AtomKey.Observed | AtomKey.Unobserved) =>
   (target: object, key: PropertyKey | Lambda, fn?: Lambda): Lambda => {
     const atom = getAtom(target, fn && key) as Atom;
     const handlers = (atom[event] ??= new Set());
@@ -21,8 +20,8 @@ const listen =
     };
   };
 
-export const onBecomeObserved = /* @__PURE__ */ listen('observed');
-export const onBecomeUnobserved = /* @__PURE__ */ listen('unobserved');
+export const onBecomeObserved = /* @__PURE__ */ listen(AtomKey.Observed);
+export const onBecomeUnobserved = /* @__PURE__ */ listen(AtomKey.Unobserved);
 
 export const isObservable = (target: unknown): boolean =>
   isAtom(target) || registry.has(target as object);

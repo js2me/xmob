@@ -1,4 +1,4 @@
-import { fail } from './shared.js';
+import { AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
 import {
   Atom,
   atomKind,
@@ -7,7 +7,7 @@ import {
   Reaction,
   state,
   runInAction,
-  untracked,
+  transaction,
   type IEqualsComparer,
 } from './graph.js';
 import { compareStructural } from './compare.js';
@@ -35,33 +35,31 @@ export class Derived<T> extends Atom {
   constructor(read: () => T, options: IComputedValueOptions<T> = {}) {
     super();
     const tracker = new Reaction(options.name ?? '', () => {});
-    tracker.output = this;
+    tracker[ReactionKey.Output] = this;
     // An empty cache has no status. A failed read caches the thrown value
     // (ready = false) until its dependencies change.
     let value: T;
-    let running: boolean, ready: boolean | undefined;
+    let ready: boolean | undefined;
 
-    const evaluate = () => {
-      running = true;
-      try {
-        return read();
-      } finally {
-        running = false;
-      }
+    this[AtomKey.Release] = () => {
+      value = undefined as T;
+      ready = undefined;
+      tracker.detach();
     };
 
-    if (!options.keepAlive)
-      this.release = () => {
-        ready = undefined;
-        value = undefined as T;
-        tracker.detach();
-      };
+    this[AtomKey.Refresh] = (observe) => {
+      // Temporary links can invalidate the result, but must not pin an
+      // external source if React discards the render before subscribing.
+      if (ready == null) state[GraphKey.Batch]!.add(this);
+      if (options.keepAlive && this[AtomKey.Release] && !state[GraphKey.Capturing]) {
+        this[AtomKey.Release] = undefined;
+        observe = true;
+      }
 
-    this.refresh = () => {
-      if (ready == null || (tracker.stale && tracker.changed())) {
+      if (ready == null || ((tracker.stale || observe) && tracker.changed(observe))) {
         try {
-          const next = tracker.track(evaluate) as T;
-          if (ready && equals(value, next, options.equals)) return;
+          const next = tracker.track(read) as T;
+          if (ready && equals(value, next, options.equals)) return value;
           ready = true;
           value = next;
         } catch (cause) {
@@ -70,28 +68,21 @@ export class Derived<T> extends Atom {
         }
         this.version++;
       }
+      // A captured failure must force another read on commit, including
+      // when a getter throws undefined and later returns undefined.
+      return ready ? value : {};
     };
 
-    this.get = () => {
-      if (running) fail(3);
-      const observer = state.active;
-      if (observer?.capture) {
-        // If the render catches an exception, the sentinel still forces
-        // another read at commit, even if the new result is undefined.
-        let snapshot: unknown = {};
-        observer.capture.push(() => {
-          this.reportObserved();
-          return !ready || !Object.is(value, snapshot);
-        });
-        return (snapshot = untracked(evaluate));
-      }
-      // Only non-keepAlive computations have a release callback.
-      if (!observer && !this.observers.size && this.release) return evaluate();
-      if (!this.reportObserved()) this.refresh!();
-      if (!ready) throw value;
-      return value;
-    };
-
+    // A standalone read owns a short batch so nested getters can reuse
+    // their results without subscribing between independent calls.
+    this.get = () =>
+      transaction(() => {
+        // A tracker holds its old sources only while its getter is on the stack.
+        if (tracker[ReactionKey.Old]) fail(3);
+        if (!this.reportObserved()) this[AtomKey.Refresh]!();
+        if (!ready) throw value;
+        return value;
+      });
     this.set = (next) => {
       if (!options.set) fail(4);
       runInAction(() => options.set!(next));
@@ -132,9 +123,9 @@ function createComputed<T>(
   read: () => T,
   options?: IComputedValueOptions<T>,
 ): IComputedValue<T>;
-function createComputed(read: Getter | IComputedValueOptions<any>, options: any = {}): any {
+function createComputed(read: Getter | IComputedValueOptions<any>, options?: any): any {
   if (typeof read !== 'function') return decorator(read);
-  if (options.addInitializer) return decorator()(read, options);
+  if (options?.addInitializer) return decorator()(read, options);
   return new Derived(read, options);
 }
 
