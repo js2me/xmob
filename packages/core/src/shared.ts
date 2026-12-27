@@ -61,7 +61,7 @@ export const enum ReactionKey {
 
 // Bundles in one realm share the graph and current call stack. Each root owns its services.
 export interface Graph {
-  [GraphKey.Capturing]?: Reaction['capture'];
+  [GraphKey.Capturing]?: true | Reaction['capture'];
   [GraphKey.Context]?: Injector;
   [GraphKey.Fields]?: WeakMap<object, Map<any, Atom>>;
   [GraphKey.Active]: Reaction | undefined;

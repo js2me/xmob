@@ -1,5 +1,5 @@
 import { PassThrough } from 'node:stream';
-import { autorun, createAtom, reaction, when } from '@xmob/core';
+import { autorun, computed, createAtom, reaction, when } from '@xmob/core';
 import { createInjector, inject, InjectionToken, DestroyRef } from '@xmob/core/di';
 import { renderComponent, useInjectedObserver } from '@xmob/react/runtime';
 import { enableStaticRendering, isUsingStaticRendering, observer } from '@xmob/react';
@@ -199,4 +199,32 @@ test('injecting a new provider during SSR leaves no active subscription or injec
   } finally {
     root.destroy();
   }
+});
+
+test('static views share a temporary result without subscribing, even with keepAlive', () => {
+  const observed = vi.fn();
+  const source = createAtom('external', observed);
+  const read = vi.fn(() => {
+    source.reportObserved();
+    return {};
+  });
+  const images = computed(read, { keepAlive: true });
+  const preview = computed(() => images.get());
+  const View = observer(() => <span>{String(preview.get() === preview.get())}</span>);
+  for (const mode of [false, true]) {
+    enableStaticRendering(mode);
+    expect(renderToStaticMarkup(<View />)).toBe('<span>true</span>');
+    expect(observed).not.toHaveBeenCalled();
+  }
+  expect(read).toHaveBeenCalledTimes(2);
+  const Failed = observer(() => {
+    images.get();
+    throw Error('failed view');
+  });
+  expect(() => renderToStaticMarkup(<Failed />)).toThrow('failed view');
+  expect(observed).not.toHaveBeenCalled();
+
+  expect(images.get()).toBe(images.get());
+  expect(read).toHaveBeenCalledTimes(4);
+  expect(observed).toHaveBeenCalledOnce();
 });

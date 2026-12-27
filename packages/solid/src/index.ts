@@ -1,4 +1,5 @@
 import { Reaction, autorun, untracked } from '@xmob/core';
+import { renderStatic } from '@xmob/core/model';
 import {
   createSignal,
   enableExternalSource,
@@ -62,7 +63,7 @@ export function disableObservableTracking(): void {
 
 export function obs<T>(read: () => T): Accessor<T> {
   if (isServer) {
-    const value = read();
+    const value = renderStatic(read);
     return () => value;
   }
   const [value, set] = createSignal<T>(undefined as T, { equals: false });

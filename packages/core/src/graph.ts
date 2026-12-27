@@ -43,13 +43,17 @@ export const runInAction = <T>(fn: () => T): T =>
 export function untracked<T>(fn: () => T): T {
   return withObserver(fn);
 }
-function withObserver<T>(fn: () => T, observer?: Reaction) {
+function withObserver<T>(
+  fn: () => T,
+  observer?: Reaction,
+  capture: true | Reaction['capture'] = observer?.capture,
+) {
   const previous = state[GraphKey.Active];
   // Nested computed trackers replace the active reader. Preserve the
   // enclosing render until we leave it, even through an untracked call.
   const staged = state[GraphKey.Capturing];
   state[GraphKey.Active] = observer;
-  state[GraphKey.Capturing] ||= observer?.capture;
+  state[GraphKey.Capturing] ||= capture;
   try {
     return fn();
   } finally {
@@ -69,6 +73,14 @@ export function transaction<T>(fn: () => T, context?: unknown): T {
   } finally {
     finish();
   }
+}
+
+/**
+ * @internal Share computed results during one static render or model preparation.
+ * No commit will replay these reads, so skip both subscriptions and snapshots.
+ */
+export function renderStatic<T>(render: () => T): T {
+  return transaction(() => withObserver(render, undefined, true));
 }
 
 export function equals<T>(a: T, b: T, compare: IEqualsComparer<T> = Object.is) {

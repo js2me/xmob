@@ -2,6 +2,7 @@ import {
   autorun,
   component,
   computed,
+  createAtom,
   createInjector,
   DestroyRef,
   inject,
@@ -365,4 +366,23 @@ test('a model requested by a deferred view never registers cleanup with the pare
   expect(onDestroy).not.toHaveBeenCalled();
   expect(start).toHaveBeenCalledOnce();
   host.destroy();
+});
+
+test('preparing a model keeps constructor reads temporary when the render is abandoned', () => {
+  const observed = vi.fn();
+  const source = createAtom('external', observed);
+  const read = vi.fn(() => {
+    source.reportObserved();
+    return {};
+  });
+  class Avatar {
+    images = computed(read, { keepAlive: true });
+    first = this.images.get();
+    second = this.images.get();
+  }
+  const scope = createModel(Avatar, {}, { deferred: true });
+  expect(scope.model.first).toBe(scope.model.second);
+  scope.destroy();
+  expect(read).toHaveBeenCalledOnce();
+  expect(observed).not.toHaveBeenCalled();
 });

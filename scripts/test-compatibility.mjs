@@ -55,6 +55,10 @@ try {
       import { Endpoint, HttpClient } from '@xmob/queries-api';
       import { generateApi } from '@xmob/queries-api/cli';
       import * as routing from '@xmob/routing';
+      import { obs } from '@xmob/solid';
+      import { renderComponent } from '@xmob/solid/runtime';
+      import { createComponent } from 'solid-js';
+      import { renderToString } from 'solid-js/web';
       assert.equal(observable, core.observable);
       const count = observable.box(1);
       const cached = core.computed(() => ({ count: count.get() }));
@@ -64,6 +68,23 @@ try {
         count.set(2);
         assert.equal(cached.get().count, 2);
       });
+      // Exercise Solid's server export conditions in the installed app.
+      const source = core.createAtom('clock', () => assert.fail('SSR subscribed'));
+      let reads = 0;
+      const images = core.computed(() => {
+        source.reportObserved();
+        reads++;
+        return {};
+      }, { keepAlive: true });
+      const same = () => images.get() === images.get();
+      const Photo = renderComponent(class Avatar {}, () => String(same()));
+      for (let n = 1; n <= 2; n++) {
+        assert.equal(renderToString(() => createComponent(Photo, {})), 'true');
+        assert.equal(reads, n);
+      }
+      assert.equal(obs(same)(), true);
+      assert.equal(reads, 3);
+
       assert.equal(typeof query, 'function');
       assert.equal(typeof infiniteQuery, 'function');
       const ping = new Endpoint({ operationId: 'ping', method: 'GET', path: '/ping' }, {

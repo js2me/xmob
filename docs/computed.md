@@ -64,7 +64,9 @@ avatar.compact = true;
 console.log(avatar.images.size); // 64
 ```
 
-`keepAlive` keeps the inputs subscribed after the last reader leaves. Prefer the default for short-lived views that read shared stores or external data sources. React can discard a component model before subscribing. Its initial render shares a temporary result, even with `keepAlive`. A retry or the first subscription can evaluate the getter again.
+`keepAlive` keeps the inputs subscribed after the last reader leaves. Prefer the default for short-lived views that read shared stores or external data sources.
+
+[Server rendering](ssr.md#render-retries) and model preparation use a temporary cache even with `keepAlive`. React can discard a component model before subscribing. A retry or the first subscription can evaluate the getter again.
 
 ## Compare results
 

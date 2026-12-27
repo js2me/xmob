@@ -1,10 +1,11 @@
 import { inject, Injector, type InjectOptions, type Token } from './di.js';
 import type { ComponentOptions, ModelType } from './component.js';
 import { failInitialization, type Lookup, type Setup } from './context.js';
-import { runInAction } from './graph.js';
+import { renderStatic, runInAction } from './graph.js';
 import { createRecord } from './objects.js';
 import { mountModel } from './mount.js';
 
+export { renderStatic };
 export { mountTimer, mountFetch } from './mount.js';
 
 export interface ModelScope<P extends object, M extends object> {
@@ -76,7 +77,9 @@ export function createModel<P extends object, M extends object>(
     if (options.providers) injector.provide(options.providers);
     update(initial);
     injector.provide([{ provide: Model, useFactory: () => new Model(props) }]);
-    const model = injector.get(Model);
+    const model = options.deferred
+      ? renderStatic(() => injector.get(Model))
+      : injector.get(Model);
     mountModel(injector, model);
     return { injector, model, update, destroy: () => injector.destroy() };
   } catch (error) {

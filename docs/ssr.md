@@ -133,6 +133,8 @@ Use your framework's data transport to pass the same project name to both calls.
 
 ## Render retries
 
+Repeated reads of a [computed getter](computed.md#when-the-cache-is-shared) in one synchronous `component()` view share a result during SSR. A later server render evaluates it again. Server reads and model preparation do not start input subscriptions, even with `keepAlive`. Hydration can create a fresh result, so derive the HTML from the data.
+
 Constructors, getters and provider factories can run more than once. Both adapters defer `autorun`, `reaction` and `when` created during model and service preparation. A discarded render starts none of them. A committed consumer activates a shared service once for its declaring scope.
 
 In React, supplying a `fallback` value, including `null`, explicitly opts into client-only construction. Reserve it for a legacy constructor that needs the DOM immediately. Omit the option to render the full view on the server.

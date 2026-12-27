@@ -1,4 +1,5 @@
-import { Reaction, untracked } from '@xmob/core';
+import { Reaction } from '@xmob/core';
+import { renderStatic } from '@xmob/core/model';
 import { useRef, useSyncExternalStore } from 'react';
 
 let staticRendering = false;
@@ -86,7 +87,7 @@ export function useTrackedRender<T>(render: () => T, name: string, staged = fals
     getStaticSnapshot,
   );
 
-  if (snapshot === null) return untracked(render);
+  if (snapshot === null) return renderStatic(render);
 
   let reaction = state.reaction;
   if (!reaction) {

@@ -1,5 +1,6 @@
 import type { ComponentOptions, ModelType, inject, Injector } from '@xmob/core';
-import { createModel, prepareView, type ModelScope } from '@xmob/core/model';
+import { createModel, prepareView, renderStatic, type ModelScope } from '@xmob/core/model';
+import { isServer } from 'solid-js/web';
 import {
   createComponent,
   createComputed,
@@ -17,7 +18,7 @@ const Context = /* @__PURE__ */ createContext<Injector>();
 export function useInjection<T>(render: (read: typeof inject) => T): T {
   const view = prepareView(useContext(Context));
   onMount(view.activate);
-  return render(view.inject);
+  return isServer ? renderStatic(() => render(view.inject)) : render(view.inject);
 }
 
 /** Internal bridge selected by the xmob Vite plugin. */
@@ -48,7 +49,7 @@ export function renderComponent<P extends object, M extends object>(
     return createComponent(Context.Provider, {
       value: binding.injector,
       get children() {
-        return view(binding.model);
+        return isServer ? renderStatic(() => view(binding.model)) : view(binding.model);
       },
     });
   };

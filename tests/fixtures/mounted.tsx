@@ -26,6 +26,10 @@ class Results implements OnMount {
     globalThis.setTimeout(() => events.push('late'), 62_000);
   }
 
+  get result() {
+    return { title: this.title };
+  }
+
   onMount(signal: AbortSignal) {
     if (this.feed !== inject(Feed)) throw new Error('Lost injection context');
     events.push('mount ' + document.querySelector('output')?.textContent);
@@ -36,7 +40,8 @@ class Results implements OnMount {
 function Subcomp() {
   const status = inject(Results);
   if (inject(Feed) !== status.feed) throw new Error('Expected the nearest feed');
-  return <>{status.title}</>;
+  // SSR and hydration must agree on object identity within a single render.
+  return <>{status.result === status.result ? status.result.title : 'uncached'}</>;
 }
 
 const Page = component(Results, () => (
