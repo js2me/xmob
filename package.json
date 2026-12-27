@@ -16,7 +16,7 @@
     "dev:modules": "pnpm build && vite examples/modules",
     "examples:build": "pnpm build && node scripts/build-examples.mjs",
     "docs": "pnpm examples:build --docs && docusite dev",
-    "docs:build": "pnpm examples:build --docs && node scripts/check-docs.mjs && docusite build",
+    "docs:build": "pnpm examples:build --docs && node scripts/check-docs.mjs && docusite build && node scripts/link-docs.mjs",
     "docs:serve": "docusite preview",
     "version-packages": "pnpm exec changeset version && pnpm install --lockfile-only",
     "test:compatibility": "pnpm build && node scripts/test-compatibility.mjs"
