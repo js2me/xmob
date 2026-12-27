@@ -1,5 +1,11 @@
 # @xmob/react
 
+## 0.1.2
+
+### Patch Changes
+
+- d9b76b8: Read the nearest component model or provider with `inject(Token)` directly in a React or Solid JSX function. Update the core, Vite plugin and your framework adapter together. The function shares its enclosing model's lifetime and subscriptions start only after the view commits.
+
 ## 0.1.1
 
 ### Patch Changes
