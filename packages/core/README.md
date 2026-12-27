@@ -23,6 +23,10 @@ runInAction(() => {
 stop();
 ```
 
+## Command line
+
+Core installs the `xmob` command. Run `pnpm exec xmob --help` to list commands or `pnpm exec xmob generate --help` to list generators. Each generator loads from your project when you run its command. See [generating an API client](https://github.com/js2me/xmob/blob/main/docs/queries-api.md) for `xmob generate api`.
+
 ## Stores
 
 `makeAutoObservable(this, overrides?, options?)` turns own fields into observables, getters into computed values and methods into auto actions. Pass `false` for individual fields to exclude them. Use `{autoBind: true}` as the third argument to pass methods directly to event handlers.

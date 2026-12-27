@@ -82,6 +82,44 @@ Render `<ProjectCard id={42} />`. Changing `id` switches the subscription to a d
 
 `mutate(variables)` returns a promise. Handle rejection even when you also show `error` in the view. Each call has its own promise and callbacks (`onSuccess`, `onError`, `onSettled`). With overlapping writes, `data` and `error` describe the latest call and `isPending` stays true until all calls finish. Use `reset()` to clear the displayed result. Destroying the mutation aborts its signal. A request that already reached the server may still take effect.
 
+## Load pages
+
+Use `infiniteQuery` when a list grows page by page. Keep filters in the key and the cursor in `pageParam`. A regular query and an infinite query need different keys because they store different shapes.
+
+```ts
+import { createQueryClient, infiniteQuery } from '@xmob/queries';
+
+const client = createQueryClient();
+const list = infiniteQuery({
+  client,
+  key: ['users', 'pages'],
+  initialPageParam: 0,
+  maxPages: 3,
+  async fn({ pageParam, signal }): Promise<string[]> {
+    const response = await fetch('/users?offset=' + pageParam, { signal });
+    if (!response.ok) throw new Error(response.statusText);
+    return response.json();
+  },
+  getNextPageParam: (last, _, offset) => (last.length ? offset + last.length : null),
+  getPreviousPageParam: (_, __, offset) => (offset > 0 ? Math.max(0, offset - 20) : null),
+});
+
+try {
+  await list.refetch();
+  if (list.hasNextPage) await list.fetchNextPage();
+  console.log(list.data?.pages.flat());
+} finally {
+  list.destroy();
+  client.destroy();
+}
+```
+
+The cache stores `{ pages, pageParams }`. Return `null` or `undefined` to stop in either direction. Use `hasPreviousPage` and `fetchPreviousPage()` to go back. Each direction has its own loading and error flags, such as `isFetchingNextPage` and `isFetchNextPageError`.
+
+With `maxPages`, loading a new page drops the oldest page at the opposite end. Omit the limit or set it to zero to retain every page. Refetching starts at the first retained cursor, follows updated cursors and replaces the window only after the full refresh succeeds. Concurrent loads for a key share a request.
+
+For an OpenAPI backend, [generate typed endpoints](queries-api.md) and call `.toInfiniteQuery()` to reuse this behavior.
+
 ## Use an explicit client
 
 Outside an injector, pass the same `client` to both factories. An explicit client also takes precedence inside a model. The following example uses a local list so you can run it without a server.

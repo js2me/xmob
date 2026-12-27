@@ -41,6 +41,8 @@ try {
   ]);
 
   // Resolve the installed package through Node, including its public exports map.
+  run('node_modules/.bin/xmob', ['generate', '--help']);
+  run('node_modules/.bin/xmob', ['generate', 'api', '--help']);
   run('node', [
     '--input-type=module',
     '--eval',
@@ -49,10 +51,22 @@ try {
       import { readFileSync } from 'node:fs';
       import * as core from '@xmob/core';
       import { observable } from '@xmob/core/mobx';
-      import { query } from '@xmob/queries';
+      import { infiniteQuery, query } from '@xmob/queries';
+      import { Endpoint, HttpClient } from '@xmob/queries-api';
+      import { generateApi } from '@xmob/queries-api/cli';
       import * as routing from '@xmob/routing';
       assert.equal(observable, core.observable);
       assert.equal(typeof query, 'function');
+      assert.equal(typeof infiniteQuery, 'function');
+      const ping = new Endpoint({ operationId: 'ping', method: 'GET', path: '/ping' }, {
+        httpClient: new HttpClient({ fetch: async () => Response.json('pong') }),
+      });
+      assert.equal((await ping()).data, 'pong');
+      const api = JSON.parse(readFileSync('node_modules/@xmob/queries-api/package.json', 'utf8'));
+      assert.equal(api.dependencies, undefined);
+      for (const peer of ['swagger-typescript-api', 'zod', 'msw', 'vitest'])
+        assert.equal(api.peerDependenciesMeta[peer].optional, true);
+      await assert.rejects(generateApi({ input: {}, output: '.' }), /add -D swagger-typescript-api/);
       const pkg = JSON.parse(readFileSync('node_modules/@xmob/routing/package.json', 'utf8'));
       assert.equal(pkg.peerDependenciesMeta.zod.optional, true);
       assert.equal(pkg.dependencies.zod, undefined);
@@ -88,8 +102,9 @@ try {
       ...(framework === 'react'
         ? ['react-jsx']
         : ['preserve', '--jsxImportSource', 'solid-js']),
-      // Check routing declarations in a consumer without the optional Zod peer.
+      // Check runtime declarations in a consumer without optional tooling.
       'node_modules/@xmob/routing/dist/index.d.ts',
+      'node_modules/@xmob/queries-api/dist/index.d.ts',
       'examples/' + framework + '/main.tsx',
       'examples/' + framework + '/vite.config.ts',
     ]);

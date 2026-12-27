@@ -21,7 +21,7 @@ jobs:
         run: pnpm check
       - name: Verify the reactivity suite against MobX 6 and 7
         run: pnpm test:mobx
-      - name: Build React, Solid and microfrontend examples
+      - name: Generate and run the API client and build React, Solid and microfrontend examples
         run: pnpm examples:build
       - name: Check documentation examples and build the site
         run: pnpm docs:build

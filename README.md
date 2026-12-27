@@ -145,11 +145,12 @@ pnpm install --frozen-lockfile
 pnpm dev:react
 ```
 
-| Run                | Example                                                         |
-| ------------------ | --------------------------------------------------------------- |
-| `pnpm dev:react`   | [File review mounted in React](examples/react/main.tsx)         |
-| `pnpm dev:solid`   | [File review mounted in Solid](examples/solid/main.tsx)         |
-| `pnpm dev:modules` | [Connect and disconnect a lazy panel](examples/modules/main.ts) |
+| Run                | Example                                                                        |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `pnpm dev:react`   | [File review mounted in React](examples/react/main.tsx)                        |
+| `pnpm dev:solid`   | [File review mounted in Solid](examples/solid/main.tsx)                        |
+| `pnpm dev:modules` | [Connect and disconnect a lazy panel](examples/modules/main.ts)                |
+| `pnpm example:api` | [Generate a typed API client and run it offline](examples/queries-api/main.ts) |
 
 The React and Solid examples share [the same JSX](examples/file-list.tsx) and [the same models](examples/review.ts).
 
@@ -203,7 +204,8 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | [`@xmob/core`](packages/core/README.md)               | Stores, actions, reactions, flows, [dependency injection](docs/di.md) and Vite-bound `component` and `observer` |
 | [`@xmob/core/modules`](docs/modules.md)               | Cancelable module loading and a child injector per connection                                                   |
-| [`@xmob/queries`](docs/queries.md)                    | Reactive queries, mutations and a shared cache per client                                                       |
+| [`@xmob/queries`](docs/queries.md)                    | Reactive queries, pagination, mutations and a shared cache per client                                           |
+| [`@xmob/queries-api`](docs/queries-api.md)            | HTTP endpoints and OpenAPI generation with `xmob generate api`                                                  |
 | [`@xmob/routing`](docs/routing.md)                    | Typed routes, navigation history, guards and URL query parameters                                               |
 | [`@xmob/vite-plugin`](packages/vite-plugin/README.md) | Framework detection, tracking and optional MobX import aliases                                                  |
 
@@ -218,7 +220,7 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 ## Development
 
 - `pnpm test:mobx` runs the [shared reactivity tests](docs/testing.md#compare-reactivity-with-mobx) on MobX 6 and 7. `pnpm check` runs them on xmob.
-- `pnpm examples:build` builds the React, Solid and module examples.
+- `pnpm examples:build` runs the API example and builds the React, Solid and module examples.
 - `pnpm test:compatibility 18 6` installs packed archives outside the workspace, checks types, builds both views with React 18, Solid and Vite 6, and hydrates the React example under Strict Mode. CI also checks React 19 with Vite 7 and 8.
 - Run `pnpm exec changeset` for a package change. See [release and Pages setup](.changeset/README.md).
 

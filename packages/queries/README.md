@@ -33,4 +33,6 @@ The mutation waits for `onSuccess` to finish. Returning `client.invalidateQuerie
 
 In an xmob model, omit `client` to use the nearest `QUERY_CLIENT` provider. The root injector creates a client on demand. The model's scope disposes its subscriptions automatically. React and Solid can read the same query state in JSX.
 
-See [queries and mutations](https://github.com/js2me/xmob/blob/main/docs/queries.md) for reactive keys, client overrides, server rendering and cancellation.
+Use [`infiniteQuery`](https://github.com/js2me/xmob/blob/main/docs/queries.md#load-pages) to cache a list of pages under one key. Supply `initialPageParam`, `fn` and `getNextPageParam`, then call `fetchNextPage()` while `hasNextPage` is true.
+
+See [queries and mutations](https://github.com/js2me/xmob/blob/main/docs/queries.md) for reactive keys, client overrides, server rendering and cancellation. Add [`@xmob/queries-api`](https://github.com/js2me/xmob/blob/main/docs/queries-api.md) to generate typed HTTP endpoints from OpenAPI.

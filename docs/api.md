@@ -39,6 +39,10 @@ A [component model](models.md#choose-a-factory-lifetime) can declare `static pro
 
 The [Vite alias](migration.md#mobx-imports) loads the store namespace and the MobX integration hooks from this entry. Use the main `@xmob/core` entry for application code.
 
+## @xmob/core/cli
+
+Core installs the `xmob` binary. The Node entry exports `runCli`, `commands`, `CommandRegistry`, `CommandHandler` and `CommandContext`. Run `xmob generate --help` to list registered generators. Each entry points to a package subpath that exports an async `run({ cwd, args })` handler. To add a generator, add its description and module entry to `commands.generate` and implement the handler in its package.
+
 ## @xmob/core/model
 
 [`createModel(Model, initialProps, options?)`](testing.md#test-a-model-without-a-renderer) returns a `ModelScope` with `model`, `injector`, `update(nextProps)` and `destroy()`. Pass `{ deferred: true }` for explicit activation in a custom host.
@@ -50,6 +54,16 @@ The [Vite alias](migration.md#mobx-imports) loads the store namespace and the Mo
 ## @xmob/queries
 
 [Queries and mutations](queries.md) use `query(options)`, `mutation(fn, options?)` and `createQueryClient(options?)`. These factories return `Query<TData, TError>`, `Mutation<TData, TVariables, TError>` and `QueryClient`. Provide a client through `QUERY_CLIENT` or pass `client` in the options. Extend `BaseQueryClient` to customize the default implementation.
+
+Use [`infiniteQuery(options)`](queries.md#load-pages) for paginated reads. Its `InfiniteQuery<TPage, TPageParam, TError>` stores `InfiniteData<TPage, TPageParam>` in the same cache.
+
+`hashQueryKey(key)` returns the stable JSON representation used by the client. Object property order does not affect the hash.
+
+## @xmob/queries-api
+
+[Generated endpoints](queries-api.md) use `Endpoint<TParams, TData, TError>` and `HttpClient`. Each endpoint exposes `request`, `toQuery`, `toInfiniteQuery` and `toMutation`. Configure the transport with `HTTP_CLIENT`. Use `invalidateEndpoints` with any query client.
+
+`@xmob/queries-api/cli` exports `defineConfig` and `generateApi`. The `@xmob/queries-api/testing` entry provides Vitest mocks, request capture and MSW handlers.
 
 ## @xmob/routing
 

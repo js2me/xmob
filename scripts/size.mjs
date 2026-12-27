@@ -3,6 +3,7 @@ import { build } from 'esbuild';
 
 const core = '@xmob/core';
 const queries = '@xmob/queries';
+const api = '@xmob/queries-api';
 const routing = '@xmob/routing';
 const ui = ['react', 'solid-js'];
 const budget = 6 * 1024;
@@ -18,6 +19,10 @@ const cases = [
   ['Queries including core', queries, '*'],
   ['Query only', queries, '{query}'],
   ['Client only', queries, '{createQueryClient}'],
+  ['Infinite query only', queries, '{infiniteQuery}'],
+  ['Queries API (external peers)', api, '*', [core, queries]],
+  ['Queries API including peers', api, '*'],
+  ['HTTP client only', api, '{HttpClient}'],
   ['Routing (external core)', routing, '*', [core]],
   ['Routing including core', routing, '*'],
   ['Router only', routing, '{createRouter}'],
@@ -81,20 +86,41 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
     .filter(([, size]) => size.bytesInOutput > 0)
     .map(([path]) => path);
   if (
-    (pkg === queries || pkg === routing) &&
+    (pkg === queries || pkg === api || pkg === routing) &&
     output.imports.some(({ path }) => path.startsWith(core + '/'))
   )
     throw new Error(name + ' must import only the main core entry');
-  if (pkg !== queries && included.some((path) => path.includes('packages/queries/'))) {
+  if (
+    pkg !== queries &&
+    pkg !== api &&
+    included.some((path) => path.includes('packages/queries/'))
+  ) {
     throw new Error('Queries bundled into ' + name);
   }
   if (
     pkg === queries &&
     (included.some((path) => !/packages\/(core|queries)\/dist\//.test(path)) ||
       (names !== '*' && included.some((path) => path.endsWith('/mutation.js'))) ||
+      (names !== '*' &&
+        names !== '{infiniteQuery}' &&
+        included.some((path) => path.endsWith('/infinite.js'))) ||
       (name === 'Client only' && included.some((path) => path.endsWith('/query.js'))))
   )
     throw new Error('Unexpected dependencies in ' + name);
+  if (
+    included.some(
+      (path) =>
+        /\/(cli|generate|testing|zod)\.js$/.test(path) ||
+        (pkg !== api && path.includes('packages/queries-api/')),
+    ) ||
+    (pkg === api &&
+      included.some(
+        (path) =>
+          !/packages\/(core|queries|queries-api)\/dist\//.test(path) ||
+          (names === '{HttpClient}' && path.includes('packages/queries/')),
+      ))
+  )
+    throw new Error('Unexpected API dependencies in ' + name);
   if (pkg !== routing && included.some((path) => path.includes('packages/routing/'))) {
     throw new Error('Routing bundled into ' + name);
   }
@@ -113,7 +139,10 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
       throw new Error('Unexpected dependencies in ' + name);
   }
   const optional =
-    pkg === routing || pkg === queries || /\/(modules|di|model|runtime)$/.test(pkg);
+    pkg === routing ||
+    pkg === queries ||
+    pkg === api ||
+    /\/(modules|di|model|runtime)$/.test(pkg);
   const subscriptions = included.some((path) => path.endsWith('/effects.js'));
   const withDI = pkg === core && (names === '*' || names === di);
   if (names === di && included.some((path) => !/\/(di|context|shared)\.js$/.test(path))) {
@@ -137,14 +166,18 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   ) {
     throw new Error('A model pulled in unrelated features: ' + name);
   }
-  if (extra !== mounted && /AbortSignal\.any|clearInterval/.test(result.outputFiles[0].text)) {
+  if (
+    extra !== mounted &&
+    (pkg !== api || names !== '*') &&
+    /AbortSignal\.any|clearInterval/.test(result.outputFiles[0].text)
+  ) {
     throw new Error('Unused constructor helpers bundled into ' + name);
   }
   if (pkg === core && included.some((path) => !path.includes('packages/core/dist/'))) {
     throw new Error('Unexpected runtime dependency in ' + name);
   }
   if (
-    (names === '{refBox}' || pkg === queries || pkg === routing) &&
+    (names === '{refBox}' || pkg === queries || pkg === api || pkg === routing) &&
     included.some((path) => /\/(collections|objects|modules|model|mount)\.js$/.test(path))
   ) {
     throw new Error('Reference storage pulled in unrelated code: ' + name);

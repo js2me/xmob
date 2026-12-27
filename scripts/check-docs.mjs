@@ -5,6 +5,8 @@ import ts from 'typescript';
 // Type-check each fenced example as a separate module, with diagnostics at
 // the original Markdown line. A leading filename lets two examples import each other.
 const examples = new Map();
+// Type-check the guide's ./api imports against the client built by examples:build.
+examples.set(resolve('docs/api.ts'), "export * from '../examples/queries-api/dist/index.js';");
 const solidJsx = '/** @jsxImportSource solid-js */';
 let shared = 0;
 const pages = [

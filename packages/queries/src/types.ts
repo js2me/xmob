@@ -20,6 +20,8 @@ export interface QueryContext {
 export interface FetchOptions<T> extends QueryDefaults {
   key: QueryKey;
   fn: (context: QueryContext) => T | PromiseLike<T>;
+  /** Present only when appending or prepending a page. */
+  fetchDirection?: 'forward' | 'backward';
 }
 
 export interface QueryOptions<T> extends FetchOptions<T> {
@@ -32,6 +34,7 @@ export interface QueryState<T = unknown, E = unknown> {
   readonly error: E | null;
   readonly status: QueryStatus;
   readonly isFetching: boolean;
+  readonly fetchDirection?: FetchOptions<T>['fetchDirection'];
   readonly isStale: boolean;
   readonly updatedAt: number;
 }

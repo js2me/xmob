@@ -55,6 +55,7 @@ export default defineConfig({
         { text: 'Choosing a lifetime', link: '/scopes' },
         { text: 'Dependency injection', link: '/di' },
         { text: 'Queries and mutations', link: '/queries' },
+        { text: 'Generating an API client', link: '/queries-api' },
         { text: 'Routing and navigation', link: '/routing' },
         { text: 'Modular architecture', link: '/modules' },
       ],

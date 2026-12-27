@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createInjector } from '@xmob/core/di';
 import { createQueryClient, mutation, QUERY_CLIENT, query } from '@xmob/queries';
+import { Endpoint, HTTP_CLIENT, HttpClient } from '@xmob/queries-api';
 import { renderComponent } from '@xmob/react/runtime';
 import { StrictMode, Suspense, act } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
@@ -12,6 +13,53 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+test('endpoint queries read the request-local SSR cache without starting HTTP', async () => {
+  const users = new Endpoint<{ team: number }, string[]>({
+    operationId: 'teamUsers',
+    method: 'GET',
+    path: '/teams/{team}/users',
+  });
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  class Team {
+    constructor(readonly props: { team: number }) {}
+    users = users.toQuery({ params: () => this.props });
+    pages = users.toInfiniteQuery({
+      params: () => this.props,
+      initialPageParam: 0,
+      getNextPageParam: () => null,
+    });
+  }
+  for (const name of ['Ada', 'Lin']) {
+    const injector = createInjector([
+      {
+        provide: HTTP_CLIENT,
+        useValue: new HttpClient({ baseUrl: 'https://users.test', fetch }),
+      },
+    ]);
+    const client = injector.get(QUERY_CLIENT);
+    try {
+      injector.run(() => {
+        client.setQueryData(users.toQueryKey({ team: 1 }), [name]);
+        client.setQueryData(users.toInfiniteQueryKey({ team: 1 }), {
+          pages: [[name]],
+          pageParams: [0],
+        });
+      });
+      const View = renderComponent(
+        Team,
+        ({ users, pages }) => <b>{users.data?.[0] + '/' + pages.data?.pages[0][0]}</b>,
+        { injector },
+      );
+      expect(renderToString(<View team={1} />)).toBe('<b>' + name + '/' + name + '</b>');
+      await Promise.resolve();
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      injector.destroy();
+    }
+    expect(() => client.setQueryData(['closed'], name)).toThrow('destroyed');
+  }
 });
 
 test('StrictMode hydrates a request-local snapshot and refreshes it once after commit', async () => {

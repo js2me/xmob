@@ -14,7 +14,12 @@ import type {
 
 type Timer = ReturnType<typeof setTimeout>;
 type Watch = { options: QueryOptions<unknown>; notify(): void };
-type Flight = { controller: AbortController; promise: Promise<unknown>; pinned: boolean };
+type Flight = {
+  controller: AbortController;
+  promise: Promise<unknown>;
+  pinned: boolean;
+  direction?: QueryState['fetchDirection'];
+};
 
 function later(fn: () => void, ms: number) {
   if (ms === Infinity) return;
@@ -58,6 +63,7 @@ class Entry {
       ...state,
       isStale: state.isStale || Date.now() - state.updatedAt >= staleTime,
       isFetching: !!this.flight,
+      fetchDirection: this.flight ? this.flight.direction : state.fetchDirection,
     };
   }
 
@@ -171,7 +177,13 @@ export class BaseQueryClient implements QueryClient {
       (error) => {
         signal.throwIfAborted();
         entry.flight = undefined;
-        entry.state = { ...entry.state, error, status: 'error', isStale: true };
+        entry.state = {
+          ...entry.state,
+          error,
+          status: 'error',
+          isStale: true,
+          fetchDirection: options.fetchDirection,
+        };
         entry.notify();
         this.#collect(entry);
         throw error;
@@ -180,7 +192,7 @@ export class BaseQueryClient implements QueryClient {
     // Publish the flight before invoking user code so reentrant reads join it.
     if (entry.state.status === 'error' && entry.state.data === undefined)
       entry.state = emptyState();
-    entry.flight = { controller, promise, pinned };
+    entry.flight = { controller, promise, pinned, direction: options.fetchDirection };
     entry.notify();
     try {
       if (!signal.aborted)

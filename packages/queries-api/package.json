@@ -1,0 +1,60 @@
+{
+  "name": "@xmob/queries-api",
+  "version": "0.0.0",
+  "description": "Typed HTTP endpoints and OpenAPI generation for xmob queries",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js",
+      "default": "./dist/cli.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js",
+      "default": "./dist/testing.js"
+    }
+  },
+  "peerDependencies": {
+    "@xmob/core": "workspace:^",
+    "@xmob/queries": "workspace:^",
+    "msw": ">=2",
+    "swagger-typescript-api": "^13.15.0",
+    "vitest": ">=4",
+    "zod": "^4.6.7"
+  },
+  "peerDependenciesMeta": {
+    "msw": {
+      "optional": true
+    },
+    "swagger-typescript-api": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/js2me/xmob.git",
+    "directory": "packages/queries-api"
+  }
+}

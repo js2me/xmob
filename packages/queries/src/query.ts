@@ -3,7 +3,7 @@ import { emptyState, resolveClient } from './client.js';
 import { hashKey } from './key.js';
 import type { Query, QueryClient, QueryOptions, QueryState, QueryUpdater } from './types.js';
 
-type Source<T> = QueryOptions<T> | (() => QueryOptions<T> | null);
+export type Source<T> = QueryOptions<T> | (() => QueryOptions<T> | null);
 type Binding<T> = {
   hash: string;
   options: QueryOptions<T>;
@@ -14,7 +14,7 @@ export function query<T, E = Error>(source: Source<T>): Query<T, E> {
   return new QueryView<T, E>(source);
 }
 
-class QueryView<T, E> implements Query<T, E> {
+export class QueryView<T, E> implements Query<T, E> {
   private readonly owner = getCurrentInjector();
   private readonly snapshot = refBox<QueryState<T> | undefined>(undefined);
   private binding?: Binding<T>;
@@ -95,7 +95,7 @@ class QueryView<T, E> implements Query<T, E> {
     } else this.snapshot.set(fallback ?? emptyState());
   }
 
-  private current() {
+  protected current() {
     if (this.closed) throw new Error('Query destroyed');
     this.activate?.();
     const current = this.binding ?? this.read();
@@ -103,7 +103,7 @@ class QueryView<T, E> implements Query<T, E> {
     return current;
   }
 
-  private get state() {
+  protected get state() {
     this.activate?.();
     const state = this.snapshot.get();
     if (state) return state;
@@ -138,6 +138,9 @@ class QueryView<T, E> implements Query<T, E> {
   }
   get isFetching() {
     return this.state.isFetching;
+  }
+  get fetchDirection() {
+    return this.state.fetchDirection;
   }
   get isStale() {
     return this.state.isStale;
