@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin, PluginOption, ResolvedConfig } from 'vite';
-import { coreEntry, solidEntry, filter, selectSource } from './filter.js';
+import { coreEntry, solidEntry, solidSetup, filter, selectSource } from './filter.js';
 
 const aliases = {
   mobx: fileURLToPath(new URL('./mobx.js', import.meta.url)),
@@ -11,6 +11,7 @@ const aliases = {
 
 const resolvedCoreEntry = '\0' + coreEntry;
 const resolvedSolidEntry = '\0' + solidEntry;
+const setupSuffix = '?xmob-solid-setup';
 let transformer: Promise<typeof import('./transform.js')> | undefined;
 
 export interface XmobOptions {
@@ -103,17 +104,25 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
   if (requested === false) return plugin;
 
   plugin.resolveId = {
-    filter: { id: /^virtual:xmob\/(?:core|solid-tracking)$/ },
-    handler(id) {
+    filter: { id: /^virtual:xmob\/(?:core|solid-tracking|solid-setup)$/ },
+    handler(id, importer) {
       if (id === coreEntry) return resolvedCoreEntry;
+      if (framework === 'solid' && id === solidSetup && importer) {
+        if (!this.getModuleInfo(importer)?.meta.xmobSolidSetup) return;
+        // Preserve the original directory for relative setup imports.
+        return { id: importer + setupSuffix, moduleSideEffects: true };
+      }
       if (framework === 'solid' && id === solidEntry) {
         return { id: resolvedSolidEntry, moduleSideEffects: true };
       }
     },
   };
   plugin.load = {
-    filter: { id: /^\x00virtual:xmob\/(?:core|solid-tracking)$/ },
+    filter: { id: [/^\x00virtual:xmob\/(?:core|solid-tracking)$/, /\?xmob-solid-setup$/] },
     handler(id) {
+      if (framework === 'solid' && id.endsWith(setupSuffix)) {
+        return this.getModuleInfo(id.slice(0, -setupSuffix.length))?.meta.xmobSolidSetup;
+      }
       if (id === resolvedCoreEntry) {
         // A module-local binding allows React and Solid apps to coexist in one realm.
         return `
@@ -133,8 +142,12 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
     handler(code, id) {
       const source = selectSource(code, id, framework);
       if (!source) return;
+      const isolateSetup =
+        source.tracking &&
+        this?.environment?.mode === 'build' &&
+        'rolldownVersion' in this.meta;
       return (transformer ??= import('./transform.js')).then(({ transform }) =>
-        transform(code, source),
+        transform(code, source, isolateSetup),
       );
     },
   };
