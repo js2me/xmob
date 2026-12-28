@@ -160,14 +160,23 @@ See [the shared view](../examples/file-list.tsx), [its models](../examples/revie
 
 ## Finish the migration
 
-**Replace all MobX imports in your own code with direct xmob imports.** Update type imports and re-exports too. Use the public `@xmob/core` entry for stores.
+In Solid, `obs` is deprecated. With `xmob()` enabled, remove the wrapper and [read observables directly in JSX](solid.md#keep-reads-inside-reactive-expressions).
+
+```diff
+- import { obs } from 'mobx-solid';
+
+  function Counter() {
+-   const count = obs(() => store.count);
+-   return <span>{count()}</span>;
++   return <span>{store.count}</span>;
+  }
+```
+
+**Replace the remaining MobX imports in your own code with direct xmob imports.** Update type imports and re-exports too. Use the public `@xmob/core` entry for stores.
 
 ```diff
 - import { makeAutoObservable, reaction } from 'mobx';
 + import { makeAutoObservable, reaction } from '@xmob/core';
-
-- import { obs } from 'mobx-solid';
-+ import { obs } from '@xmob/solid';
 
 - import { observer } from 'mobx-react-lite';
 + import { observer } from '@xmob/react';
@@ -208,7 +217,9 @@ Vite configuration and test setup before making changes.
 4. Keep existing imports and MobX packages initially.
    Run the existing tests and verify application behavior.
 
-5. Replace all application imports from mobx with @xmob/core,
+5. In Solid with xmob() tracking enabled, replace deprecated
+   obs wrappers with direct JSX reads or Solid's createMemo.
+   Replace remaining application imports from mobx with @xmob/core,
    mobx-solid with @xmob/solid and mobx-react-lite with
    @xmob/react. Include type imports and re-exports.
 

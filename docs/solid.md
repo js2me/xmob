@@ -15,6 +15,8 @@ export function FileCount() {
 
 Solid runs the setup code once per owner. In this example the array belongs to that instance. Reading `files.length` inside JSX makes the label reactive. Assigning `const total = files.length` during setup would store a snapshot. A function such as `const total = () => files.length` keeps the read inside the caller's computation.
 
+`obs` is deprecated and remains available for `mobx-solid` compatibility. With `xmob()`, read observables directly in JSX or use [`createMemo`](#combine-solid-signals-with-xmob) to cache a derived value. Without the plugin, call `enableObservableTracking()` from `@xmob/solid` before creating reactive computations.
+
 ## Combine Solid signals with xmob
 
 ```tsx

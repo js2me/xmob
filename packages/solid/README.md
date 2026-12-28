@@ -35,4 +35,4 @@ The server renders the model without starting constructor subscriptions or the o
 
 In a nested JSX function, import `inject` from `@xmob/core` and call [`const model = inject(Model)`](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model). It returns the nearest matching model. Use the captured model in event handlers.
 
-Existing `mobx-solid` imports can use the plugin's `compat` setting. See [the shared JSX](https://github.com/js2me/xmob/blob/main/examples/file-list.tsx) and [migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).
+Existing `mobx-solid` imports can use the plugin's `compat` setting. The `obs` helper is deprecated. With `xmob()`, read observables directly in JSX or use Solid's `createMemo` for derived values. See [the shared JSX](https://github.com/js2me/xmob/blob/main/examples/file-list.tsx) and [migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).

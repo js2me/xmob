@@ -110,7 +110,7 @@ Use `import type` from `@xmob/core`. Each link opens the API that uses the type.
 ## React and Solid adapters
 
 - [`@xmob/react`](react.md#explicit-tracking) exports `observer`, `Observer`, `useObserver`, `useLocalObservable`, `enableStaticRendering` and `isUsingStaticRendering`.
-- [`@xmob/solid`](solid.md#combine-solid-signals-with-xmob) exports `obs`, `enableObservableTracking` and `disableObservableTracking`.
+- [`@xmob/solid`](solid.md#keep-reads-inside-reactive-expressions) exports `enableObservableTracking` and `disableObservableTracking`. The `obs` helper is deprecated.
 
 ## @xmob/core/mobx
 
