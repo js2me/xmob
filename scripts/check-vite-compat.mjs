@@ -105,37 +105,46 @@ for (const framework of ['react', 'solid']) {
       'node_modules/@demo/polyfill/index.cjs',
       'module.exports = window.globalThis = window;',
     );
-    write(
-      'polyfilled.tsx',
-      `import '@demo/polyfill';
-       import { render } from 'solid-js/web';
-       import { observable } from 'mobx';
-       const count = observable.box(0);
-       render(() => <button onClick={() => count.set(1)}>{count.get()}</button>, document.body);`,
-    );
-    const result = await build({
-      root,
-      logLevel: 'warn',
-      // The preceding dev server leaves NODE_ENV set to development in this process.
-      resolve: { conditions: ['module', 'browser', 'production'] },
-      define: { 'process.env.NODE_ENV': '"production"' },
-      build: {
-        write: false,
-        target: 'chrome68',
-        lib: { entry: resolve(root, 'polyfilled.tsx'), name: 'app', formats: ['iife'] },
-      },
-    });
-    const { output } = Array.isArray(result) ? result[0] : result;
-    const { window } = new JSDOM('', { runScripts: 'outside-only' });
-    try {
-      delete window.globalThis;
-      window.eval(output.find((item) => item.isEntry).code);
-      const button = window.document.querySelector('button');
-      assert.equal(button.textContent, '0');
-      button.click();
-      assert.equal(button.textContent, '1');
-    } finally {
-      window.close();
+    // A retained inline type import must keep its position between setup imports.
+    write('legacy/tsconfig.json', { compilerOptions: { verbatimModuleSyntax: true } });
+    write('legacy/props.ts', 'export type Props = {}; globalThis.ready = true;');
+    write('legacy/setup.js', 'if (!globalThis.ready) throw Error("Setup order");');
+    // Keep the direct CommonJS case separate. An intervening ESM dependency
+    // can change how Rolldown schedules the polyfill.
+    for (const setup of ['', "import { type Props } from './props'; import './setup';"]) {
+      write(
+        'legacy/entry.tsx',
+        `import '@demo/polyfill';
+         ${setup}
+         import { render } from 'solid-js/web';
+         import { observable } from 'mobx';
+         const count = observable.box(0);
+         render(() => <button onClick={() => count.set(1)}>{count.get()}</button>, document.body);`,
+      );
+      const result = await build({
+        root,
+        logLevel: 'warn',
+        // The preceding dev server leaves NODE_ENV set to development in this process.
+        resolve: { conditions: ['module', 'browser', 'production'] },
+        define: { 'process.env.NODE_ENV': '"production"' },
+        build: {
+          write: false,
+          target: 'chrome68',
+          lib: { entry: resolve(root, 'legacy/entry.tsx'), name: 'app', formats: ['iife'] },
+        },
+      });
+      const { output } = Array.isArray(result) ? result[0] : result;
+      const { window } = new JSDOM('', { runScripts: 'outside-only' });
+      try {
+        delete window.globalThis;
+        window.eval(output.find((item) => item.isEntry).code);
+        const button = window.document.querySelector('button');
+        assert.equal(button.textContent, '0');
+        button.click();
+        assert.equal(button.textContent, '1');
+      } finally {
+        window.close();
+      }
     }
   }
   write('index.html', '<script type="module" src="/check.js"></script>');

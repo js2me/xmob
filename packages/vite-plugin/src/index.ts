@@ -1,7 +1,14 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin, PluginOption, ResolvedConfig } from 'vite';
-import { coreEntry, solidEntry, solidSetup, filter, selectSource } from './filter.js';
+import {
+  coreEntry,
+  solidEntry,
+  solidCjsEntry,
+  isSolidEntry,
+  filter,
+  selectSource,
+} from './filter.js';
 
 const aliases = {
   mobx: fileURLToPath(new URL('./mobx.js', import.meta.url)),
@@ -11,7 +18,7 @@ const aliases = {
 
 const resolvedCoreEntry = '\0' + coreEntry;
 const resolvedSolidEntry = '\0' + solidEntry;
-const setupSuffix = '?xmob-solid-setup';
+const resolvedSolidCjsEntry = '\0' + solidCjsEntry;
 let transformer: Promise<typeof import('./transform.js')> | undefined;
 
 export interface XmobOptions {
@@ -104,25 +111,17 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
   if (requested === false) return plugin;
 
   plugin.resolveId = {
-    filter: { id: /^virtual:xmob\/(?:core|solid-tracking|solid-setup)$/ },
-    handler(id, importer) {
+    filter: { id: /^virtual:xmob\/(?:core|solid-tracking(?:\.cjs)?)$/ },
+    handler(id) {
       if (id === coreEntry) return resolvedCoreEntry;
-      if (framework === 'solid' && id === solidSetup && importer) {
-        if (!this.getModuleInfo(importer)?.meta.xmobSolidSetup) return;
-        // Preserve the original directory for relative setup imports.
-        return { id: importer + setupSuffix, moduleSideEffects: true };
-      }
-      if (framework === 'solid' && id === solidEntry) {
-        return { id: resolvedSolidEntry, moduleSideEffects: true };
+      if (framework === 'solid' && isSolidEntry(id)) {
+        return { id: '\0' + id, moduleSideEffects: true };
       }
     },
   };
   plugin.load = {
-    filter: { id: [/^\x00virtual:xmob\/(?:core|solid-tracking)$/, /\?xmob-solid-setup$/] },
+    filter: { id: /^\x00virtual:xmob\/(?:core|solid-tracking(?:\.cjs)?)$/ },
     handler(id) {
-      if (framework === 'solid' && id.endsWith(setupSuffix)) {
-        return this.getModuleInfo(id.slice(0, -setupSuffix.length))?.meta.xmobSolidSetup;
-      }
       if (id === resolvedCoreEntry) {
         // A module-local binding allows React and Solid apps to coexist in one realm.
         return `
@@ -131,6 +130,9 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
           ${framework === 'react' ? "export { observer } from '@xmob/react';" : 'export const observer = view => view;'}
         `;
       }
+      // Require the same ESM entry so mixed imports enable tracking only once.
+      if (framework === 'solid' && id === resolvedSolidCjsEntry)
+        return `require('${solidEntry}');`;
       if (framework === 'solid' && id === resolvedSolidEntry) {
         return 'import { enableObservableTracking } from "@xmob/solid";\nenableObservableTracking();';
       }
@@ -142,12 +144,13 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
     handler(code, id) {
       const source = selectSource(code, id, framework);
       if (!source) return;
-      const isolateSetup =
+      const rolldownClient =
         source.tracking &&
         this?.environment?.mode === 'build' &&
+        this.environment.config.consumer === 'client' &&
         'rolldownVersion' in this.meta;
       return (transformer ??= import('./transform.js')).then(({ transform }) =>
-        transform(code, source, isolateSetup),
+        transform(code, source, rolldownClient),
       );
     },
   };
