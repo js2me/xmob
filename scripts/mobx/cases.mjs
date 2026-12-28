@@ -141,6 +141,44 @@ export function benchmark({ makeAutoObservable, autorun, observable, computed, r
 
   const sum = (total) => 4950 + total;
 
+  function prices() {
+    const products = observable.array(Array.from({ length: 100 }, (_, price) => ({ price })));
+    let index = 0;
+    return collection(
+      () => products[index++ % products.length].price++,
+      () => products.reduce((total, product) => total + product.price, 0),
+      sum,
+    );
+  }
+
+  // The inverse of the counter with many readers. One reader tracks every box.
+  function boxes(count) {
+    const inputs = Array.from({ length: count }, () => observable.box(0));
+    let index = 0,
+      hits = 0,
+      value = 0;
+    const dispose = autorun(() => {
+      let total = 0;
+      for (const input of inputs) total += input.get();
+      value = total;
+      hits++;
+    });
+    function edit() {
+      const input = inputs[index++ % count];
+      input.set(input.get() + 1);
+    }
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) runInAction(edit);
+      },
+      verify(_, total) {
+        check(hits, total + 1);
+        check(value, total);
+      },
+      dispose,
+    };
+  }
+
   function filter() {
     const paths = observable.set();
     const files = Array.from({ length: 100 }, (_, i) => 'file' + i);
@@ -193,6 +231,9 @@ export function benchmark({ makeAutoObservable, autorun, observable, computed, r
         });
         return total;
       }, sum),
+    'Change + sum 100 product prices': prices,
+    'One autorun reads 100 boxes': () => boxes(100),
+    'One autorun reads 1000 boxes': () => boxes(1000),
   };
 
   const results = {};

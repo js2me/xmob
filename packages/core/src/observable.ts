@@ -1,4 +1,13 @@
-import { Atom, AtomKind, atomKind, isAtom, type IEqualsComparer, equals } from './graph.js';
+import {
+  Atom,
+  AtomKind,
+  atomKind,
+  isAtom,
+  type IEqualsComparer,
+  equals,
+  state,
+} from './graph.js';
+import { AtomKey, GraphKey } from './shared.js';
 import { compareStructural } from './compare.js';
 import { fieldsKey, administration, isObservable } from './metadata.js';
 import {
@@ -66,7 +75,11 @@ export function install(
   fields = administration(target),
 ) {
   fields.set(key, atom);
-  let descriptor = descriptors.get(key);
+  // A record already goes through a proxy. Its bound accessors avoid a
+  // second proxy read for the metadata. Classes share descriptors by key.
+  let descriptor: PropertyDescriptor | undefined = fields.root
+    ? { get: atom.get, set: atom.set, configurable: true }
+    : descriptors.get(key);
   if (!descriptor) {
     if (descriptors.size >= 256) descriptors.clear();
     descriptors.set(key, (descriptor = accessors(key)));
@@ -171,7 +184,12 @@ export class Box<T> extends Atom implements IObservableValue<T> {
     super();
     if (wrap) value = wrap(value, options);
     this.get = () => {
-      this.reportObserved();
+      const reader = state[GraphKey.Active];
+      if (reader && !reader.disposed && state[GraphKey.LastRead] !== this) {
+        state[GraphKey.LastRead] = this;
+        if (this[AtomKey.Live] && !reader.capture) reader.sources.set(this, -1 - this.version);
+        else this.reportObserved();
+      }
       return value;
     };
     this.set = (next) => {

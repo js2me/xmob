@@ -47,6 +47,59 @@ test('a wide diamond never publishes a mix of old and new branches', () => {
   expect(read).toHaveBeenCalledTimes(11);
 });
 
+test('a total follows replacements, duplicate rows and a shorter list of prices', () => {
+  const rows = observable.array(Array.from({ length: 100 }, () => ({ price: 1 })));
+  const old = rows[75];
+  const released = vi.fn();
+  onBecomeUnobserved(old, 'price', released);
+  const read = vi.fn(() => rows.reduce((sum, row) => sum + row.price, 0));
+  const total = computed(read);
+  const view = record(() => total.get());
+
+  rows[99].price++;
+  rows[75] = { price: 1 };
+  expect(released).toHaveBeenCalledOnce();
+  old.price++;
+  expect(read).toHaveBeenCalledTimes(3);
+  rows[75].price++;
+  rows[99] = rows[75];
+  rows[75].price++;
+  const removed = rows[75];
+  rows.length = 50;
+  removed.price++;
+  rows[49].price++;
+  expect(read).toHaveBeenCalledTimes(8);
+  expect(view.values).toEqual([100, 101, 102, 104, 50, 51]);
+});
+
+test('a wide reader keeps the prefix it read before throwing and recovers the tail', () => {
+  const inputs = Array.from({ length: 100 }, () => observable.box(1));
+  const read = vi.fn(() => {
+    let sum = 0;
+    for (const input of inputs) {
+      const n = input.get();
+      if (n < 0) throw Error('invalid');
+      sum += n;
+    }
+    return sum;
+  });
+  const total = computed(read);
+  const view = record(() => {
+    try {
+      return total.get();
+    } catch {
+      return null;
+    }
+  });
+  inputs[10].set(2);
+  inputs[64].set(-1);
+  inputs[99].set(3);
+  expect(read).toHaveBeenCalledTimes(3);
+  inputs[64].set(1);
+  inputs[99].set(4);
+  expect(view.values).toEqual([100, 101, null, 103, 104]);
+});
+
 test('a conditional graph stays in sync with direct evaluation across batches', () => {
   const plan = observable({ first: 0, second: 1, includeSecond: true });
   const data = [3, 1, 4, 1, 5];

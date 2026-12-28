@@ -92,8 +92,57 @@ export function equals<T>(a: T, b: T, compare?: IEqualsComparer<T>) {
 export const isAtom = (value: unknown): value is Atom =>
   !!value && Object.hasOwn(value, atomKind);
 
+// A read records -(version + 1). Keep the Map protocol used by other bundles,
+// but skip hashing and reattaching inputs read in the same order as last time.
+class Sources extends Map<Atom, number> {
+  #order: { atom: Atom; mark: number }[] = [];
+  #used = 0;
+
+  override set(atom: Atom, mark: number) {
+    const input = this.#order[this.#used];
+    if (input?.atom === atom) {
+      this.#used++;
+      if (input.mark === mark) return this;
+      input.mark = mark;
+      return super.set(atom, -1 - mark);
+    }
+    if (this.#order.length) this.#markPrefix();
+    return super.set(atom, mark);
+  }
+
+  // If a branch changes or ends early, include the matched prefix in the
+  // regular sweep. Repeated reads overwrite the version of the same input.
+  #markPrefix() {
+    while (this.#used) {
+      const { atom, mark } = this.#order[--this.#used];
+      super.set(atom, mark);
+    }
+    this.#order = [];
+  }
+
+  sweep(owner: Reaction, clear: boolean) {
+    if (!clear && this.#used === this.size) {
+      this.#used = 0;
+      return;
+    }
+    this.#markPrefix();
+    for (const [atom, mark] of this) {
+      if (clear || mark >= 0) {
+        this.delete(atom);
+        atom.observers.delete(owner);
+        state[GraphKey.Batch]!.add(atom);
+      } else {
+        super.set(atom, -1 - mark);
+        this.#order.push({ atom, mark });
+        // A first read followed by a write must not schedule its own reader.
+        atom.observers.add(owner);
+      }
+    }
+  }
+}
+
 export class Reaction implements IReactionPublic {
-  sources = new Map<Atom, number>();
+  sources: Map<Atom, number> = new Sources();
   declare [ReactionKey.Tracking]?: boolean;
   // A direct write guarantees a change. Computed values and writes during a
   // read still need a version check before scheduling the next render.
@@ -138,7 +187,7 @@ export class Reaction implements IReactionPublic {
   track<T>(fn: () => T): T | undefined {
     if (this.disposed) return;
     if (!state[GraphKey.Batch]) return transaction(() => this.track(fn));
-    state[GraphKey.LastSet] = undefined;
+    state[GraphKey.LastRead] = undefined;
     this[ReactionKey.Tracking] = true;
     this[ReactionKey.Dirty] = this.stale = false;
 
@@ -153,21 +202,9 @@ export class Reaction implements IReactionPublic {
     }
   }
 
-  // A read marks a version v as -(v + 1). Sweep in place to reuse the
-  // source map, dropping entries not touched by this run. Attach new inputs
-  // only now so a first read followed by a write cannot schedule itself.
   #sweep(clear: boolean) {
-    state[GraphKey.LastSet] = undefined;
-    for (const [atom, version] of this.sources) {
-      if (clear || version >= 0) {
-        this.sources.delete(atom);
-        atom.observers.delete(this);
-        state[GraphKey.Batch]!.add(atom);
-      } else {
-        this.sources.set(atom, -version - 1);
-        atom.observers.add(this);
-      }
-    }
+    state[GraphKey.LastRead] = undefined;
+    (this.sources as Sources).sweep(this, clear);
   }
 
   detach() {
@@ -265,7 +302,7 @@ export class Atom implements IAtom {
       )
         console.warn('Use action');
     }
-    state[GraphKey.LastSet] = undefined;
+    state[GraphKey.LastRead] = undefined;
     this.version++;
     // Repeated writes can reuse the first notification until a reader
     // checks the version again, including a read in the middle of a batch.

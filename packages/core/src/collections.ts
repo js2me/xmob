@@ -162,9 +162,9 @@ export class ObservableSet<T> extends Set<T> {
   override has(value: T) {
     // A run of membership checks depends on this set only once. Starting or
     // leaving a tracker, detaching and writing all invalidate this shortcut.
-    if (state[GraphKey.Active] && state[GraphKey.LastSet] !== this) {
+    if (state[GraphKey.Active] && state[GraphKey.LastRead] !== this) {
       this.#atom.reportObserved();
-      state[GraphKey.LastSet] = this;
+      state[GraphKey.LastRead] = this;
     }
     return super.has(value);
   }

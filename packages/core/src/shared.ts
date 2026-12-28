@@ -42,7 +42,7 @@ export const enum GraphKey {
   Batch = 't',
   Queue = 'q',
   LastWrite = 'w',
-  LastSet = 'l',
+  LastRead = 'l',
 }
 export const enum ScopeKey {
   Recipe = 'r',
@@ -73,7 +73,7 @@ export interface Graph {
   enforceActions?: 'never' | 'always' | 'observed';
   [GraphKey.Queue]: Reaction[];
   [GraphKey.LastWrite]?: Atom;
-  [GraphKey.LastSet]?: Set<unknown>;
+  [GraphKey.LastRead]?: Set<unknown> | Atom;
 }
 export const $mobx = Symbol.for('@xmob/4/a');
 // A new graph protocol must not reuse the queue of an incompatible bundle.
