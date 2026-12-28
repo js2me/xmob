@@ -1,8 +1,8 @@
-# Actions and async work
+# Actions and async code {#actions-and-async-work}
 
-Use an [action](api/action.md) for a change that involves several writes. Readers see the final values when the outermost action finishes. The writes themselves take effect immediately, even if a later statement throws.
+Updating a progress counter takes two writes here. First set the total to four, then mark all four files as done. Wrap both writes in an [action](api/action.md) so the UI can go straight from 0 of 0 to 4 of 4.
 
-## Batch writes
+## What a reaction sees {#batch-writes}
 
 ```ts
 import { action, autorun, observable, runInAction } from '@xmob/core';
@@ -20,23 +20,23 @@ runInAction(() => {
 stop();
 ```
 
-The output is `0 0` followed by `4 4`. The nested call to `finish` runs inside the outer batch. An action does not roll back writes on failure.
+`autorun` prints `0 0` and then `4 4`. Inside `finish`, `review.total` is already `4`. The reaction waits until the outer `runInAction` returns. If the code throws halfway through, any writes it made still stand.
 
-Repeated reads of a [computed value](computed.md#when-the-cache-is-shared) share one cached result throughout the batch. A read after a write sees the updated value, even before the action finishes.
+You can read a [computed value](computed.md#when-the-cache-is-shared) several times within the action and reuse the result. Change one of its inputs and the next read picks up the change immediately.
 
-| API                                                 | Use                                                                     |
-| --------------------------------------------------- | ----------------------------------------------------------------------- |
-| [`action(fn)` or `action(name, fn)`](api/action.md) | Reuse a function that batches writes and leaves its own reads untracked |
-| [`runInAction(fn)`](api/run-in-action.md)           | Execute a batch immediately and return the result                       |
-| [`transaction(fn)`](api/transaction.md)             | Batch writes while preserving the current tracking context              |
-| [`untracked(fn)`](api/untracked.md)                 | Read values without subscribing to them                                 |
-| [`action.bound`](api/action.md#action-bound)        | Bind a class method to its instance and run it as an action             |
+| API                                                 | When to use it                                                                     |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [`action(fn)` or `action(name, fn)`](api/action.md) | Wrap a function you’ll call again. Its reads won’t add dependencies to the caller. |
+| [`runInAction(fn)`](api/run-in-action.md)           | Make a few changes now and get the return value of `fn`.                           |
+| [`transaction(fn)`](api/transaction.md)             | Group writes and keep tracking reads in the caller.                                |
+| [`untracked(fn)`](api/untracked.md)                 | Read a value once without subscribing to it.                                       |
+| [`action.bound`](api/action.md#action-bound)        | Pass a method as an event handler and keep its `this`.                             |
 
-Methods instrumented by `makeAutoObservable` act as actions when invoked by an event. When called inside a tracked read they keep dependency tracking, so a helper method can read other fields for a getter.
+`makeAutoObservable` adapts to the caller. A method called from a click handler runs as an action. Call it from a computed getter and xmob tracks the fields it reads for that getter.
 
-## Update after an await
+## What changes after await {#update-after-an-await}
 
-An action ends when its synchronous function returns. Group any related writes after an `await` in another action.
+An async function returns a promise as soon as it reaches `await`. That ends the current action. In `loadFiles` we can show `loading` straight away, then update the file list and `ready` status together when the response arrives.
 
 ```ts
 import { observable, runInAction } from '@xmob/core';
@@ -62,11 +62,11 @@ export async function loadFiles(load: () => Promise<string[]>) {
 }
 ```
 
-For requests tied to changing props, cancel the previous request and check the signal before applying results. See [reactions and cleanup](reactions.md#restart-work-when-inputs-change).
+If the file list depends on a prop, the previous request may finish last. [Cancel it when the prop changes](reactions.md#restart-work-when-inputs-change) and check the signal before writing the result.
 
-## Cancel a flow
+## Cancel a request with flow {#cancel-a-flow}
 
-[`flow`](api/flow.md) turns a synchronous generator into a function returning a cancellable promise. Each step, including the step after a `yield`, runs as an action.
+Wrap a synchronous generator in [`flow`](api/flow.md) to get a function that returns a cancellable promise. xmob runs each step as an action, including the code that resumes after `yield`.
 
 ```ts
 import { flow, isFlowCancellationError, observable } from '@xmob/core';
@@ -93,10 +93,12 @@ export function start(url: string) {
 }
 ```
 
-Cancellation calls `cancel()` on the yielded value if present, enters the generator's synchronous `finally` block and rejects with `FlowCancellationError`. A native fetch promise has no `cancel()` method. The explicit controller in this example aborts the request.
+Calling the function returned by `start` cancels the flow. xmob calls `cancel()` on the value at `yield` if it has that method, runs the generator’s synchronous `finally` block and rejects the promise with `FlowCancellationError`. A `fetch` promise has no `cancel()`, so `finally` calls `controller.abort()` to stop the HTTP request.
 
-Use `flow.bound` for an explicitly annotated method. When TypeScript sees the original generator signature on an instrumented class, `flowResult(model.load())` exposes the cancellable promise type.
+For a class method you can specify `flow.bound` to keep `this`. If TypeScript still sees the generator’s original return type, `flowResult(model.load())` gives you the type of the cancellable promise.
 
-## Check action boundaries
+## Find writes outside actions {#check-action-boundaries}
 
-In development, [`configure({ enforceActions: 'observed' })`](api/configure.md) warns about writes to observed state outside actions. Use `'always'` to warn even for unobserved state. The default is `'never'`. This setting affects the shared runtime, so restore it after tests. Production builds omit these warnings. Both modes apply the write.
+During development, [`configure({ enforceActions: 'observed' })`](api/configure.md) warns when you change a field with subscribers outside an action. Choose `'always'` to include fields without subscribers. The default is `'never'`. The write goes through in every mode. Production builds skip the warnings.
+
+This setting applies to the whole runtime. If a test changes it, restore the previous value afterwards.

@@ -1,6 +1,8 @@
 # createModel
 
-`createModel(Model, initialProps, options?)` from `@xmob/core/model` constructs a model without a renderer. Use it in tests and custom hosts.
+`createModel(Model, initialProps, options?)` from `@xmob/core/model` lets you run a model in a test or supply your own renderer.
+
+Here `deferred: true` delays the first `autorun`. By the time the model starts, `Draft` has already changed to `Review`. The log shows `Review` and then `Published`.
 
 ```ts
 import { autorun } from '@xmob/core';
@@ -21,17 +23,17 @@ scope.destroy();
 
 ## Parameters
 
-The model class and options match [`component`](component.md#parameters-and-result). Supply the initial props as the second argument. `providers` adds local registrations, and `injector` selects a parent.
+Pass the same model class you would use with [`component`](component.md#parameters-and-result), followed by the initial props. In the third argument, set `providers` for local services and `injector` for a parent injector.
 
-By default, subscriptions and `onMount` start during setup. Pass `deferred: true` to construct the model and wait for `scope.injector.activate()` before starting that work. Call `destroy()` even if the host discards the model before activation.
+By default, subscriptions and `onMount` start as you create the model. With `deferred: true`, the constructor still runs immediately. Call `scope.injector.activate()` to start the subscriptions and `onMount`. Always call `destroy()` when you’re done, even if you skipped activation.
 
 ## ModelScope
 
-| Member          | Behavior                                                                                     |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `model`         | The instance. Prop updates preserve it.                                                      |
-| `injector`      | The model's own [injection scope](create-injector.md).                                       |
-| `update(props)` | Apply the next complete props object in one action and remove omitted keys.                  |
-| `destroy()`     | Abort the scope's signal, stop subscriptions and release providers. Repeated calls are safe. |
+| Member          | Behavior                                                                           |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `model`         | The same instance across prop updates.                                             |
+| `injector`      | The model’s own [injector](create-injector.md).                                    |
+| `update(props)` | Updates all props in one action. Keys you leave out are removed.                   |
+| `destroy()`     | Aborts the signal, stops subscriptions and releases providers. Safe to call again. |
 
-See [testing preparation and activation](/testing.md#test-preparation-and-activation) for assertions about startup and cleanup.
+See [how to test a discarded render](/testing.md#test-preparation-and-activation) to check which callbacks run before and after activation.

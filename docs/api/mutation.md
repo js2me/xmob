@@ -1,6 +1,8 @@
 # mutation
 
-`mutation(fn, options?)` from `@xmob/queries` returns a `Mutation<TData, TVariables, TError>`. Calling `mutate(variables)` starts a write and returns a promise for that call.
+`mutation(fn, options?)` from `@xmob/queries` returns a `Mutation<TData, TVariables, TError>`. Each call to `mutate(variables)` starts a write and returns its own promise.
+
+Here `save.mutate('Docs')` saves a title. Once the write succeeds, `onSuccess` puts the returned item in the cache so readers can see the new title right away.
 
 ```ts
 import { createQueryClient, mutation } from '@xmob/queries';
@@ -22,21 +24,21 @@ try {
 }
 ```
 
-## Parameters
+## Run a write and handle its result {#parameters}
 
-`fn(variables, context)` returns data or a promise. The `MutationContext` provides the [query client](create-query-client.md) and an abort `signal`. Set `options.client` explicitly outside an injection scope.
+Return data or a promise from `fn(variables, context)`. The `MutationContext` gives you a [query client](create-query-client.md) and an abort `signal`. Outside DI, supply `options.client` yourself.
 
-Each call has its own callbacks. You can return promises from these callbacks to include the work in the mutation's lifetime.
+The callbacks run for each call to `mutate`. If a callback returns a promise, `mutate` waits for it.
 
-| Option                                       | When it runs                                                   |
-| -------------------------------------------- | -------------------------------------------------------------- |
-| `onSuccess(data, variables, context)`        | The write succeeds. Update or invalidate related queries here. |
-| `onError(error, variables, context)`         | The write fails. Handle the rejection of `mutate` too.         |
-| `onSettled(data, error, variables, context)` | After success or failure, while the mutation is alive.         |
+| Option                                       | When it runs                                                                        |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `onSuccess(data, variables, context)`        | After a successful write. Update or invalidate cached queries here.                 |
+| `onError(error, variables, context)`         | When the write fails. The caller still needs to handle the rejection from `mutate`. |
+| `onSettled(data, error, variables, context)` | After success or failure, provided the mutation hasn’t been destroyed.              |
 
-## Result
+## When writes overlap {#result}
 
-`status` is `idle`, `pending`, `success` or `error`. The latest call determines `variables`, `data` and `error`. When calls overlap, `isPending` stays true until all outstanding writes finish.
+`status` starts at `idle` and moves to `pending`, then `success` or `error`. The most recent call controls `status`, `variables`, `data` and `error`. If it finishes before an earlier call, `isPending` stays `true` until the earlier call finishes too.
 
-- `reset()` clears the displayed state. Earlier requests and their callbacks can still finish.
-- `destroy()` aborts the shared signal, resets state and prevents further calls. An owning injector does this automatically. A server may already have applied the write.
+- `reset()` clears the visible state. Writes already in progress and their callbacks can still finish.
+- `destroy()` aborts the shared signal, resets the state and blocks new calls. The owning injector does this automatically. The server may already have saved the change.

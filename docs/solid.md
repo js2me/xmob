@@ -1,8 +1,8 @@
 # Solid
 
-Use Solid 1.9 with `@xmob/core`, `@xmob/solid` and `@xmob/vite-plugin`. [Install the adapter](getting-started.md#solid) and keep `vite-plugin-solid` in the Vite configuration. The plugin enables observable tracking before JSX modules run.
+For Solid 1.9, [install](getting-started.md#solid) `@xmob/core`, `@xmob/solid` and `@xmob/vite-plugin`. Keep `vite-plugin-solid` in your Vite config. The xmob plugin sets up tracking before the JSX modules run.
 
-## Keep reads inside reactive expressions
+## Where to read the file count {#keep-reads-inside-reactive-expressions}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -13,11 +13,13 @@ export function FileCount() {
 }
 ```
 
-Solid runs the setup code once per owner. In this example the array belongs to that instance. Reading `files.length` inside JSX makes the label reactive. Assigning `const total = files.length` during setup would store a snapshot. A function such as `const total = () => files.length` keeps the read inside the caller's computation.
+Solid runs the body of `FileCount` once per component instance. Each button gets its own array. The JSX expression `files.length` runs again when you add a file.
+
+If you move the read to `const total = files.length` above the return statement, the label will stay at one. Use `const total = () => files.length` and call `total()` inside JSX to read the current length.
 
 `obs` is deprecated and remains available for `mobx-solid` compatibility. With `xmob()`, read observables directly in JSX or use [`createMemo`](#combine-solid-signals-with-xmob) to cache a derived value. Without the plugin, call `enableObservableTracking()` from `@xmob/solid` before creating reactive computations.
 
-## Combine Solid signals with xmob
+## Filter an xmob array with a Solid signal {#combine-solid-signals-with-xmob}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -38,15 +40,17 @@ export function FileSearch() {
 }
 ```
 
-The Solid memo tracks both sources. Keep mixed computations in Solid when they depend on a native Solid signal. An xmob-only reaction cannot subscribe to arbitrary Solid signals by itself.
+Type `model` in the filter and click **Add model**. The new file appears because `createMemo` tracks both `query()` and the xmob array. Keep calculations that read Solid signals inside a Solid computation. An xmob reaction on its own won’t subscribe to those signals.
 
-## Component lifetime
+## Keep or recreate a model {#component-lifetime}
 
-A [component model](models.md) follows its Solid owner. Props update in place. Call [`const model = inject(Model)`](models.md#inject-a-parent-model) in a nested function and read its fields inside JSX. To start a new lifetime when an ID changes, use a keyed Solid boundary such as `<Show keyed when={id()}>` with a function child.
+A [component model](models.md) lives as long as its Solid owner. Updating props keeps the same instance. To start over when an ID changes, wrap the component in `<Show keyed when={id()}>` and use a function child.
 
-## Hydrate server HTML
+A nested function can call [`const model = inject(Model)`](models.md#inject-a-parent-model) once and read the model’s fields inside JSX.
 
-Use a Solid SSR build on the server and a hydratable Solid client build in the browser. Keep the initial props identical on both sides. Use your Solid framework's normal hydration bootstrap.
+## Attach Solid to server-rendered HTML {#hydrate-server-html}
+
+Build the server entry with Solid SSR and enable hydration in the client build. Give both sides the same initial props. If your framework already handles hydration, use its normal startup code.
 
 ```tsx
 import { component } from '@xmob/core';
@@ -67,4 +71,6 @@ export function attachPage(container: HTMLElement, project: string) {
 }
 ```
 
-Call `renderPage` in the server entry and `attachPage` in the client entry. The client receives a disposer. Call it when removing the root. [Model startup](ssr.md) waits for client mount. See the [live example](examples.md) and [Solid entry file](../examples/solid/main.tsx).
+Call `renderPage` on the server. In the browser, call `attachPage` on the container that holds that HTML. Save the function it returns and call it when removing the root. [Model subscriptions](ssr.md) start after the client mounts the component.
+
+[Try the file list](examples.md) or open its [Solid entry point](../examples/solid/main.tsx).

@@ -1,6 +1,6 @@
 # observable
 
-`observable(value)` creates reactive state. Pass a record to track its properties, a collection to track its contents or a primitive to get a box.
+`observable(value)` lets xmob track what changes in an object or a collection. For a primitive, it returns a box. In this order, `autorun` reads both `price` and `quantity`. Changing either one updates the total.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -14,37 +14,37 @@ order.quantity = 3; // 15
 stop();
 ```
 
-## Signatures and return values
+## What you get back {#signatures-and-return-values}
 
-- `observable(record, annotations?, options?)` returns a new [observable object](#observable-object) with the same TypeScript shape.
-- `observable(array, options?)` returns an `IObservableArray<T>`. [`observable.array`](observable-array.md) also accepts readonly input.
-- `observable(map, options?)` returns an `ObservableMap<K, V>`. [`observable.map`](observable-map.md) also accepts records and iterables of pairs.
-- `observable(set, options?)` returns an `ObservableSet<T>`. [`observable.set`](observable-set.md) also accepts other iterables.
-- `observable(primitive, options?)` returns an `IObservableValue<T>` with `get()` and `set(value)`. [`observable.box`](observable-box.md) can box any value.
+- `observable(record, annotations?, options?)` creates a new [observable object](#observable-object) with the same TypeScript type as the input.
+- `observable(array, options?)` returns an `IObservableArray<T>`. For a readonly array, call [`observable.array`](observable-array.md) directly.
+- `observable(map, options?)` returns an `ObservableMap<K, V>`. To start from an object or an iterable of pairs, use [`observable.map`](observable-map.md).
+- `observable(set, options?)` returns an `ObservableSet<T>`. To start from any iterable, use [`observable.set`](observable-set.md).
+- `observable(primitive, options?)` returns an `IObservableValue<T>`. Read it with `get()` and write with `set(value)`. Use [`observable.box`](observable-box.md) to wrap any value this way.
 
-Passing an existing observable returns it unchanged. Class instances also keep their identity. To instrument an instance, call [`makeAutoObservable`](make-auto-observable.md) or [`makeObservable`](make-observable.md) in its constructor.
+If the value is already observable, you get it back unchanged. You also get back the same instance of a user-defined class. To track its fields, call [`makeAutoObservable`](make-auto-observable.md) or [`makeObservable`](make-observable.md) in the constructor.
 
 ## observable.object
 
-`observable.object(props, annotations?, options?)` explicitly creates a new observable record. Like `observable({ ... })`, it infers observable fields, [computed getters](computed.md), [auto actions](make-auto-observable.md#inference) and [flows](flow.md). Changes to the original input bypass the new record.
+`observable.object(props, annotations?, options?)` works like `observable({ ... })`. Both create an object and infer observable fields, [computed getters](computed.md), [automatic actions](make-auto-observable.md#inference) and [flows](flow.md). Make changes on the returned object. Writes to the original record bypass xmob.
 
-Reading a missing key subscribes to its creation. The `in` operator tracks membership, and `Object.keys` tracks additions and removals. Use [`observable.map`](observable-map.md) for keys such as object references.
+Reading `order.discount` before it exists subscribes you to its creation. Use `'discount' in order` to track whether the key exists and `Object.keys(order)` to track changes to the list of keys. If your keys are objects, choose [`observable.map`](observable-map.md).
 
-## Annotations
+## Choose how to track each field {#annotations}
 
-Pass an `AnnotationsMap<T>` as the **second** argument for a record. Each entry applies to one member.
+For a plain object, pass an `AnnotationsMap<T>` as the second argument. Use the field names as keys.
 
 ### observable.deep
 
-`observable` and `observable.deep` track field replacement and recursively convert plain objects, arrays, maps and sets. A reader subscribes to the nested properties it actually reads. This is the default for inferred data fields.
+`observable` and `observable.deep` track replacement of the field and recursively convert nested objects, arrays, maps and sets. A function that reads `order.customer.name` subscribes to that path. It can ignore changes to `order.customer.email`. Inferred data fields use deep conversion by default.
 
 ### observable.ref
 
-Store the assigned value as supplied and track replacement. Use this for an external client or a plain snapshot that should retain its identity. If the supplied value is already observable, its own properties can still be tracked.
+Keep the value exactly as supplied and track when the field gets a different one. This works well for an external client or a snapshot you replace as a whole. If the value is already observable, reads of its fields can still create subscriptions.
 
 ### observable.shallow
 
-Convert the outer container and keep its items as supplied. A reader can follow an array's length or a map entry while the data inside each plain item stays unobserved.
+Track the container and leave its items alone. In the example, xmob can track the length of `table.rows`. The row inside the array and the selected row both point to the original object.
 
 ```ts
 import { isObservable, observable } from '@xmob/core';
@@ -61,21 +61,21 @@ console.log(table.rows[0] === row, table.selection === row); // true true
 
 ### observable.struct
 
-Compare each assignment [structurally](comparer.md) and keep the previous value if the two are equal. The assigned value stays as supplied. Treat it as immutable and assign a new snapshot to publish a change.
+On assignment xmob [compares the contents](comparer.md). If they match, the field keeps its previous value. xmob stores the new value as supplied, so treat it as immutable and assign a fresh snapshot for each change.
 
-### Excluded fields and decorators
+### Skip a field or use decorators {#excluded-fields-and-decorators}
 
-Set an annotation to `false` to skip the member. For [standard decorators](/stores.md#standard-decorators), use `@observable accessor count = 0` or the named forms `observableDeep`, `observableRef`, `observableShallow` and `observableStruct`. They also work in annotation maps.
+Mark a member `false` to skip it. With [standard decorators](/stores.md#standard-decorators), write `@observable accessor count = 0`. The named forms `observableDeep`, `observableRef`, `observableShallow` and `observableStruct` work as decorators and as entries in an annotation map.
 
 ## Options
 
-For objects, pass `CreateObservableOptions` **third**, as in `observable(props, {}, { deep: false })`. Collections and [boxes](observable-box.md) take options **second**.
+For objects, `CreateObservableOptions` goes after the annotations, as in `observable(props, {}, { deep: false })`. For collections and [boxes](observable-box.md), options come second.
 
-| Option     | Effect                                                                                                         |
-| ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `deep`     | Defaults to `true`. Set to `false` to keep nested values by reference while tracking changes to the container. |
-| `equals`   | Compare successive box or field values. Defaults to `Object.is`. Collection mutations use their own rules.     |
-| `autoBind` | Bind methods and generators to the new object. Defaults to `false`.                                            |
-| `name`     | Give an object a label in [DevTools](/devtools.md).                                                            |
+| Option     | Effect                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `deep`     | Defaults to `true`. Set to `false` to keep the original references inside the container.                                             |
+| `equals`   | Compares the old and new values of a field or box. Defaults to `Object.is`. Collections have their own rules for changes to entries. |
+| `autoBind` | Set to `true` to bind methods and generators to the new object. Defaults to `false`.                                                 |
+| `name`     | Labels the object in [DevTools](/devtools.md).                                                                                       |
 
-Deep conversion expects acyclic input. Use `observable.ref` for a cyclic object supplied by another library. To export a snapshot, use [`toJS`](to-js.md).
+Deep conversion requires data without cycles. If a library gives you an object with circular references, store it in an `observable.ref` field. Use [`toJS`](to-js.md) to take a snapshot of observable data.

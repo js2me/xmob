@@ -1,6 +1,6 @@
 # transaction
 
-`transaction<T>(fn: () => T, context?): T` batches writes while preserving the current tracking context. It calls `fn` immediately with `context` as `this` and returns its result.
+`transaction<T>(fn: () => T, context?): T` groups writes and keeps tracking reads. It runs `fn` immediately, passes `context` as `this` and returns the result.
 
 ```ts
 import { autorun, observable, transaction } from '@xmob/core';
@@ -18,10 +18,12 @@ transaction(() => {
 stop();
 ```
 
-## Tracking and timing
+## Why the sum updates once {#tracking-and-timing}
 
-The reads of `x` and `y` above belong to the surrounding [`autorun`](autorun.md). Nested transactions share the outer batch. Readers run after it finishes, and [computed values](computed.md#cache-lifetime) can reuse results within it.
+The first transaction reads `x` and `y` for the enclosing [`autorun`](autorun.md). The second changes both coordinates. The sum jumps from `0` to `5`.
 
-Writes take effect immediately and survive exceptions. The batch ends when the callback returns, even when it returns a promise.
+Nested transactions share a batch. Reactions run after the outermost transaction ends. Inside the batch, [computed values](computed.md#cache-lifetime) can reuse earlier results.
 
-A transaction leaves [action checks](configure.md) in effect. To mark a write as an action and exclude its reads from tracking, use [`runInAction`](run-in-action.md).
+A write is visible immediately and survives an exception. The batch ends as soon as `fn` returns, even if it returns a promise.
+
+A transaction still respects [warnings for writes outside actions](configure.md). To mark the update as an action and skip tracking its reads, call [`runInAction`](run-in-action.md).

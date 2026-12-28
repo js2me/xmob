@@ -1,6 +1,6 @@
 # observable.array
 
-`observable.array<T>(initial?, options?)` returns a new `IObservableArray<T>`. It accepts a readonly array and defaults to an empty list. The result supports normal array indexing, iteration and mutation.
+`observable.array<T>(initial?, options?)` creates an `IObservableArray<T>`. You can pass a readonly array or start with an empty one. Use indices, iteration and standard array methods as usual.
 
 ```ts
 import { observable } from '@xmob/core';
@@ -11,18 +11,18 @@ console.log(queue.replace(['c'])); // ['b', 'a']
 console.log(queue.clear()); // ['c']
 ```
 
-## Additional methods
+## Remove one item or replace the list {#additional-methods}
 
-| Method                   | Result                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| `remove(value): boolean` | Remove the first matching value using `indexOf` and report whether it was present. |
-| `replace(values): T[]`   | Replace all elements in place and return the removed elements.                     |
-| `clear(): T[]`           | Empty the array and return its previous elements.                                  |
+| Method                   | Result                                                                      |
+| ------------------------ | --------------------------------------------------------------------------- |
+| `remove(value): boolean` | Finds the first match with `indexOf`. Returns `true` if it removed an item. |
+| `replace(values): T[]`   | Keeps the array, swaps in the new items and returns the old ones.           |
+| `clear(): T[]`           | Removes and returns every item.                                             |
 
-## Tracking
+## Which changes trigger a reader {#tracking}
 
-Array reads share a dependency. Changing an element can also rerun a reader of another index or `length`. Mutators such as `push` and `splice` batch their writes. For per-key subscriptions, use [`observable.map`](observable-map.md).
+xmob tracks the array as a whole. A function that reads `queue[0]` or `queue.length` can run again when you change `queue[1]`. Methods such as `push` and `splice` group their writes. For a separate subscription per key, use [`observable.map`](observable-map.md).
 
-By default, initial and inserted plain objects and collections become observable. Pass `{ deep: false }` to preserve item identity. With deep conversion, pass the stored element to `remove` if it differs from the original object.
+By default, xmob makes plain objects and collections observable as they enter the array. If the stored object differs from the one you passed in, call `remove` with the stored reference. To keep original references, set `{ deep: false }`.
 
-[`observable(array)`](observable.md) infers this container for an ordinary array. [`remove(array, index)`](collection-helpers.md#remove) removes by index.
+[`observable(array)`](observable.md) creates the same kind of array. To remove by position, call [`remove(array, index)`](collection-helpers.md#remove).

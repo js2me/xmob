@@ -1,6 +1,6 @@
 # toJS
 
-`toJS(value)` takes a snapshot of observable data. Use it to pass values to code that expects ordinary JavaScript objects and collections.
+`toJS(value)` copies observable data into plain JavaScript objects and collections. After you take a snapshot of this cart, renaming the product and adding an ID leave the snapshot untouched.
 
 ```ts
 import { observable, toJS } from '@xmob/core';
@@ -13,22 +13,22 @@ cart.ids.add(2);
 console.log(snapshot.items[0].name, snapshot.ids.size); // Tea 1
 ```
 
-## Return value
+## What gets copied {#return-value}
 
-| Input                                                     | Result                                                   |
-| --------------------------------------------------------- | -------------------------------------------------------- |
-| [Box](observable-box.md) or [computed value](computed.md) | The current `get()` result, recursively converted        |
-| Observable object or class                                | A plain object with its enumerable own string properties |
-| Observable array                                          | A new array preserving length and holes                  |
-| Observable map                                            | A native `Map` with the original keys and copied values  |
-| Observable set                                            | A native `Set` of copied values                          |
-| Plain value                                               | The original value. Traversal stops here.                |
+| Input                                                     | Result                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [Box](observable-box.md) or [computed value](computed.md) | The result of `get()`, with the same rules applied to it                 |
+| Observable object or class instance                       | A plain object containing its own enumerable properties with string keys |
+| Observable array                                          | A new array with the same length and gaps at the same indices            |
+| Observable map                                            | A native `Map` that reuses the keys and copies the values                |
+| Observable set                                            | A native `Set` containing copies of the values                           |
+| Non-observable value                                      | The original value. `toJS` stops here, even for a nested object.         |
 
-TypeScript infers `T` for `toJS(value: IComputedValue<T>)` and otherwise preserves the input type. At runtime the copy omits prototype methods and non-enumerable getters. Select those fields explicitly when exporting a class.
+TypeScript infers `T` for `toJS(value: IComputedValue<T>)` and otherwise keeps the input type. For a class instance, that type can include prototype methods and non-enumerable getters that the copy won’t have. Read any getter you need explicitly when exporting the data.
 
-## Shared references
+## Which references stay shared {#shared-references}
 
-Repeated references and cycles in the observable graph are preserved. Plain objects stored with [`observable.ref`](observable.md#observable-ref) stay shared, even when their parent is copied.
+If two fields point to the same observable object, their copies point to the same copy. Cycles survive too. A plain object stored with [`observable.ref`](observable.md#observable-ref) stays shared with the original, as `file` does here.
 
 ```ts
 import { observable, toJS } from '@xmob/core';
@@ -38,4 +38,4 @@ const state = observable({ file }, { file: observable.ref });
 console.log(toJS(state).file === file); // true
 ```
 
-For JSON output, choose how to encode maps, sets and cycles before calling `JSON.stringify`.
+Before calling `JSON.stringify`, decide how to represent maps, sets and circular references in JSON.

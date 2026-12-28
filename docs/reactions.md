@@ -1,8 +1,8 @@
 # Reactions
 
-A reaction runs code when observed data changes. For a value that other code should read, prefer a [computed value](computed.md). Use [`onCleanup`](#restart-work-when-inputs-change) for resources that need to be released before restarting.
+When the user selects a file, a reaction can load its preview. If they switch files before the request finishes, [`onCleanup`](#restart-work-when-inputs-change) can cancel it. For a value like the number of selected files, use [`computed`](computed.md).
 
-## Track synchronous reads with autorun
+## What autorun tracks on each run {#track-synchronous-reads-with-autorun}
 
 ```ts
 import { autorun, observable, untracked } from '@xmob/core';
@@ -23,9 +23,11 @@ review.count++; // count is no longer read
 stop();
 ```
 
-By default [`autorun`](api/autorun.md) runs immediately, then follows the fields read on its latest run. New subscriptions inside a batch wait until the batch ends. Reads after an `await`, in a timer or in an explicit action sit outside the tracked read.
+[`autorun`](api/autorun.md) runs immediately by default. While `compact` is true, it reads `count` and skips `title`. Once `compact` flips to false it reads `title` instead, so incrementing `count` no longer produces output. `untracked` lets us print `debug` without subscribing to it.
 
-## Watch a selected value with reaction
+Only synchronous reads count. Reads after `await`, inside a timer or inside an explicit action won’t add dependencies. A subscription created in a batch starts when the batch ends.
+
+## reaction watches the value you pick {#watch-a-selected-value-with-reaction}
 
 ```ts
 import { observable, reaction } from '@xmob/core';
@@ -42,11 +44,13 @@ review.file = 'test.ts';
 stop();
 ```
 
-In [`reaction`](api/reaction.md), only the selector tracks reads. The effect runs as an action when the selector result changes. With `fireImmediately: true` the first effect receives `undefined` as its previous value. The default is to wait for the first change.
+Here [`reaction`](api/reaction.md) watches `review.file`. Changing `user` alone prints nothing. When `file` changes, the effect prints the previous file, the new file and the current user, `Lin`.
 
-Returning a mutable object by itself tracks its identity. Select the specific fields you care about. For a newly allocated array of values, pass `{ equals: comparer.shallow }`.
+Only the first function collects dependencies. The second runs as an action. By default it waits for a change. With `fireImmediately: true` it also runs at startup with `undefined` for the previous value.
 
-## Wait once with when
+Returning `review` alone would track the object reference. Read the fields you want to watch. If you return a fresh array of fields, `{ equals: comparer.shallow }` compares its items.
+
+## Wait for a condition with when {#wait-once-with-when}
 
 ```ts
 import { observable, when } from '@xmob/core';
@@ -57,11 +61,13 @@ connected.set(true);
 await ready;
 ```
 
-[`when(predicate, effect)`](api/when.md) runs the effect once and returns a disposer. Without an effect, `when` returns a promise. Calling `ready.cancel()`, aborting a supplied signal or reaching the timeout rejects the promise with `WHEN_CANCELLED`, `WHEN_ABORTED` or `WHEN_TIMEOUT` respectively. Handle these outcomes when work can be interrupted.
+Here `ready` resolves as soon as `connected` becomes true. A pending promise rejects with `WHEN_CANCELLED` if you call `ready.cancel()`, `WHEN_ABORTED` if its signal fires, or `WHEN_TIMEOUT` if the time runs out.
 
-## Restart work when inputs change
+If you prefer a callback, [`when(predicate, effect)`](api/when.md) runs the effect once and returns a function that lets you stop waiting.
 
-`autorun` tracks synchronous reads. Read the prop before the first asynchronous step, then attach a cleanup to the current run. Here a new file ID aborts the old request. Closing the model aborts the last request too.
+## Cancel a request when the file changes {#restart-work-when-inputs-change}
+
+Read `props.id` before starting the request so `autorun` can track it. Each run gets its own `AbortController`. When the user picks another file, `onCleanup` aborts the old request. Closing the preview aborts the last one.
 
 ```tsx
 import { autorun, component, makeAutoObservable } from '@xmob/core';
@@ -96,7 +102,7 @@ class Preview {
 export const FilePreview = component(Preview, (model) => <pre>{model.text}</pre>);
 ```
 
-Each run can register several cleanups. They run in reverse order without tracking reads. The third argument of a `reaction` effect also exposes `onCleanup`. When the selector returns an equal value, the existing effect stays active.
+You can register several cleanup functions per run. xmob calls them in reverse order and ignores any fields they read. A `reaction` effect receives `onCleanup` in its third argument. Here the socket stays open as long as the selected URL stays the same.
 
 ```ts
 import { observable, reaction } from '@xmob/core';
@@ -113,19 +119,21 @@ const stop = reaction(
 stop();
 ```
 
-## Scheduling and disposal
+## When reactions run and stop {#scheduling-and-disposal}
 
-| Option      | Behavior                                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------------------- |
-| `signal`    | Aborting stops the subscription                                                                         |
-| `delay`     | Schedule a run after the given number of milliseconds                                                   |
-| `scheduler` | Receive the function to run, for example `(run) => queueMicrotask(run)`. Takes precedence over `delay`. |
-| `onError`   | Handle a synchronous error from the tracked code                                                        |
+| Option for `autorun` and `reaction` | What it does                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `signal`                            | Stop the subscription when the signal aborts.                                             |
+| `delay`                             | Wait this many milliseconds before running.                                               |
+| `scheduler`                         | Choose when to call `run`, for example `(run) => queueMicrotask(run)`. Overrides `delay`. |
+| `onError`                           | Catch synchronous errors in the tracked code.                                             |
 
-`autorun` and `reaction` support these options. A reaction reads its first selector value synchronously once the surrounding batch ends, even with a scheduler. `when` has its own `timeout`, `signal` and `onError` options.
+Even with a scheduler, `reaction` reads its initial value synchronously as soon as the surrounding batch ends. `when` accepts `timeout`, `signal` and `onError` separately.
 
-Inside an [injection context](di.md), all three subscriptions stop with the current injector. A component model and its providers defer startup until mount, so server rendering and discarded renders never start them. Use `injector.run(() => autorun(...))` to choose an owner explicitly. Destroying the owner rejects a pending `when` promise with `WHEN_ABORTED`.
+Inside an [injection context](di.md), the current injector stops all three kinds of subscriptions when it’s destroyed. A pending `when` promise rejects with `WHEN_ABORTED`. To pick the injector yourself, use `injector.run(() => autorun(...))`.
 
-Outside a scope, call the returned disposer yourself or supply an `AbortSignal`. The `manualCleanup: true` option lets you control disposal inside a scope too. It still respects deferred startup and abort signals.
+Subscriptions created in a component model or one of its services wait until mount. They never start on the server or if the framework discards the render.
 
-An unhandled error stops the failing subscription. Other queued reactions still get a chance to run. A loop of reactions that continuously write their own inputs can raise [`Circular reaction` (xmob 2)](errors/2.md). Prefer a getter for derived data.
+With no injector, call the returned stop function or pass an `AbortSignal`. You can take over cleanup inside an injector with `manualCleanup: true`. The signal and the wait for mount still apply.
+
+An unhandled error stops that subscription. Other reactions in the queue still run. If a reaction keeps changing a field it reads, you can hit [xmob 2](errors/2.md). Check whether a getter could calculate the value directly.

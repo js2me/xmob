@@ -1,6 +1,6 @@
 # when
 
-Watch a synchronous predicate until it first returns `true`. The subscription stops before the effect runs or the promise resolves.
+`when` waits for a synchronous condition to become true once. It stops watching before it runs your callback or resolves the promise. Here the connection has one second to open.
 
 ```ts
 import { observable, when } from '@xmob/core';
@@ -13,12 +13,12 @@ await ready;
 console.log('Connected');
 ```
 
-## Signatures and return values
+## Wait with a promise or a callback {#signatures-and-return-values}
 
-- `when(predicate, options?)` returns a `CancellablePromise<void>`. Await it or call `cancel()` to reject it.
-- `when(predicate, effect, options?)` returns an `IReactionDisposer`. Call it to stop waiting without running the effect.
+- `when(predicate, options?)` returns a `CancellablePromise<void>`. Use `await` to wait for the match. Calling `cancel()` rejects the promise.
+- `when(predicate, effect, options?)` returns an `IReactionDisposer`. Call it to stop waiting and skip the effect.
 
-`predicate: () => boolean` runs at startup and tracks the observables it reads. An initially true predicate succeeds on the first evaluation. `effect: () => void` runs once inside an [action](action.md).
+`predicate: () => boolean` runs at startup and subscribes to the fields it reads. If the first check passes, the wait is already over. The callback `effect: () => void` runs once inside an [action](action.md). In this counter, only the first zero prints `All done`.
 
 ```ts
 import { observable, when } from '@xmob/core';
@@ -37,12 +37,12 @@ stop(); // safe after a match
 
 ## Options and cancellation
 
-`IWhenOptions` accepts `name`, `timeout` in milliseconds (no limit by default), `signal`, `manualCleanup` and `onError`. In an [injection context](inject.md), the owner stops the subscription on destruction unless `manualCleanup: true` is set.
+In `IWhenOptions`, set `timeout` in milliseconds to limit the wait. By default there’s no deadline. You can also pass `name`, `signal`, `onError` and `manualCleanup`. In an [injection context](inject.md), destroying the injector ends the wait unless you set `manualCleanup: true`.
 
-Handle promise rejections with `try/catch`. You can distinguish interruptions by the error message.
+Wrap `await` in `try/catch` and check the error message to see why the wait ended.
 
-- `WHEN_CANCELLED` follows a call to `promise.cancel()`.
-- `WHEN_ABORTED` means the supplied signal aborted or the owning scope closed.
-- `WHEN_TIMEOUT` means the predicate did not match before the timeout.
+- `WHEN_CANCELLED` means your code called `promise.cancel()`.
+- `WHEN_ABORTED` means the signal fired or the owning injector was destroyed.
+- `WHEN_TIMEOUT` means the deadline passed before the condition became true.
 
-In the effect form, calling the disposer or aborting stops the subscription silently. A timeout or synchronous callback error goes to `onError(error)` and otherwise propagates.
+With a callback, disposal and abort both stop the wait silently. A timeout or a synchronous exception goes to `onError(error)`. Without that handler, xmob throws the error.

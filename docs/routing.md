@@ -1,20 +1,20 @@
 # Routing and navigation
 
-Install `@xmob/routing` to make URLs and navigation state available to xmob stores, models and views. It works without a renderer.
+Open `/users/42?tab=files&page=2` in a new tab. The app should show page two of user 42’s files. With `@xmob/routing` the path, filters and current route are observable, so a model can load the right data even before a component mounts.
 
 ```sh
 npm install @xmob/core @xmob/routing
 ```
 
-Routes and raw query parameters work without Zod. The typed query example below uses [Zod](https://zod.dev/) as an optional peer dependency.
+You can use the router and read raw query strings on their own. The first example also uses [Zod](https://zod.dev/) to turn `page` into a number and check the tab name. Install it separately if you want that validation.
 
 ```sh
 npm install 'zod@^4.1.1'
 ```
 
-## Declare routes
+## Open a user’s files {#declare-routes}
 
-Create one router per application. Declare the initial routes, then await `start()` before rendering. This checks the current URL, including links opened in a new tab. Repeated calls share the startup result.
+Create a router for the app and declare the routes it needs at startup. Then `await router.start()` before rendering. It checks the URL already in the address bar, so a bookmarked link works on the first render. Calling `start()` again returns the same startup result.
 
 ```ts
 import { autorun } from '@xmob/core';
@@ -49,16 +49,18 @@ stop();
 router.destroy();
 ```
 
-- `open` adds an entry. `update` changes an open route in place and preserves omitted path parameters, query fields, hash and state. Pass `replace: false` to keep the previous entry, or `mergeQuery: false` to clear old filters.
-- `createUrl` builds a URL without navigating. Use `history.createHref(url)` for an anchor, including in hash mode. `router.navigate({ url, query, hash, state, replace })` accepts an application URL.
-- Use `back()`, `forward()` and `go(delta)` on the router or history. Await the returned promise before reading the outcome. A committed transition resolves to `true`. A refused, cancelled or superseded transition resolves to `false`. Errors reject the promise.
-- A group is open when a member or its child is open. `open()` delegates to the explicit index, a member with `index: true` or the first navigable subgroup. Without a target, `canNavigate` is false.
+- `open` adds a history entry. Here `update` changes just `page` to `3`. It keeps the user ID, the `files` tab, the hash and any history state. To keep the previous entry too, pass `replace: false`. To drop the old filters, use `mergeQuery: false`.
+- `createUrl` builds a URL without opening it. Pass the result to `history.createHref(url)` for a link that also works with hash history. To navigate to a URL you already have, use `router.navigate({ url, query, hash, state, replace })`.
+- `back()`, `forward()` and `go(delta)` work on both the router and its history. Await the result. You get `true` once the change takes effect and `false` if the transition was refused, cancelled or overtaken by another one. An error rejects the promise.
+- A group stays open while any member or descendant is open. `pages.open()` goes home because we chose `home` as its index. Without an explicit index, the router looks for `index: true` and then the first subgroup it can open. If there’s no target, `canNavigate` is `false`.
 
-## Matching and nested paths
+## How a URL matches nested routes {#matching-and-nested-paths}
 
-Every complete match opens along with its declared ancestors. If both `/users/new` and `/users/:id` match, both appear in `router.matches`. A path such as `/users/42/unknown` has no match unless you declare one. Virtual routes can remain open on a 404.
+The router opens every route that matches the entire path, along with its parents. For `/users/new`, both `/users/new` and `/users/:id` can appear in `router.matches`. A prefix alone won’t open a page. With only the routes above, `/users/42/unknown` gives a 404. A virtual route can stay open on that page.
 
-Use `isOpened` to choose content and `isPathMatched` for prefix highlighting. A route exposes its matched `path`, decoded `params`, `parent`, `children` and `hasOpenedChildren`. `matchPath(path?)` checks an exact match without navigating. Inactive paths have null parameters. Pass `meta` for application data such as a page title.
+Choose the page with `isOpened` and highlight the matching section of a menu with `isPathMatched`. Inspect `path` and decoded `params` for the match, or `parent`, `children` and `hasOpenedChildren` for its place in the tree. An inactive path has `null` parameters.
+
+Use `matchPath(path?)` to test an exact match without navigating. The example below also attaches a title via `meta` and converts the ID to a number.
 
 ```ts
 import { createRouter } from '@xmob/routing';
@@ -75,11 +77,17 @@ console.log(files.createUrl({ params: { id: 7, path: ['src', 'index.ts'] } }));
 // /app/projects/7/files/src/index.ts
 ```
 
-Use [path-to-regexp v8](https://github.com/pillarjs/path-to-regexp) syntax. TypeScript infers required `:id` segments, optional groups such as `{/:tab}` and named wildcards such as `*path`. Groups can nest as in `/calendar{/:year{/:month}}` or cover part of a segment as in `/files/:name{.:ext}`. A child inherits its parent’s path parameters and query schema. Values read from the path are strings or arrays of strings. A route can transform them with `params` or return `false` or `null` to reject a match.
+Paths follow [path-to-regexp v8](https://github.com/pillarjs/path-to-regexp) syntax. TypeScript infers parameters from the pattern.
 
-Register routes later with the same methods. Await `router.ready` after changing the route tree to wait for the current URL to be checked again. Call `route.destroy()` to remove a route and its descendants, or provide an `AbortSignal` as `signal` when declaring a route.
+- `:id` is a required segment. `{/:tab}` makes the tab optional.
+- `*path` captures several segments, such as `['src', 'index.ts']`.
+- Optional groups can nest, as in `/calendar{/:year{/:month}}`, or cover a suffix, as in `/files/:name{.:ext}`.
 
-## Guard a transition
+A child inherits its parent’s path parameters and query schema. Raw path values are strings or arrays of strings. A `params` function can convert them or reject a match by returning `false` or `null`.
+
+You can add routes after startup. After changing the tree, `await router.ready` while the router checks the current URL again. To remove a branch, call `route.destroy()` or pass a `signal` when declaring the route and abort it later.
+
+## Check access before opening a page {#guard-a-transition}
 
 ```ts
 import { createRouter } from '@xmob/routing';
@@ -102,15 +110,19 @@ await router.start();
 console.log(account.isOpening, account.isOpened, account.isClosing);
 ```
 
-The router runs `beforeClose` from children to parents, then `beforeOpen` on incoming and updated matches from parents to children. Ties follow registration order. Return `false` to cancel the entire transition, or return a redirect. A redirect replaces the entry by default. A cycle rejects the navigation.
+Before opening `/account`, the router checks the session. A `401` sends the user to `/login`. A redirect replaces the current entry by default. A redirect loop rejects the navigation promise.
 
-Guards see the destination location and a signal that aborts when navigation is cancelled. A newer transition wins even if a guard ignores its signal. Browser Back and Forward can move the address bar before a guard completes. On refusal, the history returns to the previous entry.
+The router calls `beforeClose` from children to parents, then `beforeOpen` from parents to children for routes that will open or update. Ties follow registration order. Any guard can return `false` to cancel the entire transition.
 
-The new location and route state become observable together. `afterOpen` receives a separate signal that stays live through `afterUpdate`. On exit the router aborts it, runs any cleanup returned by `afterOpen` and calls `afterClose`. Hook failures after a commit propagate without undoing the completed transition. Use `checkOpened` to control one route with a reactive predicate. The other matches stay active.
+A guard gets the proposed location and an `AbortSignal`. If the user navigates again, the new transition wins even if the guard ignores cancellation. Back and Forward may change the address bar while a check is pending. If the check fails, the router restores the previous entry.
 
-## Work with query parameters
+The URL and route state update together. `afterOpen` receives a new signal that stays active across `afterUpdate` calls. On exit the router aborts it, runs the cleanup returned by `afterOpen` and calls `afterClose`. In the example, the signal closes the event stream. Errors from hooks at this point reach the caller, but the transition has already taken effect.
 
-`router.query` exposes raw URL values. You can also use a history and individual fields without a router or a schema.
+To control just one route, give it a reactive `checkOpened` predicate. Other matching routes stay open.
+
+## Keep filters in the URL {#work-with-query-parameters}
+
+`router.query` gives you the raw parameters. If you only need filters, pair `createQueryParams` with a history. This example adds two `tag` values and turns the page without losing the `#items` fragment.
 
 ```ts
 import { createMemoryHistory, createQueryParams } from '@xmob/routing';
@@ -127,13 +139,13 @@ await query.delete(['tag']);
 history.destroy();
 ```
 
-- `set` replaces the search string, `update` merges keys and `delete` removes them. These methods push by default. A single field’s `set` replaces by default. Override either behavior with `{ replace }`.
-- Use `query.createUrl(patch, path?)` or `field.createUrl(value)` for links. Query writes preserve the fragment and go through navigation guards.
-- Raw values are strings, repeated keys are arrays and absent keys are undefined. Use `null`, `undefined` or an empty array to remove a key. `parseSearchString` and `buildSearchString` use `URLSearchParams`.
+- `query.set` replaces the search string. `query.update` merges fields and `query.delete` removes them. All three add a history entry by default. A single field’s `set` replaces the current entry. Use `{ replace }` to choose either behavior.
+- Build a link with `query.createUrl(patch, path?)` or `field.createUrl(value)`. Updating the query keeps the fragment and runs the navigation guards.
+- A raw value is a string, an array of strings for a repeated key, or `undefined` for a missing key. Write `null`, `undefined` or `[]` to remove it. `parseSearchString` and `buildSearchString` use `URLSearchParams`.
 
-### Validate query parameters with Zod
+### Parse and validate filters with Zod {#validate-query-parameters-with-zod}
 
-Pass a map of Zod fields to `query` as in the first example, or pass a Zod object to validate several fields together. TypeScript infers the parsed values for route state, guards and writes. You can share a field schema with `query.param`.
+The URL contains `page=2`, so the raw value is the string `"2"`. A Zod schema gives you the number `2`. Pass a map of field schemas to `query` as above, or use a Zod object if you need to check fields together, such as a pair of dates. TypeScript infers the parsed types for route state, guards and writes. You can reuse a field schema in `query.param`.
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';
@@ -166,16 +178,16 @@ router.destroy();
 history.destroy();
 ```
 
-- Scalars read the first occurrence. Use `z.coerce.number()` for numeric strings and `z.stringbool()` for flags such as `false` and `0`. An array field receives all occurrences, including a single item.
-- A missing key passes `undefined` to the schema. Use `.optional()` to allow it, `.default(value)` for a missing value or `.catch(value)` for a validation fallback. An unhandled validation error rejects navigation before guards run or history changes. A standalone field validates when you read `.value`.
-- Each matched route checks its own schema. A child inherits parsed parent fields and can override them. A Zod object runs its refinements and applies its unknown-key policy. Use synchronous schemas.
-- Writes call the field’s `.encode()` with its parsed value. Dates use ISO strings. For custom formats such as JSON, use [`z.codec()`](https://zod.dev/codecs) with both `decode` and `encode`. A one-way `.transform()` works for reads and throws on writes.
+- A scalar field reads the first occurrence. `z.coerce.number()` parses numbers and `z.stringbool()` handles flags like `false` and `0`. An array field gets every occurrence. Even `tag=books` becomes `['books']`.
+- Missing keys arrive as `undefined`. Allow them with `.optional()`, supply a default with `.default(value)` or recover from invalid input with `.catch(value)`. An unhandled validation error rejects the navigation before guards run or history changes. Standalone fields validate when you read `.value`.
+- Each matching route runs its own synchronous schema. Children inherit parsed fields and can override them. A Zod object applies its refinements and its rules for unknown keys.
+- To write a field back to the URL, the router calls `.encode()` with its parsed value. Dates become ISO strings. For a custom format like JSON, define both directions in [`z.codec()`](https://zod.dev/codecs). A one-way `.transform()` can read the URL but throws when you try to write it.
 
-## Virtual routes
+## Virtual routes for dialogs {#virtual-routes}
 
-A virtual route can hold local parameters or follow reactive state. This dialog follows a query field so Back closes it. The custom handlers run on manual commands. External changes are observed without writing the URL again.
+A dialog may need a Back button without a path of its own. Here `filters` follows `?dialog=filters`, while `preview` just keeps an ID in memory. The custom `open` and `close` handlers run when you call them. When the URL changes on its own, the dialog follows it without writing back to history.
 
-For a URL-controlled dialog, read `route.query` from the argument of `checkOpened`. The router passes the proposed query to this predicate before navigation. A `beforeClose` guard can then refuse Back and keep both the dialog and its URL. Reads of `router.query` elsewhere still reflect the committed location. Keep the predicate synchronous and free of side effects.
+Inside `checkOpened`, read `route.query` from the argument. It contains the proposed filters, so `beforeClose` can refuse Back while edits are unsaved and keep the dialog and URL in sync. Elsewhere, `router.query` still shows the current URL. Keep `checkOpened` synchronous and avoid changing state in it.
 
 ```ts
 import { createRouter } from '@xmob/routing';
@@ -201,9 +213,9 @@ await preview.close();
 router.destroy();
 ```
 
-## Choose and block a history
+## History and unsaved edits {#choose-and-block-a-history}
 
-The default history uses browser paths in the client and memory on the server. Choose `createHashHistory()` for URLs such as `#/settings`. Pass an explicit `window` to either browser factory for an iframe. A memory history accepts `initialEntries` and `initialIndex`.
+By default the router uses browser paths on the client and in-memory history on the server. For links like `#/settings` use `createHashHistory()`. For an iframe, pass its `window` to either browser history factory. To start in the middle of a list of in-memory entries, set `initialEntries` and `initialIndex`.
 
 ```ts
 import { observable } from '@xmob/core';
@@ -230,13 +242,15 @@ router.destroy();
 history.destroy();
 ```
 
-`history.listen` receives committed changes with `action` and `location`. `history.block` intercepts a transition and returns an unblock function. Remove the block before calling `retry()`. Read `isBlocked`, `blockersCount` and `lastBlockedTx` reactively. `blockHistoryWhile` can also take an `AbortSignal` for cleanup. A blocker enables the browser’s native unload prompt while active.
+While `dirty` is true, `blockHistoryWhile` asks before leaving. Clear the block before calling `retry()`, or you’ll hit it again. An active blocker also enables the browser’s built-in warning when you close the tab.
 
-A router owns the history it creates. An explicitly supplied history stays alive after router disposal. Attach only one started router to a history at a time. Write through the history API so entries can be tracked across Back and Forward.
+`history.block` intercepts transitions and returns a function that removes the block. `blockHistoryWhile` can also take an `AbortSignal` for cleanup. To show blocker state in the UI, read `isBlocked`, `blockersCount` or `lastBlockedTx`. To log completed transitions, use `history.listen` and read `action` and `location`.
 
-## Request-scoped routing and DI
+A router destroys a history it created. If you passed one in, destroy it yourself. Use one running router per history and write through its API so Back and Forward can find the right entries.
 
-Use the `ROUTER` token to inject one router per root. Override it for each request with a factory. The [injector](di.md) disposes the router when the request finishes. Keep a separately created history under the same owner.
+## A router for each server request {#request-scoped-routing-and-di}
+
+The `ROUTER` token gives models in the same root access to one router. On the server, register a factory in a new [injector](di.md) for each request. Start the history at the incoming URL. The injector will release the router, but we created the history separately, so the example releases it too.
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -262,11 +276,11 @@ export async function resolvePage(url: string) {
 }
 ```
 
-For [server rendering](ssr.md), keep the root alive through rendering. Declare the same routes in the client before hydration.
+For [SSR](ssr.md), wait until rendering finishes before destroying the root. Declare the same routes in the browser before hydration.
 
-## Load data or connect a module
+## Load a project or panel when a route opens {#load-data-or-connect-a-module}
 
-A reactive [query](queries.md) can follow an open route. Returning `null` releases the subscription when the route closes. The query client owns request cancellation and caching.
+The [query](queries.md) below reads the open project’s ID. If the user switches projects, the key changes. If the user leaves the page, the function returns `null` and releases the subscription. The query client handles cancellation and caching.
 
 ```ts
 import { createRouter } from '@xmob/routing';
@@ -297,7 +311,7 @@ export function shutdown() {
 }
 ```
 
-Use the cleanup returned by `afterOpen` to disconnect a [module](modules.md#load-a-feature-on-demand) when the route closes. Leaving while the loader is pending prevents a late mount.
+To load a [module](modules.md#load-a-feature-on-demand) on entry, connect it in `afterOpen` and return `connection.disconnect`. If the user leaves before the code arrives, the panel won’t mount.
 
 ```ts
 import { createModule, type ModuleLoader } from '@xmob/core/modules';

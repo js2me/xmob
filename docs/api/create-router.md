@@ -1,6 +1,8 @@
 # createRouter
 
-`createRouter(options?)` from `@xmob/routing` returns a `Router`. Declare the initial routes and await `start()` before navigating. In an [injection scope](create-injector.md), `inject(ROUTER)` resolves a router per root.
+`createRouter(options?)` from `@xmob/routing` returns a `Router`. Register your routes, then wait for `start()` before opening one. With [dependency injection](create-injector.md), `inject(ROUTER)` gives you one router per root.
+
+This example opens `/users/42` in memory. It leaves the browser address bar alone.
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';
@@ -21,21 +23,23 @@ try {
 
 ## RouterOptions
 
-| Option    | Behavior                                                                                                                                                          |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `history` | Defaults to browser history with a window and memory history otherwise. The caller owns an explicitly supplied [history](/routing.md#choose-and-block-a-history). |
-| `baseUrl` | Prefix for route paths. Default is the empty string.                                                                                                              |
-| `signal`  | Destroy the router when the signal aborts.                                                                                                                        |
-| `onError` | Report background errors. Defaults to `console.error`.                                                                                                            |
+| Option    | Behavior                                                                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `history` | Uses browser history when `window` exists and memory history otherwise. If you pass your own [history](/routing.md#choose-and-block-a-history), call its `destroy()` yourself. |
+| `baseUrl` | Adds a prefix to route paths. Defaults to an empty string.                                                                                                                     |
+| `signal`  | Aborting this signal destroys the router.                                                                                                                                      |
+| `onError` | Handles background errors. Defaults to `console.error`.                                                                                                                        |
 
-## Routes
+## Define routes and groups {#routes}
 
-- `route(path, options?)` returns a `Route`. `InputParams` describes parameters accepted by `open` and `createUrl`. `PathParams` describes parsed URL values. Use [`extend` for nested paths](/routing.md#matching-and-nested-paths).
-- `virtual(options?)` returns a [`VirtualRoute`](/routing.md#virtual-routes) for an overlay.
-- `group(routes, options?)` returns a `RouteGroup`. Pass `{ index: route }` to choose the default target.
+- `route(path, options?)` returns a `Route`. `InputParams` describes what `open` and `createUrl` accept. `PathParams` describes the strings parsed from the URL. Use [`extend` for nested paths](/routing.md#matching-and-nested-paths).
+- Use `virtual(options?)` to create a [`VirtualRoute`](/routing.md#virtual-routes) for a panel or dialog.
+- `group(routes, options?)` creates a `RouteGroup`. To choose which route opens by default, pass `{ index: route }`.
 
-## Navigation
+## Navigate and check the result {#navigation}
 
-Read `location`, `matches`, `isNotFound` and [`query`](/routing.md#work-with-query-parameters) in a view or reaction. `navigate({ url, ...options })` accepts a `Navigation`. The router also exposes `back()`, `forward()` and `go(delta)`.
+Read `location`, `matches`, `isNotFound` and [`query`](/routing.md#work-with-query-parameters) in a component or reaction. Pass a `Navigation` object to `navigate({ url, ...options })`. To move through history, call `back()`, `forward()` or `go(delta)`.
 
-A navigation promise resolves to `true` for a committed transition and `false` for a refused, cancelled or superseded transition. Errors reject it. [Guards](/routing.md#guard-a-transition) can redirect or prevent navigation. Call `destroy()` to release the router and any history it created.
+Await the navigation promise. You get `true` if the route opened, or `false` if the transition was blocked, cancelled or replaced by a newer one. Errors reject the promise. [Route guards](/routing.md#guard-a-transition) can block or redirect a transition.
+
+When you call `destroy()`, the router also closes any history it created itself.

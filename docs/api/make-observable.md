@@ -1,6 +1,6 @@
 # makeObservable
 
-`makeObservable(target, annotations?, options?)` applies annotations to the listed members and returns the same object. Omitted members keep their original behavior.
+`makeObservable(target, annotations?, options?)` changes only the members you list and returns the same object. In this timer, `seconds` is observable, `minutes` derives from it and `tick` stays bound to the timer. The `label` field stays a plain string.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -31,9 +31,9 @@ timer.tick();
 console.log(timer.seconds, timer.minutes); // 1 0
 ```
 
-## Annotations
+## Which annotation to use {#annotations}
 
-`annotations` is an `AnnotationsMap<T, AdditionalKeys>`. Each `AnnotationMapEntry` selects how to handle a property present at the time of the call.
+Pass an `AnnotationsMap<T, AdditionalKeys>` as `annotations`. Each key names an existing property, and its `AnnotationMapEntry` tells xmob how to handle it.
 
 | Member           | Annotation                                                                                                                |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -41,12 +41,12 @@ console.log(timer.seconds, timer.minutes); // 1 0
 | Getter           | [`computed`](computed.md), `computed(options)` or [`computed.struct`](computed.md#computed-struct)                        |
 | Method           | [`action` or `action.bound`](action.md#action-bound)                                                                      |
 | Generator method | [`flow` or `flow.bound`](flow.md#flow-bound)                                                                              |
-| Any member       | `true` for [inference](make-auto-observable.md#inference) or `false` to skip                                              |
+| Any member       | `true` to [let xmob decide](make-auto-observable.md#inference), `false` to skip it                                        |
 
-For TypeScript private members, include their names in the second type parameter, for example `makeObservable<this, 'count'>(this, { count: observable })`. Native `#private` fields cannot be addressed by a property name.
+For a TypeScript `private` field, include the name in the second type parameter, as in `makeObservable<this, 'count'>(this, { count: observable })`. JavaScript `#private` fields aren’t accessible by name.
 
 ## Options
 
-Pass [`CreateObservableOptions`](observable.md#options) as the third argument. Options apply to the target's members. A specific annotation such as `observable.ref` supplies its own conversion rules.
+The third argument, [`CreateObservableOptions`](observable.md#options), sets defaults for the object’s members. An explicit annotation such as `observable.ref` takes precedence for that field.
 
-Initialize fields before calling `makeObservable` and keep the instance extensible during setup. To annotate most members, use [`makeAutoObservable`](make-auto-observable.md). For annotations beside the declarations, see [standard decorators](/stores.md#standard-decorators).
+Initialize the fields first and make sure the object is still extensible. If you want xmob to choose annotations for most members, use [`makeAutoObservable`](make-auto-observable.md). To put each annotation next to its declaration, use [standard decorators](/stores.md#standard-decorators).

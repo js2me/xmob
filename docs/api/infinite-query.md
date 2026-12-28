@@ -1,6 +1,8 @@
 # infiniteQuery
 
-`infiniteQuery(source)` from `@xmob/queries` returns an `InfiniteQuery<TPage, TPageParam, TError>`. It stores a sequence of pages and their cursors under one cache key.
+`infiniteQuery(source)` from `@xmob/queries` returns an `InfiniteQuery<TPage, TPageParam, TError>`. All pages and their cursors share one cache key.
+
+This list loads two names at a time. The first page contains Ada and Lin. The next starts at offset `2` and contains just Sam, so the loader stops.
 
 ```ts
 import { createQueryClient, infiniteQuery } from '@xmob/queries';
@@ -27,15 +29,17 @@ try {
 
 ## Options
 
-Supply an `InfiniteQueryOptions` object or a reactive function returning options or `null`. Use the [query options](query.md#source-and-options) with a distinct key for paginated data. Put filters in the key and the cursor in `pageParam`.
+Pass `InfiniteQueryOptions` or a function that reads observable inputs and returns options or `null`. Start with the [options for `query`](query.md#source-and-options) and give paginated data its own key. Put filters in the key. Pass the cursor separately as `pageParam`.
 
-- `initialPageParam` supplies the first cursor.
-- `fn({ key, signal, pageParam, direction })` loads one page. Direction is `'forward'` or `'backward'`.
-- `getNextPageParam(last, pages, lastParam, pageParams)` returns the next cursor. Optional `getPreviousPageParam` receives the first page and its cursor in the corresponding positions. Return `null` or `undefined` to stop.
-- `maxPages` is a non-negative integer. A positive limit evicts from the opposite end. Zero or omission retains all pages.
+- `initialPageParam` is the first cursor. Here it’s `0`.
+- `fn({ key, signal, pageParam, direction })` loads one page. `direction` tells you whether the request goes `'forward'` or `'backward'`.
+- Return the next cursor from `getNextPageParam(last, pages, lastParam, pageParams)`. For backward navigation, `getPreviousPageParam` receives the first page and its cursor in place of the last. Return `null` or `undefined` when there are no more pages in that direction.
+- `maxPages` accepts a non-negative integer. At the limit, adding a page drops one from the opposite end. Omit the limit or set it to zero to keep all pages.
 
-## Result
+## Load another page or refresh the list {#result}
 
-`data` holds `InfiniteData<TPage, TPageParam>` with parallel `pages` and `pageParams` arrays. Call `fetchNextPage()` or `fetchPreviousPage()` when `hasNextPage` or `hasPreviousPage` is true. Both return a promise of the updated data.
+In `data` (`InfiniteData<TPage, TPageParam>`), `pageParams[i]` is the cursor for `pages[i]`. If `hasNextPage` is true, call `fetchNextPage()`. For the other direction, check `hasPreviousPage` and call `fetchPreviousPage()`. Both calls return a promise of the updated data.
 
-Use `isFetchingNextPage`, `isFetchingPreviousPage`, `isFetchNextPageError` and `isFetchPreviousPageError` for directional status. `refetch()` reloads the retained window from its first cursor and publishes it once all pages succeed.
+Check `isFetchingNextPage` and `isFetchingPreviousPage` for progress, and `isFetchNextPageError` and `isFetchPreviousPageError` for failures.
+
+`refetch()` starts at the first cursor still in the cache. It recalculates the remaining cursors as it loads and replaces the list only after all the requested pages succeed.

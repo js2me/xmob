@@ -156,7 +156,13 @@ The React and Solid examples share [the same JSX](examples/file-list.tsx) and [t
 
 ## Documentation
 
-Run `pnpm run docs` to open the Docusite guide at `/xmob/` on the local server. The [examples page](docs/examples.md) includes the React and Solid demos and a lazy progress panel, each with its source code. Run the command again after changing an example to refresh its embedded build.
+Run `pnpm run docs` to open the Docusite guide at `/xmob/`. Choose [English](docs/index.md), [Русский](docs/ru/index.md), [日本語](docs/ja/index.md), [Français](docs/fr/index.md) or [Українська](docs/uk/index.md) from the language menu.
+
+Keep translations under `docs/<lang>/` with the same paths and heading IDs as the English pages. The sidebar uses each page’s first heading. The build checks that switching languages preserves section links. All languages use the original English AI prompts and share the generated English changelog.
+
+Edit menu and search labels in [docs/locales.ts](docs/locales.ts), tooltips and screen reader labels in [docs/controls.ts](docs/controls.ts), and the text inside each demo in [examples/locale.ts](examples/locale.ts).
+
+The [examples page](docs/examples.md) includes the React and Solid demos and a lazy progress panel, each with its source code. Run the command again after changing an example to refresh its embedded build.
 
 `pnpm docs:build` checks the TypeScript snippets and builds the site in `docs/.vitepress/dist`. Preview it with `pnpm docs:serve`. Successful [CI builds on main](https://github.com/js2me/xmob/actions/workflows/main.yml?query=branch%3Amain) keep a downloadable `xmob-docs` artifact for seven days. Serve the extracted files under `/xmob/`.
 

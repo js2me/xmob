@@ -1,10 +1,10 @@
 # Component models
 
-Use a model when each mounted view should have separate state or a service lifetime. For a shared store, [reading a field directly in JSX](react.md) can be enough. Both React and Solid load their adapter through [the Vite plugin](vite.md).
+A notes app can have several editors open at once. Each editor needs a draft of its own, but they can all read the same user profile. Keep the draft in a component model. For the shared profile, you can [read a store directly in JSX](react.md). Both React and Solid use [the Vite plugin](vite.md) to load their adapters.
 
-## One instance per mount
+## A draft for each editor {#one-instance-per-mount}
 
-`component(Model, view, options?)` returns a component whose props come from the model's constructor. Define it once at module scope. The view receives the model. In this example each editor keeps its own draft, and switching the title preserves the draft.
+Define `component(Model, view, options?)` once at module level. The model constructor determines which props the component accepts. The function that renders the JSX receives the model instance.
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -30,14 +30,15 @@ export const Note = component(Editor, (editor) => (
 ));
 ```
 
-- Pass `<Note title="Review" />` to render a view. Two copies get separate drafts.
-- Read `editor.props.title` inside JSX, a getter or an `autorun` callback to follow changes. Copying a primitive in the constructor takes a snapshot.
-- Props are shallow. Replacing a prop is tracked. Mutating a nested plain object only triggers an update if that object is itself observable.
-- Keep local edits in model fields. Treat the props object as input from the parent.
+Render `<Note title="Review" />` twice. Type in the first editor and the second stays empty. If the parent changes the first editor’s title, the label changes and the draft survives.
 
-## Inject a parent model
+- Read `editor.props.title` in JSX, a getter or an `autorun` callback to see later changes. A string copied in the constructor keeps its original value.
+- Props are shallow. xmob tracks replacing a prop. For changes inside a nested object to trigger an update, the object itself must be observable.
+- The parent supplies `title`. The editor owns `draft`, so typing updates a model field.
 
-Each `component(Model, view)` registers its model under the class. With [`xmob()` in Vite](vite.md#tracking-jsx), call `inject(Model)` directly in a nested JSX function. The button below always clears the selection of its closest panel, even when two panels share the page.
+## Access a parent model with inject {#inject-a-parent-model}
+
+Which selection should a **Clear selection** button clear when the page has two panels? Each `Panel` registers its own model under the `Selection` class. With [`xmob()` enabled in Vite](vite.md#tracking-jsx), the nested `Clear` function can call `inject(Selection)` to get the closest panel’s model.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -64,13 +65,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-The function shares the enclosing injector. It can read the same providers, tokens and `DestroyRef`. Removing only `Clear` leaves the selection alive. Read observable fields in JSX and capture the injected object in event handlers.
+`Clear` uses the panel’s injector, including its providers, tokens and `DestroyRef`. Hiding the button leaves the selection intact. Get the model while rendering, read its fields in JSX and use the same object in the click handler.
 
-For a child with its own state or cleanup, use another `component`. Its model can declare `selection = inject(Selection)` in a field initializer. The [file review example](examples.md#file-review) shows a nested function reading its parent model and rows reading a list's local service.
+If the child needs its own state or cleanup, give it a `component` of its own. In the child model you can write `selection = inject(Selection)` directly in a field initializer. In the [file review example](examples.md#file-review), the counter reads its parent model and each row uses the list’s service.
 
-## Choose a factory lifetime
+## Should components share a factory? {#choose-a-factory-lifetime}
 
-An avatar needs an image URL for the current account and a size that follows the layout. Register the factory in the model or at the root. Either way, the model can call `inject(ImagesFactory)` in a field initializer.
+An avatar URL depends on the account ID and the image size. The `Images` class builds the URL. An `ImagesFactory` creates an `Images` instance for a given size. The model always asks for the factory with `inject(ImagesFactory)`. Where you register it decides whether two avatars get the same factory.
 
 ```ts
 // images.ts
@@ -86,9 +87,9 @@ export class Images {
 }
 ```
 
-### One factory per mount
+### A factory for each avatar {#one-factory-per-mount}
 
-Declare `static providers` on the model. Each `Photo` gets its own injector before the model's fields initialize. The list describes how to create dependencies. The injector creates each service on first use.
+Put `ImagesFactory` in `Avatar.providers`. Each `Photo` gets an injector with that registration before any model field runs. The first call to `inject(ImagesFactory)` creates the factory.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -122,15 +123,15 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-A descendant can call `inject(ImagesFactory)` to get the same factory. To use the current image settings, capture `const avatar = inject(Avatar)` and read `avatar.images` inside JSX.
+A child can use `inject(ImagesFactory)` to build images of any size. To reuse the avatar’s current size, get `const avatar = inject(Avatar)` and read `avatar.images` in JSX.
 
-Repeated reads of `this.images` return the same `Images` instance within an action or while the [getter is observed](computed.md#when-the-cache-is-shared). Changing `id` only changes the URL. Changing `compact` creates a new `Images` on the next read. For independent reads without subscribers, [use `@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) if you want to retain the object and its input subscriptions.
+Changing `id` changes the URL. Changing `compact` makes the next read create a new `Images` instance. Until then, reads inside an action or while the [getter has subscribers](computed.md#when-the-cache-is-shared) reuse the cached instance. To keep it between independent reads, [`@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) also keeps its input subscriptions active.
 
-The injector owns the factory. React can call `create()` during hydration and again when it subscribes to the getter. Keep the returned objects safe to discard and start requests in [client work with cleanup](reactions.md#restart-work-when-inputs-change).
+The injector manages the factory. It can outlive several `Images` objects. React may call `create()` during hydration and again when it subscribes to the getter. Have `create()` return objects that need no explicit cleanup. Start requests [where you can cancel them](reactions.md#restart-work-when-inputs-change).
 
-### One factory per root
+### A shared factory {#one-factory-per-root}
 
-To share the factory, remove `static providers` from `Avatar` and decorate the factory instead. Keep the same model fields, getters and view.
+Remove `static providers` from `Avatar` and add `@Injectable({ providedIn: 'root' })` to the factory. The fields, getters and JSX stay the same.
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -144,18 +145,20 @@ class ImagesFactory {
 }
 ```
 
-Models with the same root injector share one instance. Independent top-level components each start a root unless you pass a common `injector` or render them under a common model. On the server, [create a root per request](ssr.md#per-request-state). A local registration overrides the root default for that subtree.
+Models share a factory if they have the same root injector. Two top-level components normally have separate roots. To share one, pass the same `injector` to both or render them under a common model. A local provider takes precedence for its part of the tree. On the server, [give each request its own root](ssr.md#per-request-state).
 
 ## Component options
 
-| Option      | Purpose                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `providers` | Add [providers](di.md#register-providers) or override matching tokens from the model's static list.                                  |
-| `injector`  | Choose a parent explicitly, for example a request or module injector. The caller owns the parent.                                    |
-| `fallback`  | In React, opt into client-only construction for legacy code that needs a browser immediately. Omit this option for full server HTML. |
+| Option      | What to pass                                                                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `providers` | Extra [providers](di.md#register-providers). A matching token overrides the model’s static registration.                                                  |
+| `injector`  | An existing parent injector, such as the one for a request or module. Its creator remains responsible for destroying it.                                  |
+| `fallback`  | In React, content to show while a model that requires the browser waits for client-side construction. Omit it to render the full component on the server. |
 
-## Startup and cleanup
+## When to start and stop subscriptions {#startup-and-cleanup}
 
-Keep the constructor deterministic. During rendering the adapters stage model subscriptions. The browser activates them after mount. For custom browser work, define `onMount(signal)`. It can return a cleanup function. A prop update keeps the same lifetime. Use [`autorun` with cleanup](reactions.md#restart-work-when-inputs-change) to restart work on an input change.
+React and Solid can construct models while rendering. Keep the constructor safe to run more than once. Subscriptions set up there start when the component mounts in the browser. For other browser APIs, implement `onMount(signal)` and return a cleanup function.
 
-See the [SSR guide](ssr.md) for automatically managed timers and fetches. See [testing models](testing.md) to drive the same class without a renderer.
+Changing a prop keeps the model. If a resource depends on that prop, use [`autorun` with cleanup](reactions.md#restart-work-when-inputs-change) to restart just that work.
+
+The [SSR guide](ssr.md) covers timers and `fetch` calls that xmob manages for you. You can also [test the model](testing.md) without rendering any JSX.

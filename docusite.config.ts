@@ -1,11 +1,180 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'docusite';
+import type { DefaultTheme, EnhanceAppContext, UserConfig } from 'vitepress';
+import { groups, translations } from './docs/locales.ts';
 
 const base = '/xmob/';
 const github = 'https://github.com/js2me/xmob';
 
+// Docusite inlines runtimeScript in the theme's enhanceApp({ app, router }).
+declare const app: EnhanceAppContext['app'];
+
+function sidebar(prefix: string, labels: typeof groups) {
+  // Reuse each page's H1 so the translated sidebar stays in sync with the guide.
+  function page(path: string, text?: string) {
+    const link = prefix + '/' + path;
+    if (!text) {
+      const source = readFileSync('docs' + link + '.md', 'utf8');
+      text = source.match(/^# (.+?)(?: \{#[^}]+\})?$/m)?.[1];
+      if (!text) throw Error('Missing page title in ' + link);
+      text = text.replace(/^xmob (\d+) — /, '$1 · ');
+    }
+    return { text, link };
+  }
+
+  function api(text: string, ...names: string[]) {
+    return { text, items: names.map((name) => page('api/' + name)) };
+  }
+
+  return {
+    [prefix + '/api']: [
+      {
+        text: labels.api,
+        items: [
+          page('api', labels.overview),
+          page('api/observable'),
+          page('api/computed'),
+          page('api/action'),
+          page('api/run-in-action'),
+          page('api/autorun'),
+          page('api/reaction'),
+          page('api/when'),
+        ],
+      },
+      api(
+        labels.stores,
+        'make-auto-observable',
+        'make-observable',
+        'extend-observable',
+        'observable-box',
+        'comparer',
+        'to-js',
+      ),
+      api(
+        labels.collections,
+        'observable-array',
+        'observable-map',
+        'observable-set',
+        'collection-helpers',
+      ),
+      api(labels.async, 'flow', 'transaction', 'untracked', 'configure'),
+      {
+        text: labels.tracking,
+        items: [
+          page('api/is-observable', labels.checks),
+          page('api/create-atom'),
+          page('api/reaction-class'),
+        ],
+      },
+      api(
+        labels.services,
+        'component',
+        'observer',
+        'create-model',
+        'inject',
+        'create-injector',
+        'create-module',
+      ),
+      api(
+        labels.requests,
+        'query',
+        'infinite-query',
+        'mutation',
+        'create-query-client',
+        'create-router',
+      ),
+    ],
+    [prefix + '/']: [
+      {
+        text: labels.introduction,
+        items: [page('getting-started'), page('examples'), page('migration')],
+      },
+      {
+        text: labels.reactivity,
+        items: [
+          page('stores'),
+          page('collections'),
+          page('actions'),
+          page('computed'),
+          page('reactions'),
+        ],
+      },
+      {
+        text: labels.components,
+        items: [
+          page('models'),
+          page('react', 'React <ReactMark />'),
+          page('solid', 'Solid <SolidMark />'),
+          page('ssr'),
+          page('vite'),
+        ],
+      },
+      {
+        text: labels.structure,
+        items: [
+          page('scopes'),
+          page('di'),
+          page('queries'),
+          page('queries-api'),
+          page('routing'),
+          page('modules'),
+        ],
+      },
+      {
+        text: labels.reference,
+        items: [page('api'), page('atoms'), page('devtools'), page('testing')],
+      },
+      {
+        text: labels.errors,
+        collapsed: true,
+        items: [
+          page('errors/', labels.allErrors),
+          ...Array.from({ length: 11 }, (_, i) => page('errors/' + (i + 1))),
+        ],
+      },
+    ],
+  };
+}
+
+const sidebars = sidebar('', groups);
+const locales: UserConfig<DefaultTheme.Config>['locales'] = {
+  root: {
+    label: 'English',
+    lang: 'en',
+    head: [['meta', { property: 'og:locale', content: 'en_US' }]],
+  },
+};
+for (const [lang, ui] of Object.entries(translations)) {
+  const prefix = '/' + lang;
+  Object.assign(sidebars, sidebar(prefix, ui.groups));
+  locales[lang] = {
+    label: ui.label,
+    lang,
+    link: prefix + '/',
+    description: ui.description,
+    head: [
+      ['meta', { property: 'og:locale', content: ui.locale }],
+      ['meta', { property: 'og:description', content: ui.description }],
+      ['meta', { name: 'twitter:description', content: ui.description }],
+    ],
+    themeConfig: {
+      ...ui.theme,
+      nav: [
+        { text: ui.guide, link: prefix + '/getting-started' },
+        { text: ui.examples, link: prefix + '/examples' },
+        { text: 'API', link: prefix + '/api', activeMatch: '^' + prefix + '/api(?:/|$)' },
+        { text: 'CHANGELOG', link: prefix + '/changelog' },
+        { text: ui.ai + ' 🤖', link: base + 'llms.txt' },
+      ],
+      outline: { level: [1, 5], label: ui.outline },
+      search: { provider: 'local', options: { translations: ui.search } },
+    },
+  };
+}
+
 export default defineConfig({
   title: 'xmob',
-  description: 'MobX-style mutable stores for TypeScript, React and Solid.',
+  description: 'Manage state in TypeScript, React and Solid with xmob.',
   base,
   head: [['link', { rel: 'stylesheet', href: base + 'theme.css' }]],
   sitemap: { hostname: 'https://js2me.github.io/xmob/' },
@@ -20,150 +189,20 @@ export default defineConfig({
     { text: 'Examples', link: '/examples' },
     { text: 'API', link: '/api', activeMatch: '^/api(?:/|$)' },
   ],
-  sidebar: {
-    '/api': [
-      {
-        text: 'API reference',
-        items: [
-          { text: 'Overview', link: '/api' },
-          { text: 'observable', link: '/api/observable' },
-          { text: 'computed', link: '/api/computed' },
-          { text: 'action', link: '/api/action' },
-          { text: 'runInAction', link: '/api/run-in-action' },
-          { text: 'autorun', link: '/api/autorun' },
-          { text: 'reaction', link: '/api/reaction' },
-          { text: 'when', link: '/api/when' },
-        ],
-      },
-      {
-        text: 'Stores',
-        items: [
-          { text: 'makeAutoObservable', link: '/api/make-auto-observable' },
-          { text: 'makeObservable', link: '/api/make-observable' },
-          { text: 'extendObservable', link: '/api/extend-observable' },
-          { text: 'observable.box', link: '/api/observable-box' },
-          { text: 'comparer', link: '/api/comparer' },
-          { text: 'toJS', link: '/api/to-js' },
-        ],
-      },
-      {
-        text: 'Collections',
-        items: [
-          { text: 'observable.array', link: '/api/observable-array' },
-          { text: 'observable.map', link: '/api/observable-map' },
-          { text: 'observable.set', link: '/api/observable-set' },
-          { text: 'Collection helpers', link: '/api/collection-helpers' },
-        ],
-      },
-      {
-        text: 'Async work and batching',
-        items: [
-          { text: 'flow', link: '/api/flow' },
-          { text: 'transaction', link: '/api/transaction' },
-          { text: 'untracked', link: '/api/untracked' },
-          { text: 'configure', link: '/api/configure' },
-        ],
-      },
-      {
-        text: 'Inspection and tracking',
-        items: [
-          { text: 'isObservable and other checks', link: '/api/is-observable' },
-          { text: 'createAtom', link: '/api/create-atom' },
-          { text: 'Reaction', link: '/api/reaction-class' },
-        ],
-      },
-      {
-        text: 'Views and scopes',
-        items: [
-          { text: 'component', link: '/api/component' },
-          { text: 'observer', link: '/api/observer' },
-          { text: 'createModel', link: '/api/create-model' },
-          { text: 'inject', link: '/api/inject' },
-          { text: 'createInjector', link: '/api/create-injector' },
-          { text: 'createModule', link: '/api/create-module' },
-        ],
-      },
-      {
-        text: 'Queries and routing',
-        items: [
-          { text: 'query', link: '/api/query' },
-          { text: 'infiniteQuery', link: '/api/infinite-query' },
-          { text: 'mutation', link: '/api/mutation' },
-          { text: 'createQueryClient', link: '/api/create-query-client' },
-          { text: 'createRouter', link: '/api/create-router' },
-        ],
-      },
-    ],
-    '/': [
-      {
-        text: 'Introduction',
-        items: [
-          { text: 'Getting started', link: '/getting-started' },
-          { text: 'Live examples', link: '/examples' },
-          { text: 'Migrating from MobX', link: '/migration' },
-        ],
-      },
-      {
-        text: 'Reactivity',
-        items: [
-          { text: 'Observable stores', link: '/stores' },
-          { text: 'Collections and snapshots', link: '/collections' },
-          { text: 'Actions and async work', link: '/actions' },
-          { text: 'Computed values', link: '/computed' },
-          { text: 'Reactions', link: '/reactions' },
-        ],
-      },
-      {
-        text: 'Views',
-        items: [
-          { text: 'Component models', link: '/models' },
-          { text: 'React <ReactMark />', link: '/react' },
-          { text: 'Solid <SolidMark />', link: '/solid' },
-          { text: 'Server rendering and hydration', link: '/ssr' },
-          { text: 'Vite plugin', link: '/vite' },
-        ],
-      },
-      {
-        text: 'Application structure',
-        items: [
-          { text: 'Choosing a lifetime', link: '/scopes' },
-          { text: 'Dependency injection', link: '/di' },
-          { text: 'Queries and mutations', link: '/queries' },
-          { text: 'Generating an API client', link: '/queries-api' },
-          { text: 'Routing and navigation', link: '/routing' },
-          { text: 'Modular architecture', link: '/modules' },
-        ],
-      },
-      {
-        text: 'Reference',
-        items: [
-          { text: 'API reference', link: '/api' },
-          { text: 'Custom observables', link: '/atoms' },
-          { text: 'Chrome DevTools', link: '/devtools' },
-          { text: 'Testing and troubleshooting', link: '/testing' },
-        ],
-      },
-      {
-        text: 'Error codes',
-        collapsed: true,
-        items: [
-          { text: 'All error codes', link: '/errors/' },
-          { text: '1 · xmob() needs Vite', link: '/errors/1' },
-          { text: '2 · Circular reaction', link: '/errors/2' },
-          { text: '3 · Circular computed', link: '/errors/3' },
-          { text: '4 · No setter', link: '/errors/4' },
-          { text: '5 · No observable', link: '/errors/5' },
-          { text: '6 · Already observable', link: '/errors/6' },
-          { text: '7 · Already destroyed', link: '/errors/7' },
-          { text: '8 · No context', link: '/errors/8' },
-          { text: '9 · Already resolved', link: '/errors/9' },
-          { text: '10 · Circular provider', link: '/errors/10' },
-          { text: '11 · No provider', link: '/errors/11' },
-        ],
-      },
-    ],
-  },
+  sidebar: sidebars,
   search: 'local',
+  // Skip the frontmatter-only home pages and the shared English release notes.
+  llms: {
+    ignoreFiles: Object.keys(translations).flatMap((lang) => [
+      lang + '/index.md',
+      lang + '/changelog.md',
+      lang + '/changelog/**',
+    ]),
+  },
+  siteConfigOverrides: { locales },
+  runtimeScript: () => {
+    void import('./docs/controls.ts').then(({ localizeControls }) => localizeControls(app));
+  },
   sourceLinks: { from: '..', target: github + '/blob/main' },
   changelog: [
     { name: 'Core', path: 'packages/core/CHANGELOG.md' },

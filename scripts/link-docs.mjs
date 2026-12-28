@@ -1,10 +1,33 @@
+import { deepStrictEqual } from 'node:assert';
 import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix, sep } from 'node:path';
 import config from '../docusite.config.ts';
+import { translations } from '../docs/locales.ts';
+
+const dist = 'docs/.vitepress/dist';
+
+// Changing language preserves the URL fragment. Compare the rendered headings
+// and old bookmarks, since VitePress generates some IDs from the heading text.
+function anchors(file) {
+  const html = readFileSync(join(dist, file), 'utf8');
+  const content = html.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? '';
+  const ids = content.matchAll(/<(?:h[1-6]|span|div)\b[^>]*\sid="([^"]+)"/g);
+  return new Set(Array.from(ids, (match) => match[1]));
+}
+
+for (const file of globSync(['*.html', 'api/*.html', 'errors/*.html', 'changelog/*.html'], {
+  cwd: dist,
+})) {
+  if (file === '404.html') continue;
+  const original = anchors(file);
+  for (const lang of Object.keys(translations)) {
+    const translated = join(lang, file);
+    deepStrictEqual(anchors(translated), original, 'Mismatched section IDs in ' + translated);
+  }
+}
 
 // Docusite moves errors/index.md to errors.md for AI readers. Its Markdown
 // exports keep the original links, without the base URL or source link rewrite.
-const dist = 'docs/.vitepress/dist';
 const source = config.sourceLinks.from + '/';
 const pages = new Set(
   globSync('**/*.md', { cwd: dist }).map((path) => path.replaceAll(sep, '/')),
@@ -41,3 +64,7 @@ for (const page of pages) {
   writeFileSync(file, linked);
 }
 writeFileSync(full, bundle);
+
+// Keep the explicit heading IDs for cross-language links out of the index labels.
+const index = join(dist, 'llms.txt');
+writeFileSync(index, readFileSync(index, 'utf8').replace(/ \{#[^}\n]+\}(?=\]\()/g, ''));

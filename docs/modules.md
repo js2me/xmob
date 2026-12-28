@@ -1,10 +1,10 @@
-# Modular architecture
+# Loading and unloading modules {#modular-architecture}
 
-Use `createModule()` to start and stop a feature independently of the rest of the application. A module can run a background task, open a panel on demand or mount a [microfrontend](#microfrontends). Each connection owns its local services and subscriptions.
+When you close a progress panel, its subscriptions should stop, but the app should keep counting files. `createModule()` gives the panel its own services and subscriptions so you can disconnect it in one call. The same API works for a background task, a plugin or a [microfrontend](#microfrontends).
 
-## Connect a local plugin
+## A plugin that logs progress {#connect-a-local-plugin}
 
-This plugin logs review progress. It runs in the same application and needs no UI or separate build.
+Start with a plugin in the same file. It prints the number of reviewed files each time that number changes. You can run it without a UI or a separate build.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,15 +25,17 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-The application owns `reviewed`. The plugin creates its [subscription](reactions.md) inside `mount`, where the connection's [injector](di.md) takes care of cleanup. Disconnecting stops the logger. Other features can still read the count.
+The log shows `0` and `1`. After `log.disconnect()` the count reaches `2` in the app, but the console stays quiet. The plugin created its [subscription](reactions.md) in `mount`, so the connection’s [injector](di.md) stopped it on disconnect. The app still owns `reviewed`.
 
-## Load a feature on demand
+## Load a panel only when it opens {#load-a-feature-on-demand}
 
-A `ModuleLoader` can return a module directly, as above, or a promise. With `import()`, the file's `mount` function and optional `providers` export form the module. Try the **Modules** tab in the [live examples](examples.md) or run `pnpm dev:modules`. See the [progress panel source](examples.md#connect-a-module).
+A `ModuleLoader` can return a module immediately, as the logger does, or return a promise. With `import()` you can keep the panel in a separate file. Export `mount` and, if the panel needs its own services, `providers`.
 
-### Connect from the host
+Try the **Modules** tab in the [live examples](examples.md) or run `pnpm dev:modules` locally. You can also read the [progress panel code](examples.md#connect-a-module).
 
-Put shared services in the parent injector. The application and the lazy feature can import the same class.
+### Open and close the panel from the app {#connect-from-the-host}
+
+The app registers `Workspace` once in its root injector. The app and panel both import the class from `workspace.ts`, so they use the same key to look up the current workspace.
 
 ```ts
 // workspace.ts
@@ -66,9 +68,9 @@ export function shutdown() {
 
 <div id="mount-the-remote"></div>
 
-### Mount the module
+### Give the panel its own service {#mount-the-module}
 
-Call `await openReview()` to load the panel and `closeReview()` to remove it. Each connection gets a fresh `Review`. Reconnecting reuses the application's `Workspace`.
+Call `await openReview()` to show the project name and `closeReview()` to remove the panel. Open it again and you’ll get a new `Review` with the same `Workspace`.
 
 ```ts
 // review.ts
@@ -90,19 +92,23 @@ export function mount({ onDestroy }: ModuleContext) {
 }
 ```
 
-Use [`afterOpen`](routing.md#load-data-or-connect-a-module) to tie a connection to a route. A module can also [share the application's query cache](queries.md#choose-the-cache-lifetime) or provide its own.
+To open the panel with a route, connect it in [`afterOpen`](routing.md#load-data-or-connect-a-module). The module can [reuse the app’s query cache](queries.md#choose-the-cache-lifetime) or register a client of its own.
 
-## Readiness and cancellation
+## What if the user closes the panel while it loads? {#readiness-and-cancellation}
 
-- `connect(id, load, providers?)` returns a `ModuleConnection` immediately. Repeated calls with the same ID share the in-flight or active connection. Disconnect first to load a new version.
-- Each connection owns one child injector. The optional third argument installs host bindings first. The loaded module can export `providers`. Access a module's public services with `connection.injector.get(Token)` after readiness.
-- The loader receives an `AbortSignal`. Disconnecting during import resolves `ready` to `false` and prevents mounting. A successful mount resolves it to `true`. Failed startup rejects it, rolls back registered resources and frees the ID for retry.
-- `mount` can return a cleanup function, directly or through a promise. Register each acquired resource with `onDestroy` as soon as possible. If a late mount returns a cleanup after disconnect, the host runs it immediately. Check `signal.aborted` after asynchronous work before changing the UI. A dynamic import itself can finish after cancellation.
-- `disconnect(id)` or `connection.disconnect()` releases the resources for one connection. Call `destroy()` to close all connections and leave the parent injector alive. Destroying the parent also closes all connections.
+`connect(id, load, providers?)` returns a `ModuleConnection` immediately. You can disconnect it before the loader finishes. Connecting the same ID twice gives you the pending or active connection. To load a new version, disconnect the old one first.
 
-## Attach a component
+Each connection has a child injector. It registers the app’s providers from the third argument first, then the module’s exported `providers`. Once `connection.ready` resolves to `true` you can get a public service with `connection.injector.get(Token)`.
 
-To render the same feature in React, replace `review.ts` with `review.tsx` and add `<div id="review"></div>` to the host page. Pass the module injector to [`component`](models.md) so the model can access the shared `Workspace`.
+The loader receives an `AbortSignal`. Disconnecting during `import()` aborts the signal, skips `mount` and resolves `ready` to `false`. The file can still finish downloading. If startup fails, `ready` rejects, xmob releases registered resources and the ID becomes available for another attempt.
+
+If `mount` is async, check `signal.aborted` after each `await` before touching the UI. Register cleanup with `onDestroy` as soon as you acquire a resource. You can also return a cleanup function from `mount`, directly or in a promise. If it arrives after disconnect, it runs straight away.
+
+Use `disconnect(id)` or `connection.disconnect()` to close one connection. `modules.destroy()` closes them all and keeps the parent injector alive. Destroying the parent also closes its connections.
+
+## Render the panel in React {#attach-a-component}
+
+Rename `review.ts` to `review.tsx` and replace its contents with the code below. Add `<div id="review"></div>` to the host page. Passing the module’s injector to [`component`](models.md) lets `Panel` find the app’s `Workspace`.
 
 ```tsx
 import { component, inject } from '@xmob/core';
@@ -122,15 +128,15 @@ export function mount({ injector }: ModuleContext) {
 }
 ```
 
-Disconnecting runs the returned cleanup and unmounts the UI. Other modules keep their own scopes.
+The cleanup function calls `root.unmount()` when you disconnect this panel. Other modules keep running.
 
 ## Microfrontends
 
-A microfrontend uses the same `connect` and `mount` lifecycle. The loader can use a federation runtime or an application registry. The host chooses the URL and decides how to fetch, cache and retry the load.
+A separately deployed panel still connects through `connect` and exports `mount`. The app can load it through a module federation runtime or its own registry. The app chooses the URL, decides what to cache and handles retries.
 
-### Independent bundles
+### Share a service across separate builds {#independent-bundles}
 
-If the host and the remote each bundle their own `Workspace` class, the constructors are different [injection tokens](di.md#resolve-dependencies). The same applies to two calls to `new InjectionToken('name')`. Agree on a versioned key and a value type instead. Both bundles can declare the same token independently.
+If each build includes its own `Workspace` class, the two constructors are different [injection tokens](di.md#resolve-dependencies). Two calls to `new InjectionToken('name')` also give you different keys. Agree on a versioned string and a value type so both builds can declare the same shared token.
 
 ```ts
 import { InjectionToken } from '@xmob/core';
@@ -139,13 +145,13 @@ export const SharedWorkspace = InjectionToken.shared<{ name: string }>('review/v
 export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
 ```
 
-Pass the host's existing service and the target element as providers in the third argument to `connect`.
+Use the third argument of `connect` to pass the app’s existing workspace and the DOM element where the panel should render.
 
-- The host binds `{ provide: SharedWorkspace, useExisting: Workspace }`. The remote's `Panel` reads it with `workspace = inject(SharedWorkspace)`.
-- The host binds `{ provide: Target, useValue: container }`. The remote calls `createRoot(inject(Target))` in `mount`.
+- Register `{ provide: SharedWorkspace, useExisting: Workspace }`. In the panel, read it with `workspace = inject(SharedWorkspace)`.
+- Register `{ provide: Target, useValue: container }`. In `mount`, call `createRoot(inject(Target))`.
 
-Prefer one copy of the core and one of each framework and adapter. Compatible xmob bundles in the same JavaScript realm share tracking and the synchronous injection context through versioned symbols. Their root injectors stay separate. Use messages or snapshots across windows, workers and incompatible runtime versions.
+Share a single copy of the core and of each framework and adapter where possible. Compatible copies of xmob in one JavaScript realm use versioned symbols to share tracking and the current synchronous injection context. Each root injector remains separate. Across windows, workers or incompatible versions, exchange messages or data snapshots.
 
-The current core uses graph protocol 4. It stores observable field metadata on the instance and reuses dependency maps between reads. Hosts and remotes using earlier protocols have separate reaction queues and injection contexts. [Rebuild and deploy them together](migration.md#upgrading-independent-bundles) when sharing observables or injectors.
+The current core uses version 4 of the dependency graph protocol. It keeps field metadata on each instance and reuses dependency maps across reads. Older protocols use separate reaction queues and injection contexts. If the builds share observables or injectors, [rebuild and deploy them together](migration.md#upgrading-independent-bundles).
 
-The [integration test](../tests/microfrontends.test.ts) builds a [React host](../tests/fixtures/host.tsx) and a [Solid remote](../tests/fixtures/remote.tsx) independently. Both can increment the same observable counter. After reconnecting, the remote retains the host's value and starts its own counter at zero.
+The [integration test](../tests/microfrontends.test.ts) builds the [React app](../tests/fixtures/host.tsx) and [Solid panel](../tests/fixtures/remote.tsx) separately. Increment the shared counter from either side and reconnect the panel. The shared count survives, while the panel’s own count starts at zero.

@@ -26,6 +26,8 @@ h1 {
 }
 p {
   display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
 }
@@ -75,4 +77,12 @@ input:checked + code {
 }
 code {
   overflow-wrap: anywhere;
+}
+@media (max-width: 320px) {
+  body {
+    padding: 20px 12px;
+  }
+  h1 {
+    font-size: 1.75rem;
+  }
 }

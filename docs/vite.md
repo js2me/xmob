@@ -1,14 +1,16 @@
 # Vite plugin
 
-`@xmob/vite-plugin` supports Vite 6, 7 and 8. Install it as a development dependency. Add `xmob()` next to your framework plugin in the browser, SSR and UI test configurations. See the [React and Solid configurations](getting-started.md#add-xmob-to-an-existing-app). If a view runs without the transform, see [`xmob() needs Vite` (xmob 1)](errors/1.md).
+Install `@xmob/vite-plugin` as a development dependency for Vite 6, 7 or 8. Start with the [React or Solid config](getting-started.md#add-xmob-to-an-existing-app). Add `xmob()` to every build that runs your components, including SSR and browser tests. If the app works but a test fails with [`xmob() needs Vite`](errors/1.md), check which config the test loads.
 
-## Options
+## Plugin options {#options}
 
-| Option             | Default   | Behavior                                                                                                   |
-| ------------------ | --------- | ---------------------------------------------------------------------------------------------------------- |
-| `framework`        | Automatic | Select Solid when the Solid plugin is present and React otherwise. Set `'react'` or `'solid'` to override. |
-| `framework: false` | —         | Keep aliases only. Disable JSX tracking, model binding and the constructor transform.                      |
-| `compat`           | `false`   | Use `true` for all supported aliases or an array of exact package names.                                   |
+| Option             | Default | How it works                                                                                                 |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `framework`        | Auto    | Picks Solid if it finds the Solid plugin, otherwise React. Pass `'react'` or `'solid'` to choose explicitly. |
+| `framework: false` | —       | Applies import aliases only. Skips JSX tracking, model binding and constructor transforms.                   |
+| `compat`           | `false` | Pass a list of package names to redirect those imports, or `true` for all three aliases below.               |
+
+For example, a TypeScript library without JSX can redirect just `mobx`.
 
 ```ts
 import { defineConfig } from 'vite';
@@ -19,56 +21,56 @@ export default defineConfig({
 });
 ```
 
-## MobX compatibility
+## Which MobX imports get redirected? {#mobx-compatibility}
 
-To [migrate an existing application](migration.md#mobx-imports), use `xmob({ compat: ['mobx', 'mobx-solid'] })` for Solid or `xmob({ compat: ['mobx', 'mobx-react-lite'] })` for React. Keep the framework plugin installed. Use `framework: false` as shown above when you only want aliases.
+During [migration](migration.md#mobx-imports), keep your React or Solid plugin. Use `xmob({ compat: ['mobx', 'mobx-react-lite'] })` for React or `xmob({ compat: ['mobx', 'mobx-solid'] })` for Solid. The example above uses `framework: false` because it only needs aliases.
 
-| Exact import      | Vite loads        | Import directly after migration |
-| ----------------- | ----------------- | ------------------------------- |
-| `mobx`            | `@xmob/core/mobx` | `@xmob/core`                    |
-| `mobx-solid`      | `@xmob/solid`     | `@xmob/solid`                   |
-| `mobx-react-lite` | `@xmob/react`     | `@xmob/react`                   |
+| Import today      | Module loaded by Vite | Direct import after migration |
+| ----------------- | --------------------- | ----------------------------- |
+| `mobx`            | `@xmob/core/mobx`     | `@xmob/core`                  |
+| `mobx-solid`      | `@xmob/solid`         | `@xmob/solid`                 |
+| `mobx-react-lite` | `@xmob/react`         | `@xmob/react`                 |
 
-Only the selected package names are redirected. Deep imports and packages such as `mobx-view-model` keep their own entry points. The `mobx` alias exposes the store API and integration hooks without pulling dependency injection into dynamic namespace lookups. Import DI directly from `@xmob/core`.
+The name has to match exactly. Enabling `mobx` leaves `mobx-view-model` and imports from subdirectories alone. The `mobx` alias exposes the store API and integration hooks. This keeps dependency injection out of dynamic namespace lookups. Import DI functions directly from `@xmob/core`.
 
-Vite applies the aliases in development, production and workers. For SSR and Vitest, the plugin follows declared dependencies, including peers and optional packages. It keeps consumers and their parent packages in Vite's pipeline and optimizes CommonJS entries when needed. Reuse the same Vite config in separate builds and tests.
+Vite redirects imports in development, production builds and workers. For SSR and Vitest the plugin follows declared dependencies, including peer and optional dependencies. It keeps packages that use MobX and their parents in Vite’s build and optimizes CommonJS entry points when needed. Share the config across builds and tests.
 
-Code run directly by Node, dependencies explicitly marked as external and libraries that already bundle MobX can bypass these aliases. TypeScript reads the declarations of the installed packages until you [switch to direct imports](migration.md#finish-the-migration).
+Check for a second copy of MobX if you run code directly in Node, mark a dependency as external or use a library with MobX bundled inside it. Vite can’t rewrite imports it never sees. TypeScript keeps reading the installed packages’ declarations until you [change the imports in your source](migration.md#finish-the-migration).
 
-## Tracking JSX
+## How JSX tracking works {#tracking-jsx}
 
-In `.tsx` and `.jsx` files, the React transform recognizes synchronous PascalCase components, default exports, `memo`, `forwardRef`, common JSX returns and local functions used as JSX tags. It skips class components, generators and async functions. For a function whose return is difficult to identify, use [explicit tracking](react.md#explicit-tracking).
+**React.** In `.tsx` and `.jsx` files, the plugin recognizes synchronous components named in PascalCase, default exports, `memo`, `forwardRef`, common ways of returning JSX and local functions used as JSX tags. It skips class components, generators and async functions. If a function returns only text, [wrap it in `observer`](react.md#explicit-tracking).
 
-In Solid, the plugin connects observable tracking to Solid's external source API. Keep reads inside [reactive expressions](solid.md#keep-reads-inside-reactive-expressions).
+**Solid.** The plugin registers xmob as an external source with Solid. Read fields inside [reactive expressions](solid.md#keep-reads-inside-reactive-expressions) so Solid knows which parts of the page depend on them.
 
 If the Solid adapter needs polyfills, put side-effect imports such as `import './polyfills'` at the top of your JSX entry file, before imports that bind runtime values. The plugin loads the adapter after these setup imports. Type-only imports can appear among them.
 
-Static imports of `component` and `observer` from `@xmob/core` bind to the renderer selected for that build. Import aliases, namespace imports and re-exports are supported. Type-only imports stay unchanged. Independently built React and Solid apps can share state on one page.
+A static import of `component` or `observer` from `@xmob/core` binds to the renderer for that build. You can rename imports, import a namespace or re-export the functions. Type imports stay as they are. A React app and a separately built Solid app can share state on one page.
 
-### Injection in JSX functions
+### Calling inject from JSX {#injection-in-jsx-functions}
 
-In a synchronous `.tsx` or `.jsx` component, [`const model = inject(Model)`](models.md#inject-a-parent-model) resolves against the nearest enclosing `component`. The transform recognizes direct calls imported from `@xmob/core` or `@xmob/core/di`, including named aliases and namespace access. It also handles `observer` and `component` views. It reads the framework context once per render, so conditional lookups keep the same React hook order.
+In a synchronous `.tsx` or `.jsx` component, [`const model = inject(Model)`](models.md#inject-a-parent-model) starts the search in the closest enclosing `component`. Import `inject` from `@xmob/core` or `@xmob/core/di`. A renamed import or a namespace works too. The plugin handles direct calls in ordinary JSX functions and in `observer` and `component` views. It reads the framework context once per render, so a conditional lookup keeps React hooks in the same order.
 
-Import `inject` directly from xmob in the view file. Calls inside separate helpers, event handlers and asynchronous callbacks keep their ordinary [DI context rules](di.md#resolve-dependencies). Capture the injected value in the component body and pass it to those callbacks.
+Get the service in the component body and pass it to your event handler. A call to `inject` inside a separate helper, event handler or async callback follows the [usual rules for dependency injection](di.md#resolve-dependencies).
 
-## Constructor calls
+## Which constructor calls wait for mount? {#constructor-calls}
 
-The transform looks for standalone statements in class constructors. During preparation of a component model or its injected services, recognized statements wait for client mount. The framework owns cancellation and cleanup.
+When a component model or its services are being prepared, the plugin can defer a standalone call in a constructor. Whether you save its return value matters. Compare the two timer calls below.
 
-| Statement                                                          | Timing                                      |
-| ------------------------------------------------------------------ | ------------------------------------------- |
-| `fetch(url).then(read).catch(report)`                              | Deferred, including the arguments and chain |
-| `void window.fetch(url)`                                           | Deferred                                    |
-| `setTimeout(show, 500)` or `globalThis.setInterval(refresh, 1000)` | Deferred                                    |
-| `this.timer = setTimeout(show, 500)`                               | Immediate because the handle is used        |
-| `const response = fetch(url)`                                      | Immediate because the promise is used       |
-| `api.fetch()` or a locally declared `fetch`                        | Normal JavaScript timing                    |
-| A field initializer, helper method or nested callback              | Normal JavaScript timing                    |
+| Code in a constructor                                              | When it runs                                        |
+| ------------------------------------------------------------------ | --------------------------------------------------- |
+| `fetch(url).then(read).catch(report)`                              | On mount, including the arguments and promise chain |
+| `void window.fetch(url)`                                           | On mount                                            |
+| `setTimeout(show, 500)` or `globalThis.setInterval(refresh, 1000)` | On mount                                            |
+| `this.timer = setTimeout(show, 500)`                               | Immediately. The constructor needs the timer ID.    |
+| `const response = fetch(url)`                                      | Immediately. The constructor keeps the promise.     |
+| `api.fetch()` or a local function called `fetch`                   | At the usual point in your code                     |
+| A field initializer, helper method or nested callback              | At the usual point in your code                     |
 
-Conditions surrounding a statement still run in the constructor. A normal `new Store()` outside a staged scope preserves the original timing. The plugin does not patch browser globals. Use [`onMount(signal)`](ssr.md#custom-startup-with-onmount) for custom clients, related operations or an assigned result.
+A surrounding `if` still runs in the constructor. If you call `new Store()` outside model or service preparation, the calls run as written. Browser globals stay untouched. For a custom client or a group of operations that need to share a handle, start them in [`onMount(signal)`](ssr.md#custom-startup-with-onmount) and return a cleanup function.
 
-## Files and bundling
+## Which files does the plugin process? {#files-and-bundling}
 
-The source transforms process application JavaScript and TypeScript, including standard decorators. They skip dependencies in `node_modules`, virtual modules, declaration files and raw, URL or worker requests. Import aliases work independently of these transforms. If a library ships JSX helpers already compiled into a dependency, apply the plugin while building the source that uses `component`.
+The plugin transforms application JavaScript and TypeScript, including standard decorators. It skips `node_modules`, virtual modules, declaration files and requests for raw content, URLs or workers. Aliases work separately. If you publish a library that calls `component`, run the plugin when building that library’s source.
 
-The plugin deduplicates the core, selected adapter and UI framework. Vite prepares the virtual runtime dependencies together in development. Production bundling removes unused model and DI code for ordinary tracked views.
+Vite uses one copy of the core, the chosen adapter and the UI framework. In development it prepares the virtual runtime dependencies together. In production, ordinary JSX components that only read a store can leave model and DI code out of the bundle.

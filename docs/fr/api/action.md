@@ -1,0 +1,57 @@
+# action
+
+`action(fn)` enveloppe une fonction que vous pouvez rappeler. Chaque appel regroupe les écritures et exclut ses lectures des dépendances de l’appelant.
+
+Ici, `move(2)` déplace les deux bornes d’un intervalle. L’abonné voit `0 5` puis `2 7`. Il ne voit jamais l’état intermédiaire `2 5`.
+
+```ts
+import { action, autorun, observable } from '@xmob/core';
+
+const range = observable({ start: 0, end: 5 });
+const move = action((by: number) => {
+  range.start += by;
+  range.end += by;
+  return range.end;
+});
+
+const stop = autorun(() => console.log(range.start, range.end)); // 0 5
+move(2); // 2 7
+stop();
+```
+
+## Déclarer une action {#signatures}
+
+- `action(fn)` conserve les paramètres et le type de retour de `fn`. La forme `action(name, fn)` accepte un nom pour la compatibilité avec MobX.
+- Sur une méthode de classe, utilisez `@action` ou `@action(name)`. Vous pouvez aussi indiquer `action` dans la [table d’annotations](make-observable.md#annotations).
+- Vérifiez avec [`isAction(fn)`](is-observable.md#functions) si une fonction est une action.
+
+La fonction enveloppante appelle `fn` immédiatement. Les réactions attendent la fin du groupe de mises à jour le plus externe. Si `fn` lève une exception, les écritures précédentes restent en place.
+
+Le premier `await` termine la partie synchrone de l’appel. Regroupez les écritures suivantes avec [`runInAction`](run-in-action.md) ou utilisez [`flow`](flow.md) pour une série d’étapes asynchrones.
+
+## action.bound
+
+Par défaut, `this` dépend de la façon dont vous appelez la méthode. Pour la passer à une autre fonction, utilisez `action.bound` ou son export nommé `actionBound`. Ici, même appelé seul, `increment()` met encore à jour `counter`.
+
+```ts
+import { action, makeObservable, observable } from '@xmob/core';
+
+class Counter {
+  count = 0;
+
+  constructor() {
+    makeObservable(this, { count: observable, increment: action.bound });
+  }
+
+  increment() {
+    this.count++;
+  }
+}
+
+const counter = new Counter();
+const increment = counter.increment;
+increment();
+console.log(counter.count); // 1
+```
+
+Avec les [décorateurs standard](/fr/stores.md#standard-decorators), annotez la méthode avec `@actionBound`. Pour lier toutes les méthodes déduites, passez `autoBind: true` à [`makeAutoObservable`](make-auto-observable.md).

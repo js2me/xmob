@@ -1,6 +1,6 @@
 # observer
 
-`observer(view)` from `@xmob/core` accepts a function component and preserves its TypeScript signature. [`xmob()` in Vite](/vite.md#tracking-jsx) selects the implementation for your framework. Calling this core export without the transform throws [xmob 1](/errors/1.md).
+`observer(view)` from `@xmob/core` takes a function component and keeps its TypeScript signature. The [`xmob()` plugin for Vite](/vite.md#tracking-jsx) selects the React or Solid implementation. Without that step the core export throws [xmob 1](/errors/1.md).
 
 ```tsx
 import { observable, observer } from '@xmob/core';
@@ -12,14 +12,14 @@ export const Inbox = observer(() => (
 ));
 ```
 
-The button shows `Unread 2` until clicked. All copies share the box declared at module scope. For a separate store per mount, use [`component`](component.md).
+Render two copies of `Inbox` and click either button. Both go from `Unread 2` to `Unread 0` because they share the module’s `unread` box. To give each copy its own state, use [`component`](component.md).
 
 ## React
 
-The plugin binds `observer` to `@xmob/react`. It returns a memoized component that tracks observable reads during render. An update to a tracked value schedules a render, even if the props are unchanged.
+The plugin uses `observer` from `@xmob/react`. The returned component is memoized and tracks observable reads during render. A change to `unread` schedules another render even if the props stay the same.
 
-Most JSX functions get automatic tracking. Use [explicit tracking](/react.md#explicit-tracking) for a function the plugin cannot identify, such as `observer(() => String(unread.get()))`.
+The plugin recognizes most JSX functions automatically. Use [`observer` explicitly](/react.md#explicit-tracking) when the function has no JSX for the plugin to recognize, as in `observer(() => String(unread.get()))`.
 
 ## Solid
 
-The plugin returns the original view unchanged for compatibility. Solid tracks `unread.get()` inside the button's [reactive JSX expression](/solid.md#keep-reads-inside-reactive-expressions). Reading it once in setup would capture a number that stays fixed. Keep the read in JSX or in a function called from JSX.
+The plugin leaves the function unchanged. Solid tracks `unread.get()` in the [JSX expression](/solid.md#keep-reads-inside-reactive-expressions) inside the button. If you read the count once during setup, the button keeps that initial number. Read it in JSX or in a function that JSX calls.

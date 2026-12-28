@@ -1,43 +1,44 @@
 # Chrome DevTools
 
-Use **xmob** to inspect [component models](models.md), standalone stores and [DI services](di.md) in a browser development build. The extension can attach after mount. React and Solid can share the same inspector on a page.
+Why did a file disappear from the list? In Chrome, open **xmob** to see which action ran, which fields changed and which components unmounted. You can inspect [component models](models.md), stores and [injected services](di.md) in a running development build, even if you opened DevTools after the app started. React and Solid components on the same page appear together.
 
 ![Inspecting Review and the fields that react to pendingOnly](/devtools.png)
 
-## Open the inspector
+## Install the extension and open the demo {#open-the-inspector}
 
-1. Download `xmob-chrome-extension-<version>.zip` from **Assets** on the latest [Chrome extension release](https://github.com/js2me/xmob/releases?q=chrome-extension) and extract it. You can also build the [extension](../packages/chrome-extension/README.md) locally with `pnpm build:extension`.
-2. In Chrome 116 or later, open `chrome://extensions`, enable **Developer mode** and click **Load unpacked**. Choose `packages/chrome-extension/dist` or the folder containing the extracted `manifest.json`.
-3. Start the app with the development server. Select **xmob** in DevTools or click the pinned xmob toolbar icon for a side panel.
+1. Find `xmob-chrome-extension-<version>.zip` under **Assets** in the [latest release](https://github.com/js2me/xmob/releases?q=chrome-extension). Download and unzip it. To build the [extension from source](../packages/chrome-extension/README.md), run `pnpm build:extension`.
+2. Open `chrome://extensions` in Chrome 116 or later. Turn on **Developer mode** and click **Load unpacked**. Select the folder that contains `manifest.json`. For a local build, choose `packages/chrome-extension/dist`.
+3. Start your app in development mode. Open the **xmob** tab in DevTools or click the pinned xmob icon in Chrome to open the side panel.
 
-To try [File review](examples.md#file-review), run `pnpm dev:react` or `pnpm dev:solid` and open the URL it prints. The embedded demos on this site are production builds inside frames. The extension inspects the main document.
+To follow along, run `pnpm dev:react` or `pnpm dev:solid` in the xmob repository. Open the [file list](examples.md#file-review) at the address printed in the terminal. The extension inspects the main page. The demos embedded here run production builds in iframes.
 
-From version 0.1.1, open **Settings** in either panel to see the installed version. **Release notes** opens its GitHub release in a new tab.
+In version 0.1.1 and later, **Settings** in either panel shows the installed version. Click **Release notes** to open that release on GitHub in a new tab.
 
-## Follow a change
+## Trace a click on the file filter {#follow-a-change}
 
-Select **Review** in **Components**. The tree follows model injection scopes. Each **Row** has a stable instance number and a filename from its props. Search by name, instance number, prop, field or method. Use **Ctrl+F** or **Cmd+F** to focus search.
+Under **Components**, select **Review**. The tree groups models by injection scope. Each **Row** shows a filename from its props and an instance number that stays the same until unmount. Press **Ctrl+F** or **Cmd+F** to search by name, instance number, prop, field or method.
 
-1. Hover or focus `pendingOnly` and click **Watch**. Open **Show reactive links** to see the readers and version. Links to computed fields use the atoms already observed by xmob. **Visible dependencies** lists the inputs the inspector can identify among the displayed fields.
-2. Check a file in the app and click **Pending only**. **Activity** shows the action, observable writes, reaction runs and unmounts. Select a model link to inspect a live instance. Filter by event type or the selected model.
-3. In **Watches**, expand the recent values for `pendingOnly`. Each pin retains up to 30 different consecutive previews across model selections. A removed field becomes unavailable.
-4. Open **Runtime** for the shared graph, pending reaction queue, current action depth and `enforceActions`. Short internal keys appear beside descriptive names. Synchronous actions usually finish between samples. Use **Activity** to see events within a batch.
+1. Hover over `pendingOnly` or focus it with the keyboard. Click **Watch**, then **Show reactive links**. You’ll see the field’s version and who reads it. For computed fields, the inspector uses atoms that xmob already tracks. **Visible dependencies** lists the inputs it can match to fields on screen.
+2. Check a file and click **Pending only** in the app. The checked row disappears. In **Activity**, follow the action through the field updates and reactions to the row’s unmount. Filter by event type or model. Click a model link to inspect an instance that’s still mounted.
+3. Expand `pendingOnly` in **Watches** to see it change from `false` to `true`. The panel keeps up to 30 previews per pinned field, skips consecutive duplicates and keeps your pins when you switch models. A deleted field shows as unavailable.
+4. Open **Runtime** to check the shared dependency graph, queued reactions, action nesting depth and `enforceActions`. Short keys next to the labels are the names xmob uses internally. Most synchronous actions finish between refreshes. To see individual events in a batch, use **Activity**.
 
-## Inspect values and methods
+## Read a value, edit a field or call a method {#inspect-values-and-methods}
 
-- **State** includes own and inherited fields, symbol keys, nested objects, arrays, maps and sets. Expand a branch to inspect it. Large branches load 100 rows at a time. Use the console for deeper objects.
-- **Props** shows the current inputs. **Providers** shows local and inherited service bindings. Unresolved factories stay lazy.
-- **Read** evaluates a getter or computed value once. Use **Read again** to update the result. Periodic inspection skips ordinary accessors and never invokes methods.
-- **Edit** accepts JSON for writable scalar fields. Props and the global runtime are read-only. **Call** accepts comma-separated JSON arguments such as `2, "USD"`. Leave the input empty for a method with no arguments. Calls run inside the owning model's injector and action. Promise results and exceptions appear in the panel.
-- **Copy** takes a bounded snapshot without invoking ordinary getters. Use the terminal button to keep a live reference in the page console as `$xmob1`, `$xmob2` and so on. This reference keeps the object alive until you delete it with `delete globalThis.$xmob1` or reload the page.
+- Expand **State** to browse the model’s own and inherited fields, including symbol keys, nested objects, arrays, maps and sets. The panel loads large branches 100 rows at a time. For deeper nesting, open the object in the console.
+- Check **Props** for the current inputs and **Providers** for services registered here or higher in the tree. Inspecting a provider won’t run its factory.
+- Click **Read** to evaluate a getter or computed field once, then **Read again** for a fresh value. Automatic refresh skips ordinary getters and method calls.
+- Use **Edit** to enter a JSON value for a writable scalar field. Props and global runtime data are read-only.
+- Use **Call** to run a method. Enter JSON arguments separated by commas, such as `2, "USD"`, or leave the input blank for no arguments. The call runs in an action with the model’s injector. The panel shows promise results and exceptions.
+- **Copy** takes a size-limited snapshot without calling ordinary getters. The terminal button gives you a live reference in the page console (`$xmob1`, `$xmob2` and so on). It keeps the object in memory until you run `delete globalThis.$xmob1` for that reference or reload the page.
 
-**Edits, explicit getter reads and method calls run in the application.** They can start requests, change persisted data or trigger navigation. The extension does not undo their effects.
+**These commands run in your app.** Editing a field, reading a getter or calling a method can send a request, save data or navigate away. The extension can’t undo those changes.
 
-## What the inspector can see
+## Which models and stores appear {#what-the-inspector-can-see}
 
-**Components** lists active `component()` and `createModel()` instances. Ordinary JSX functions without a model have no instance to inspect. Abandoned renders and server-side work stay out of the tree. JavaScript `#private` fields and closed-over local variables are inaccessible.
+**Components** shows active instances created with `component()` or `createModel()`. A plain JSX function has no model to display. The tree skips discarded renders and server renders. JavaScript keeps `#private` fields and local variables in closures out of reach.
 
-**Runtime** includes standalone objects initialized by `makeObservable` or `makeAutoObservable` outside a DI context. Give a store a name to distinguish its instances.
+Look in **Runtime** for stores that call `makeObservable` or `makeAutoObservable` outside a DI context. Give each store a name if you need to tell several instances apart.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -52,12 +53,12 @@ class Preferences {
 export const preferences = new Preferences();
 ```
 
-The browser development registry holds weak references. Destroying a scope removes its model immediately. Production builds and older versions of core can expose a read-only graph without component information. If **Runtime only** appears, check the app's core version, restart the development server and reload the page.
+The development registry uses weak references and removes a model as soon as its scope is destroyed. If you see **Runtime only**, the inspector can read the graph but has no component data. This can happen with a production build or an older version of `@xmob/core`. Check the version, restart the development server and reload the page.
 
-## Access and retention
+## Tab access and saved data {#access-and-retention}
 
-Clicking the toolbar icon grants temporary access to the active tab. For automatic switching, allow HTTP and HTTPS sites in the side panel's **Settings**. The same menu removes this permission. Chrome restricts extensions on internal pages. The DevTools tab uses the inspected window directly.
+Clicking the toolbar icon gives the side panel temporary access to the active tab. To follow tab changes automatically, allow HTTP and HTTPS sites in the panel’s **Settings**. You can revoke access there too. Chrome limits access to internal pages. The DevTools tab reads the inspected window directly.
 
-While visible, each panel samples the page every 500 ms. **Pause** stops automatic refresh. **Refresh** reads the page once. Watches sample previews and can miss intermediate values. The page keeps up to 256 recent event records during inspection and each panel shows up to 300. Events contain labels, instance IDs and counts. Arguments and return values stay out of the event log.
+A visible panel checks the page every 500 ms, so **Watches** can miss values that change between checks. **Pause** stops polling. **Refresh** takes one sample. During inspection the page retains the last 256 events and each panel displays up to 300. The log records labels, instance IDs and counts. It omits arguments and return values.
 
-Inspection runs locally. The extension loads its own bundled scripts, makes no external network requests and saves only the theme preference. Field values, pinned histories and commands stay in the current panel session. Loading a new document discards the session. The two panels have independent selections and watches.
+The extension runs bundled scripts locally, sends no external requests and saves only your theme choice. Each panel has its own selection, watch history, values and commands. Loading a new document clears them.

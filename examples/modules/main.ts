@@ -1,5 +1,6 @@
 import { autorun, createInjector, observable } from '@xmob/core';
 import { createModule } from '@xmob/core/modules';
+import { ui } from '../locale';
 import { Reviewed, Target } from './contracts';
 import '../style.css';
 
@@ -9,13 +10,19 @@ const { connect, disconnect } = createModule(root);
 const total = document.querySelector('output')!;
 const toggle = document.querySelector('input')!;
 const panel = document.querySelector('section')!;
+const advance = document.querySelector('button')!;
+
+document.querySelector('small')!.textContent = 'xmob / ' + ui.modules;
+document.querySelector('h1')!.textContent = ui.session;
+advance.textContent = ui.next;
+document.querySelector('label span')!.textContent = ui.connect;
 
 root.run(() =>
   autorun(() => {
-    total.textContent = `Files reviewed: ${count.get()}`;
+    total.textContent = ui.reviewed + count.get();
   }),
 );
-document.querySelector('button')!.onclick = () => count.set(count.get() + 1);
+advance.onclick = () => count.set(count.get() + 1);
 
 toggle.onchange = async () => {
   if (!toggle.checked) return disconnect('progress');

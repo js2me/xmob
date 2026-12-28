@@ -2,8 +2,8 @@
 layout: home
 hero:
   name: xmob
-  text: Mutable stores for React and Solid
-  tagline: Write ordinary TypeScript classes and read their fields directly in JSX.
+  text: State management for React and Solid
+  tagline: When you change a field in a TypeScript model, xmob updates the parts of your UI that read it in JSX.
   image:
     src: /logo.png
     alt: xmob
@@ -12,20 +12,20 @@ hero:
       text: Get started
       link: /getting-started
     - theme: alt
-      text: Try live examples
+      text: Live examples
       link: /examples
     - theme: alt
       text: API reference
       link: /api
 
 features:
-  - title: Familiar mutations
-    details: Assign fields, push to arrays and update maps. Computed values and reactions follow the changes.
+  - title: Track changes in a store
+    details: Keep the files and their review status in one class. A getter lists the files that still need review.
     link: /stores
-  - title: One view for two frameworks
-    details: Use the same JSX and model classes in React and Solid. The Vite plugin selects the adapter.
+  - title: One component for React and Solid
+    details: Write the model and JSX once. The Vite plugin picks the React or Solid adapter for your app.
     link: /models
-  - title: Scoped models
-    details: Share services with nested views, render on the server and clean up requests when a view unmounts.
+  - title: Where to keep state
+    details: Why does a checkmark survive filtering? See how to keep it when you switch tabs, too.
     link: /scopes
 ---

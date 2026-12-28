@@ -1,6 +1,6 @@
 # observable.set
 
-`observable.set<T>(initial?, options?)` returns an `ObservableSet<T>`. It accepts any iterable (`IObservableSetInitialValues<T>`) and starts empty by default.
+`observable.set<T>(initial?, options?)` creates an `ObservableSet<T>`. Start with any iterable (`IObservableSetInitialValues<T>`) or leave it empty. An item can appear only once. Adding `'a'` a second time leaves the selection unchanged.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -14,15 +14,15 @@ selected.replace(['b', 'c']); // b, c
 stop();
 ```
 
-## Methods and tracking
+## Which changes trigger an update {#methods-and-tracking}
 
-The result extends `Set`. Use `add`, `delete` and `clear` as usual. `replace(iterable)` replaces the contents in one action and returns the same set.
+`ObservableSet` extends `Set`, so `add`, `delete` and `clear` work as usual. To change the whole selection in one action, call `replace(iterable)`. It returns the same set.
 
-`has(value)`, `size` and iteration share one dependency. Changing another member can rerun a `has` reader. For separate subscriptions per key, use [`observable.map`](observable-map.md).
+`has(value)`, `size` and iteration all track the whole set. A function that checks `selected.has('a')` can run again when you add `'b'`. For a subscription per key, use [`observable.map`](observable-map.md).
 
-## Object identity
+## Look up an object by reference {#object-identity}
 
-Deep conversion can replace an inserted plain object with an observable copy. Use IDs for membership, or pass `{ deep: false }` to look up the original reference.
+By default, xmob may store an observable copy of a plain object. In that case `rows.has(row)` won’t find the original. Store IDs instead, or pass `{ deep: false }` to keep the original objects.
 
 ```ts
 import { observable } from '@xmob/core';

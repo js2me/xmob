@@ -1,6 +1,8 @@
 # action
 
-`action(fn)` returns a reusable function that batches writes. Its own reads do not add dependencies to the caller.
+`action(fn)` wraps a function you can call repeatedly. Each call groups its writes and keeps its reads out of the caller’s dependencies.
+
+In this example `move(2)` changes both ends of a range. The subscriber sees `0 5` and then `2 7`. It never sees the halfway point `2 5`.
 
 ```ts
 import { action, autorun, observable } from '@xmob/core';
@@ -17,17 +19,19 @@ move(2); // 2 7
 stop();
 ```
 
-## Signatures
+## How to declare an action {#signatures}
 
-- `action(fn)` and `action(name, fn)` preserve the parameters and return type of `fn`. The optional name is accepted for MobX compatibility.
-- `@action` and `@action(name)` wrap a method. `action` is also a [member annotation](make-observable.md#annotations).
-- [`isAction(fn)`](is-observable.md#functions) checks whether a function is wrapped.
+- `action(fn)` keeps the parameters and return type of `fn`. The `action(name, fn)` form accepts a name for MobX compatibility.
+- On a class method, use `@action` or `@action(name)`. You can also list `action` in the [annotation map](make-observable.md#annotations).
+- Check whether a function is an action with [`isAction(fn)`](is-observable.md#functions).
 
-Calling the wrapper runs `fn` immediately. Readers see the final state when the outermost batch finishes. Writes take effect even if `fn` throws. An `await` ends the synchronous batch. Use [`runInAction`](run-in-action.md) for the next set of writes or [`flow`](flow.md) for a sequence of steps.
+The wrapper calls `fn` immediately. Reactions wait until the outermost batch ends. If `fn` throws, earlier writes still stand.
+
+The first `await` ends the synchronous part of the call. Group later writes with [`runInAction`](run-in-action.md) or use [`flow`](flow.md) for a series of async steps.
 
 ## action.bound
 
-An ordinary action uses the receiver of the call. Use `action.bound` or its named export `actionBound` to keep the instance when passing a method as a callback.
+By default, `this` depends on how you call the method. Choose `action.bound` or its named export `actionBound` if you need to pass the method around. Below, `increment()` still updates `counter` even when called on its own.
 
 ```ts
 import { action, makeObservable, observable } from '@xmob/core';
@@ -50,4 +54,4 @@ increment();
 console.log(counter.count); // 1
 ```
 
-For [standard decorators](/stores.md#standard-decorators), write `@actionBound` on the method. To bind all inferred methods, use [`makeAutoObservable`](make-auto-observable.md) with `autoBind: true`.
+With [standard decorators](/stores.md#standard-decorators), put `@actionBound` on the method. To bind all inferred methods at once, pass `autoBind: true` to [`makeAutoObservable`](make-auto-observable.md).

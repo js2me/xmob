@@ -1,8 +1,8 @@
 # Computed values
 
-Put a calculation in a getter when the answer follows from existing state. A [computed value](api/computed.md) records its own dependencies and evaluates lazily. Its readers can skip updates when the answer stays the same.
+To decide when to show “No files”, check `files.length === 0`. A separate flag would need updating every time the list changed. A [computed value](api/computed.md) tracks the fields it reads and runs the calculation on demand.
 
-## Derive a value
+## Why two removals produce one update {#derive-a-value}
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
@@ -16,11 +16,11 @@ files.pop(); // true
 stop();
 ```
 
-The reader prints `false` and `true`. The first removal changes the length but leaves the computed result unchanged. [`makeAutoObservable`](stores.md#give-a-class-behavior) gives class getters this behavior automatically.
+`autorun` prints `false` at startup. Removing the first file leaves one in the list, so `empty` is still `false` and the console stays quiet. Removing the last file changes `empty` to `true`. In a class, [`makeAutoObservable`](stores.md#give-a-class-behavior) gives getters this behavior automatically.
 
-## When the cache is shared
+## When reads share a cached result {#when-the-cache-is-shared}
 
-An [action or transaction](actions.md#batch-writes) shares a computed result across repeated reads, even when there are no subscribers. Nested actions use the same cache. Changing an input makes the next read check the result immediately.
+Within an [action or transaction](actions.md#batch-writes), two reads of the same computed value can return the same object, even with no subscribers. Nested actions share that cache. Change an input and the next read checks the result again.
 
 ```ts
 import { computed, observable, runInAction } from '@xmob/core';
@@ -37,13 +37,13 @@ runInAction(() => {
 });
 ```
 
-The same rule applies to `@computed` getters and methods wrapped by `makeAutoObservable`. Reading a computed value twice inside another getter also shares the result for that evaluation.
+In the example, the first two reads share an object with `size: 128`. After `compact.set(true)` you get a new one with `size: 64`. This also works for `@computed` and getters set up by `makeAutoObservable`. One getter can read another twice and reuse its result during that calculation.
 
-A reaction or view keeps the cache alive while subscribed. At the end of the outermost batch, xmob releases results and dependencies that have no remaining readers. Temporary reads alone never start an external subscription.
+A component or reaction keeps the result cached while it subscribes to it. Once the outermost action or transaction ends, xmob releases unused results and dependencies. A temporary read alone won’t open a subscription to an external source.
 
-### Keep a result between independent reads
+### Caching without subscribers {#keep-a-result-between-independent-reads}
 
-Outside a batch, separate reads with no subscribers evaluate independently. Use `@computed({ keepAlive: true })` or `computed(fn, { keepAlive: true })` to keep the same object between calls.
+Outside a batch, each independent read can run the calculation again if nobody subscribes to it. To keep the result between calls, pass `{ keepAlive: true }` to `computed(fn, options)` or to the `@computed` decorator.
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -64,11 +64,11 @@ avatar.compact = true;
 console.log(avatar.images.size); // 64
 ```
 
-`keepAlive` keeps the inputs subscribed after the last reader leaves. Prefer the default for short-lived views that read shared stores or external data sources.
+With `keepAlive` the getter stays subscribed to its inputs after the last component goes away. A short-lived component that reads a shared store or an external source usually benefits from the default cleanup.
 
-[Server rendering](ssr.md#render-retries) and model preparation use a temporary cache even with `keepAlive`. React can discard a component model before subscribing. A retry or the first subscription can evaluate the getter again.
+The cache used during [server rendering](ssr.md#render-retries) and model preparation is temporary even with `keepAlive`. React can discard a render before subscribing, so a retry or the first real subscription may run the getter again.
 
-## Compare results
+## Comparing the contents of an array {#compare-results}
 
 ```ts
 import { comparer, computed, observable } from '@xmob/core';
@@ -80,18 +80,18 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-A filter returns a fresh array. A shallow comparison can avoid notifying readers when the names and their order remain unchanged.
+`filter` creates a new array every time. Add a PNG file and the list of TypeScript files still has exactly the same names in the same order. `comparer.shallow` lets subscribers skip that update.
 
-| Comparer              | Rule                              |
-| --------------------- | --------------------------------- |
-| `comparer.default`    | `Object.is`                       |
-| `comparer.identity`   | Strict equality with `===`        |
-| `comparer.shallow`    | Compare one level of entries      |
-| `comparer.structural` | Compare nested values recursively |
+| Comparer              | What counts as equal            |
+| --------------------- | ------------------------------- |
+| `comparer.default`    | `Object.is`                     |
+| `comparer.identity`   | The values pass `===`           |
+| `comparer.shallow`    | Entries match one level down    |
+| `comparer.structural` | Nested values match recursively |
 
-The [comparison functions](api/comparer.md) are also exported as `compareDefault`, `compareIdentity`, `compareShallow` and `compareStructural`. Use `computed.struct` for a structurally compared class getter. Comparisons cost work, so use them when they avoid a more expensive update.
+You can import the [comparers](api/comparer.md) individually as `compareDefault`, `compareIdentity`, `compareShallow` and `compareStructural`. For a class getter, `computed.struct` selects structural comparison. On large objects, check whether walking the data costs more than the update you’re trying to skip.
 
-## Write through a computed value
+## A setter that converts units {#write-through-a-computed-value}
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -105,4 +105,6 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-The setter runs inside an action. Keep writes out of the getter. Reading the same computed recursively throws [`Circular computed` (xmob 3)](errors/3.md). A write without a setter throws [`No setter` (xmob 4)](errors/4.md). For an external side effect, use a [reaction](reactions.md).
+Reading `kib` converts bytes to KiB. Writing `2` converts back to `2048` bytes. The setter runs as an action. Keep the getter free of writes and use a [reaction](reactions.md) for work such as saving to disk.
+
+A getter that reads itself causes [xmob 3](errors/3.md). Calling `set` without a setter causes [xmob 4](errors/4.md).

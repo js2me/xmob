@@ -1,6 +1,8 @@
 # computed
 
-`computed(read, options?)` derives a value from observable reads. The calculation runs on demand. A reader that depends only on this result can skip an update when it stays equal.
+`computed(read, options?)` calculates a value when you ask for it and tracks the fields used in the calculation. Its subscribers update when the result changes.
+
+If you only need to show whether an item is sold out, the difference between two items and one doesn’t matter. Here `autorun` prints `false` once and waits until the stock reaches zero to print `true`.
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
@@ -14,34 +16,34 @@ stock.set(0); // true
 stop();
 ```
 
-## Signatures and return values
+## Read, write or decorate a getter {#signatures-and-return-values}
 
-- `computed(read, options?)` returns an `IComputedValue<T>` with `get(): T`.
-- `computed(read, { set, ...options })` returns an `IWritableComputedValue<T>` with `get(): T` and `set(value: T): void`.
-- `computed(options)` returns a getter decorator or annotation with those options.
+- `computed(read, options?)` creates a read-only `IComputedValue<T>`. Call `get(): T` to read it.
+- Add a setter with `computed(read, { set, ...options })` to get an `IWritableComputedValue<T>` with both `get(): T` and `set(value: T): void`.
+- `computed(options)` gives you a decorator or annotation for a class getter.
 
-`read: () => T` should be a synchronous calculation without side effects. Each evaluation tracks the observable values it reads. If the calculation needs to start a request or write to another store, use [`reaction`](reaction.md).
+Keep `read: () => T` synchronous and free of side effects. Each run collects its own dependencies. If a change should send a request or update another store, use [`reaction`](reaction.md).
 
 ## Options
 
-Pass an `IComputedValueOptions<T>` object as the second argument to configure a standalone value.
+For a standalone calculation, pass `IComputedValueOptions<T>` after `read`.
 
-| Option      | Behavior                                                                                                                                                       |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `equals`    | `equals(previous, next)` defaults to `Object.is`. Returning `true` retains the previous result and skips notifying its readers. See [`comparer`](comparer.md). |
-| `set`       | `set(value)` updates the source state inside an [action](action.md). Omit for a read-only value.                                                               |
-| `keepAlive` | Defaults to `false`. Set to `true` to retain the cache and its input subscriptions after the last reader leaves.                                               |
-| `name`      | Optional name for the calculation.                                                                                                                             |
+| Option      | Behavior                                                                                                                                                  |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `equals`    | Compares `previous` and `next` with `Object.is` by default. Returning `true` keeps the old result and skips notifications. See [`comparer`](comparer.md). |
+| `set`       | `set(value)` changes the inputs inside an [action](action.md). Without it the result is read-only.                                                        |
+| `keepAlive` | Set to `true` to keep the cached result and input subscriptions after the last reader leaves. Defaults to `false`.                                        |
+| `name`      | An optional label for the calculation.                                                                                                                    |
 
-## Cache lifetime
+## When xmob reuses a result {#cache-lifetime}
 
-- The first `get()` evaluates `read`. After an input changes, the next read sees the new result, even inside a batch.
-- Readers share the cache while subscribed and throughout an [action](action.md) or [transaction](transaction.md).
-- Once the outer batch ends without subscribers, separate reads can evaluate again. Use `keepAlive` sparingly, especially with external subscriptions. [Server rendering and model preparation](/computed.md#keep-a-result-between-independent-reads) use a temporary cache.
+- The first `get()` calls `read`. If an input changes, the next `get()` sees the new result, even in the middle of a batch.
+- Readers share a cached result while there are subscribers. The cache also lasts throughout an [action](action.md) or [transaction](transaction.md).
+- With no subscribers left at the end of the outer batch, later reads may calculate the result again. Use `keepAlive` with care because it can keep an external subscription open. [Server renders and models awaiting activation](/computed.md#keep-a-result-between-independent-reads) use a temporary cache.
 
-## Writable values
+## Write through a setter {#writable-values}
 
-The setter changes the inputs. The next `get()` still runs the calculation when needed.
+The setter converts hours back to minutes. After `hours.set(1.5)`, the stored value is `90`. Reading `hours` still uses the same formula.
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -55,11 +57,13 @@ hours.set(1.5);
 console.log(minutes.get(), hours.get()); // 90 1.5
 ```
 
-A recursive read throws [xmob 3](/errors/3.md). A runtime write without a setter throws [xmob 4](/errors/4.md).
+A getter that reads itself throws [xmob 3](/errors/3.md). Writing to a computed value without a setter throws [xmob 4](/errors/4.md).
 
 ## computed.struct
 
-Use `computed` on a class getter or let [`makeAutoObservable`](make-auto-observable.md) infer it. Read the property directly. `computed.struct` (also exported as `computedStruct`) compares results recursively. It is useful when several input values can produce equivalent objects.
+Annotate a class getter with `computed` or let [`makeAutoObservable`](make-auto-observable.md) infer it. Read the property directly.
+
+Use `computed.struct` (also exported as `computedStruct`) if the getter creates a new object on every run. It compares nested values. Here both `0` and `0.2` round to pixel `0`, so the second object causes no update.
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
@@ -80,4 +84,4 @@ cursor.x = 0.8; // 1
 stop();
 ```
 
-With [standard decorators](/stores.md#standard-decorators), `@computed` and `@computed({ keepAlive: true })` also apply to getters. In an annotation map, use `{ pixel: computed.struct }`. For a standalone function, pass `{ equals: comparer.structural }`.
+The [standard decorator forms](/stores.md#standard-decorators) include `@computed` and `@computed({ keepAlive: true })`. For structural comparison in an annotation map, write `{ pixel: computed.struct }`. For a standalone calculation, pass `{ equals: comparer.structural }`.

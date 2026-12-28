@@ -1,4 +1,5 @@
 import { autorun, inject } from '@xmob/core';
+import { ui } from '../locale';
 import { Reviewed, Target } from './contracts';
 
 class Progress {
@@ -14,7 +15,8 @@ export function mount() {
   inject(Target).append(label);
 
   autorun(() => {
-    label.textContent = `Since connecting: ${progress.count() - progress.startedAt}`;
+    const reviewed = progress.count() - progress.startedAt;
+    label.textContent = ui.since + reviewed;
   });
   return () => label.remove();
 }

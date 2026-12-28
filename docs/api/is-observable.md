@@ -1,6 +1,8 @@
 # isObservable
 
-`isObservable(value: unknown): boolean` checks whether a value is an xmob observable. It recognizes observable objects, collections, boxes, computed values and atoms. To check a **field**, pass the object and key to `isObservableProp`.
+`isObservable(value: unknown): boolean` recognizes observable objects, collections, boxes, computed values and atoms.
+
+The difference between a field and its current value matters. `isObservable(order.price)` checks the number `4`. To check how xmob tracks the price, pass the object and the field name to `isObservableProp`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -19,16 +21,16 @@ console.log(isObservableProp(order, 'cents')); // true
 console.log(isComputedProp(order, 'cents')); // true
 ```
 
-## Properties
+## Check a property without reading it {#properties}
 
-- `isObservableProp(target, key)` returns `true` for an observable field or a computed getter.
-- `isComputedProp(target, key)` returns `true` only for a computed getter.
+- `isObservableProp(target, key)` returns `true` for both `price` (a stored field) and `cents` (a computed getter).
+- `isComputedProp(target, key)` returns `true` only for the computed getter, `cents`.
 
-Both take an object and a `PropertyKey`. A missing field returns `false`. Passing the key lets you check a getter without evaluating it. Use [`getAtom(target, key)`](create-atom.md#getatom) when you need the underlying atom.
+Pass an object and a `PropertyKey`. Both checks return `false` for a missing property and neither invokes the getter. To get the field’s atom, call [`getAtom(target, key)`](create-atom.md#getatom).
 
-## Containers
+## Identify a container {#containers}
 
-Each guard accepts an unknown value. A matching guard narrows its TypeScript type.
+These functions accept `unknown`. When a check succeeds, TypeScript narrows the type of the value.
 
 | Guard                | Matches                                                     |
 | -------------------- | ----------------------------------------------------------- |
@@ -49,9 +51,9 @@ console.log(isBoxedObservable(count), isComputed(doubled)); // true true
 console.log(isComputed(doubled.get())); // false, the number 4
 ```
 
-## Functions
+## Check a function {#functions}
 
-Pass the function itself. `isAction(fn)` recognizes [actions](action.md) and inferred auto actions. `isFlow(fn)` recognizes [flow wrappers](flow.md). Both return a boolean.
+Pass the function itself to `isAction(fn)` or `isFlow(fn)`. The first recognizes both explicit [actions](action.md) and actions inferred by xmob. The second checks for a [flow wrapper](flow.md). Each returns a boolean.
 
 ```ts
 import { action, flow, isAction, isFlow } from '@xmob/core';
@@ -64,4 +66,4 @@ const load = flow(function* () {
 console.log(isAction(save), isFlow(load)); // true true
 ```
 
-To check a caught flow cancellation, use [`isFlowCancellationError(error)`](flow.md#cancellation).
+In a `catch` block, [`isFlowCancellationError(error)`](flow.md#cancellation) tells you whether the flow was cancelled.

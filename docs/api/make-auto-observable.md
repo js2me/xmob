@@ -1,6 +1,8 @@
 # makeAutoObservable
 
-`makeAutoObservable(target, overrides?, options?)` instruments an existing object and returns the same instance. Call it after initializing the fields you want xmob to find.
+`makeAutoObservable(target, overrides?, options?)` sets up tracking on an existing object and returns that same object. Call it once the fields are initialized.
+
+In this cart xmob tracks `items`, derives `count` and binds `add` to the cart. The `client: false` entry leaves the `AbortController` alone.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -28,22 +30,22 @@ add('Tea');
 console.log(cart.count); // 1
 ```
 
-## Inference
+## How xmob treats each member {#inference}
 
-xmob inspects the object's own properties and its prototype chain.
+xmob checks the object’s own properties, then walks up the prototype chain.
 
-| Member                   | Inferred behavior                                                                                    |
+| Member                   | What xmob does                                                                                       |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Data field               | [Observable](observable.md) with deep conversion by default                                          |
-| Getter                   | [Computed value](computed.md). A paired setter updates its inputs in an action.                      |
-| Method or function field | Auto action. Calls from a tracked reader preserve tracking. Other calls run as [actions](action.md). |
-| Synchronous generator    | [Flow](flow.md) returning a cancellable promise                                                      |
+| Data field               | Makes it [observable](observable.md), including nested data by default.                              |
+| Getter                   | Creates a [computed value](computed.md). If the getter has a setter, it runs as an action.           |
+| Method or function field | Keeps tracking reads when called by a tracked function. Otherwise it runs as an [action](action.md). |
+| Synchronous generator    | Wraps it in a [flow](flow.md) that returns a cancellable promise.                                    |
 
-An auto action can read fields on behalf of a computed getter. To force a method's reads to be untracked, override it with `action`.
+For example, if a computed getter calls an inferred method, the getter also depends on the fields the method reads. To exclude those reads, mark the method `action` explicitly.
 
-## Overrides and options
+## Change the defaults {#overrides-and-options}
 
-- `overrides` is an [`AnnotationsMap<T>`](make-observable.md#annotations). Omitted keys use inference. Use `false` to skip a member or `observable.ref` to preserve an external value's identity.
-- `options` accepts [`CreateObservableOptions`](observable.md#options). Set `autoBind: true` to keep `this` in callbacks. Set `deep: false` to leave values in inferred fields as supplied.
+- In `overrides`, list only the exceptions in an [`AnnotationsMap<T>`](make-observable.md#annotations). Use `false` to skip a member or `observable.ref` to track replacement while keeping the original reference.
+- In `options` ([`CreateObservableOptions`](observable.md#options)), use `autoBind: true` to keep `this` in callbacks. With `deep: false`, inferred fields keep the values you assign without converting them.
 
-The target must be extensible. Call this before sealing or freezing the object. For a fixed list of members, use [`makeObservable`](make-observable.md). For a record whose keys change at runtime, create an [observable object](observable.md#observable-object).
+Run `makeAutoObservable` while the object is still extensible, before `Object.seal` or `Object.freeze`. To choose each member yourself, use [`makeObservable`](make-observable.md). For keys you’ll add and remove later, start with [`observable.object`](observable.md#observable-object).

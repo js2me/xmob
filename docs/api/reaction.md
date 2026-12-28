@@ -1,6 +1,8 @@
 # reaction
 
-`reaction(expression, effect, options?)` tracks the result of `expression`. It runs `effect` as an action when that result changes.
+`reaction(expression, effect, options?)` watches the result of `expression`. When it changes, xmob runs `effect` inside an action.
+
+Here only `doc.id` decides when to print. Editing the title alone produces no output. Switching to document `2` prints both IDs and the latest title.
 
 ```ts
 import { observable, reaction } from '@xmob/core';
@@ -16,24 +18,24 @@ doc.id = 2; // 1 2 Published
 stop();
 ```
 
-## Parameters and return value
+## What to read and where to run the effect {#parameters-and-return-value}
 
-- `expression(reader): T` reads the dependencies synchronously and returns the value to compare. The `IReactionPublic` reader exposes `dispose()`.
-- `effect(next, previous, context)` runs without tracking its own reads. Its `IReactionContext` supports `dispose()` and [`onCleanup(fn)`](autorun.md#cleanup-example). Cleanup runs before the next **effect** and on disposal. An equal result keeps the current effect active.
-- The returned `IReactionDisposer` stops tracking when you call it. An owning [injector](create-injector.md) also disposes the reaction by default.
+- `expression(reader): T` reads dependencies synchronously and returns the value to compare. Call `reader.dispose()` on the `IReactionPublic` argument to stop tracking.
+- `effect(next, previous, context)` receives the new and previous values. Its own reads don’t create subscriptions. The `IReactionContext` argument gives you `dispose()` and [`onCleanup(fn)`](autorun.md#cleanup-example). Cleanup runs before the next effect and on disposal. If the values compare equal, the current effect stays active.
+- Call the returned `IReactionDisposer` to stop. By default, destroying the [injector](create-injector.md) that created the reaction also stops it.
 
 ## Options
 
-`IReactionOptions<T, Immediate>` accepts [the autorun options](autorun.md#options) (`name`, `signal`, `delay`, `scheduler`, `onError`, `manualCleanup`) and two additional options.
+`IReactionOptions<T, Immediate>` includes [the options for `autorun`](autorun.md#options) (`name`, `signal`, `delay`, `scheduler`, `onError` and `manualCleanup`) plus two settings that control when the effect runs.
 
-- `fireImmediately` defaults to `false`. Set it to `true` to run the effect on the first evaluation with `previous` set to `undefined`. Later calls receive the previous selection.
-- `equals(previous, next)` defaults to `Object.is`. Return `true` to skip the effect. See [`comparer`](comparer.md).
+- `fireImmediately` defaults to `false`. Set it to `true` to run the effect on the first read. On that call `previous` is `undefined`. Later calls receive the previous result.
+- `equals(previous, next)` uses `Object.is` by default. Return `true` to skip the effect. See [`comparer`](comparer.md) for built-in alternatives.
 
-The initial selection runs when the surrounding batch ends, once the owner is active. `delay` and `scheduler` apply to subsequent evaluations.
+Once the owner is active, the first read runs at the end of the current batch. `delay` and `scheduler` affect only later reads.
 
-## Select individual fields
+## Watch the name even if the user object changes {#select-individual-fields}
 
-Returning `() => state.user` only follows replacement of the user. To track changes inside it, select the fields. For a fresh array, compare its entries.
+`() => state.user` tracks replacement of the user object. To react to name edits, read `first` and `last` instead. The example builds a new array on every read, so `comparer.shallow` compares the two names. Replacing the user with another Ada Lovelace produces no output.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';
@@ -50,4 +52,4 @@ state.user.last = 'Byron'; // Ada Byron
 stop();
 ```
 
-Use [`computed`](computed.md) for a result other code can read. An effect that keeps writing its own input can cause [xmob 2](/errors/2.md). For manual dependency tracking in a renderer, see [`Reaction`](reaction-class.md).
+If other code needs to read the result, use [`computed`](computed.md). If the effect keeps changing its own input, see [xmob 2](/errors/2.md). For a renderer that schedules its own updates, use the [`Reaction` class](reaction-class.md).

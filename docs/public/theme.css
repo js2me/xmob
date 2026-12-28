@@ -1,6 +1,70 @@
+:root:lang(ru) {
+  --vp-code-copy-copied-text-content: 'Скопировано';
+}
+
+:root:lang(ja) {
+  --vp-code-copy-copied-text-content: 'コピーしました';
+}
+
+:root:lang(fr) {
+  --vp-code-copy-copied-text-content: 'Copié';
+}
+
+:root:lang(uk) {
+  --vp-code-copy-copied-text-content: 'Скопійовано';
+}
+
+.VPHero .text,
+.VPHero .tagline,
+.VPFeature .title {
+  text-wrap: balance;
+}
+
 /* Keep the sidebar text from showing through the title as the guide scrolls. */
 .VPNavBar.has-sidebar .title {
   background-color: var(--vp-c-bg-alt);
+}
+
+/* Keep long section names inside VitePress's 224px outline column. */
+.VPDoc .aside .aside-container {
+  width: 224px;
+}
+
+.VPDocAsideOutline .outline-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 22px;
+  padding-block: 5px;
+}
+
+.docusite-changelog-tab-list {
+  flex-wrap: wrap;
+}
+
+/* Keep all six benchmark columns visible beside the operation name. */
+.vp-doc #example-results ~ table :is(th, td) {
+  padding-inline: 8px;
+}
+
+@media (max-width: 1023px) {
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Keys {
+    display: none;
+  }
+
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder {
+    padding-right: 0;
+  }
+}
+
+@media (min-width: 960px) and (max-width: 1279px) {
+  .VPHero.has-image .main {
+    flex-shrink: 1;
+  }
+
+  #app .VPHero.has-image .image-container {
+    min-width: 320px;
+    transform: none;
+  }
 }
 
 @media (max-width: 639px) {
@@ -12,8 +76,8 @@
     right: 0;
   }
 
-  /* Leave room for long export names alongside their descriptions. */
-  .vp-doc[class*='_xmob_api'] :is(th, td) {
+  /* Leave room for long names alongside their descriptions. */
+  .vp-doc :is(th, td) {
     padding-inline: 8px;
     vertical-align: top;
   }

@@ -1,14 +1,14 @@
 # Queries and mutations
 
-Use `@xmob/queries` to share a request and its result across models. Each `QueryClient` owns a cache. Two views reading the same key through the same client share an in-flight request.
+A project name might appear in the page header and in a card. If both ask for the same project at once, `@xmob/queries` can send one request and give both components the result. They need the same query key and the same `QueryClient`. Each client has its own cache.
 
 ```sh
 npm install @xmob/core @xmob/queries
 ```
 
-## Load a project
+## Load and archive a project {#load-a-project}
 
-In a [component model](models.md), `query` and `mutation` get the client from the nearest injector. The root creates a client on first use. To share data between separate component trees, give them the same [parent injector](models.md#component-options). Both React and Solid track reads in JSX with the [Vite plugin](vite.md).
+The card below reads a project with `query` and sends a `PATCH` with `mutation`. In a [component model](models.md), both look up the client through the nearest injector. By default the root creates one on first use. To share a cache across component trees, give them the same [parent injector](models.md#component-options). The [Vite plugin](vite.md) tracks JSX reads in both React and Solid.
 
 ```tsx
 import { component } from '@xmob/core';
@@ -70,21 +70,25 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 ));
 ```
 
-Render `<ProjectCard id={42} />`. Changing `id` switches the subscription to a different key. The mutation writes to the ID passed to `mutate`, so switching projects while a save is in flight keeps the results separate. Use an array of JSON values for the key. Object property order is ignored. Include every input that identifies a result, such as the account ID, project ID and filters. Keep credentials out of keys.
+Render `<ProjectCard id={42} />` and click **Archive**. Suppose you open project 43 before the server replies. The card now reads `['project', 43]`, but `onSuccess` uses the ID passed to `mutate`. It updates project 42 and asks the project list to refresh.
 
-## Control loading
+Use an array of JSON values as the key. Include anything that changes which data you get, such as the account, project ID and filters. The order of fields in an object doesn’t matter. Keep credentials out of keys.
 
-- Pass a plain options object for a fixed key, or a function for reactive options. Return `null` while a required input is missing. Set `enabled: false` to pause automatic loading for a known key.
-- Forward `signal` to the transport. When the last subscriber leaves, the client can abort the request. A late response from a cancelled request cannot overwrite a newer result.
-- `staleTime` controls how long data stays fresh in milliseconds. The default is `0`. `gcTime` controls how long the client retains an unused entry, by default `300_000` ms.
-- `isLoading` covers the initial load. `isFetching` also covers background refreshes. Use `refetch()` to request fresh data and `invalidate()` to mark the current key stale.
-- Use `setData(next)` or `setData(previous => next)` to replace a cached snapshot. Keep editable drafts in [observable fields](stores.md).
+## Loading and refreshing data {#control-loading}
 
-`mutate(variables)` returns a promise. Handle rejection even when you also show `error` in the view. Each call has its own promise and callbacks (`onSuccess`, `onError`, `onSettled`). With overlapping writes, `data` and `error` describe the latest call and `isPending` stays true until all calls finish. Use `reset()` to clear the displayed result. Destroying the mutation aborts its signal. A request that already reached the server may still take effect.
+- For a fixed key, pass options as an object. When the key depends on props, pass a function. Return `null` until you have all the inputs, or set `enabled: false` to pause loading for a key you already know.
+- Pass `signal` to `fetch`. The client can cancel the request when the last subscriber leaves. If a cancelled request finishes late, its response won’t overwrite the new data.
+- `staleTime` is how long a result counts as fresh. In the example it’s 30 seconds. The default is `0`. `gcTime` is how long an unused entry stays in the cache, by default five minutes. Both options take milliseconds.
+- Use `isLoading` for the initial loading screen and `isFetching` for a refresh indicator that also covers background requests. `refetch()` asks for new data and `invalidate()` marks the current entry stale.
+- Replace cached data with `setData(next)` or `setData(previous => next)`. Store unsaved edits in [observable fields](stores.md).
 
-## Load pages
+**What if two saves overlap?** Each `mutate(variables)` call gets its own promise and its own `onSuccess`, `onError` and `onSettled` callbacks. Handle promise rejections even if the UI shows `error`. The displayed `data` and `error` describe the latest call, while `isPending` stays true until all calls finish. `reset()` clears the displayed result.
 
-Use `infiniteQuery` when a list grows page by page. Keep filters in the key and the cursor in `pageParam`. A regular query and an infinite query need different keys because they store different shapes.
+Destroying the mutation aborts its signal. The server may already have applied the change.
+
+## Load a list one page at a time {#load-pages}
+
+`infiniteQuery` adds pages to an existing list. The key identifies the list and its filters. `pageParam` identifies the page to fetch. Give a paginated list its own key, since it stores a different result shape from a regular query.
 
 ```ts
 import { createQueryClient, infiniteQuery } from '@xmob/queries';
@@ -114,15 +118,17 @@ try {
 }
 ```
 
-The cache stores `{ pages, pageParams }`. Return `null` or `undefined` to stop in either direction. Use `hasPreviousPage` and `fetchPreviousPage()` to go back. Each direction has its own loading and error flags, such as `isFetchingNextPage` and `isFetchNextPageError`.
+Each item in `data.pages` has a matching cursor in `data.pageParams`. To stop moving in either direction, return `null` or `undefined` from the corresponding cursor function. Check `hasPreviousPage` before calling `fetchPreviousPage()`. Each direction has its own status flags, such as `isFetchingNextPage` and `isFetchNextPageError`.
 
-With `maxPages`, loading a new page drops the oldest page at the opposite end. Omit the limit or set it to zero to retain every page. Refetching starts at the first retained cursor, follows updated cursors and replaces the window only after the full refresh succeeds. Concurrent loads for a key share a request.
+With `maxPages: 3`, fetching page four drops page one. Loading page one again drops page four. Omit `maxPages` or set it to zero to keep them all.
 
-For an OpenAPI backend, [generate typed endpoints](queries-api.md) and call `.toInfiniteQuery()` to reuse this behavior.
+A refresh starts at the first retained cursor and follows the new cursors from there. The old pages stay visible until the entire refresh succeeds. Concurrent loads for the same key share a request.
 
-## Use an explicit client
+If your server has an OpenAPI spec, you can [generate the client](queries-api.md) and use `.toInfiniteQuery()` on the endpoint.
 
-Outside an injector, pass the same `client` to both factories. An explicit client also takes precedence inside a model. The following example uses a local list so you can run it without a server.
+## Run queries without an injector {#use-an-explicit-client}
+
+Pass `client` directly to `query` and `mutation`. An explicit client takes priority even inside a model. This example runs without a server. Adding Lin invalidates the users list, so the next log includes both names.
 
 ```ts
 import { createQueryClient, mutation, query } from '@xmob/queries';
@@ -147,11 +153,11 @@ try {
 }
 ```
 
-## Work with cached entries
+## Read and update the cache {#work-with-cached-entries}
 
-Use `getQueryData(key)` for a snapshot and `getQueryState(key)` for request state. Use `fetchQuery({ key, fn })` to obtain data or `prefetchQuery({ key, fn })` to warm the cache.
+`getQueryData(key)` reads the cached result. `getQueryState(key)` also tells you about the request. To load data for immediate use, call `fetchQuery({ key, fn })`. To get it ready for the next screen, call `prefetchQuery({ key, fn })`.
 
-Group operations accept a key prefix, a predicate, or a prefix with additional options.
+To change several entries at once, select them by key prefix, a predicate or both. Use `exact: true` for a single key.
 
 ```ts
 import type { QueryClient } from '@xmob/queries';
@@ -164,11 +170,11 @@ async function refresh(client: QueryClient, accountId: string) {
 }
 ```
 
-Invalidation marks all matching entries stale and reloads active queries. `refetchQueries` only refreshes entries with an active, enabled query. Use `clear()` to empty the entire cache.
+`invalidateQueries` marks every match stale and refreshes active queries. `refetchQueries` reloads only entries with an active, enabled query. `clear()` empties the whole cache.
 
-## Choose the cache lifetime
+## Which components share a cache? {#choose-the-cache-lifetime}
 
-A model releases its queries and mutations on unmount. The shared cache belongs to the injector that provides `QUERY_CLIENT`. Override the token in a child injector to isolate the cache for a [module](modules.md) or a test.
+Removing a component releases its model’s queries and mutations. Other components can keep using the same cache. The injector that provides `QUERY_CLIENT` determines who shares it. To give a [module](modules.md) or test an isolated cache, register the token in a child injector.
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -184,8 +190,8 @@ panel.destroy();
 root.destroy();
 ```
 
-When two bundles include separate copies of `@xmob/queries`, their `QUERY_CLIENT` tokens have different identities. Pass the host client to the remote and register it with the remote’s own `{ provide: QUERY_CLIENT, useValue: hostClient }`. A shared copy of the package inherits the host provider directly.
+A shared copy of `@xmob/queries` lets a module inherit the host’s client. If each bundle includes its own copy, the two `QUERY_CLIENT` tokens are different objects. Pass the host client into the module and register it with the module’s token using `{ provide: QUERY_CLIENT, useValue: hostClient }`.
 
-For [server rendering](ssr.md), create one root per request and populate its client before rendering. Seed the browser client with the same data before hydration. A component can read cached data during rendering. Automatic requests start after mount. When passing a client with `useValue`, its caller owns cleanup.
+For [SSR](ssr.md), create a root per request. Populate the server cache before rendering and the browser cache with the same data before hydration. Components can read those entries immediately. Automatic requests wait until mount. If you supplied the client through `useValue`, you’re responsible for destroying it.
 
-To customize the cache, extend `BaseQueryClient` or implement the `QueryClient` interface. A custom client's `subscribe(options, listener)` must deliver the current state synchronously, report changes and return an unsubscribe function.
+To supply your own cache, extend `BaseQueryClient` or implement `QueryClient`. The `subscribe(options, listener)` method must send the current state synchronously, notify the listener of changes and return an unsubscribe function.

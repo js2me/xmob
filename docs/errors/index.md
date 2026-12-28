@@ -1,28 +1,28 @@
 # Error codes
 
-Find the production code or development message below. Each guide includes a failing example and a tested fix.
+A production error such as `xmob 3` has the same cause as the development message `Circular computed`. Click the code to see a small example that fails and a tested fix.
 
-For AI help, copy **Diagnose** to trace the cause without edits or **Fix** to request a tested patch. Include a redacted stack trace and reproduction steps.
+To ask an AI assistant for help, copy **Diagnose** to investigate without editing files or **Fix** to request a patch with tests. Describe how to reproduce the error and remove sensitive data from the stack trace before sharing it.
 
-## Views and reactivity
+## Components and state {#views-and-reactivity}
 
-| Code             | Development message and first check                                |
-| ---------------- | ------------------------------------------------------------------ |
-| [`xmob 1`](1.md) | `xmob() needs Vite`<br> Which build loaded the view?               |
-| [`xmob 2`](2.md) | `Circular reaction`<br> Which write schedules the reaction again?  |
-| [`xmob 3`](3.md) | `Circular computed`<br> Which getter reads itself?                 |
-| [`xmob 4`](4.md) | `No setter`<br> Which source value should change?                  |
-| [`xmob 5`](5.md) | `No observable`<br> Which object and key did the listener receive? |
-| [`xmob 6`](6.md) | `Already observable`<br> Where was the field first registered?     |
+| Code             | Development message and where to look                                                 |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| [`xmob 1`](1.md) | `xmob() needs Vite`<br>Check the Vite plugins for the build that loads the component. |
+| [`xmob 2`](2.md) | `Circular reaction`<br>Find the write that triggers the same reaction again.          |
+| [`xmob 3`](3.md) | `Circular computed`<br>Trace the getter’s reads until they lead back to it.           |
+| [`xmob 4`](4.md) | `No setter`<br>Look for an assignment to a read-only getter.                          |
+| [`xmob 5`](5.md) | `No observable`<br>Check the object and field name passed to the listener.            |
+| [`xmob 6`](6.md) | `Already observable`<br>Look for a second attempt to add the same field.              |
 
 ## Dependency injection
 
-| Code               | Development message and first check                                 |
-| ------------------ | ------------------------------------------------------------------- |
-| [`xmob 7`](7.md)   | `Already destroyed`<br> What ran after the scope closed?            |
-| [`xmob 8`](8.md)   | `No context`<br> Where did the synchronous call to `inject` happen? |
-| [`xmob 9`](9.md)   | `Already resolved …`<br> Who first requested this token?            |
-| [`xmob 10`](10.md) | `Circular …`<br> Which provider leads back to the same token?       |
-| [`xmob 11`](11.md) | `No provider …`<br> Is the exact token visible to this injector?    |
+| Code               | Development message and where to look                                             |
+| ------------------ | --------------------------------------------------------------------------------- |
+| [`xmob 7`](7.md)   | `Already destroyed`<br>Look for a callback that ran after `destroy()`.            |
+| [`xmob 8`](8.md)   | `No context`<br>Check for `inject` after `await` or in a later callback.          |
+| [`xmob 9`](9.md)   | `Already resolved …`<br>Find the first request for the token before the override. |
+| [`xmob 10`](10.md) | `Circular …`<br>Follow the providers that request one another.                    |
+| [`xmob 11`](11.md) | `No provider …`<br>Check the token’s identity and where you registered it.        |
 
-For codes 9–11, reproduce the error in development to see the token name or description. The link contains only the code. See [testing and troubleshooting](/testing.md#production-error-codes) for build modes, warnings and cancellation messages.
+For codes 9–11 the URL contains only the number. Reproduce the error in development to see the token’s name or description. [Testing and debugging](/testing.md#production-error-codes) explains how the build mode affects errors, warnings and cancellation messages.

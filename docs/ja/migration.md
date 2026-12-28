@@ -1,0 +1,249 @@
+# MobX からの移行 {#migrating-from-mobx}
+
+Vite アプリでは MobX のインポートを残したまま xmob を試せます。まず `compat` で Vite が読み込むモジュールを切り替えます。アプリの動作を確認してから[ソースのインポートを xmob に変更します](#finish-the-migration)。
+
+[移行用のプロンプトをコピーする](#migrate-with-an-ai-agent)
+
+## フレームワーク用アダプターをインストールする {#install-xmob}
+
+使用中のフレームワークのタブを選びます。最初の確認ではまだ MobX パッケージと既存の React または Solid プラグインを使うので、インストールしたままにしてください。
+
+::: code-group
+
+```sh [Solid]
+npm install @xmob/core @xmob/solid
+npm install -D @xmob/vite-plugin
+```
+
+```sh [React]
+npm install @xmob/core @xmob/react
+npm install -D @xmob/vite-plugin
+```
+
+:::
+
+## Vite でインポート先を切り替える {#mobx-imports}
+
+`vite.config.ts` を開き、プラグイン一覧に `xmob(...)` を追加します。アプリが実際にインポートしているパッケージを指定します。
+
+::: code-group
+
+```ts [Solid]
+import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({
+  plugins: [xmob({ compat: ['mobx', 'mobx-solid'] }), solid()],
+});
+```
+
+```ts [React]
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({
+  plugins: [xmob({ compat: ['mobx', 'mobx-react-lite'] }), react()],
+});
+```
+
+:::
+
+コンポーネントやストアのインポートはそのままにします。Vite は `compat` に指定した名前と完全に一致するものだけを切り替えます。オプションなしの `xmob()` では MobX のインポートは変わりません。
+
+| 現在のインポート  | Vite の読み込み先 |
+| ----------------- | ----------------- |
+| `mobx`            | `@xmob/core/mobx` |
+| `mobx-solid`      | `@xmob/solid`     |
+| `mobx-react-lite` | `@xmob/react`     |
+
+`tsconfig.json` の変更は不要です。TypeScript は引き続きインストール済みの MobX の型宣言を使います。インポートを変更した時点で xmob の型で検査されます。
+
+## ソースを変更する前にアプリをテストする {#run-your-existing-application}
+
+1. 開発サーバーを再起動します。ストアを読むページを開き、値を変えて画面に反映されるか確認します。
+2. 通常のテストと本番ビルドを実行します。
+3. サーバーでレンダリングするアプリなら、URL を直接開いてブラウザーでハイドレーションが完了し、クリックに反応するか確認します。
+
+[Vite プラグイン](vite.md#mobx-compatibility)はワーカーや依存先の内部でもインポート先を切り替えます。テストやサーバーとブラウザーの動作が違う場合、Vitest や SSR が別の設定を使っていないか確認します。どの環境でも同じ Vite 設定を使います。
+
+## 変更が必要になり得る箇所 {#compatibility-boundary}
+
+xmob は [MobX API の一部](api.md)を実装しています。まず MobX の非公開関数を呼ぶパッケージや、`instanceof` で特定のクラスを判定するパッケージを確認してください。
+
+- **診断**　開発時は `configure` でアクション外の書き込みに警告を出せます。`enforceActions` は `never`（既定）、`observed`、`always` から選べます。実行中のアプリは [Chrome 用 xmob DevTools](devtools.md)、本番のエラーは[エラーコード](errors/index.md)で調べます。MobX DevTools プロトコル、`spy`、`intercept`、`observe`、グローバルなリアクションスケジューラーには対応していません。
+- **ストア**　従来の TypeScript デコレーターは `@observable accessor` などの標準デコレーターか明示的なアノテーションに置き換えます。オブジェクトやコレクションの再帰的な変換には循環のないデータが必要です。循環参照や非公開の内部状態を持つ外部オブジェクトには `observable.ref` を使います。変換後に追加した逆参照は `toJS` で保持されます。
+- **リアクション**　同期的に実行され、最初の `await` までの読み取りを追跡します。それ以降の書き込みはアクションにまとめます。独立したリアクションの実行順は変わることがあります。実行順によって結果が変わるなら[計算用ゲッター](computed.md)を試してください。コレクションの反復処理で全体を購読する場合があります。
+- **コンポーネント**　React プラグインは JSX ファイル内の同期関数コンポーネントを認識します。クラスコンポーネントと独自のコンポーネントファクトリーは個別に確認します。Solid では通常の所有関係と式ごとの更新規則が適用されます。
+- **依存パッケージ**　本番バンドルにランタイムが 2 つ入っていないか確認します。MobX と xmob は独立に変更を追跡します。ライブラリが MobX を内包していたり、サブパスのインポートでエイリアスを経由しなかったりする場合があります。`mobx-view-model` などのパッケージは自身のエントリーポイントを使い続けます。
+
+### アプリとモジュールを別々に配布する場合 {#upgrading-independent-bundles}
+
+現在の `@xmob/core` は依存グラフのプロトコル第 4 版を使います。アプリと[別々にビルドしたモジュール](modules.md#independent-bundles)で状態やサービスを共有する場合は、各ビルドのコアを更新し、一緒にデプロイします。第 3 版と第 4 版ではリアクションのキューと注入コンテキストが別です。コアが 1 コピーだけなら今の構成を維持できます。
+
+インスタンスを seal または freeze する前に `makeObservable` か `makeAutoObservable` を呼びます。xmob はメタデータ用に列挙されないシンボルプロパティを追加します。これは `Reflect.ownKeys` と `Object.getOwnPropertySymbols` で確認できます。列挙可能な文字列キーには `Object.keys`、監視対象の確認には[判定関数](api/is-observable.md)を使います。
+
+### refBox と旧 Signals API を置き換える {#migrating-from-signals}
+
+`refBox(value)` を `observable.box(value, { deep: false })` に置き換え、`@xmob/core` から `observable` をインポートします。既存の `.get()` と `.set(next)` の呼び出しは変更不要です。`@xmob/queries`、`@xmob/queries-api`、`@xmob/routing` も使っている場合はコアと一緒に更新してください。
+
+::: details @xmob/core/signals をインポートしている場合
+
+`@xmob/core/signals` は 1.0 より前に削除されました。`count()` などの呼び出しは下の表に従って置き換えます。共有グラフと注入コンテキストも変更されたので、ホストアプリとマイクロフロントエンドを一緒にビルドし直します。
+
+非公開フック `$mobx`、`_getGlobalState`、`_isComputingDerivation` は `mobx` エイリアスでのみ使えます。自分のコードには[公開の判定関数](api/is-observable.md)を使ってください。
+
+| 以前のコード                              | コアでの書き方                                                   |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| `@xmob/core/signals` の `signal(value)`   | `observable.box(value, { deep: false })`                         |
+| `count()`, `count.set(n)`                 | `count.get()`, `count.set(n)`                                    |
+| `count.update(n => n + 1)`                | `runInAction(() => count.set(count.get() + 1))`                  |
+| `count.asReadonly()`                      | `count.get` を読み取り専用のコールバックとして渡す               |
+| `computed(read, { equal })`               | `computed(read, { equals: equal })` を作り `.get()` で読む       |
+| `effect(cleanup => ...)`, `ref.destroy()` | `autorun(({ onCleanup }) => ...)` を使い、戻り値の関数で解除する |
+| `batch(fn)`                               | `transaction(fn)`                                                |
+
+[計算値](computed.md)は購読者がいる間と、アクションやトランザクションの実行中に結果をキャッシュします。ボックスに独自の比較関数を指定するには `observable.box(value, { deep: false, equals })` を使います。標準の `AbortSignal` を受け取るオプションや Solid 独自のプリミティブは従来どおり使えます。
+
+:::
+
+## mobx-view-model からコンポーネントを移行する {#replacing-a-view-model}
+
+`mobx-view-model` を xmob のコンポーネントモデルに置き換えるなら、まず 1 つだけ移行します。それ以外の場合は[インポートの変更](#finish-the-migration)に進めます。
+
+React と Solid はどちらも `@xmob/core` の `component(Model, view, options?)` を使います。コンポーネントはレンダー関数の外で定義します。モデルのコンストラクターは props を受け取ります。`inject` はフィールドの初期化時やコンストラクターで呼べます。ここでは `Avatar` が画像 URL を組み立てるので、JSX は `avatar.url` を読むだけです。
+
+```tsx
+import { component, inject } from '@xmob/core';
+
+class Images {
+  avatar(id: string) {
+    return '/api/avatar/' + encodeURIComponent(id);
+  }
+}
+
+class Avatar {
+  static providers = [Images];
+
+  private images = inject(Images);
+
+  constructor(readonly props: { id: string }) {}
+
+  get url() {
+    return this.images.avatar(this.props.id);
+  }
+}
+
+export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
+```
+
+`<Photo id={account.id} />` を表示してアカウントを切り替えます。URL が変わってもモデルはそのままです。作成時に prop が必要なサービスでは[ファクトリーを注入し](models.md#choose-a-factory-lifetime)、計算用ゲッターから呼びます。[アカウント切り替えのテスト](../tests/solid-di.test.ts)では、`autorun` が前のリクエストを中断し、遅れて届いた応答を無視する様子を確認できます。
+
+| これまでの処理                                 | xmob での書き方                                                                                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `withPropsViewModel` とペイロード              | `component(Model, view)` と `constructor(readonly props: Props)`                                |
+| 子から読めるモデルを各コンポーネントに持たせる | マウントごとにモデルが作られ、子は `inject(ParentModel)` で取得します。                         |
+| サブツリーでサービスを共有する                 | 最も近い共通の親モデルに `static providers = [Images]` を宣言します。                           |
+| モジュールのインジェクターを使う               | モジュールのルートコンポーネントに `{ injector: connection.injector }` を渡します。             |
+| ブラウザーで一度だけ実行する                   | モデルに `onMount(signal: AbortSignal)` を定義します。                                          |
+| `unmountSignal`                                | `inject(DestroyRef).signal`                                                                     |
+| 処理を取り消す、または購読を解除する           | `autorun(({ onCleanup }) => ...)`、`DestroyRef.onDestroy`、`ngOnDestroy` のいずれかを使います。 |
+| ID で子を探してメソッドを呼ぶ                  | 最も近い共通の親にサービスを登録し、共有するアクションをそこに置きます。                        |
+
+xmob は同じ props オブジェクトを直接更新します。最新の ID はゲッター、`autorun` のコールバック、JSX の中で `this.props.id` を読み取ってください。コンストラクターでフィールドにコピーすると初期値のままになります。props は浅く追跡され、オブジェクトと関数の参照は維持されます。編集中の値は別の監視可能なフィールドに保存します。
+
+- **React**　サーバーで HTML 全体を描画するには `fallback` を省略します。`null` を含むどの値でも明示的に指定すると、ブラウザーでのマウントまでモデルの作成が延期されます。React は描画前に props の変更を反映します。
+- **ブラウザー API**　`xmob()` を使うと両フレームワークでモデルのコンストラクターに単独で書いた `fetch`、`setTimeout`、`setInterval` はマウントまで待ちます。独自のクライアント、戻り値を保存する呼び出し、フィールドの初期化時に始めていた処理には [`onMount(signal)`](ssr.md#custom-startup-with-onmount) を使います。prop 変更時にやり直すには [`onCleanup` 付きの `autorun`](reactions.md#restart-work-when-inputs-change) を使います。
+- **Solid**　現在の Solid の所有者がモデルのインジェクターも所有します。JSX の子要素は遅延評価されるので、親モデルを取得できます。ID の変更時にモデルを作り直すには Solid のキー付き境界、React では `key` を使います。
+- **共有サービス**　両アダプターともアンマウント時にモデルを解放します。ホットリロードで新しいモデルが作られる場合もあります。アプリやサーバーリクエストに属するサービスは、コンポーネントの外でインジェクターを作り、`injector` として渡します。アプリやリクエストの終了時に破棄します。
+
+実例は[ファイル一覧の JSX](../examples/file-list.tsx) と[モデル](../examples/review.ts)を見比べてください。一覧ごとにサービスを用意する理由は[状態をどこに持たせるか](scopes.md)で説明します。
+
+## xmob から直接インポートする {#finish-the-migration}
+
+Solid では `obs` は非推奨です。`xmob()` を有効にしたらラッパーを外し、[JSX 内でフィールドを直接読み取ります](solid.md#keep-reads-inside-reactive-expressions)。
+
+```diff
+- import { obs } from 'mobx-solid';
+
+  function Counter() {
+-   const count = obs(() => store.count);
+-   return <span>{count()}</span>;
++   return <span>{store.count}</span>;
+  }
+```
+
+残りの MobX のインポートを、型のインポートや再エクスポートも含めて xmob に切り替えます。ストアは公開エントリーポイント `@xmob/core` からインポートします。
+
+```diff
+- import { makeAutoObservable, reaction } from 'mobx';
++ import { makeAutoObservable, reaction } from '@xmob/core';
+
+- import { observer } from 'mobx-react-lite';
++ import { observer } from '@xmob/react';
+```
+
+型チェック、テスト、本番ビルドを再実行します。古いパッケージを削除する前に、ほかの依存パッケージがまだインポートしていないか、`peerDependencies` に指定していないか確認します。
+
+ライブラリがまだ `mobx` をインポートしている場合は `xmob({ compat: ['mobx'] })` を残します。最後のライブラリも移行できたら `compat` を外し、[フレームワークのプラグインと一緒に `xmob()` を残します](getting-started.md#add-xmob-to-an-existing-app)。
+
+## AI エージェントを使って移行する {#migrate-with-an-ai-agent}
+
+コーディングエージェントを使う場合は、プロジェクトへのアクセスを許可し、次のプロンプトを貼り付けてください。
+
+::: code-group
+
+```text [Migrate]
+Migrate this project from MobX to xmob.
+
+Read the official documentation first.
+
+https://js2me.github.io/xmob/migration.html
+https://js2me.github.io/xmob/api.html
+https://js2me.github.io/xmob/vite.html
+
+Analyze the project's dependencies, source code, framework,
+Vite configuration and test setup before making changes.
+
+1. Identify every MobX dependency, import, re-export,
+   decorator and third-party integration.
+
+2. Install @xmob/core, @xmob/vite-plugin and the appropriate
+   framework adapter using the existing package manager.
+
+3. Enable compatibility in the existing Vite configuration.
+   For Solid use xmob({ compat: ['mobx', 'mobx-solid'] }).
+   For React use xmob({ compat: ['mobx', 'mobx-react-lite'] }).
+
+4. Keep existing imports and MobX packages initially.
+   Run the existing tests and verify application behavior.
+
+5. In Solid with xmob() tracking enabled, replace deprecated
+   obs wrappers with direct JSX reads or Solid's createMemo.
+   Replace remaining application imports from mobx with @xmob/core,
+   mobx-solid with @xmob/solid and mobx-react-lite with
+   @xmob/react. Include type imports and re-exports.
+
+6. Identify unsupported APIs and migrate them using documented
+   xmob equivalents. Preserve application behavior, reactivity,
+   component lifecycles and cleanup semantics.
+
+7. Remove unnecessary MobX dependencies. Keep compat enabled
+   only for third-party dependencies that still require it.
+
+8. Run type checking, tests and production builds. Verify SSR,
+   hydration and workers where applicable. Check that the
+   application does not bundle multiple reactive runtimes.
+
+Preserve existing business logic, architecture and unrelated
+user changes. Do not introduce unnecessary abstractions,
+TypeScript path aliases, mocks or weakened tests.
+
+Complete the migration and fix any regressions you introduce.
+
+Report the changes, verification results, remaining MobX
+dependencies and any unresolved compatibility issues.
+```
+
+:::

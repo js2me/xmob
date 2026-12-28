@@ -1,6 +1,8 @@
 # inject
 
-`inject(token, options?)` resolves the closest matching provider in the current synchronous [injection scope](create-injector.md). Import the injection APIs from `@xmob/core` or `@xmob/core/di`.
+`inject(token, options?)` looks for the nearest provider, starting at the [current injector](create-injector.md). Import it from `@xmob/core` or `@xmob/core/di`.
+
+The page below overrides the app’s language. `inject(Locale)` returns the page’s `fr`. With `skipSelf: true` it skips the page and gets `en` from the root.
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';
@@ -16,26 +18,26 @@ page.run(() => {
 root.destroy();
 ```
 
-## Parameters and return value
+## Where the lookup starts and stops {#parameters-and-return-value}
 
-`token: Token<T>` identifies a service by class, typed token or shared symbol. The default result is `T`. The following `InjectOptions` all default to `false`.
+A `Token<T>` can be a class, typed token or shared symbol. By default `inject` returns `T` and all three flags in `InjectOptions` are `false`.
 
-| Option     | Effect                                                                       |
-| ---------- | ---------------------------------------------------------------------------- |
-| `optional` | Return `null` when no provider matches. The result type becomes `T \| null`. |
-| `self`     | Restrict lookup to the starting injector.                                    |
-| `skipSelf` | Start at the parent. Combined with `self`, search only that parent.          |
+| Option     | Effect                                                               |
+| ---------- | -------------------------------------------------------------------- |
+| `optional` | Returns `null` if no provider matches. The type becomes `T \| null`. |
+| `self`     | Searches only the injector where the lookup starts.                  |
+| `skipSelf` | Starts at the parent. With `self` also set, checks only that parent. |
 
-Even with `optional: true`, calling `inject` outside a context throws [xmob 8](/errors/8.md). A required missing provider throws [xmob 11](/errors/11.md). Circular dependencies throw [xmob 10](/errors/10.md).
+`optional: true` still requires an active injector. Without one you get [xmob 8](/errors/8.md). A missing required provider gives [xmob 11](/errors/11.md), and a cycle between providers gives [xmob 10](/errors/10.md).
 
 ## InjectionToken and Injectable
 
-- `new InjectionToken<T>(description, { factory })` creates a typed key with a lazy root default. Omit the options to require a provider. Two tokens with the same description are distinct.
-- `InjectionToken.shared<T>(id)` uses a [shared symbol across bundles](/modules.md#independent-bundles).
-- `@Injectable({ providedIn: 'root' })` gives a class one lazy instance per root unless a nearer provider overrides it.
+- `new InjectionToken<T>(description, { factory })` gives a typed token a default value that the root creates on first use. Omit `factory` and the options object to require a provider. The description is a label. Two tokens can share it and still be distinct.
+- `InjectionToken.shared<T>(id)` gives [independent bundles a common symbol](/modules.md#independent-bundles) for the same ID.
+- `@Injectable({ providedIn: 'root' })` creates one instance per root on first use. A closer provider can override it.
 
-## Injection context
+## When inject is available {#injection-context}
 
-`getCurrentInjector()` returns the active `Injector` or `undefined`. `runInInjectionContext(injector, fn)` is equivalent to `injector.run(fn)`. Both return the callback's result and restore the previous scope when the synchronous call ends.
+`getCurrentInjector()` returns the active `Injector` or `undefined`. Use `runInInjectionContext(injector, fn)` or `injector.run(fn)` to run `fn` with that injector. Both calls return the result of `fn` and restore the previous injector when the synchronous call ends.
 
-Call `inject` in a service or model initializer, a constructor or a [nested JSX view](/models.md#inject-a-parent-model). Capture dependencies before `await`. For later lookup use `injector.get(token)` while the injector is alive.
+Call `inject` in a model or service field initializer, in its constructor or in a [nested JSX component](/models.md#inject-a-parent-model). Get the service before `await`. For a later lookup, call `injector.get(token)` while the injector is still active.

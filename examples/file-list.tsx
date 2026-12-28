@@ -1,4 +1,5 @@
 import { component, inject } from '@xmob/core';
+import { ui } from './locale';
 import { Review, Row } from './review';
 
 const FileRow = component(Row, (row) => (
@@ -12,17 +13,17 @@ const FileRow = component(Row, (row) => (
 
 function Remaining() {
   const review = inject(Review);
-  return <output>{review.pending.length} remaining</output>;
+  return <output>{ui.remaining(review.pending.length)}</output>;
 }
 
 export const FileList = component(Review, (review) => (
   <main>
     <small>xmob / {review.props.framework}</small>
-    <h1>File review</h1>
+    <h1>{ui.title}</h1>
     <p>
       <Remaining />
       <button aria-pressed={review.pendingOnly} onClick={review.toggleFilter}>
-        Pending only
+        {ui.pendingOnly}
       </button>
     </p>
     <ul>

@@ -1,6 +1,8 @@
 # extendObservable
 
-`extendObservable(target, props, annotations?, options?)` adds members to an existing object. It returns the same target typed as `T & P`, where `P` is the shape of `props`.
+`extendObservable(target, props, annotations?, options?)` adds fields and methods to an existing object. It returns that object with the TypeScript type `T & P`, where `P` describes `props`.
+
+Here `profile` and `user` are the same object. Only the new `name` field becomes observable.
 
 ```ts
 import { extendObservable, isObservableProp } from '@xmob/core';
@@ -16,10 +18,10 @@ profile.name = 'Lin';
 
 ## Parameters
 
-- `target` must be extensible. Keep the return value to access the added properties in TypeScript.
-- `props` supplies the new fields, getters and methods. xmob applies [automatic inference](make-auto-observable.md#inference) to these members.
-- `annotations` is an [`AnnotationsMap<P>`](make-observable.md#annotations) for the new members. `options` accepts [`CreateObservableOptions`](observable.md#options).
+- `target` must allow new properties. Use the return value so TypeScript can see the new fields.
+- Put new fields, getters and methods in `props`. By default, xmob [infers their annotations](make-auto-observable.md#inference).
+- Choose annotations for the new members with `annotations` ([`AnnotationsMap<P>`](make-observable.md#annotations)). Pass [`CreateObservableOptions`](observable.md#options) as `options`.
 
-## Updating an existing key
+## When a field already exists {#updating-an-existing-key}
 
-Adding an already observable property throws [xmob 6](/errors/6.md). Assign to that field directly. To subscribe to a missing key before it exists, start with [`observable.object`](observable.md#observable-object) or [`observable.map`](observable-map.md).
+To rename this user, assign `profile.name` directly. Calling `extendObservable` again with an already observable key throws [xmob 6](/errors/6.md). If you need to subscribe before a key exists, use [`observable.object`](observable.md#observable-object) or [`observable.map`](observable-map.md).

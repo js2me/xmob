@@ -1,8 +1,8 @@
 # Dependency injection
 
-Import stores and DI from `@xmob/core`. Named store imports let bundlers omit unused DI code. Existing imports from `@xmob/core/di` share the same tokens, classes and injection context.
+Two tabs can show different projects while sharing the same signed-in session. With dependency injection (DI), each tab asks for a project name and a session. An **injector** looks them up. A **provider** tells the injector what to return or how to create it.
 
-Create one root per application or server request. Providers are lazy singletons owned by their declaring injector. A child can override a provider without changing the parent's instance.
+Give the app a root injector and each tab a child injector. On the server, start a new root for every request. In this example, the tab gets `project-a` from its own injector and `Session` from the root.
 
 ```ts
 import { createInjector, inject, Injectable, InjectionToken, DestroyRef } from '@xmob/core';
@@ -30,31 +30,37 @@ console.log(model.lifetime.signal.aborted);
 root.destroy();
 ```
 
-## Register providers
+## Where to register a service {#register-providers}
 
-For a service shared within one root, use `@Injectable({ providedIn: 'root' })`. For a service owned by a [component model](models.md#choose-a-factory-lifetime), put `static providers = [Service]` on the model. Each mount registers the list before field initializers and the constructor run. A local registration shadows a parent provider or root default.
+The first log prints `project-a true`. The tab and the root have the same `Session` because of `@Injectable({ providedIn: 'root' })`. When the tab closes, its `DestroyRef` signal fires and the session stays available at the root.
 
-The model's list accepts the same providers as `createInjector()`. An explicit `providers` option on `component()` or `createModel()` adds entries after the static list, so a test can replace a single service and keep the others.
+To give each [component model](models.md#choose-a-factory-lifetime) a private service, declare `static providers = [Service]`. xmob registers these providers before the model’s fields and constructor run. The local registration takes priority over a parent’s.
 
-| Registration                                                       | Lifetime                                                                  |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `Service` or `{ provide: Api, useClass: Service }`                 | Instantiate once on first resolution, dispose with the declaring injector |
-| `{ provide: Api, useFactory: () => new Service() }`                | Synchronous factory in the declaring injector, same ownership             |
-| `{ provide: Name, useValue: 'docs' }`                              | Caller retains ownership                                                  |
-| `{ provide: Alias, useExisting: Api }`                             | Resolve the existing provider without duplicate disposal                  |
-| `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | Default provider at the root unless overridden                            |
+`static providers` accepts the same entries as `createInjector()`. The `providers` option of `component()` and `createModel()` adds entries after the static ones. In a test you can replace just one service this way.
 
-## Resolve dependencies
+| Registration                                                       | Who creates and releases the value?                                                     |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `Service` or `{ provide: Api, useClass: Service }`                 | The registering injector creates one instance on first use and releases it on shutdown. |
+| `{ provide: Api, useFactory: () => new Service() }`                | The same injector calls the factory synchronously once and manages its result.          |
+| `{ provide: Name, useValue: 'docs' }`                              | You supply a value and remain responsible for it.                                       |
+| `{ provide: Alias, useExisting: Api }`                             | Both tokens point to the same provider. Cleanup runs once.                              |
+| `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | The root supplies the default unless a closer provider overrides it.                    |
 
-In a [nested JSX function](models.md#inject-a-parent-model), call `inject(Token)` directly in the component body. The Vite plugin reads the nearest model's injector for that view. Use the returned object in event handlers and asynchronous callbacks.
+## How inject finds a dependency {#resolve-dependencies}
 
-In ordinary TypeScript, use constructor field initializers during model or service construction, or call `scope.run(() => inject(Token))`. The current context exists only on the synchronous call stack. Capture dependencies before `await`. If you need late lookup, keep the injector, check its signal and use `scope.get(Token)`. `optional: true` returns `null` for a missing provider. `self` restricts lookup to the starting scope and `skipSelf` starts with the parent. See [missing injection context](errors/8.md), [missing provider](errors/11.md) and [circular dependency](errors/10.md) for lookup failures.
+In a [nested JSX component](models.md#inject-a-parent-model), call `inject(Token)` in the function body. The Vite plugin starts the lookup at the nearest model. Use the object you got back in event handlers and async callbacks.
 
-Register additional providers with `scope.provide([...])` before resolving their tokens. A later replacement throws [`Already resolved` (xmob 9)](errors/9.md). The last declaration wins for an unresolved token. Resolving a service in a parent cannot see providers declared only in its children.
+In plain TypeScript, call `inject` as a model or service initializes its fields, or use `scope.run(() => inject(Token))`. Get the dependency before `await`. The [current injector](errors/8.md) is only available during the synchronous call. For a later lookup, keep `scope`, check its signal and call `scope.get(Token)`.
 
-### Register a service from constructor inputs
+By default the search starts here and goes up the parent chain. `self` checks just this injector. `skipSelf` starts at its parent. With `optional: true` you get `null` if there’s [no provider](errors/11.md). A [circular dependency](errors/10.md) still throws.
 
-If a service needs an initial prop, register it in the model constructor before calling `inject`. Here the client keeps its original URL for this mount.
+Register extra providers with `scope.provide([...])` before the first lookup. The last entry for a token wins until you request it. Trying to replace it afterwards raises [xmob 9](errors/9.md). A parent creates its services using its own providers and its ancestors’ providers. It cannot see a child’s registrations.
+
+Import DI and store functions by name from `@xmob/core` so bundlers can drop unused exports. `@xmob/core/di` gives you the same classes, tokens and current injector.
+
+### Use a prop to create a service {#register-a-service-from-constructor-inputs}
+
+This panel needs a client for its initial URL. Register a factory in the constructor, then call `inject(Client)`. The client keeps that URL until the panel unmounts.
 
 ```ts
 import { inject, Injector } from '@xmob/core';
@@ -75,17 +81,17 @@ class Panel {
 }
 ```
 
-For a value that follows changing props, [inject a factory and use a computed getter](models.md#choose-a-factory-lifetime).
+If a new URL should give you a new client, [inject the factory and call it from a computed getter](models.md#choose-a-factory-lifetime).
 
-## Release services
+## What destroy does {#release-services}
 
-`DestroyRef.signal` aborts at the start of shutdown. Late lookups throw [`Already destroyed` (xmob 7)](errors/7.md). Children close before the parent's cleanup callbacks. Callbacks run in reverse registration order. Services created by the injector can implement `[Symbol.dispose]()` or `ngOnDestroy()`. An exception in one callback does not prevent other callbacks from running. Cleanup is synchronous and repeated destruction is safe.
+Calling `destroy()` aborts `DestroyRef.signal`. A lookup after that throws [xmob 7](errors/7.md). Child injectors shut down before the parent’s cleanup callbacks run. Callbacks run in reverse order, even if one throws. An injector-created service can implement `[Symbol.dispose]()` or `ngOnDestroy()`. Cleanup is synchronous and you can safely call `destroy()` again.
 
-[`autorun`, `reaction` and `when`](reactions.md) use the current injector as their owner. Their synchronous callbacks can call `inject()` on every run. Use `injector.run(() => autorun(...))` to choose an owner explicitly. With `{ manualCleanup: true }`, call the returned disposer yourself. Capture dependencies up front if a subscription can outlive its injector.
+The current injector also stops [`autorun`, `reaction` and `when`](reactions.md). Their callbacks can call `inject()` synchronously on each run. To pick the injector, use `injector.run(() => autorun(...))`. With `{ manualCleanup: true }` you call the stop function yourself. If the subscription can outlive the injector, get the dependencies at startup.
 
-## Override a service in a test
+## Replace the clock in a test {#override-a-service-in-a-test}
 
-Use a typed token when a consumer depends on a contract. Supply a different value in a child injector. The parent keeps its original service.
+The code under test needs a function that returns a number. Give that function a typed token, `Clock`. The child injector can return a constant while the rest of the app continues to use `Date.now`.
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';
@@ -100,4 +106,4 @@ test.destroy();
 root.destroy();
 ```
 
-Two calls to `new InjectionToken('clock')` produce distinct keys. Use [a shared token](modules.md#independent-bundles) when separately built modules cannot import the same instance.
+Two calls to `new InjectionToken('clock')` create different keys, even with identical names. Import the same token everywhere, or use a [shared token](modules.md#independent-bundles) across independent bundles.

@@ -1,6 +1,6 @@
 # observable.box
 
-Store a single replaceable value. A box is useful for a primitive or when the entire object may change.
+`observable.box` holds a single value you read with `get()` and replace with `set()`. For example, the selected ID starts out undefined. Selecting `42` twice produces just one update.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -12,16 +12,18 @@ selection.set(42); // no output
 stop();
 ```
 
-## Signatures
+## With or without an initial value {#signatures}
 
-- `observable.box<T>(value, options?)` returns `IObservableValue<T>`.
-- `observable.box<T>()` starts with `undefined` and returns `IObservableValue<T | undefined>`.
+- `observable.box<T>(value, options?)` starts with `value` and returns `IObservableValue<T>`.
+- `observable.box<T>()` returns `IObservableValue<T | undefined>`. Until the first write, `get()` returns `undefined`.
 
-`get()` reads the current value and subscribes the active reader. `set(next)` returns `void`. If the values compare equal, the box retains the old value.
+A call to `get()` inside a reaction subscribes it to the box. `set(next)` returns `void`. If the comparison says the two values are equal, the box keeps the old one.
 
 ## Options
 
-By default, the box converts nested plain objects and collections on creation and assignment. Set `deep: false` to keep the supplied reference. `equals(previous, next)` defaults to `Object.is` and runs before conversion.
+By default, xmob converts nested plain objects and collections when you create the box or call `set`. To keep a reference to the original, pass `deep: false`. xmob calls `equals(previous, next)` before conversion, using `Object.is` by default.
+
+Here `comparer.shallow` finds the same `name` on both objects, so `get()` still returns `original`.
 
 ```ts
 import { comparer, observable } from '@xmob/core';
@@ -32,4 +34,4 @@ profile.set({ name: 'Ada' });
 console.log(profile.get() === original); // true
 ```
 
-[`observable(0)`](observable.md) also returns a box. `observable({ name: 'Ada' })` returns an object with a directly assignable `name` field. Use [`isBoxedObservable`](is-observable.md#containers) to distinguish them.
+[`observable(0)`](observable.md) also gives you a box. With `observable({ name: 'Ada' })` you can assign `name` directly. Use [`isBoxedObservable`](is-observable.md#containers) to check which form you have.

@@ -1,6 +1,8 @@
 # observable.map
 
-`observable.map<K, V>(initial?, options?)` returns an `ObservableMap<K, V>`. Supply a record with string keys or any iterable of key-value pairs (`IObservableMapInitialValues<K, V>`). The default is an empty map.
+`observable.map<K, V>(initial?, options?)` creates an `ObservableMap<K, V>`. Start empty or pass an object with string keys or an iterable of key-value pairs (`IObservableMapInitialValues<K, V>`).
+
+Here `stock.get('tea')` subscribes to a key before it exists. Adding coffee does nothing to that subscription. Adding tea prints `3`, and deleting it prints `undefined`.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -15,20 +17,20 @@ stock.delete('tea'); // undefined
 stop();
 ```
 
-## Methods and dependencies
+## What each read tracks {#methods-and-dependencies}
 
-The result extends `Map`. Keys keep their identity. Values undergo [deep conversion](observable.md#options) by default. Use `{ deep: false }` to store values as supplied.
+`ObservableMap` extends `Map` and keeps the original keys. By default, xmob [converts values recursively](observable.md#options). Pass `{ deep: false }` to keep the original values too.
 
-| Read                                          | What triggers readers                                                        |
-| --------------------------------------------- | ---------------------------------------------------------------------------- |
-| `get(key)`                                    | Insert, replace or remove that entry, even if the key was initially missing. |
-| `has(key)`                                    | Add or remove that key.                                                      |
-| `size`, `keys()`                              | Add, remove or reorder keys.                                                 |
-| `values()`, `entries()`, `forEach`, iteration | Change an entry or the iteration order.                                      |
+| Read                                          | When the reader runs again                          |
+| --------------------------------------------- | --------------------------------------------------- |
+| `get(key)`                                    | A value appears, changes or disappears at this key. |
+| `has(key)`                                    | The key appears or disappears.                      |
+| `size`, `keys()`                              | The set of keys or their order changes.             |
+| `values()`, `entries()`, `forEach`, iteration | An entry changes or the iteration order changes.    |
 
 ## merge and replace
 
-- `merge(input)` adds or updates the supplied entries and keeps all other keys.
-- `replace(input)` removes missing keys and follows the input's iteration order.
+- Use `merge(input)` for a partial update. It adds new keys and updates the ones you supply. Other keys stay in place.
+- Use `replace(input)` for a full list. It removes keys missing from `input` and adopts its iteration order.
 
-Both accept the same input as the factory, batch their changes and return the map. Reordering alone leaves `get` and `has` readers idle. To track only membership across a collection, see [`observable.set`](observable-set.md).
+Both methods accept the same inputs as `observable.map`, group their writes and return the same map. In the example, `replace` only changes the order, so `get('tea')` and `has('tea')` subscribers stay idle. If all you need is a set of values, see [`observable.set`](observable-set.md).

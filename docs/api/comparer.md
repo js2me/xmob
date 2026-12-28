@@ -1,6 +1,8 @@
 # comparer
 
-Choose when two values count as equal. Pass a function to the `equals` option of [`computed`](computed.md), [`reaction`](reaction.md) or [`observable.box`](observable-box.md).
+Pass a comparison function as `equals` to [`computed`](computed.md), [`reaction`](reaction.md) or [`observable.box`](observable-box.md) to decide which changes matter.
+
+This reaction watches the item and whether it’s available. The expression returns a new array on each run. `comparer.shallow` compares its two entries, so changing the count from `1` to `2` skips the effect. At `0`, availability changes and the effect runs.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';
@@ -17,17 +19,17 @@ cart.count = 0; // tea false
 stop();
 ```
 
-## Functions
+## Choose a comparison {#functions}
 
-Each function has the signature `IEqualsComparer<T> = (previous: T, next: T) => boolean`. A return value of `true` suppresses the update. Reads inside a custom comparer are [untracked](untracked.md).
+All four functions implement `IEqualsComparer<T> = (previous: T, next: T) => boolean`. A `true` result skips the update. You can write your own comparison. Reads inside it are [untracked](untracked.md).
 
-- `comparer.default` (`compareDefault`) uses `Object.is`. Two `NaN` values compare equal, and `0` differs from `-0`.
-- `comparer.identity` (`compareIdentity`) uses `===`. Two `NaN` values differ, and `0` equals `-0`.
-- `comparer.shallow` (`compareShallow`) compares one level of entries. Nested objects must share identity.
-- `comparer.structural` (`compareStructural`) compares nested values recursively.
+- `comparer.default` (`compareDefault`) uses `Object.is`. It treats `NaN` as equal to itself and distinguishes `0` from `-0`.
+- `comparer.identity` (`compareIdentity`) uses `===`. It treats two `NaN` values as different and the two zeros as equal.
+- `comparer.shallow` (`compareShallow`) looks one level deep. Nested objects match only if both references point to the same object.
+- `comparer.structural` (`compareStructural`) follows nested values and compares their contents.
 
-## Collection equality
+## How collections compare {#collection-equality}
 
-Shallow and structural comparisons use enumerable string keys for records, positions for arrays, and key lookup for maps. Set entries are compared in iteration order. Dates compare by time and regular expressions by their string form.
+Both `shallow` and `structural` compare objects by enumerable string keys, arrays by position and maps by key. For sets, iteration order matters. Dates match by timestamp and regular expressions by their string representation.
 
-Use these checks with successive snapshots. Mutating an object and comparing it with itself always yields equality. To observe a specific change, return the field or a fresh selection of fields.
+Comparing an object with itself after a mutation can’t recover the old values. Return the field you care about or build a fresh snapshot, as in the example above.

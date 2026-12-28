@@ -1,12 +1,12 @@
 # Migrating from MobX
 
-Try xmob in your existing Vite app without changing your imports. Start with `compat`, run your tests, then [switch to direct xmob imports](#finish-the-migration).
+You can try xmob in a Vite app and keep your MobX imports while you test it. First, let Vite redirect those imports with `compat`. Once the app passes your checks, [switch the source files to xmob](#finish-the-migration).
 
-[Copy AI migration prompt](#migrate-with-an-ai-agent)
+[Copy the migration prompt for a coding agent](#migrate-with-an-ai-agent)
 
-## Install xmob
+## Install the adapter for your framework {#install-xmob}
 
-Choose your framework. Keep your existing framework plugin and MobX packages installed for now.
+Pick the tab for your framework. Leave the MobX packages and the existing React or Solid plugin installed. You’ll still need them for the first check.
 
 ::: code-group
 
@@ -22,9 +22,9 @@ npm install -D @xmob/vite-plugin
 
 :::
 
-## Enable MobX compatibility {#mobx-imports}
+## Redirect imports in Vite {#mobx-imports}
 
-Add `xmob` alongside your framework plugin in `vite.config.ts`.
+Open `vite.config.ts` and add `xmob(...)` to the plugins list. Select the packages your app actually imports.
 
 ::: code-group
 
@@ -50,7 +50,7 @@ export default defineConfig({
 
 :::
 
-**Keep your existing imports.** Vite redirects only the exact package names in `compat`. Plain `xmob()` leaves MobX imports alone.
+Keep the imports in your components and stores as they are. Vite only redirects names that match a `compat` entry exactly. Calling `xmob()` with no options leaves all MobX imports alone.
 
 | Existing import   | Vite loads        |
 | ----------------- | ----------------- |
@@ -58,39 +58,41 @@ export default defineConfig({
 | `mobx-solid`      | `@xmob/solid`     |
 | `mobx-react-lite` | `@xmob/react`     |
 
-**TypeScript** continues to read the types from your installed MobX packages. Leave `tsconfig.json` unchanged. Once you switch the imports, TypeScript will check them against xmob's types.
+You can leave `tsconfig.json` as it is. TypeScript still uses the declarations from the installed MobX packages. You’ll get type checks against xmob when you replace the imports.
 
-## Run your existing application
+## Test the app before editing source files {#run-your-existing-application}
 
-Restart the dev server and run your usual tests. Open a screen that reads a store, change a value and check that the UI updates. Run your production build and check server rendering and hydration if your app uses them.
+1. Restart the dev server. Open a page that reads a store, edit a value and check that the page reflects the change.
+2. Run your usual tests and production build.
+3. If the app renders on the server, load a page directly and check that the browser hydrates it and responds to a click.
 
-The [Vite plugin](vite.md#mobx-compatibility) also redirects imports in workers and nested dependencies. If you have a separate Vitest or SSR config, reuse the app's Vite configuration there too.
+The [Vite plugin](vite.md#mobx-compatibility) redirects imports in workers and nested dependencies too. If a test or the server behaves differently from the browser, check whether Vitest or SSR uses a separate config. Reuse the same Vite settings in each one.
 
-## Check compatibility {#compatibility-boundary}
+## What may need changes {#compatibility-boundary}
 
-xmob supports a [subset of the MobX API](api.md). Check third-party packages that use undocumented MobX internals or depend on a specific MobX class identity.
+xmob implements [part of the MobX API](api.md). Start with packages that call private MobX functions or check for a particular class with `instanceof`.
 
-- `configure` supports `enforceActions` with `never` (default), `observed` or `always` and emits warnings in development. See [production error codes](errors/index.md). Use [xmob DevTools for Chrome](devtools.md) to inspect development builds. The MobX DevTools protocol, `spy`, `intercept`, `observe`, legacy TypeScript decorators and global scheduler configuration are outside the current surface.
-- Use standard `@observable accessor` decorators or explicit annotations. Use `observable.ref` for opaque or cyclic external data. Plain object and collection conversion expects acyclic input. `toJS` preserves back-references added after creation.
-- Reactions execute synchronously and track reads before an `await`. Use an action for writes after an asynchronous boundary. Independent reactions can run in a different order than in MobX. If one value depends on another, express that dependency with a [computed getter](computed.md). Collection iteration can invalidate a whole collection.
-- The React plugin targets synchronous function components in JSX files. React classes and arbitrary factories require a different integration. Solid retains its normal ownership and fine-grained evaluation rules.
-- MobX and xmob track changes independently. Check your production bundle for a second runtime, especially if a library bundles MobX or imports it through a deep path. Packages such as `mobx-view-model` keep their own entry points.
+- **Diagnostics.** In development, `configure` can warn about writes outside actions. The `enforceActions` options are `never` (default), `observed` and `always`. Inspect the running app with [xmob DevTools for Chrome](devtools.md). In production, look up the [error code](errors/index.md). xmob doesn’t support the MobX DevTools protocol, `spy`, `intercept`, `observe` or a global reaction scheduler.
+- **Stores.** Replace legacy TypeScript decorators with standard decorators such as `@observable accessor` or explicit annotations. Deep conversion of objects and collections expects data without cycles. Keep external objects with cycles or private internals in `observable.ref`. `toJS` preserves back-references added after conversion.
+- **Reactions.** Reactions run synchronously and track reads up to the first `await`. Wrap later writes in an action. Independent reactions may run in a different order. If you need a particular order to get the right value, try a [computed getter](computed.md). Iterating a collection can subscribe you to the entire collection.
+- **Components.** The React plugin recognizes synchronous function components in JSX files. Check class components and custom component factories separately. Solid follows its usual rules for ownership and updates to individual expressions.
+- **Dependencies.** Check the production bundle for a second runtime. MobX and xmob track changes independently. A library can bring its own copy of MobX or bypass an alias by importing a subpath. Packages such as `mobx-view-model` keep their own entry points.
 
-### Upgrading independent bundles
+### When the app and its modules ship separately {#upgrading-independent-bundles}
 
-The current core uses version 4 of the internal graph. If a host and [independently built modules](modules.md#independent-bundles) share state or services, upgrade their copies of `@xmob/core` and deploy the rebuilt bundles together. Protocols 3 and 4 keep separate reaction queues and injection contexts. Applications with a single copy of core need no setup changes.
+The current `@xmob/core` uses version 4 of the dependency graph protocol. If your app and [separately built modules](modules.md#independent-bundles) share state or services, update core in each build and deploy them together. Versions 3 and 4 have separate reaction queues and injection contexts. With one copy of core you can keep your existing setup.
 
-Call `makeObservable` or `makeAutoObservable` while the instance is still extensible. Each observable instance now stores its metadata under a non-enumerable symbol. It is visible to `Reflect.ownKeys` and `Object.getOwnPropertySymbols`. Use `Object.keys` to enumerate string fields and [the inspection API](api/is-observable.md) to check observability.
+Call `makeObservable` or `makeAutoObservable` before sealing or freezing an instance. xmob adds a non-enumerable symbol property for metadata. `Reflect.ownKeys` and `Object.getOwnPropertySymbols` can see it. Use `Object.keys` for enumerable string fields and the [inspection functions](api/is-observable.md) to check which fields are observable.
 
-### Migrating from Signals
+### Replace refBox and the old Signals API {#migrating-from-signals}
 
-If you used `refBox(value)`, import `observable` from `@xmob/core` and use `observable.box(value, { deep: false })`. Keep using `.get()` and `.set(next)`. Upgrade any installed copies of `@xmob/queries`, `@xmob/queries-api` and `@xmob/routing` together with core.
+Replace `refBox(value)` with `observable.box(value, { deep: false })` and import `observable` from `@xmob/core`. Existing `.get()` and `.set(next)` calls stay the same. If your project uses `@xmob/queries`, `@xmob/queries-api` or `@xmob/routing`, update them along with core.
 
-::: details Replacements for the old Signals API
+::: details If your code imports @xmob/core/signals
 
-The older `@xmob/core/signals` entry point was removed before 1.0. If you used its callable signals, follow the table below. The shared graph and injection context also changed. Rebuild the host and its independently built microfrontends together.
+The `@xmob/core/signals` entry point was removed before 1.0. Use the table below to replace calls such as `count()`. The shared graph and injection context changed too, so rebuild the host app and its microfrontends together.
 
-The undocumented `$mobx`, `_getGlobalState` and `_isComputingDerivation` hooks are confined to the opt-in `mobx` alias. Use the [public inspection functions](api/is-observable.md) to check observable values.
+The private hooks `$mobx`, `_getGlobalState` and `_isComputingDerivation` are available only through the `mobx` alias. In your own code, use the [public inspection functions](api/is-observable.md).
 
 | Previous code                             | Core equivalent                                                    |
 | ----------------------------------------- | ------------------------------------------------------------------ |
@@ -102,15 +104,15 @@ The undocumented `$mobx`, `_getGlobalState` and `_isComputingDerivation` hooks a
 | `effect(cleanup => ...)`, `ref.destroy()` | `autorun(({ onCleanup }) => ...)`, then call the returned disposer |
 | `batch(fn)`                               | `transaction(fn)`                                                  |
 
-Use a [computed value](computed.md) for derived state. A computed value caches its result while observed and throughout an action or transaction. For custom box equality use `observable.box(value, { deep: false, equals })`. Native `AbortSignal` options and Solid's own primitives are unchanged.
+A [computed value](computed.md) caches its result while it has subscribers and during an action or transaction. To compare values in a box yourself, pass `observable.box(value, { deep: false, equals })`. Options that take a native `AbortSignal` and Solid’s own primitives work as before.
 
 :::
 
-## Migrate view models {#replacing-a-view-model}
+## Move a component from mobx-view-model {#replacing-a-view-model}
 
-This step is optional. If you use `mobx-view-model` and want xmob to manage model lifetimes, start with one view. Otherwise, [finish the migration](#finish-the-migration).
+If you’re replacing `mobx-view-model` with xmob’s component models, start with one component. Otherwise you can [skip to the import changes](#finish-the-migration).
 
-Use `component(Model, view, options?)` from `@xmob/core` in both React and Solid. Define the component at module scope. The model constructor receives live props. Put `inject` in the model's fields or constructor. The view only renders the supplied model.
+Both React and Solid use `component(Model, view, options?)` from `@xmob/core`. Define the component outside the render function. Its constructor receives the props. The model can call `inject` in a field initializer or the constructor. Here `Avatar` builds the image URL, so the JSX only needs to read `avatar.url`.
 
 ```tsx
 import { component, inject } from '@xmob/core';
@@ -136,29 +138,29 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Render `<Photo id={account.id} />`. A new ID updates the URL on the same model. If the service constructor needs values from props, [inject a factory](models.md#choose-a-factory-lifetime) and use a computed getter. The [account-switch test](../tests/solid-di.test.ts) uses `autorun` to cancel an old request and ignore late results.
+Render `<Photo id={account.id} />` and switch accounts. The URL changes and the model stays in place. If a service needs a prop at construction time, [inject a factory](models.md#choose-a-factory-lifetime) and call it from a computed getter. The [account switch test](../tests/solid-di.test.ts) shows how `autorun` cancels the previous request and ignores a late response.
 
-| Existing responsibility             | xmob                                                                          |
-| ----------------------------------- | ----------------------------------------------------------------------------- |
-| `withPropsViewModel` and payload    | `component(Model, view)` and `constructor(readonly props: Props)`             |
-| Per-view instance and parent lookup | Each mount owns a model, accessible to descendants with `inject(ParentModel)` |
-| Services scoped to a subtree        | `static providers = [Images]` on the nearest common model                     |
-| Connect an external scope           | `{ injector: connection.injector }` on the root component of a module         |
-| Start once on the client            | `onMount(signal: AbortSignal)` on the component model                         |
-| `unmountSignal`                     | `inject(DestroyRef).signal`                                                   |
-| Cancel work or stop subscriptions   | `autorun(({ onCleanup }) => ...)`, `DestroyRef.onDestroy` or `ngOnDestroy`    |
-| Find a child by ID from the root    | Move the shared action to a service at the nearest common parent              |
+| What your code does today                         | How to do it in xmob                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `withPropsViewModel` and payload                  | `component(Model, view)` and `constructor(readonly props: Props)`               |
+| Give each component a model its children can read | Each mount creates a model. Children get it with `inject(ParentModel)`.         |
+| Share a service within a subtree                  | Declare `static providers = [Images]` on the closest common parent model.       |
+| Use a module’s injector                           | Pass `{ injector: connection.injector }` to the module’s root component.        |
+| Run code once in the browser                      | Define `onMount(signal: AbortSignal)` on the model.                             |
+| `unmountSignal`                                   | `inject(DestroyRef).signal`                                                     |
+| Cancel work or stop subscriptions                 | Use `autorun(({ onCleanup }) => ...)`, `DestroyRef.onDestroy` or `ngOnDestroy`. |
+| Look up a child by ID to call a method            | Put the shared action in a service on the closest common parent.                |
 
-Props are shallow and stable. Read them from the model in a getter, `autorun` callback or JSX expression. Destructuring a primitive in the constructor takes a snapshot. Treat props as inputs and mutate observable model fields for local state. Functions and objects retain their original identities.
+xmob updates the same props object in place. Read `this.props.id` in a getter, an `autorun` callback or JSX to see the latest ID. Copying the ID into a field in the constructor freezes that initial value. Props are shallow, so objects and functions keep their identity. Keep local edits in separate observable fields.
 
-- React renders the model immediately, including on the server. Remove any previous `fallback` option to get full HTML. Keep it only for client-only construction. Even `{ fallback: null }` opts into that behavior.
-- With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in component model constructors wait for client mount in React and Solid. Move custom clients, field initializers that start work and calls with assigned results into [`onMount(signal)`](ssr.md#custom-startup-with-onmount). Use [`autorun` with `onCleanup`](reactions.md#restart-work-when-inputs-change) for work that follows prop changes. Prop changes in React still synchronize before paint.
-- Solid creates the scope under the current owner. JSX children remain lazy, so they can resolve their parent model. Use a keyed boundary to restart the lifetime. React uses `key` for this purpose.
-- Both adapters clean up on unmount. Hot replacement can recreate local models. For a shared application service or server request, create one injector outside the view, pass it as `injector` and destroy it at the end of the owning lifetime.
+- **React.** To render the full HTML on the server, omit `fallback`. Any explicit value, including `null`, postpones model construction until the browser mounts the component. React applies prop changes before paint.
+- **Browser APIs.** With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in model constructors wait for mount in both frameworks. Use [`onMount(signal)`](ssr.md#custom-startup-with-onmount) for custom clients, calls whose results you store and work previously started in field initializers. To restart work when a prop changes, use [`autorun` with `onCleanup`](reactions.md#restart-work-when-inputs-change).
+- **Solid.** The current Solid owner also owns the model’s injector. JSX children are evaluated lazily, so they can look up the parent model. To create a fresh model when an ID changes, use a keyed boundary in Solid or `key` in React.
+- **Shared services.** Both adapters release models on unmount. Hot reload can create new ones. For a service that belongs to the app or a server request, create the injector outside the component. Pass it as `injector` and destroy it when the app or request finishes.
 
-See [the shared view](../examples/file-list.tsx), [its models](../examples/review.ts) and [service lifetimes](scopes.md).
+For a working example, compare the [file list JSX](../examples/file-list.tsx) with [its models](../examples/review.ts). [Where to keep state](scopes.md) explains why each list gets its own service.
 
-## Finish the migration
+## Switch to direct xmob imports {#finish-the-migration}
 
 In Solid, `obs` is deprecated. With `xmob()` enabled, remove the wrapper and [read observables directly in JSX](solid.md#keep-reads-inside-reactive-expressions).
 
@@ -172,7 +174,7 @@ In Solid, `obs` is deprecated. With `xmob()` enabled, remove the wrapper and [re
   }
 ```
 
-**Replace the remaining MobX imports in your own code with direct xmob imports.** Update type imports and re-exports too. Use the public `@xmob/core` entry for stores.
+Replace the remaining MobX imports, including type imports and re-exports, with direct xmob imports. Import stores from the public `@xmob/core` entry point.
 
 ```diff
 - import { makeAutoObservable, reaction } from 'mobx';
@@ -182,13 +184,13 @@ In Solid, `obs` is deprecated. With `xmob()` enabled, remove the wrapper and [re
 + import { observer } from '@xmob/react';
 ```
 
-Run the type checker, tests and production build again. Remove the old packages once your code and your dependencies no longer need them. Check peer dependencies before uninstalling MobX.
+Run type checks, tests and the production build again. Before uninstalling the old packages, check whether any dependency still imports them or lists them in `peerDependencies`.
 
-If a library still imports `mobx`, keep `xmob({ compat: ['mobx'] })` for it. Once the last dependency has migrated, remove `compat` and keep [`xmob()` alongside your framework plugin](getting-started.md#add-xmob-to-an-existing-app).
+Keep `xmob({ compat: ['mobx'] })` if a library still imports `mobx`. When the last library has migrated, remove `compat` and leave [`xmob()` next to the framework plugin](getting-started.md#add-xmob-to-an-existing-app).
 
 ## Migrate with an AI agent
 
-Copy this prompt into a coding agent with access to your project.
+If you’re using a coding agent, give it access to the project and paste the following prompt.
 
 ::: code-group
 

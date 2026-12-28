@@ -1,6 +1,8 @@
 # flow
 
-`flow(generator)` wraps a synchronous generator. Calling the wrapper returns a `CancellablePromise<T>`, where `T` is the generator's return type. Each step, including a resumption after `yield`, runs in a separate [action](action.md).
+`flow(generator)` turns a synchronous generator into a function that returns a `CancellablePromise<T>`. Each step runs in its own [action](action.md), including the code that resumes after `yield`.
+
+In this example `load` marks the page as busy before it waits. Once the title arrives, the next action saves it and clears `busy`. The promise resolves to the number of characters in the title.
 
 ```ts
 import { flow, observable } from '@xmob/core';
@@ -22,13 +24,13 @@ const length = await load(Promise.resolve('Docs'));
 console.log(length, page.title, page.busy); // 4 Docs false
 ```
 
-## Parameters and result
+## How yield and return work {#parameters-and-result}
 
-The wrapper forwards its arguments and receiver to the generator. A yielded promise supplies the value of the `yield` expression when it resolves. A rejection throws into the generator. The returned promise resolves to the generator's return value or rejects with an uncaught error.
+The generator receives the arguments and `this` from the call. If a promise passed to `yield` resolves, its value becomes the result of that expression. If it rejects, the generator gets an exception at `yield`. A `return` value of type `T` resolves the outer promise. An uncaught error rejects it.
 
-## Cancellation
+## Cancel a pending flow {#cancellation}
 
-Call `cancel()` on a pending result. xmob calls `cancel()` on the current yielded value if available, runs the generator's synchronous `finally` block and rejects with `FlowCancellationError`. A native fetch needs its own [`AbortController`](/actions.md#cancel-a-flow).
+Call `cancel()` on the promise returned by the flow. xmob calls `cancel()` on the current yielded value if it has that method, runs the synchronous part of `finally` and rejects the promise with `FlowCancellationError`. To stop a native `fetch` request, give it an [`AbortController`](/actions.md#cancel-a-flow) as well.
 
 ```ts
 import { flow, isFlowCancellationError } from '@xmob/core';
@@ -50,11 +52,11 @@ try {
 
 ## flow.bound
 
-[`makeAutoObservable`](make-auto-observable.md) infers synchronous generator methods as flows. Use `flow.bound` in an [annotation map](make-observable.md#annotations) or `@flowBound` on a method to preserve `this` when passing the method as a callback. `@flow` leaves the receiver dynamic.
+[`makeAutoObservable`](make-auto-observable.md) recognizes synchronous generator methods automatically. If you pass a method as a callback, use `flow.bound` in the [annotation map](make-observable.md#annotations) or `@flowBound` on the method to keep its original `this`. With `@flow`, `this` depends on the call.
 
 ## flowResult
 
-`flowResult(result)` exposes the `CancellablePromise<T>` type when TypeScript still sees the method's original generator signature. It returns the argument unchanged, so the method must already be a flow.
+TypeScript can still see a generator method where xmob has already installed a flow. Wrap the call in `flowResult(result)` to get the `CancellablePromise<T>` type. At runtime `flowResult` returns exactly what you passed in, so the method must already be a flow.
 
 ```ts
 import { flowResult, makeAutoObservable } from '@xmob/core';

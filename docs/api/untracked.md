@@ -1,6 +1,8 @@
 # untracked
 
-`untracked<T>(fn: () => T): T` calls `fn` synchronously and returns its result. Observable reads in the callback do not subscribe the surrounding reader.
+`untracked<T>(fn: () => T): T` runs `fn` synchronously and returns its result without subscribing the caller to what `fn` reads.
+
+Here the log should print once per revision. Renaming the file alone does nothing. When the revision changes, the next line includes the latest filename.
 
 ```ts
 import { autorun, observable, untracked } from '@xmob/core';
@@ -16,8 +18,8 @@ file.revision++; // todo.md 2
 stop();
 ```
 
-## Tracking boundaries
+## Where to read the field {#tracking-boundaries}
 
-Only reads inside `fn` are excluded. Reading a field **after** returning its containing object still tracks that field. The original tracking context resumes as soon as `fn` exits.
+Keep the property access inside the callback. `untracked(() => file.name)` skips the read of `name`. In `untracked(() => file).name`, tracking has already resumed when you read `name`.
 
-`untracked` leaves writes and batching alone. To group writes in an untracked callback, use [`runInAction`](run-in-action.md). To track a selector separately from its effect, use [`reaction`](reaction.md).
+`untracked` changes only how reads work. To group writes as well, use [`runInAction`](run-in-action.md). To track an expression separately from the effect it triggers, use [`reaction`](reaction.md).

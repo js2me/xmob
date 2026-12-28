@@ -1,35 +1,79 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { withBase } from 'vitepress';
+import { computed, ref } from 'vue';
+import { useData, withBase } from 'vitepress';
 
-const demos = [
-  { name: 'React', path: 'react' },
-  { name: 'Solid', path: 'solid' },
-  { name: 'Modules', path: 'modules' },
-];
-const selected = ref(demos[0]);
+const { lang } = useData();
+const labels = {
+  en: {
+    run: 'Run examples',
+    choose: 'Choose an example',
+    modules: 'Modules',
+    reset: 'Reset',
+    example: (name: string) => name + ' example',
+  },
+  ru: {
+    run: 'Запуск примеров',
+    choose: 'Выберите пример',
+    modules: 'Модули',
+    reset: 'Сбросить',
+    example: (name: string) => 'Пример · ' + name,
+  },
+  ja: {
+    run: '実例を試す',
+    choose: '実例を選択',
+    modules: 'モジュール',
+    reset: 'リセット',
+    example: (name: string) => name + ' の実例',
+  },
+  fr: {
+    run: 'Essayer les exemples',
+    choose: 'Choisir un exemple',
+    modules: 'Modules',
+    reset: 'Réinitialiser',
+    example: (name: string) => 'Exemple · ' + name,
+  },
+  uk: {
+    run: 'Запуск прикладів',
+    choose: 'Виберіть приклад',
+    modules: 'Модулі',
+    reset: 'Скинути',
+    example: (name: string) => 'Приклад · ' + name,
+  },
+};
+const ui = computed(() => labels[lang.value as keyof typeof labels] ?? labels.en);
+const demos = computed(() => ({
+  react: 'React',
+  solid: 'Solid',
+  modules: ui.value.modules,
+}));
+const selected = ref<keyof typeof demos.value>('react');
 const reset = ref(0);
+const src = computed(() =>
+  withBase('/demos/' + selected.value + '/index.html?lang=' + lang.value),
+);
 </script>
 
 <template>
-  <section class="examples" aria-label="Run examples">
-    <div class="toolbar" role="group" aria-label="Choose an example">
+  <section class="examples" :aria-label="ui.run">
+    <div class="toolbar" role="group" :aria-label="ui.choose">
       <button
-        v-for="demo in demos"
-        :key="demo.path"
+        v-for="(name, path) in demos"
+        :key="path"
         type="button"
-        :aria-pressed="selected.path === demo.path"
-        @click="selected = demo"
+        :aria-pressed="selected === path"
+        @click="selected = path"
       >
-        {{ demo.name }}
+        {{ name }}
       </button>
-      <button class="reset" type="button" @click="reset++">Reset</button>
+      <button class="reset" type="button" @click="reset++">
+        {{ ui.reset }}
+      </button>
     </div>
     <iframe
-      :key="selected.path + reset"
-      :src="withBase('/demos/' + selected.path + '/index.html')"
-      :title="selected.name + ' example'"
-      :class="{ compact: selected.path === 'modules' }"
+      :key="selected + reset"
+      :src="src"
+      :title="ui.example(demos[selected])"
+      :class="{ compact: selected === 'modules' }"
     ></iframe>
   </section>
 </template>

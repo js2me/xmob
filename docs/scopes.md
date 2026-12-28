@@ -1,33 +1,51 @@
-# Choosing a lifetime
+# Where to keep state {#choosing-a-lifetime}
 
-Give state to the smallest owner that needs to keep it. In a review screen, a row needs the file path, its parent needs the selection, and the application may keep the signed-in user after the screen closes.
+If only one component needs a value, keep it in that component’s [model](models.md). For shared data, [register a service](di.md#register-providers) on the nearest common parent that stays mounted for as long as you need the data.
 
-| State or resource                        | Owner                          | When it ends                                    |
-| ---------------------------------------- | ------------------------------ | ----------------------------------------------- |
-| Selected files for one review            | A component model              | The review unmounts                             |
-| A cache for the current project          | A provider on the project view | The project view unmounts                       |
-| A browser connection for a changing file | A scoped `autorun`             | The file changes or the model unmounts          |
-| Authenticated user on the server         | A request injector             | The response finishes or the request is aborted |
-| Progress since a panel was attached      | A module connection            | The panel disconnects                           |
+## Each list has its own filter {#views-and-models}
 
-## Views and models
+In the [file review example](examples.md), the **Pending only** button toggles the `pendingOnly` field on the list model, `Review`. Put two lists on the same page and each gets its own `Review` instance. You can filter one list while the other still shows every file.
 
-Use [`component(Model, view)`](models.md) to create a model per mount. The constructor receives a stable props object. Call `inject(ParentModel)` in a child JSX function or a child model field initializer to read the nearest matching ancestor. The [file review](examples.md#file-review) uses that pattern to avoid passing the selection through every row.
+## Why a checkmark survives filtering {#dependency-injection}
 
-## Dependency injection
+Check `src/router.ts` and turn on **Pending only**. The row disappears. Turn the filter off and the row comes back checked.
 
-A [provider](di.md) belongs to the injector where you register it. Declare `static providers = [Cache]` on the nearest model that owns the cache. Use `@Injectable({ providedIn: 'root' })` for a shared default. [Compare factory lifetimes](models.md#choose-a-factory-lifetime). Give an application or request its own `createInjector()` and supply it through the root component's `injector` option. Its owner calls `destroy()` at shutdown.
+Filtering unmounts the row component. If we kept the checkmark on its `Row` model, the new row would have no way to know you’d already reviewed the file.
 
-## Subscriptions
+The example stores reviewed file paths in a service called `ReviewedFiles`. The list model registers it with `static providers = [ReviewedFiles]`. The list and its rows all get the same instance when they call `inject(ReviewedFiles)`.
 
-An [`autorun` or `reaction`](reactions.md) declared in a model or service stops when its injector closes. Use `onCleanup` to release the resources of each run when a prop changes.
+- When you check a file, `row.toggle()` adds its path to `reviewed.paths`. Unchecking it removes the path.
+- The `row.checked` getter looks up the path in that set. That’s how a new row knows you’ve already reviewed the file.
+- The `review.pending` getter returns the files missing from the set. The [counter](../examples/file-list.tsx) gets the list model with `inject(Review)` and displays `review.pending.length`.
 
-## Server rendering and client work
+::: details List and row models from the example
 
-Start with data that produces the same HTML on the server and client. Use the Vite plugin for standalone constructor requests and timers, `onMount(signal)` for custom clients, and `autorun` for work that follows changing inputs. See [server rendering and hydration](ssr.md).
+<<< ../examples/review.ts
 
-<div id="microfrontends"></div>
+:::
 
-## Application modules
+## Keep checkmarks when switching tabs {#project-state}
 
-[`createModule()`](modules.md) gives each connection its own child injector. A plugin or panel can share application services and keep its own state. Disconnecting releases its subscriptions and local services. The parent injector stays alive.
+Suppose a project page has two tabs, Files and History. Switching to History unmounts the file list and releases its service. When you return to Files, you have to check the same files again.
+
+To keep the checkmarks, move the registration for `ReviewedFiles` from `Review` to the project page’s model. The page stays mounted while you switch tabs.
+
+```diff
+ class Project {
++  static providers = [ReviewedFiles];
+ }
+
+ export class Review {
+-  static providers = [ReviewedFiles];
+
+   private reviewed = inject(ReviewedFiles);
+   pendingOnly = false;
+```
+
+Now the new list gets the same `ReviewedFiles` instance from the project. The checkmarks are still there. The filter resets because `pendingOnly` still belongs to the list.
+
+**Related examples**
+
+- <span id="subscriptions"></span>[Cancel a request when the user picks a different file](reactions.md#restart-work-when-inputs-change)
+- <span id="server-rendering-and-client-work"></span>[Use a separate injector for each HTTP request](ssr.md#per-request-state)
+- <span id="microfrontends"></span><span id="application-modules"></span>[Give a panel its own counter](examples.md#connect-a-module)

@@ -1,8 +1,8 @@
 # React
 
-Use React 18 or 19 with `@xmob/core`, `@xmob/react` and `@xmob/vite-plugin`. The adapter is a dependency of the app. The plugin supplies its imports for you. See [installation](getting-started.md#react).
+For React 18 or 19, [install](getting-started.md#react) `@xmob/core` and `@xmob/react` in your app and add `@xmob/vite-plugin` to Vite. You write imports from `@xmob/core`. The plugin adds the React adapter imports when it builds your JSX.
 
-## Read a store during render
+## A button that shows the next file {#read-a-store-during-render}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -18,11 +18,13 @@ export function NextFile() {
 }
 ```
 
-The plugin tracks the reads of `length` and the first item while React renders `NextFile`. Clicking the button removes the first file and React shows the next name. This module-level store is shared between all instances in the browser. Use a [per-request owner](ssr.md#per-request-state) for user-specific server data.
+`NextFile` reads the length of the list and its first item during render. The plugin tracks both reads. Click the button to remove `index.ts`. Its label changes to `test.ts`. Click again and the disabled button reads **All done**.
 
-## Keep local state
+The store lives at module level. Two copies of this button share the same list in the browser. On the server, [create a store per request](ssr.md#per-request-state) for data that belongs to a particular user.
 
-A fresh store inside the body of a React function would be recreated on each render. For per-view state, define a [component model](models.md) at module scope.
+## When should a draft reset? {#keep-local-state}
+
+A store created directly in a React function starts over on every render. To keep a draft while the editor rerenders, define a [component model](models.md) outside the function.
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -44,13 +46,13 @@ export function Review({ file }: { file: string }) {
 }
 ```
 
-Changing `key` gives a new file a fresh draft. Omit `key` to reuse the model across file changes. React synchronizes props in place before paint. An actual remount or Fast Refresh can replace the model.
+With `key={file}`, opening a different file mounts a new editor with an empty draft. Remove `key` to keep the text when `file` changes. React updates the model’s existing props object before the browser paints. A remount or Fast Refresh can still replace the model.
 
-Use [`inject(Draft)` in a nested JSX function](models.md#inject-a-parent-model) to read the enclosing editor’s draft. React updates the child when its observable reads change.
+A child such as a character counter can get the current editor with [`inject(Draft)`](models.md#inject-a-parent-model). Read `draft.text.get()` in its JSX and React will update the counter as you type.
 
-## Explicit tracking
+## When to wrap a function in observer {#explicit-tracking}
 
-Use [`observer`](api/observer.md) when the plugin cannot recognize a React component. A function returning only text has no JSX return to identify.
+The Vite plugin looks for JSX when it identifies components. `FileCount` returns a string, so mark it explicitly with [`observer`](api/observer.md).
 
 ```tsx
 import { observable, observer } from '@xmob/core';
@@ -59,8 +61,10 @@ const count = observable.box(0);
 export const FileCount = observer(() => String(count.get()));
 ```
 
-Ordinary synchronous JSX functions, `memo` and `forwardRef` work with automatic tracking. A callback invoked by a third-party widget after render needs its own tracked component if its output should stay current.
+The plugin recognizes ordinary synchronous JSX components, including ones wrapped in `memo` or `forwardRef`. If a widget calls your render callback later, put the reactive part in a tracked component of its own.
 
 ## Strict Mode and server rendering
 
-React can discard a render and retry it. Model construction runs during rendering. Activation happens after commit. Keep browser effects in [managed constructor calls or onMount](ssr.md#choose-when-code-runs). Constructors should tolerate repeated evaluation. See [the live example](examples.md) and [React entry file](../examples/react/main.tsx).
+React can start a render, discard it and try again. The model constructor may run on each attempt. Its subscriptions start only after React commits the render. Keep browser work in [`onMount` or constructor calls managed by the plugin](ssr.md#choose-when-code-runs).
+
+[Try the file list](examples.md) or read its [React entry point](../examples/react/main.tsx).

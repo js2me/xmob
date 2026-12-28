@@ -1,6 +1,8 @@
 # runInAction
 
-`runInAction<T>(fn: () => T): T` runs `fn` immediately as an [action](action.md) and returns its result. Use it for a single update, especially after an `await`.
+`runInAction<T>(fn: () => T): T` calls `fn` once, right away, as an [action](action.md). It returns whatever `fn` returns.
+
+Here the title arrives after `await`. The page switches to `ready` with the new title already in place. The caller gets the title length.
 
 ```ts
 import { autorun, observable, runInAction } from '@xmob/core';
@@ -19,13 +21,13 @@ stop();
 console.log(length); // 7
 ```
 
-## Timing
+## When the changes become visible {#timing}
 
-Reads in `fn` are [untracked](untracked.md). Each write is visible to subsequent reads. Reactions wait until the outermost batch finishes. If `fn` throws, its earlier writes still apply.
+Inside `fn` you can read each new value as soon as you write it. Those reads are [untracked](untracked.md). Reactions wait for the outermost batch to finish. An exception leaves earlier writes in place.
 
-An async callback returns a promise at its first suspension. Put `runInAction` around the writes **after** awaiting a result. For a longer example with loading and error states, see [Update after an await](/actions.md#update-after-an-await).
+An async function returns a promise when it reaches `await`. At that point the action ends. Wait for the result first, then call `runInAction` around the writes. See [how to handle loading and errors](/actions.md#update-after-an-await).
 
-## Related calls
+## Other ways to group writes {#related-calls}
 
-- [`action(fn)`](action.md) returns a function for repeated calls. Each call batches writes and disables tracking of its own reads.
-- [`transaction(fn)`](transaction.md) runs immediately and keeps the caller's reads tracked.
+- [`action(fn)`](action.md) returns a function you can call later. Each call groups writes and skips tracking reads inside `fn`.
+- [`transaction(fn)`](transaction.md) runs now and keeps tracking reads for the caller.

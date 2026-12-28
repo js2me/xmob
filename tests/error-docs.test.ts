@@ -1,8 +1,22 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { expect, test, vi } from 'vitest';
+import { translations } from '../docs/locales';
 
 const catalog = readFileSync('docs/errors/index.md', 'utf8');
+
+test.each(Object.keys(translations))(
+  '%s keeps the original English AI prompts and their links',
+  (lang) => {
+    const prompts = (path: string) =>
+      readFileSync(path, 'utf8').match(/^```text \[.+?\]\n[\s\S]*?^```$/gm);
+    for (const page of ['migration.md', ...globSync('errors/[0-9]*.md', { cwd: 'docs' })]) {
+      const original = prompts(`docs/${page}`);
+      expect(original, page).toHaveLength(page === 'migration.md' ? 1 : 2);
+      expect(prompts(`docs/${lang}/${page}`), page).toEqual(original);
+    }
+  },
+);
 
 // Run the guide's standalone examples against the production core. The two
 // labelled Vite configs on page 1 are type-checked by the documentation build.

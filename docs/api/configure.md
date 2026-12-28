@@ -1,6 +1,6 @@
 # configure
 
-`configure({ enforceActions? }): void` controls development warnings for writes outside an [action](action.md). The setting is shared across stores in the same runtime.
+`configure({ enforceActions? }): void` tells xmob when to warn about writes outside an [action](action.md) during development. All stores in the same runtime share the setting.
 
 ```ts
 import { configure, observable, runInAction } from '@xmob/core';
@@ -17,12 +17,12 @@ try {
 
 ## enforceActions
 
-| Value        | When xmob warns                                                                  |
-| ------------ | -------------------------------------------------------------------------------- |
-| `'never'`    | Never. This is the default.                                                      |
-| `'observed'` | A write outside an action changes an observed value.                             |
-| `'always'`   | A write outside an action changes any observable, including one without readers. |
+| Value        | When xmob warns                                                                       |
+| ------------ | ------------------------------------------------------------------------------------- |
+| `'never'`    | No warnings. This is the default.                                                     |
+| `'observed'` | A write outside an action changes a value with subscribers.                           |
+| `'always'`   | A write outside an action changes any observable value, even one with no subscribers. |
 
-Warnings leave the write in place. Production builds omit these checks. An empty options object leaves the current setting unchanged. Tests that change the setting should restore their previous policy explicitly.
+The write still goes through. Production builds skip the checks. Passing `{}` keeps the current setting, so restore the old value explicitly after a test. The example uses `finally` to restore the default.
 
-Use [`action`](action.md) to wrap reusable mutations or [`runInAction`](run-in-action.md) for a single update. [`transaction`](transaction.md) alone keeps action checks enabled.
+Wrap a reusable function with [`action`](action.md) or make a one-off update with [`runInAction`](run-in-action.md). A [`transaction`](transaction.md) on its own still allows warnings.

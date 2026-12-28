@@ -1,17 +1,17 @@
 # Generating an API client
 
-`@xmob/queries-api` turns OpenAPI or Swagger operations into typed functions. Call a function for a single HTTP response, or use its factories for [cached queries, pagination and mutations](queries.md).
+Given an OpenAPI or Swagger file, `@xmob/queries-api` generates a TypeScript function for each operation. We’ll generate `getUser`, call it once to read an HTTP response, then use it in a model that [caches and refreshes the result](queries.md).
 
-## Install and generate
+## Generate a client from a file {#install-and-generate}
 
-Use Node.js 24 for the CLI. `@xmob/core` installs `xmob`. Install the generator in the project where you run it.
+The `xmob` command comes with `@xmob/core` and runs on Node.js 24. Install the generator in the project that will run the command.
 
 ```sh
 pnpm add @xmob/core @xmob/queries @xmob/queries-api
 pnpm add -D swagger-typescript-api
 ```
 
-Save [the example specification](../examples/queries-api/openapi.yaml) as `openapi.yaml` and create `api-codegen.config.ts` alongside it.
+Save the [sample schema](../examples/queries-api/openapi.yaml) as `openapi.yaml`. Next to it, create `api-codegen.config.ts` with the following settings, then run the generator.
 
 ```ts
 import { defineConfig } from '@xmob/queries-api/cli';
@@ -28,16 +28,18 @@ export default defineConfig({
 pnpm exec xmob generate api
 ```
 
-The command writes `src/api/index.ts`. It replaces this file only after generation succeeds and leaves other files alone. The CLI looks for `api-codegen.config.ts`, `.js`, `.mjs` or `.json`. Paths are relative to the config file. Use `--config` or `-c` for another location.
+Look for `src/api/index.ts`. If generation fails, your last successful version stays in place. Other files in that directory are left alone.
+
+The CLI looks for `api-codegen.config` with a `.ts`, `.js`, `.mjs` or `.json` extension. It resolves paths relative to that file. Pass `--config` or `-c` to pick another config.
 
 ```sh
 pnpm exec xmob generate api --config services/users/api.config.ts
 pnpm exec xmob generate --help
 ```
 
-## Use the generated endpoints
+## Load and rename a user {#use-the-generated-endpoints}
 
-For the example schema, `getUser` takes a path parameter named `id`. The generator also groups query parameters into `query`, request bodies into `body` and header parameters into `headers`. Pass Fetch options such as `signal` in `requestParams`.
+The sample schema puts the user ID in the path, so you call `getUser({ id: 1 })`. The new name goes in `body`. Use `query` for URL parameters, `headers` for header parameters and `requestParams` for Fetch options such as `signal`. Replace `https://api.example.com` with your server URL.
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -64,13 +66,13 @@ try {
 }
 ```
 
-`getUser(params)` and `getUser.request(params)` return a promise of `HttpResponse`. Use `data`, `status`, `headers` or `originalResponse`. An unsuccessful HTTP status rejects with an `HttpResponse` containing `error`. Use `isHttpBadResponse(error, 404)` to distinguish it from transport and validation errors.
+Both `getUser(params)` and `getUser.request(params)` return a promise for an `HttpResponse`. Read `data` for the user, `status` and `headers` for HTTP details, or `originalResponse` for the Fetch response. An unsuccessful status rejects the promise with an `HttpResponse` carrying `error`. In a catch block, `isHttpBadResponse(error, 404)` distinguishes a missing user from a network or validation failure.
 
-The HTTP client accepts `baseUrl`, `baseApiParams`, a custom `fetch` and an optional async `interceptor(params)` that returns request options. A request's `baseUrl` takes precedence over the client's URL and the generated server URL. Without a provider, direct calls use the platform's Fetch API.
+Without an `HTTP_CLIENT` provider, a direct call uses the platform’s `fetch`. Configure `HttpClient` to share `baseUrl`, `baseApiParams` or a custom `fetch`. An async `interceptor(params)` can return updated request options. A `baseUrl` on the request overrides both the client’s URL and the server URL in the schema.
 
-## Reactive reads and writes
+## Follow the user ID in a model {#reactive-reads-and-writes}
 
-A model captures the HTTP client and the nearest `QUERY_CLIENT` when creating its views. They continue using that scope during refetches. Outside an injector, pass `client` or `queryClient` and optionally `httpClient` in the options. Destroy standalone views when finished.
+`Profile` waits for `props.id` and exposes just the user’s name. When you create a query or mutation, it remembers the HTTP client and the closest `QUERY_CLIENT`. A later refresh uses those same clients. Outside an injector, supply `client` or `queryClient` and optionally `httpClient`. Call `destroy()` on each standalone query or mutation when you finish.
 
 ```ts
 import { getUser, updateUser } from './api';
@@ -88,17 +90,23 @@ export class Profile {
 }
 ```
 
-- Return `null`, `undefined` or `false` from `params` to detach the view. Use `enabled: false` to keep observing the cache without starting a request. `update(options)` patches view options. `start(params)` sets parameters and refetches.
-- `transform` receives the full response and can return a promise. Its result becomes `data`. The view's `response` holds the latest raw response fetched by that view. A cache hit can supply `data` without a raw response.
-- By default, each transform function has its own cache entry. Provide a stable `uniqKey` to share a result across equivalent transforms or to seed it during server rendering. Include the tenant ID if data is account-specific. The key can be a function of observable state. Keep keys JSON-compatible and credentials in transport settings. The key excludes `requestParams` other than the effective base URL.
-- `invalidateEndpoints` runs after a successful mutation. Filter by `endpoint`, `operationId`, `namespace`, `group`, `tag` or `predicate`. Strings, arrays and regular expressions match names. Use `'by-tag'` or `'by-group'` for related operations in the same namespace. `true` prefers the group and falls back to tags.
-- The shared client cancels abandoned reads. Destroying a mutation aborts its active writes. An explicit `requestParams.signal` can also cancel a request.
+**When to fetch.** Returning `null`, `undefined` or `false` from `params` detaches the query from the cache entry. With `enabled: false` it keeps watching the entry but skips automatic loading. `update(options)` changes just the options you pass. `start(params)` sets parameters and fetches again.
 
-For server rendering, provide a separate injector per request. Seed its query client with `client.setQueryData(getUser.toQueryKey({ id: 1 }), user)` inside that scope. The view reads the snapshot during rendering and subscribes on commit. Use the same base URL and key on the browser and server.
+**What gets cached.** `transform` takes the full response and can return a promise. Its result becomes `data`. The `response` field holds the last raw response this particular query fetched. A cache hit can give you `data` before you have a `response`.
 
-## Load more pages
+**Sharing a cache entry.** Each `transform` function normally has its own cache entry. To share an entry across equivalent transforms, give them the same `uniqKey`, such as `'name'`. That also makes the key predictable for SSR.
 
-`toInfiniteQuery` uses [`infiniteQuery`](queries.md#load-pages). Base filters determine the cache key. Each page has its own cursor.
+For account-specific data, include the account ID. A function can build the key from observable fields. Use JSON-compatible values. Keep credentials in transport settings. Of the `requestParams` options, only the effective base URL affects the key.
+
+**After a save.** A successful mutation runs `invalidateEndpoints`. Here it marks queries tagged `Users` stale. You can filter by `endpoint`, `operationId`, `namespace`, `group`, `tag` or `predicate`. Match names with a string, array or regular expression. `'by-tag'` and `'by-group'` select related operations in the same namespace. `true` tries the group first, then tags.
+
+**Cancellation.** The client cancels reads when no one needs them. Destroying a mutation aborts its active requests. You can also supply `requestParams.signal`.
+
+For SSR, give each request its own injector. To supply a complete user record, call `client.setQueryData(getUser.toQueryKey({ id: 1 }), user)` inside it. The component reads that entry during rendering and subscribes once it mounts. Use the same base URL and key in the browser. A transformed result like the name above needs its own matching key.
+
+## Add a “Load more” button {#load-more-pages}
+
+`toInfiniteQuery` builds on [`infiniteQuery`](queries.md#load-pages). All pages with the same filters share a cache entry. In this directory, `offset` tells the server where the next page starts.
 
 ```ts
 import { getUsers } from './api';
@@ -119,11 +127,11 @@ export class Directory {
 }
 ```
 
-Merge an object cursor into `'query'`, `'body'`, `'headers'` or the top-level `'params'`. For a primitive cursor, pass a function such as `(params, offset) => ({ ...params, query: { offset } })`. Use `toInfiniteQueryKey` to seed paginated data separately.
+`mergePageParam: 'query'` merges the cursor object into the URL parameters. Other destinations are `'body'`, `'headers'` and the top-level `'params'`. For a numeric cursor, supply a function such as `(params, offset) => ({ ...params, query: { offset } })`. Use `toInfiniteQueryKey` when you put pages in the cache ahead of time.
 
 ## Generator options
 
-Use the same options with `defineConfig` or `generateApi`. The programmatic call resolves relative paths from its second argument, which defaults to the current directory. It returns the generated file path.
+`generateApi` accepts the same options as `defineConfig` and returns the path to the generated file. Pass a base directory as the second argument to resolve relative paths. It defaults to the current directory.
 
 ```ts
 import { generateApi } from '@xmob/queries-api/cli';
@@ -136,23 +144,23 @@ await generateApi({
 });
 ```
 
-| Option               | Behavior                                                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------------- |
-| `input`              | A local JSON or YAML file, an HTTP(S) URL or a specification object                                |
-| `output`             | Directory for the generated `index.ts`                                                             |
-| `groupBy: 'tag'`     | Groups by the first tag, with `other` for untagged operations                                      |
-| `namespace`          | Adds an object of endpoints or groups, such as `api.users.getUser`. Named exports remain available |
-| `filterEndpoints`    | Includes matching operation IDs using a string, list, RegExp or predicate over a parsed route      |
-| `formatEndpointName` | Receives the generated name and parsed route. Return a unique TypeScript identifier                |
-| `zodContracts: true` | Generates Zod contracts and validates parameters before sending and response data on success       |
+| Option               | Behavior                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `input`              | A local JSON or YAML file, an HTTP(S) URL or a specification object                                        |
+| `output`             | Directory for the generated `index.ts`                                                                     |
+| `groupBy: 'tag'`     | Use the first tag as the group name. Operations without a tag go in `other`.                               |
+| `namespace`          | Expose groups or operations on an object such as `api.users.getUser`. Named imports still work.            |
+| `filterEndpoints`    | Select operation IDs with a string, list or regular expression, or write a predicate for the parsed route. |
+| `formatEndpointName` | Turn the suggested name and parsed route into a unique TypeScript identifier.                              |
+| `zodContracts: true` | Generate Zod schemas to check parameters before sending and validate successful responses.                 |
 
-For contracts, run `pnpm add zod@^4.6.7`. Generated clients without contracts do not import Zod. The [offline example](../examples/queries-api/main.ts) uses this option. Run `pnpm example:api` in the xmob repository to generate, type-check and execute it.
+If you enable contracts, install Zod with `pnpm add zod@^4.6.7`. The generated client only imports Zod in this mode. To try it without a backend, run `pnpm example:api` in the xmob repository. It generates the client, checks types and runs the [offline example](../examples/queries-api/main.ts).
 
-When moving from `mobx-tanstack-query-api`, switch the config import to `@xmob/queries-api/cli`, keep the options in this table and regenerate. Use xmob's `QUERY_CLIENT` and `HTTP_CLIENT` providers and seed the cache using the regenerated keys.
+Migrating from `mobx-tanstack-query-api`? Import the config from `@xmob/queries-api/cli`, keep the supported options above and regenerate the client. Register xmob’s `QUERY_CLIENT` and `HTTP_CLIENT` providers. Fill the cache with keys from the newly generated code.
 
-## Test endpoints
+## Test a request without a server {#test-endpoints}
 
-Install `vitest` and `msw` as dev dependencies to use `@xmob/queries-api/testing`.
+Install `vitest` and `msw` as development dependencies. The following test uses `@xmob/queries-api/testing` to return Ada for a single request.
 
 ```ts
 import { mockEndpointRequestOnce } from '@xmob/queries-api/testing';
@@ -169,4 +177,6 @@ test('loads a user', async () => {
 });
 ```
 
-Use `mockEndpointRequestSequence` for retries, `captureEndpointRequestParams` for payloads and `captureInvalidations` for cache changes. To exercise Fetch, pass `mswEndpointHandler(getUser, ({ params }) => ({ id: Number(params.id), name: 'Ada' }))` to your MSW server. Use `mswEndpointErrorResponse` for unsuccessful responses.
+For retries, set up a sequence with `mockEndpointRequestSequence`. Inspect sent data with `captureEndpointRequestParams` and cache changes with `captureInvalidations`.
+
+To exercise `fetch` itself, give your MSW server `mswEndpointHandler(getUser, ({ params }) => ({ id: Number(params.id), name: 'Ada' }))`. Use `mswEndpointErrorResponse` to simulate an HTTP error.

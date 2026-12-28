@@ -1,8 +1,8 @@
-# Custom observables
+# Tracking external data {#custom-observables}
 
-Use `createAtom` when another library already owns the data and exposes a subscription. Report reads in your getter and report changes from the external event. xmob handles the subscribers.
+The browser already knows how wide an element is. To use that width in a reaction, connect `ResizeObserver` to xmob with `createAtom`. The atom tells xmob when someone reads the width and when it may have changed. The browser still holds the value.
 
-## Connect an external source
+## Watch an element’s width {#connect-an-external-source}
 
 ```ts
 import { autorun, createAtom } from '@xmob/core';
@@ -24,11 +24,11 @@ export function watchWidth(element: HTMLElement) {
 }
 ```
 
-Call `watchWidth(element)` in the browser after mount and retain the disposer it returns. The first tracked read starts the observer. Disposing the last reader disconnects it. Calling `reportObserved()` outside tracking returns `false`.
+After the element mounts, call `const stop = watchWidth(element)`. The first tracked call to `read()` starts `ResizeObserver`. When the browser reports a resize, `reportChanged()` tells `autorun` to read the width again. Call `stop()` when you’re done. The observer disconnects when the last subscriber leaves. Outside a tracked read, `reportObserved()` returns `false`.
 
-`getAtom(target, key?)` retrieves an existing atom. Use a property name for a field and pass a box or computed value directly. A missing atom throws [`No observable` (xmob 5)](errors/5.md). To test a value first, use `isObservable`, `isObservableProp` or `isComputedProp`.
+If the value is already observable, use `getAtom(target, key)` for a field or `getAtom(target)` for a box or computed value. If there’s no atom, you’ll get [xmob 5](errors/5.md). For a yes or no answer, use `isObservable`, `isObservableProp` or `isComputedProp`.
 
-## Listen to an existing observable
+## Detect the first and last subscriber {#listen-to-an-existing-observable}
 
 ```ts
 import { autorun, observable, onBecomeObserved, onBecomeUnobserved } from '@xmob/core';
@@ -42,11 +42,11 @@ offStart();
 offEnd();
 ```
 
-Each listener returns an unsubscribe function. Stop the reader and remove any listeners that the owner installed.
+`stop()` removes the reader, so the second callback logs `last reader left`. The two `off` functions remove the callbacks themselves.
 
-## Drive tracking manually
+## Schedule a render yourself {#drive-tracking-manually}
 
-A renderer can use `Reaction` to control when a read is repeated. The invalidation callback must arrange the next `track` call to refresh the dependencies.
+If you’re writing a renderer, `Reaction` lets you decide when to draw again. Here the callback queues `render` as a microtask. Every render must call `track` again so xmob knows which values the latest frame used.
 
 ```ts
 import { observable, Reaction } from '@xmob/core';
@@ -64,4 +64,4 @@ await Promise.resolve();
 view.dispose();
 ```
 
-For application code, [`autorun` and `reaction`](reactions.md) already handle scheduling, tracking and disposal.
+For everyday subscriptions, [`autorun` and `reaction`](reactions.md) handle the next run and give you a stop function.

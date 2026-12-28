@@ -1,6 +1,8 @@
 # createQueryClient
 
-`createQueryClient(options?)` from `@xmob/queries` returns a `QueryClient`. Share it across [queries](query.md), [infinite queries](infinite-query.md) and [mutations](mutation.md) that should see the same cache.
+`createQueryClient(options?)` from `@xmob/queries` returns a `QueryClient`. Give [queries](query.md), [paginated lists](infinite-query.md) and [mutations](mutation.md) the same client when a write in one place should update cached data elsewhere.
+
+Here the client caches the title of project `42`. Invalidating the prefix `['project']` marks that project and every other matching entry stale.
 
 ```ts
 import { createQueryClient } from '@xmob/queries';
@@ -17,23 +19,23 @@ console.log(client.getQueryState(key)?.isStale); // true
 client.destroy();
 ```
 
-## Options and lifetime
+## How long data stays in the cache {#options-and-lifetime}
 
-`defaultOptions.queries` sets `staleTime` (default `0` ms) and `gcTime` (default `300000` ms). Individual queries can override these defaults.
+In `defaultOptions.queries`, `staleTime` controls how long data stays fresh (default `0` ms). `gcTime` controls how long an unused entry stays in memory (default `300000` ms). A query can override either setting.
 
-In an injector, `QUERY_CLIENT` supplies a lazy client per root. Override the token for [isolated caches](/queries.md#choose-the-cache-lifetime). Destroy a standalone client when its consumers are done. Extend `BaseQueryClient` to customize the implementation.
+In DI, the first request for `QUERY_CLIENT` creates one client per root. Override that token to [keep caches separate](/queries.md#choose-the-cache-lifetime). When you create a standalone client, call `destroy()` after its last consumer finishes. You can extend `BaseQueryClient` to customize the client.
 
-## Cache methods
+## Read and change cached data {#cache-methods}
 
-- `getQueryData(key)` and `getQueryState(key)` return cached data or state, or `undefined` for an unknown key.
-- `setQueryData(key, valueOrUpdater)` writes and returns the resulting data.
-- `fetchQuery(options)` returns a promise for fresh cached data or the request result.
-- `prefetchQuery(options)` warms the cache and absorbs request failures. It returns `Promise<void>`.
-- `subscribe(options, listener)` delivers state synchronously and returns an unsubscribe function.
-- `clear()` empties the cache. `destroy()` closes the entire client.
+- Read the data with `getQueryData(key)` or the full state with `getQueryState(key)`. Both return `undefined` for an unknown key.
+- `setQueryData(key, valueOrUpdater)` saves a value or applies an update function and returns the resulting data.
+- `fetchQuery(options)` returns a promise. It reuses fresh data when available and otherwise waits for the request.
+- `prefetchQuery(options)` loads data ahead of time. It returns `Promise<void>` and ignores request failures.
+- `subscribe(options, listener)` sends state to the listener synchronously. Call the returned function to unsubscribe.
+- `clear()` empties the cache. Use `destroy()` when you’re done with the client itself.
 
-[`invalidateQueries`, `refetchQueries`, `cancelQueries` and `removeQueries`](/queries.md#work-with-cached-entries) accept a key prefix or predicate. Pass `{ exact: true }` for a single key. Invalidation marks matches stale and reloads active, enabled entries.
+[`invalidateQueries`, `refetchQueries`, `cancelQueries` and `removeQueries`](/queries.md#work-with-cached-entries) accept a key prefix or a predicate. To match a single key, pass `{ exact: true }`. Invalidation marks matches stale and refetches active entries that have loading enabled.
 
 ## hashQueryKey
 
-`hashQueryKey(key): string` returns the stable JSON key used by the client. Use an array of JSON values. Object property order is ignored and array order matters. Keep credentials out of keys.
+`hashQueryKey(key): string` converts a key to the stable JSON string the cache uses for lookup. Supply an array of JSON values. Reordering properties in an object keeps the key the same. Reordering array items changes it. Leave passwords and access tokens out of keys.

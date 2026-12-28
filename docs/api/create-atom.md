@@ -1,6 +1,8 @@
 # createAtom
 
-`createAtom(name, onObserved?, onUnobserved?)` returns an `IAtom`. Use it to connect external state to xmob. Your code owns the value and tells the atom when a read or change occurs.
+`createAtom(name, onObserved?, onUnobserved?)` returns an `IAtom` that connects an external value to xmob. Your code stores the value. The atom records who reads it and lets them know when it changes.
+
+In this example `width` is an ordinary variable. `readWidth()` records a read, and `size.reportChanged()` tells `autorun` to read the new width.
 
 ```ts
 import { autorun, createAtom } from '@xmob/core';
@@ -25,20 +27,20 @@ stop(); // Stop
 
 ## IAtom
 
-Pass a string name and optional `Lambda` callbacks (`() => void`). The first active reader starts `onObserved`. After the last reader leaves, `onUnobserved` can release the resource.
+Pass a string name and, optionally, two `Lambda` callbacks (`() => void`). Use `onObserved` to connect the source when the first reader subscribes. Close the connection in `onUnobserved` when the last reader leaves.
 
-- `reportObserved(): boolean` registers a read and returns `false` outside tracking. Call it in your getter.
-- `reportChanged(): void` invalidates readers. Call it after updating the backing value.
+- Call `reportObserved(): boolean` in the getter. It records the read and returns `false` if nobody is tracking it.
+- Call `reportChanged(): void` after updating the value to notify subscribers.
 
-`new Atom()` creates an atom without callbacks. For a browser example using `ResizeObserver`, see [custom observables](/atoms.md#connect-an-external-source).
+For an atom without callbacks, use `new Atom()`. See [how to track an element’s size](/atoms.md#connect-an-external-source) with `ResizeObserver` in a browser.
 
 ## getAtom
 
-`getAtom(target, key?)` returns the existing `IAtom` for a box, computed value, observable container or specific observable field. For a field, pass the owner and the key. A missing observable throws [xmob 5](/errors/5.md). To test first, use [`isObservableProp`](is-observable.md#properties).
+`getAtom(target, key?)` returns an existing `IAtom`. Pass a box, computed value or observable collection directly. For a field, pass the object and its key. If the field has no atom, xmob throws [xmob 5](/errors/5.md). You can check first with [`isObservableProp`](is-observable.md#properties).
 
 ## onBecomeObserved and onBecomeUnobserved
 
-Use `onBecomeObserved(target, callback)` or `onBecomeObserved(target, key, callback)` for the first active reader. `onBecomeUnobserved` takes the same arguments and fires when the last reader leaves. Each returns a function that removes just that listener.
+`onBecomeObserved(target, callback)` runs the callback when the first reader subscribes. To watch a field, pass its key as well, as in `onBecomeObserved(user, 'name', callback)`. `onBecomeUnobserved` accepts the same arguments and runs when the last reader leaves. Each call returns a function that removes just that listener.
 
 ```ts
 import { autorun, observable, onBecomeObserved, onBecomeUnobserved } from '@xmob/core';

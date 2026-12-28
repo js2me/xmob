@@ -1,10 +1,10 @@
-# Testing and troubleshooting
+# Testing and debugging {#testing-and-troubleshooting}
 
-Start with the model and add a renderer test for the view. A model test can check state transitions and cancellation without a browser. To verify JSX tracking, constructor transforms or hydration, run the framework's Vite pipeline.
+You can test how a model handles new props or cancels a subscription without mounting a component. To check what appears on screen, run the view through the same Vite plugins as your app. That also exercises JSX tracking, constructor transforms and hydration.
 
-Use [xmob DevTools for Chrome](devtools.md) to inspect mounted models, watch individual fields and trace writes in a running development build.
+For a bug you can reproduce in the browser, open [xmob in Chrome DevTools](devtools.md). Pick the mounted model, pin the field and repeat the steps that change it.
 
-## Test a model without a renderer
+## Check that a row closes the old file {#test-a-model-without-a-renderer}
 
 ```ts
 import { createModel } from '@xmob/core/model';
@@ -38,11 +38,13 @@ test('updates the same model and stops the subscription on destroy', () => {
 });
 ```
 
-`update` takes the complete next props object. It removes omitted keys and batches the changes. The model keeps the same props identity. You can pass `providers` or a parent `injector` in the third argument.
+`row.update({ file: 'b.ts' })` replaces the entire set of props in one batch. It leaves the props object in place and removes `prefix` because the call omitted it. That’s why the log says `open b.ts` and never `open src/b.ts`. The final `close b.ts` confirms that `destroy()` stopped the subscription.
 
-## Test preparation and activation
+If the model needs services, pass `providers` or a parent `injector` in the third argument to `createModel`.
 
-A headless model starts immediately by default. Pass `{ deferred: true }` to prepare one without running its model hook. A custom renderer calls `injector.activate()` when it commits and `destroy()` when it discards or unmounts the model.
+## Check that a discarded render never starts work {#test-preparation-and-activation}
+
+By default `createModel` calls `onMount` right away. With `{ deferred: true }` you can test both paths a custom renderer takes. If it discards the model, it calls `destroy()` before activation. If it commits the view, it calls `injector.activate()` and later `destroy()` on unmount. Only the second model should call `start` and `stop`.
 
 ```ts
 import { createModel } from '@xmob/core/model';
@@ -71,69 +73,69 @@ test('a discarded model never starts', () => {
 });
 ```
 
-## Test the Vite integration
+## Run Vitest with the app’s Vite plugins {#test-the-vite-integration}
 
-Use the same plugin configuration for Vitest as for the app. A separate `vitest.config.ts` needs its own plugins or a merge with the Vite config. With Solid, use browser resolution for DOM tests and server resolution for SSR tests.
+If you keep a separate `vitest.config.ts`, merge in the app’s Vite config or register the same plugins in both files. For Solid, resolve browser packages in DOM tests and server packages in SSR tests.
 
-The [production example tests](../tests/vite-runtime.test.ts) build the same JSX for each framework and click the resulting controls. The [independent bundle test](../tests/microfrontends.test.ts) verifies shared state across a React host and a Solid remote.
+The [example tests](../tests/vite-runtime.test.ts) compile the same JSX for React and Solid in production mode and click the buttons in each build. The [test with two bundles](../tests/microfrontends.test.ts) checks that a React host and a separately built Solid module see the same state.
 
-## Diagnose common failures
+## When a test or the UI behaves unexpectedly {#diagnose-common-failures}
 
-| Symptom                                                                  | What to check                                                                                                                                              |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`xmob() needs Vite`](errors/1.md)                                       | The module importing `component` or `observer` must pass through [the plugin](vite.md). Verify the server and test configurations too.                     |
-| A change never appears in the UI                                         | Read the observable inside JSX. Avoid a primitive snapshot created during setup. Check that the updated object is the observable returned by `observable`. |
-| A React function returns stale text                                      | For a primitive-only return, try [explicit tracking](react.md#explicit-tracking).                                                                          |
-| A model keeps old props                                                  | Read `this.props.id` in a getter or `autorun` callback. Updating props keeps the instance and preserves its other fields.                                  |
-| A fetch runs on the server                                               | Check for a field initializer, an assigned result or a custom client. Move it to [`onMount`](ssr.md#custom-startup-with-onmount).                          |
-| [`No context`](errors/8.md)                                              | Resolve the dependency synchronously during construction or inside `injector.run`, before any `await`.                                                     |
-| [`No provider …`](errors/11.md)                                          | Register the provider on the same scope or an ancestor. Use the same token object or a [shared token](modules.md#independent-bundles).                     |
-| [`Already destroyed`](errors/7.md) or `Injector destroyed`               | Stop late callbacks and check the owner's abort signal before resolving another service.                                                                   |
-| [`Circular computed`](errors/3.md) or [`Circular reaction`](errors/2.md) | Look for a getter reading itself or an effect repeatedly writing the field it reads.                                                                       |
+| Symptom                                                                  | What to check                                                                                                                                                     |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`xmob() needs Vite`](errors/1.md)                                       | Check that [the plugin](vite.md) processes the file that imports `component` or `observer` in the app, test runner and server build.                              |
+| The UI misses an update                                                  | Read the field in JSX. A primitive saved during setup won’t change. Make sure you write to the object that `observable` returned.                                 |
+| A React component keeps showing old text                                 | If the function returns a primitive directly, use [explicit tracking](react.md#explicit-tracking).                                                                |
+| A model uses a previous prop                                             | Read `this.props.id` in a getter or `autorun`. The constructor only ran once, so a field initialized from `id` still holds the first value.                       |
+| The server sends a browser request                                       | Look for `fetch` in a field initializer, a call whose result you assign or a custom client. Start the request in [`onMount`](ssr.md#custom-startup-with-onmount). |
+| [`No context`](errors/8.md)                                              | Call `inject` during construction or inside `injector.run`, before the first `await`.                                                                             |
+| [`No provider …`](errors/11.md)                                          | Register the provider here or in a parent scope. Check that both sides use the same token object or a [shared token](modules.md#independent-bundles).             |
+| [`Already destroyed`](errors/7.md) or `Injector destroyed`               | Cancel pending callbacks. Check the owner’s abort signal before asking it for another service.                                                                    |
+| [`Circular computed`](errors/3.md) or [`Circular reaction`](errors/2.md) | Trace the reads. Does a getter eventually read itself? Does a reaction keep changing one of its own inputs?                                                       |
 
-## Production error codes
+## Read a production error {#production-error-codes}
 
-Open the link in the error or look up the number in the [error code reference](errors/index.md). Each page includes a reproduction, a fix and separate AI prompts for diagnosis and repair. For example, [`xmob 3`](errors/3.md) identifies a recursive computed getter.
+If a log says [`xmob 3`](errors/3.md), a computed getter tried to read itself. Follow the URL on the next line or find the number in the [error list](errors/index.md). Each entry shows how to reproduce and fix the problem and includes two optional AI prompts, one for diagnosis and one for the fix.
 
-Development builds include the full message. Production builds use `xmob` followed by the code and omit [`enforceActions` warnings](actions.md#check-action-boundaries). Both include the same documentation URL on the next line. Browser bundlers such as Vite select the mode via `process.env.NODE_ENV`. Direct browser imports without a global `process` use production mode.
+Development builds print the full message with the same URL. Production builds print just `xmob` and the number above the URL and skip [`enforceActions` warnings](actions.md#check-action-boundaries). Vite and other browser bundlers select the mode through `process.env.NODE_ENV`. A direct import in a browser without a global `process` uses production mode.
 
-Errors thrown by your own code pass through unchanged. `WHEN_ABORTED`, `WHEN_CANCELLED`, `WHEN_TIMEOUT` and `FLOW_CANCELLED` keep their messages in both modes.
+Both builds preserve errors from your code and the messages `WHEN_ABORTED`, `WHEN_CANCELLED`, `WHEN_TIMEOUT` and `FLOW_CANCELLED`.
 
-## Compare reactivity with MobX
+## Compare updates in xmob and MobX {#compare-reactivity-with-mobx}
 
-The [reactivity suite](../tests/reactivity/computed.test.ts) checks public store behavior. For example, it records every `autorun` execution and counts getter calls separately. This catches redundant computation even when the final value is correct. The [batch cache tests](../tests/reactivity/computed-batch.test.ts) also compare object identity before and after writes and across nested actions.
+An `autorun` can print the correct total even if the getter ran twice. The [reactivity tests](../tests/reactivity/computed.test.ts) count getter calls and record each `autorun` separately to catch that extra work. The [batch cache tests](../tests/reactivity/computed-batch.test.ts) also check whether reads return the same object before and after a write and inside nested actions.
 
-- `pnpm build && pnpm exec vitest run tests/reactivity` runs the suite on xmob.
-- `pnpm test:mobx` runs the same assertions on the pinned MobX 6 and 7 releases. Each version runs in its own Vitest project. The [MobX 7 adapter](../scripts/mobx/mobx7.mjs) maps the renamed exports. Both versions are development dependencies of the workspace only.
+- Run `pnpm build && pnpm exec vitest run tests/reactivity` to test xmob.
+- Run `pnpm test:mobx` to repeat the checks in separate Vitest projects for the pinned versions of MobX 6 and 7. The [MobX 7 adapter](../scripts/mobx/mobx7.mjs) handles renamed exports. Both versions are development dependencies of this repository.
 
-CI runs both checks. Keep tests for xmob-specific features outside `tests/reactivity`.
+CI runs both commands. Put tests that rely on xmob-only features outside `tests/reactivity`.
 
-## Compare runtime performance
+## Measure the cost of an update {#compare-runtime-performance}
 
-Run the [same workloads](../scripts/mobx/cases.mjs) against the local build of xmob and the pinned MobX releases from the repository root.
+From the repository root, run the [benchmarks](../scripts/mobx/cases.mjs) against your local xmob build and both pinned MobX versions.
 
 ```sh
 pnpm bench
 CHROME_BIN=google-chrome pnpm bench
 ```
 
-The first command uses Node.js. The second runs Chrome headlessly with a temporary profile. Replace `google-chrome` with the path to the executable on your system.
+The first command runs in Node.js. The second starts headless Chrome with a temporary profile. Set `CHROME_BIN` to the name or path of your Chrome executable.
 
-The [runner](../scripts/mobx/bench.mjs) bundles the same imports with esbuild in production mode. It runs all six orderings of the three libraries, starting a fresh process for each measurement. Each case warms up for at least 120 ms, then times seven batches. The table shows the median of the six run medians in nanoseconds per operation. Lower values mean less elapsed time.
+The [runner](../scripts/mobx/bench.mjs) uses esbuild to bundle identical imports in production mode. It tries all six possible orders for the three libraries, with a fresh process for each measurement. After at least 120 ms of warmup per case, it times seven batches and takes their median. The table reports the median of those six medians in nanoseconds per operation. Smaller numbers mean faster runs.
 
-Each row covers a complete operation. For example, updating a map key includes running the affected subscriber. The batch case writes to a box 20 times and runs one subscriber. The file case toggles a path in an observable set and filters 100 file names.
+Each time includes the synchronous work an update triggers. Updating one map key runs its subscriber. The batch test writes to one box 20 times and runs its subscriber once. The file test toggles a path in an observable set and filters 100 filenames.
 
-The last three cases measure the cost of reading many dependencies in a stable order. The price case changes one observable field and runs a `computed` that sums all 100 prices. In the box cases, a single `autorun` reads and sums 100 or 1,000 independent boxes after each write. All three cases rotate through the inputs so every item changes in turn.
+In the last three tests, the code changes one input at a time, cycling through the list. A `computed` getter adds up all 100 prices after each change. In the other two tests, one `autorun` sums 100 or 1,000 independent boxes on every run.
 
-xmob keeps an ordered list of sources and their versions for each reaction. When the next run reads the same sources in order, xmob reuses the subscriptions and updates only the changed versions. The sum still visits every item. This shortcut uses extra memory per dependency, and a change in read order can reduce the speedup.
+Why does read order matter? Each reaction keeps a list of sources and their versions. If the next run reads them in the same order, xmob reuses the subscriptions and updates only the versions that changed. The sum still visits every item. The list costs memory per dependency, and changing the order can reduce the time saved.
 
-Setup, disposal and assertions run outside the timed intervals. The assertions check results and subscriber counts so skipped updates cannot count as speedups.
+The timer excludes setup, cleanup and assertions. Each case checks both the result and how often subscribers ran, so missing an update fails the test.
 
-Compare libraries within one invocation on an idle machine. Repeat close results. These tests cover synchronous JavaScript work in a single engine. Rendering, DOM updates, application startup and memory use need separate measurements. CI checks behavior and bundle sizes independently of the timing results.
+Compare results from the same run on an idle machine. Repeat the run if the numbers are close. These tests time synchronous JavaScript in one engine. Measure rendering, DOM updates, startup and memory separately. CI checks behavior and bundle sizes independently.
 
-### Example results
+### Results from one run {#example-results}
 
-These measurements used the local xmob build with graph protocol 4, MobX 6.16.1 and MobX 7.1.7 on Linux with an Intel Core i9-10900. Both Node.js 24.15.0 and headless Chrome 158.0.8127.107 use V8. Values are median nanoseconds per operation, including any synchronous reactions.
+We ran the local xmob build (graph protocol 4), MobX 6.16.1 and MobX 7.1.7 on Linux with an Intel Core i9-10900. Node.js 24.15.0 and headless Chrome 158.0.8127.107 both use V8. Each cell gives the median time in nanoseconds for one operation, including synchronous reactions.
 
 | Operation                               | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
 | --------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
@@ -154,10 +156,10 @@ These measurements used the local xmob build with graph protocol 4, MobX 6.16.1 
 | Read 100 boxes in one `autorun`         |     1,578 |       3,058 |       2,925 |       1,569 |         2,741 |         2,580 |
 | Read 1,000 boxes in one `autorun`       |    19,569 |      26,818 |      27,360 |      15,033 |        24,221 |        23,290 |
 
-In this run, xmob took less time than both MobX versions on all 15 update workloads. Compared with MobX 7, summing 100 product prices took about 20% less time in Node.js and 24% less in Chrome. Reading 1,000 boxes in one `autorun` took about 28% less time in Node.js and 35% less in Chrome.
+In this run xmob finished all 15 update cases faster than either MobX version. Against MobX 7, the sum of 100 prices took about 20% less time in Node.js and 24% less in Chrome. Reading 1,000 boxes in one `autorun` took about 28% less time in Node.js and 35% less in Chrome.
 
-Store creation was close. xmob took 15 ns less than MobX 7 in Node.js and 25 ns more in Chrome. Differences this small can change direction between runs.
+For store creation the difference went both ways. Against MobX 7, xmob took 15 ns less in Node.js and 25 ns more in Chrome. A gap that small can reverse on the next run.
 
-## Check the repository
+## Check your changes locally {#check-the-repository}
 
-Run `pnpm check` for package builds, type checks, tests, gzip budgets and formatting. Run `pnpm docs:build` to type-check the guide examples and build the documentation with embedded apps. Use `pnpm docs:serve` to inspect the output at `/xmob/`.
+`pnpm check` builds the packages, checks types and formatting, runs the tests and checks gzip size limits. `pnpm docs:build` type-checks the examples and builds this site with the embedded apps. Run `pnpm docs:serve` to preview it at `/xmob/`.
