@@ -169,6 +169,47 @@ test('keeps forwardRef evidence through casts on both the wrapper and its argume
   expect(await transform(result.code)).toBeUndefined();
 });
 
+test('recognizes React render types even when another module calls forwardRef', async () => {
+  const source = `import type { ForwardRefRenderFunction as Render } from 'react';
+    import type * as R from 'react';
+    import type { ForwardRefRenderFunction } from 'other';
+    export const Input: Render<HTMLInputElement, Props> = (props, ref) => <input ref={ref} />;
+    export const Label: R.ForwardRefRenderFunction<HTMLElement, Props> =
+      (props, ref) => <label ref={ref}>{store.name}</label>;
+    export const Button = ((props, ref) => <button ref={ref} />) satisfies React.ForwardRefRenderFunction<HTMLButtonElement>;
+    export const Helper: ForwardRefRenderFunction = (a, b) => <div>{a}{b}</div>;`;
+  const result = (await transform(source))!;
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(3);
+  expect(result.code).toContain('(a, b) => <div>');
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('follows JSX through list operations and typed callbacks without tracking scalar results', async () => {
+  const source = `export const Page = () => rows.map(Item).filter(Boolean).slice(0, 3);
+    const Item = item => <li>{item.name}</li>;
+    export const Inline = () => rows?.map(((row) => <li>{row.name}</li>) as Renderer)?.filter(Boolean);
+    export const Names = () => rows.map(Item).map(el => el.props.name);
+    export const Count = () => rows.map(Item).filter(Boolean).length;`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('Page = () => useXmobObserver(');
+  expect(result.code).toContain('Inline = () => useXmobObserver(');
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('follows lowercase JSX helpers but never treats them as components', async () => {
+  const source = `export const Row = () => renderRow(store);
+    const renderRow = data => <li>{data.name}</li>;
+    const renderCell = data => <td>{data.value}</td>;
+    export function Cells() { return rows.map(renderCell); }
+    const link = () => <span />;
+    export const element = <link />;`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('Row = () => useXmobObserver(');
+  expect(result.code).toContain('function Cells() {\nreturn useXmobObserver');
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+});
+
 test('keeps factory and wrapper components without JSX tags and preserves annotations', async () => {
   const code = `import { createElement as h, memo as cached, forwardRef as ref } from 'react';
     export const Article = /* @__PURE__ */ cached(() => store.title);

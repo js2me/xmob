@@ -9,13 +9,22 @@ import type {
 } from '@babel/types';
 import type MagicString from 'magic-string';
 import { coreEntry } from './filter.js';
-import { hasHelperSignature } from './props.js';
+import { hasHelperSignature, isReactRenderType } from './props.js';
 
 type Component = NodePath<ArrowFunctionExpression | FunctionDeclaration | FunctionExpression>;
 
 const coreModules = ['@xmob/core', coreEntry];
 const injectionModules = [...coreModules, '@xmob/core/di'];
 const observerModules = ['@xmob/react', 'mobx-react-lite', 'mobx-react', ...coreModules];
+const listMethods = new Set([
+  'filter',
+  'slice',
+  'flat',
+  'reverse',
+  'sort',
+  'toReversed',
+  'toSorted',
+]);
 
 function isImportedCall(
   callee: NodePath,
@@ -77,6 +86,11 @@ function enclosingWrapper(path: NodePath): {
   while (value.parentPath) {
     const parent = value.parentPath;
     if (isTransparent(parent)) {
+      if (
+        (parent.isTSAsExpression() || parent.isTSSatisfiesExpression()) &&
+        isReactRenderType(parent.node.typeAnnotation, parent.scope)
+      )
+        kind = 'confirmed';
       value = parent;
       continue;
     }
@@ -131,11 +145,12 @@ function helperCall(value: NodePath) {
   return mapCall(value);
 }
 
-function isElementType(value: NodePath) {
+function isElementType(value: NodePath, react: boolean) {
   const parent = value.parentPath;
   return (
     (value.isJSXIdentifier() && parent?.isJSXOpeningElement()) ||
-    (value.listKey === 'arguments' &&
+    (react &&
+      value.listKey === 'arguments' &&
       value.key === 0 &&
       parent?.isCallExpression() &&
       isImportedCall(parent.get('callee'), ['createElement'], ['react']))
@@ -143,47 +158,47 @@ function isElementType(value: NodePath) {
 }
 
 function componentRole(path: Component, react: boolean): false | Kind | { calls: Node[] } {
-  const map = mapCall(path);
-  if (map) return { calls: [map] };
   if (path.node.async || path.node.generator) return false;
   const { value, kind } = enclosingWrapper(path);
   if (kind === 'observed') return kind;
+  const map = mapCall(value);
+  if (map) return { calls: [map] };
 
   const parent = value.parentPath;
+  if (!parent) return false;
   const declaration =
-    parent?.isVariableDeclarator() && value.key === 'init' ? parent : undefined;
-  const id = declaration?.node.id ?? (path.isFunctionDeclaration() ? path.node.id : undefined);
-  if (
-    !parent?.isExportDefaultDeclaration() &&
-    (id?.type !== 'Identifier' || !/^[A-Z]/.test(id.name))
-  ) {
-    return false;
-  }
+    parent.isVariableDeclarator() && value.key === 'init' ? parent : undefined;
+  const name =
+    declaration?.node.id ?? (path.isFunctionDeclaration() ? path.node.id : undefined);
+  const id = name?.type === 'Identifier' ? name : undefined;
+  const candidate = parent.isExportDefaultDeclaration() || (id && /^[A-Z]/.test(id.name));
+  if (!candidate && (!react || !id)) return false;
 
-  // Explicit React uses win over call and parameter heuristics. Inspect all
-  // references so an existing observer always takes precedence.
-  let confirmed = react ? kind === 'confirmed' : value.isCallExpression();
+  // A lowercase helper can supply JSX to a caller but cannot acquire hooks.
+  const annotation = id?.typeAnnotation;
+  const typed =
+    react &&
+    annotation?.type === 'TSTypeAnnotation' &&
+    isReactRenderType(annotation.typeAnnotation, parent.scope);
+  let confirmed =
+    candidate && (react ? kind === 'confirmed' || typed : value.isCallExpression());
+  const binding = id && parent.scope.getBinding(id.name);
   const calls: Node[] = [];
-  if (id?.type === 'Identifier') {
-    const binding = parent?.scope.getBinding(id.name);
-    for (const ref of binding?.referencePaths ?? []) {
-      const { value: use, kind } = enclosingWrapper(ref);
-      if (kind === 'observed') return kind;
-      if (confirmed) continue;
-      if (!react) {
-        confirmed = ref.isJSXIdentifier() && ref.parentPath.isJSXOpeningElement();
-      } else if (kind === 'confirmed' || isElementType(use)) {
-        confirmed = true;
-      } else {
-        const call = helperCall(use);
-        if (call) calls.push(call);
-      }
+  for (const ref of binding?.referencePaths ?? []) {
+    const use = enclosingWrapper(ref);
+    // An existing observer takes precedence even if we saw a JSX tag first.
+    if (candidate && use.kind === 'observed') return 'observed';
+    if (confirmed) continue;
+    if (candidate && ((react && use.kind === 'confirmed') || isElementType(use.value, react))) {
+      confirmed = true;
+    } else if (react) {
+      const call = helperCall(use.value);
+      if (call) calls.push(call);
     }
   }
   if (confirmed) return 'confirmed';
   if (calls.length) return { calls };
-  if (react && hasHelperSignature(path.node.params, id?.type === 'Identifier' ? id : undefined))
-    return false;
+  if (!candidate || (react && hasHelperSignature(path.node.params, id))) return false;
   return 'candidate';
 }
 
@@ -233,6 +248,14 @@ function rendersJsx(
   if (path.isCallExpression() || path.isOptionalCallExpression()) {
     const callee = path.get('callee') as NodePath;
     if (isImportedCall(callee, ['createElement'], ['react'])) return true;
+    if (
+      (callee.isMemberExpression() || callee.isOptionalMemberExpression()) &&
+      !callee.node.computed &&
+      callee.node.property.type === 'Identifier' &&
+      listMethods.has(callee.node.property.name)
+    ) {
+      return rendersJsx(callee.get('object') as NodePath, callResults, seen);
+    }
     return (
       callResults.get(path.node)?.some((result) => rendersJsx(result, callResults, seen)) ??
       false
