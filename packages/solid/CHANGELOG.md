@@ -1,5 +1,11 @@
 # @xmob/solid
 
+## 0.1.4
+
+### Patch Changes
+
+- 96d7711: Expose live models, standalone stores, DI providers and reactive events to xmob DevTools in browser development builds. React and Solid report the renderer only for committed models.
+
 ## 0.1.3
 
 ### Patch Changes
