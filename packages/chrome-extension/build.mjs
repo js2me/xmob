@@ -30,5 +30,6 @@ for (const file of (await readdir(outdir)).sort())
   files[file] = await readFile(outdir + '/' + file);
 const archive = 'artifacts/xmob-chrome-extension-' + version + '.zip';
 await mkdir('artifacts', { recursive: true });
-await writeFile(archive, zipSync(files, { mtime: new Date('2020-01-01T00:00:00Z') }));
+// ZIP stores local time. Fix the wall clock so builds agree across time zones.
+await writeFile(archive, zipSync(files, { mtime: new Date(2020, 0, 1) }));
 console.log('Built ' + outdir + '/ and ' + archive);

@@ -5,10 +5,18 @@ Run `pnpm exec changeset`, select the affected packages and commit the generated
 After **Builds, tests & co** succeeds on a push to the current tip of `main`, [Version or Publish](../.github/workflows/version-or-publish.yml) runs Changesets.
 
 - With pending changesets, the workflow opens or updates the **Version Packages** PR. Review its versions, changelogs and lockfile before merging.
-- When the PR is merged and CI passes, the workflow runs `pnpm exec sborshik ci --github-releases`. Changesets publishes every missing workspace version to npm with public access. For each newly published version, sborshik pushes a tag such as `@xmob/core@0.1.0` and creates a GitHub Release from the package changelog.
+- When the PR is merged and CI passes, the workflow runs `pnpm exec sborshik ci --github-releases`. Changesets publishes missing versions of public packages to npm. For each newly published version, sborshik pushes a tag such as `@xmob/core@0.1.0` and creates a GitHub Release from the package changelog.
 - Any successful push to `main` without pending changesets runs the same publish check. Already published versions are skipped.
 
 To preview the version PR, run `pnpm version-packages` in a disposable checkout. It consumes pending changesets locally.
+
+## Chrome extension
+
+For user-visible changes to the inspector, include `@xmob/chrome-extension` in a changeset. The package stays private. Changesets updates its version and [changelog](../packages/chrome-extension/CHANGELOG.md) in the **Version Packages** PR. The package version also sets the Chrome manifest version and the ZIP filename.
+
+On the first push to `main` containing the package and on each subsequent version change, [Builds, tests & co](../.github/workflows/main.yml) publishes a [GitHub Release](https://github.com/js2me/xmob/releases?q=chrome-extension) after all checks pass. The release uses the tag `@xmob/chrome-extension@<version>`, the matching changelog entry and the exact ZIP tested in Chromium. It runs independently of npm publishing.
+
+If an upload is interrupted, rerun the failed job on the original push. It resumes the draft and leaves completed assets in place. A different archive or commit for an existing tag requires a new version.
 
 ## npm authentication
 

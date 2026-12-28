@@ -6,7 +6,7 @@ Use **xmob** to inspect [component models](models.md), standalone stores and [DI
 
 ## Open the inspector
 
-1. Build the [Chrome extension](../packages/chrome-extension/README.md) with `pnpm build:extension` from the installed workspace, or extract its versioned ZIP.
+1. Download `xmob-chrome-extension-<version>.zip` from **Assets** on the latest [Chrome extension release](https://github.com/js2me/xmob/releases?q=chrome-extension) and extract it. You can also build the [extension](../packages/chrome-extension/README.md) locally with `pnpm build:extension`.
 2. In Chrome 116 or later, open `chrome://extensions`, enable **Developer mode** and click **Load unpacked**. Choose `packages/chrome-extension/dist` or the folder containing the extracted `manifest.json`.
 3. Start the app with the development server. Select **xmob** in DevTools or click the pinned xmob toolbar icon for a side panel.
 

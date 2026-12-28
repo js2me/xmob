@@ -56,6 +56,31 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  release-extension:
+    name: Publish Chrome extension to GitHub Releases
+    concurrency: chrome-extension-release
+    needs: [build-and-test, chrome-extension, compatibility]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Reuse the ZIP that the Chromium tests extracted in this workflow run.
+      - uses: actions/download-artifact@v4
+        with:
+          name: xmob-chrome-extension
+          path: packages/chrome-extension/artifacts
+      - name: Release a new extension version
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { releaseExtension } = await import(process.env.GITHUB_WORKSPACE + '/scripts/release-extension.mjs');
+            await releaseExtension(github, context);
+
   compatibility:
     name: React ${{ matrix.react }} and Solid on Vite ${{ matrix.vite }}
     runs-on: ubuntu-latest

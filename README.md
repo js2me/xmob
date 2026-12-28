@@ -215,7 +215,7 @@ The packages use tree-shakable ESM. Ordinary stores and automatic JSX tracking e
 
 ## Chrome DevTools
 
-Build the [Chrome extension](packages/chrome-extension/README.md) with `pnpm build:extension`. Load `packages/chrome-extension/dist` in Chrome and open **xmob** in DevTools or the side panel. Inspect [component models, stores and DI services](docs/devtools.md), watch fields and trace reactive updates in a development build.
+Download the versioned ZIP from [GitHub Releases](https://github.com/js2me/xmob/releases?q=chrome-extension) or build the [Chrome extension](packages/chrome-extension/README.md) with `pnpm build:extension`. Load the unpacked folder or `packages/chrome-extension/dist` in Chrome and open **xmob** in DevTools or the side panel. Inspect [component models, stores and DI services](docs/devtools.md), watch fields and trace reactive updates in a development build.
 
 ## Error codes
 

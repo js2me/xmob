@@ -95,5 +95,6 @@ export default defineConfig({
     { name: 'React', path: 'packages/react/CHANGELOG.md' },
     { name: 'Solid', path: 'packages/solid/CHANGELOG.md' },
     { name: 'Vite plugin', path: 'packages/vite-plugin/CHANGELOG.md' },
+    { name: 'Chrome extension', path: 'packages/chrome-extension/CHANGELOG.md' },
   ],
 });
