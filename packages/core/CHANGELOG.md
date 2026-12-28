@@ -1,5 +1,23 @@
 # @xmob/core
 
+## 0.1.4
+
+### Patch Changes
+
+- 83269e3: Reuse computed results within an action or transaction, including nested calls and reads without subscribers. Changes to dependencies take effect on the next read. Release temporary caches after the outermost batch without starting external subscriptions.
+
+  React and Solid reuse computed results within a synchronous server view. Model preparation and server renders leave no new subscriptions behind, including for getters with `keepAlive`.
+
+  The shared graph now uses protocol 3. Rebuild and deploy the host and any independently bundled modules that share observables or injectors together. Protocol 2 and 3 runtimes keep separate reaction queues and injection contexts.
+
+- 3f3c49a: Run first-observer hooks before computing the initial value. Track missing object fields and membership checks by key. Keep unchanged map lookups subscribed without rerunning them when `replace()` updates or reorders other entries.
+
+  Production builds use short [error codes](https://js2me.github.io/xmob/errors/) and omit `enforceActions` warnings. Development builds keep the detailed diagnostics. Both modes link to the specific error page with a reproduction, a fix and AI prompts for diagnosis and repair. Cancellation and timeout messages are unchanged.
+
+- 65ead35: Core now installs the `xmob` CLI. Run `xmob generate api` with `@xmob/queries-api` and `swagger-typescript-api` to generate typed HTTP endpoints from OpenAPI. The new package connects requests to xmob dependency injection, queries and mutations, with optional Zod validation and Vitest and MSW helpers.
+
+  Use `infiniteQuery` in `@xmob/queries` or `endpoint.toInfiniteQuery()` to fetch pages in both directions, limit the retained window and refresh pages through the shared query cache.
+
 ## 0.1.3
 
 ### Patch Changes
