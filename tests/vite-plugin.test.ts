@@ -56,6 +56,40 @@ export default function () {
   expect(compiled.code).toContain('react/jsx-runtime');
 });
 
+test('isolated JSX has the same output with and without local binding analysis', async () => {
+  // Importing a hook requires resolving aliases but shouldn't change these declarations.
+  const prefix = "import { useObserver as external } from '@xmob/react';\n";
+  for (const code of [
+    `export const Badge = ({text}: Props) => (<b>{text}</b>);
+     export function Header() { 'use strict'; return <header/>; }`,
+    `export const Page = () => { const Title = () => <>Hi</>; return <main />; };`,
+    `const widget = <div />; export const Empty = observer(() => <b/>);`,
+    `export const Card = ({value}) => <p>{value}</p>;
+     const Heading = data => <h1>{data.title}</h1>;
+     const title = Heading(store);`,
+  ]) {
+    const fast = await transform(code);
+    const scoped = await transform(prefix + code);
+    expect(scoped?.code).toBe(fast && prefix + fast.code);
+    if (fast) {
+      expect(fast.map.sourcesContent).toEqual([code]);
+      expect(await transform(fast.code)).toBeUndefined();
+    }
+  }
+});
+
+test('uses decoded identifiers for hook collisions and late component references', async () => {
+  const source = String.raw`const useXmobObserv\u0065r = 1;
+    export const Header = () => <h1 />;
+    const Label = data => <i>{data.text}</i>;
+    export const label = L\u0061bel(data);`;
+  const result = (await transform(source))!;
+  expect(result.code.match(/useXmobObserver1\(/g)).toHaveLength(1);
+  expect(result.code).toContain('Header = () => useXmobObserver1(');
+  expect(result.code).toContain('Label = data => <i>');
+  expect(await transform(result.code)).toBeUndefined();
+});
+
 test('parses standard decorators and auto-accessors in the same TSX file as a component', async () => {
   const source = `import { observable, computed, actionBound } from '@xmob/core';
     class Counter {
@@ -95,6 +129,189 @@ test('tracks text-only components referenced from JSX and React factory calls', 
   export const Page = () => <><Text /><Label /><Item /></>;`;
   const result = (await transform(source))!;
   expect(result.code.match(/useXmobObserver\(\(\) =>/g)).toHaveLength(4);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('leaves exported JSX helpers with non-props signatures callable outside React', async () => {
+  const source = `export const Heading = (text: string) => <h1>{text}</h1>;
+    export function Amount(value: number | bigint | null) { return <span>{value}</span>; }
+    export const Status = (state: 'open' | 'closed' = 'open') => <i>{state}</i>;
+    export const Row: (id: number) => JSX.Element = id => <tr>{id}</tr>;
+    export const Range = (start, end) => <div>{start}–{end}</div>;
+    export const List = (items: readonly string[]) => <ul>{items}</ul>;
+    export const Pair = ([key, value]) => <>{key}{value}</>;
+    export const Labels = (...labels) => <>{labels}</>;
+    export const Link = (url: string & Brand) => <a href={url} />;
+    export default (enabled: boolean) => enabled && <b />;`;
+  expect(await transform(source)).toBeUndefined();
+});
+
+test('keeps plain JavaScript helpers free of hooks in callbacks and indirect calls', async () => {
+  const source = `export const Title = (label = '') => <h1>{label}</h1>;
+    const Icon = name => <i>{name}</i>;
+    const Note = message => <p>{message}</p>;
+    const Cell = item => <td>{item}</td>;
+    export const content = [Icon.call(null, 'a'), Note.apply(null, ['b']), items?.flatMap(Cell)];`;
+  expect(await transform(source, '/src/helpers.jsx')).toBeUndefined();
+});
+
+test('recognizes primitive aliases and constrained parameters without guessing imported props', async () => {
+  const source = `import type { Props } from './types';
+    export const Heading = (text: Title) => <h1>{text}</h1>;
+    export type Title = Label | null;
+    type Label = string;
+    export const Field = <T extends string,>(value: T) => <b>{value}</b>;
+    export function List(items: ReadonlyArray<Label>) { return <p>{items.length}</p>; }
+    export const Card = (props: Props) => <article>{props.name}</article>;
+    export const Table = <Title extends Props,>(props: Title) => <div>{props.name}</div>;
+    export const Badge = (props: Title | Props) => <i>{String(props)}</i>;`;
+  const result = (await transform(source))!;
+  for (const name of ['Card', 'Table', 'Badge']) {
+    expect(result.code).toMatch(new RegExp(name + ' = .*?=> useXmobObserver'));
+  }
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(3);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('tracks the component returning a local helper call, keeping hooks out of the helper', async () => {
+  const source = `export const Page = () => Title({ label: store.name });
+    function Title({ label }) { return <h1>{label}</h1>; }
+    export function Rows() { return store.items.map(Item); }
+    const Item = item => <li>{item.name}</li>;
+    const Maybe = value => <i>{value}</i>;
+    export const icon = (Maybe as any)?.('optional');`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('Page = () => useXmobObserver(() => Title(');
+  expect(result.code).toContain('function Rows() {\nreturn useXmobObserver');
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('keeps React component evidence and ignores calls to shadowed names', async () => {
+  const source = `import { createElement as h, forwardRef as withRef } from 'react';
+    const Text = () => store.text;
+    const Input = (props, ref) => <input {...props} ref={ref} />;
+    export const Field = withRef(Input);
+    export function Box(this: void, props: Props | null) { return <div>{props?.name}</div>; }
+    export const Tag = ({ text } = defaults) => <span>{text}</span>;
+    export const Page = () => <>{h(Text)}<Tag /></>;
+    function other(Box) { return Box(); }`;
+  const result = (await transform(source))!;
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(5);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('does not inject React context in helpers or change Solid injection', async () => {
+  const source = `import { inject } from '@xmob/core';
+    export const Format = (id: number) => <b>{inject(Store).get(id)}</b>;
+    const Badge = data => <span>{inject(Store).label(data)}</span>;
+    export const label = Badge(data);`;
+  expect(await transform(source)).toBeUndefined();
+  const solid = await transform(source, 'View.tsx', xmob({ framework: 'solid' }));
+  expect(solid?.code.match(/useXmobInjection\(/g)).toHaveLength(2);
+});
+
+test('keeps forwardRef evidence through casts on both the wrapper and its argument', async () => {
+  const source = `import { forwardRef } from 'react';
+    export const Input = forwardRef((props, ref) => <input {...props} ref={ref} />) as unknown as Field;
+    function Render(props, ref) { return <div ref={ref} />; }
+    export const Field = (forwardRef(Render as Renderer) satisfies FieldType);`;
+  const result = (await transform(source))!;
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('recognizes React render types even when another module calls forwardRef', async () => {
+  const source = `import type { ForwardRefRenderFunction as Render } from 'react';
+    import type * as R from 'react';
+    import type { ForwardRefRenderFunction } from 'other';
+    export const Input: Render<HTMLInputElement, Props> = (props, ref) => <input ref={ref} />;
+    export const Label: R.ForwardRefRenderFunction<HTMLElement, Props> =
+      (props, ref) => <label ref={ref}>{store.name}</label>;
+    export const Button = ((props, ref) => <button ref={ref} />) satisfies React.ForwardRefRenderFunction<HTMLButtonElement>;
+    export const Helper: ForwardRefRenderFunction = (a, b) => <div>{a}{b}</div>;`;
+  const result = (await transform(source))!;
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(3);
+  expect(result.code).toContain('(a, b) => <div>');
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('follows JSX through list operations and typed callbacks without tracking scalar results', async () => {
+  const source = `export const Page = () => rows.map(Item).filter(Boolean).slice(0, 3);
+    const Item = item => <li>{item.name}</li>;
+    export const Inline = () => rows?.map(((row) => <li>{row.name}</li>) as Renderer)?.filter(Boolean);
+    export const Names = () => rows.map(Item).map(el => el.props.name);
+    export const Count = () => rows.map(Item).filter(Boolean).length;`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('Page = () => useXmobObserver(');
+  expect(result.code).toContain('Inline = () => useXmobObserver(');
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('follows lowercase JSX helpers but never treats them as components', async () => {
+  const source = `export const Row = () => renderRow(store);
+    const renderRow = data => <li>{data.name}</li>;
+    const renderCell = data => <td>{data.value}</td>;
+    export function Cells() { return rows.map(renderCell); }
+    const link = () => <span />;
+    export const element = <link />;`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('Row = () => useXmobObserver(');
+  expect(result.code).toContain('function Cells() {\nreturn useXmobObserver');
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+});
+
+test('follows stable local aliases to calls, mapped children and observers', async () => {
+  const source = `import { observer } from 'mobx-react-lite';
+    const Heading = data => <h1>{data.name}</h1>;
+    const render = Heading as Renderer, title = render;
+    export const Page = () => title(store);
+    const Item = data => <li>{data.name}</li>;
+    const row = Item;
+    export const Rows = () => rows.map(row);
+    const Label = () => <b>{store.name}</b>;
+    const Base = Label;
+    export const Observed = observer(Base);
+    function elsewhere(title) { return title(); }`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('Page = () => useXmobObserver(');
+  expect(result.code).toContain('Rows = () => useXmobObserver(');
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('a helper annotation applies only to the marked declaration and preserves caller tracking', async () => {
+  const source = `/** @xmob-helper */
+    export const Heading = ({text}) => <h1>{text}</h1>;
+    const marker = '@xmob-helper';
+    export const Title = ({text}) => <span>{text}</span>;
+    // @xmob-helper
+    export function Render(data) { return <b>{data.name}</b>; }
+    export const Panel = () => Render(store);
+    /** @xmob-helper */
+    export default ({text}) => <p>{text}</p>;`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('Title = ({text}) => useXmobObserver(');
+  expect(result.code).toContain('Panel = () => useXmobObserver(');
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('tracks the caller of Array.from and React.Children.map without adding callback hooks', async () => {
+  const source = `import { Children as Kids } from 'react';
+    const Item = row => <li>{row.text}</li>;
+    const Child = node => <b>{node}</b>;
+    export const Rows = () => Array.from(rows, Item);
+    export const Children = () => Kids.map(children, Child);
+    export const Inline = () => React.Children.map(children, x => <i>{x}</i>);
+    const Actual = () => <hr />;
+    function other(Array) { return Array.from(rows, Actual); }`;
+  const result = (await transform(source))!;
+  for (const name of ['Rows', 'Children', 'Inline', 'Actual']) {
+    expect(result.code).toContain(name + ' = () => useXmobObserver(');
+  }
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(4);
   expect(await transform(result.code)).toBeUndefined();
 });
 

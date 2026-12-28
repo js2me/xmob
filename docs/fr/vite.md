@@ -41,6 +41,10 @@ Si vous exécutez du code directement dans Node, externalisez une dépendance ou
 
 **React.** Dans les fichiers `.tsx` et `.jsx`, le plugin reconnaît les composants synchrones en PascalCase, les exports par défaut, `memo`, `forwardRef`, les formes courantes de retour JSX et les fonctions locales utilisées comme balises. Il ignore les composants de classe, les générateurs et les fonctions asynchrones. Si une fonction renvoie seulement du texte, [enveloppez-la dans `observer`](react.md#explicit-tracking).
 
+Le plugin ignore les fonctions utilitaires comme `Heading(text: string)`. Il reconnaît les appels directs, les alias locaux déclarés avec `const` et les fonctions passées à `map`, `flatMap`, `Array.from` ou `React.Children.map`. L’emploi comme balise JSX ou dans `createElement`, `memo` ou `forwardRef` reste prioritaire. Laissez React effectuer le rendu des composants, y compris dans les tests.
+
+Le plugin analyse un fichier à la fois. Une fonction utilitaire qui reçoit un objet et que seuls d’autres fichiers appellent peut ressembler à un composant. Pour éviter l’ajout de hooks, donnez-lui un nom comme `renderHeading` ou placez `/** @xmob-helper */` juste au-dessus de sa déclaration. Si un composant renvoie uniquement le résultat d’une fonction importée, enveloppez-le dans `observer` pour suivre les données lues par cette fonction.
+
 **Solid.** Le plugin enregistre xmob comme source externe auprès de Solid. Lisez les champs dans des [expressions réactives](solid.md#keep-reads-inside-reactive-expressions) pour que Solid sache quelles parties de la page en dépendent.
 
 Si l’adaptateur Solid a besoin de polyfills, placez les imports à effet de bord comme `import './polyfills'` au début du fichier d’entrée JSX, avant les imports de valeurs. Le plugin charge l’adaptateur après ces imports d’initialisation. Vous pouvez intercaler des imports de types.
