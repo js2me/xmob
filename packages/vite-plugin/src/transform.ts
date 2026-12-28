@@ -1,13 +1,13 @@
 import { parse, type ParserPlugin } from '@babel/parser';
 import type { File } from '@babel/types';
 import MagicString from 'magic-string';
-import { coreEntry, solidEntry, type Source } from './filter.js';
+import { coreEntry, solidEntry, solidCjsEntry, isSolidEntry, type Source } from './filter.js';
 
 let compiler: Promise<typeof import('vite')> | undefined;
 let scoped: Promise<typeof import('./traverse.js')> | undefined;
 let types: Promise<typeof import('@babel/types')> | undefined;
 
-export async function transform(code: string, source: Source) {
+export async function transform(code: string, source: Source, rolldownClient: boolean) {
   const { filename, jsx, bind, components, tasks, tracking, decorators } = source;
   const plugins: ParserPlugin[] = ['decorators', 'decoratorAutoAccessors'];
   if (jsx) plugins.push('jsx');
@@ -27,7 +27,7 @@ export async function transform(code: string, source: Source) {
   const needsTracking =
     tracking &&
     !ast.program.body.some(
-      (node) => node.type === 'ImportDeclaration' && node.source.value === solidEntry,
+      (node) => node.type === 'ImportDeclaration' && isSolidEntry(node.source.value),
     );
   let hasJsx = false;
   let hasDecorator = false;
@@ -44,7 +44,17 @@ export async function transform(code: string, source: Source) {
   }
   if (needsTracking && hasJsx) {
     const headerEnd = ast.program.directives.at(-1)?.end ?? ast.program.interpreter?.end ?? 0;
-    edit().appendLeft(headerEnd, `\nimport '${solidEntry}';\n`);
+    let offset = headerEnd;
+    for (const node of ast.program.body) {
+      if (node.type !== 'ImportDeclaration') break;
+      if (node.importKind === 'type') continue;
+      if (node.specifiers.some((s) => s.type !== 'ImportSpecifier' || s.importKind !== 'type'))
+        break;
+      if (!node.specifiers.length) offset = node.end!;
+    }
+    // Rolldown can evaluate ESM dependencies before preceding CommonJS initializers.
+    const entry = rolldownClient && offset !== headerEnd ? solidCjsEntry : solidEntry;
+    edit().appendLeft(offset, `\nimport '${entry}';\n`);
   }
 
   if (!output && !(decorators && hasDecorator)) return;

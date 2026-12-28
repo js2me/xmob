@@ -1,5 +1,7 @@
 export const coreEntry = 'virtual:xmob/core';
 export const solidEntry = 'virtual:xmob/solid-tracking';
+export const solidCjsEntry = solidEntry + '.cjs';
+export const isSolidEntry = (id: string) => id === solidEntry || id === solidCjsEntry;
 
 // Rolldown runs these expressions in Rust. Only match path segments before the query.
 const include = /^[^?]*\.(?:[jt]sx|[cm]?[jt]s)(?:\?|$)/;

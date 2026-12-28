@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { JSDOM } from 'jsdom';
 import { build, createServer, version } from 'vite';
 
 // Run in the packed consumer with real MobX packages still installed for types.
@@ -97,6 +98,55 @@ for (const framework of ['react', 'solid']) {
   `,
   );
   const expected = '0,1';
+  if (!react) {
+    // Model a CommonJS polyfill such as core-js in a browser without globalThis.
+    write('node_modules/@demo/polyfill/package.json', { main: 'index.cjs' });
+    write(
+      'node_modules/@demo/polyfill/index.cjs',
+      'module.exports = window.globalThis = window;',
+    );
+    // A retained inline type import must keep its position between setup imports.
+    write('legacy/tsconfig.json', { compilerOptions: { verbatimModuleSyntax: true } });
+    write('legacy/props.ts', 'export type Props = {}; globalThis.ready = true;');
+    write('legacy/setup.js', 'if (!globalThis.ready) throw Error("Setup order");');
+    // Keep the direct CommonJS case separate. An intervening ESM dependency
+    // can change how Rolldown schedules the polyfill.
+    for (const setup of ['', "import { type Props } from './props'; import './setup';"]) {
+      write(
+        'legacy/entry.tsx',
+        `import '@demo/polyfill';
+         ${setup}
+         import { render } from 'solid-js/web';
+         import { observable } from 'mobx';
+         const count = observable.box(0);
+         render(() => <button onClick={() => count.set(1)}>{count.get()}</button>, document.body);`,
+      );
+      const result = await build({
+        root,
+        logLevel: 'warn',
+        // The preceding dev server leaves NODE_ENV set to development in this process.
+        resolve: { conditions: ['module', 'browser', 'production'] },
+        define: { 'process.env.NODE_ENV': '"production"' },
+        build: {
+          write: false,
+          target: 'chrome68',
+          lib: { entry: resolve(root, 'legacy/entry.tsx'), name: 'app', formats: ['iife'] },
+        },
+      });
+      const { output } = Array.isArray(result) ? result[0] : result;
+      const { window } = new JSDOM('', { runScripts: 'outside-only' });
+      try {
+        delete window.globalThis;
+        window.eval(output.find((item) => item.isEntry).code);
+        const button = window.document.querySelector('button');
+        assert.equal(button.textContent, '0');
+        button.click();
+        assert.equal(button.textContent, '1');
+      } finally {
+        window.close();
+      }
+    }
+  }
   write('index.html', '<script type="module" src="/check.js"></script>');
   const server = await createServer({
     root,

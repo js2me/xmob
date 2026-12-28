@@ -289,14 +289,21 @@ test('Vite dev skips irrelevant hooks before calling their handlers', async () =
   }
 });
 
-test('inserts one Solid tracking module before JSX module dependencies', async () => {
+test('inserts Solid tracking after leading side effects and before value imports', async () => {
   const plugin = xmob({ framework: 'solid' });
-  const source = `'use client';
-import './other';
+  const setup = `'use client';
+import type { User } from './types';
+import 'core-js/actual/global-this';
+import { type Props } from './props';
+import './setup';`;
+  const source = `${setup}
+import { model } from './other';
+import './later';
 export const fragment = <>{model.name}</>;`;
   const result = (await transform(source, '/src/App.tsx', plugin))!;
+  expect(result.code.startsWith(setup)).toBe(true);
   expect(result.code).toMatch(
-    /^'use client';\s*import 'virtual:xmob\/solid-tracking';\s*import '.\/other';/,
+    /import 'virtual:xmob\/solid-tracking';\s*import \{ model \} from '.\/other';/,
   );
   expect(result.map.sourcesContent).toEqual([source]);
   expect(await transform(result.code, '/src/App.tsx', plugin)).toBeUndefined();
@@ -315,18 +322,23 @@ export const fragment = <>{model.name}</>;`;
   expect(await hook(plugin, 'load')(resolved.id)).toContain('enableObservableTracking();');
 });
 
-test('runs Solid tracking once before JSX modules evaluate in a Vite build', async () => {
+test('runs polyfills before the Solid adapter and enables tracking once before JSX', async () => {
   const modules: Record<string, string> = {
-    '/fixture/App.tsx': `import { ready } from '/fixture/Other.tsx';
-      import { isTracking } from '@xmob/solid';
+    '/fixture/order.js': 'export const order = [];',
+    '/fixture/polyfills.js': `import { order } from '/fixture/order.js';
+      order.push('polyfills');`,
+    '/fixture/App.tsx': `import '/fixture/polyfills.js';
+      import { order } from '/fixture/Other.tsx';
       export const View = () => <main />;
-      export const tracked = ready && isTracking();`,
-    '/fixture/Other.tsx': `import { isTracking } from '@xmob/solid';
+      order.push('app');
+      export { order };`,
+    '/fixture/Other.tsx': `import { order } from '/fixture/order.js';
       export const Other = () => <span />;
-      export const ready: boolean = isTracking();`,
-    '/fixture/solid.js': `let count = 0;
-      export const enableObservableTracking = () => { count++ };
-      export const isTracking = () => count === 1;`,
+      order.push('other');
+      export { order };`,
+    '/fixture/solid.js': `import { order } from '/fixture/order.js';
+      order.push('adapter');
+      export const enableObservableTracking = () => order.push('tracking');`,
   };
   const plugin = xmob({ framework: 'solid' });
   const calls = spyOnHooks(plugin);
@@ -364,7 +376,13 @@ test('runs Solid tracking once before JSX modules evaluate in a Vite build', asy
   const chunk = buildOutput.output[0];
   if (chunk.type !== 'chunk') throw new Error('Expected a JavaScript chunk');
   const url = 'data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64');
-  expect((await import(url)).tracked).toBe(true);
+  expect((await import(url)).order).toEqual([
+    'polyfills',
+    'adapter',
+    'tracking',
+    'other',
+    'app',
+  ]);
 });
 
 test('auto-detects the Solid plugin and allows explicit overrides', async () => {

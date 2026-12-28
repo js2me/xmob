@@ -41,6 +41,8 @@ In `.tsx` and `.jsx` files, the React transform recognizes synchronous PascalCas
 
 In Solid, the plugin connects observable tracking to Solid's external source API. Keep reads inside [reactive expressions](solid.md#keep-reads-inside-reactive-expressions).
 
+If the Solid adapter needs polyfills, put side-effect imports such as `import './polyfills'` at the top of your JSX entry file, before imports that bind runtime values. The plugin loads the adapter after these setup imports. Type-only imports can appear among them.
+
 Static imports of `component` and `observer` from `@xmob/core` bind to the renderer selected for that build. Import aliases, namespace imports and re-exports are supported. Type-only imports stay unchanged. Independently built React and Solid apps can share state on one page.
 
 ### Injection in JSX functions
