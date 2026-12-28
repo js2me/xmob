@@ -1,5 +1,6 @@
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Plugin, PluginOption } from 'vite';
+import type { Plugin, PluginOption, ResolvedConfig } from 'vite';
 import { coreEntry, solidEntry, filter, selectSource } from './filter.js';
 
 const aliases = {
@@ -27,35 +28,78 @@ function hasSolid(plugins: PluginOption[] = []): boolean {
 
 export function xmob({ framework: requested, compat = false }: XmobOptions = {}): Plugin {
   let framework = requested || 'react';
-  const enabledAliases = (Object.keys(aliases) as (keyof typeof aliases)[]).filter(
-    (name) => compat === true || (compat && compat.includes(name)),
-  );
+  const enabled = (Object.keys(aliases) as (keyof typeof aliases)[])
+    .filter((name) => compat === true || (compat && compat.includes(name)))
+    .map((name) => ({ name, replacement: aliases[name] }));
+  let root: string;
+  let analysis: ReturnType<typeof import('./compat.js').analyze> | undefined;
+  const consumers = () =>
+    (analysis ??= import('./compat.js').then(({ analyze }) => analyze(root, enabled)));
 
   const plugin: Plugin = {
     name: 'xmob',
     enforce: 'pre',
-    config(config) {
+    config(config, env) {
       if (requested === undefined) framework = hasSolid(config.plugins) ? 'solid' : 'react';
       const adapter = requested !== false && `@xmob/${framework}`;
-      return {
+      const dedupe = new Set(['@xmob/core']);
+      if (adapter) {
+        dedupe.add(adapter);
+        dedupe.add(framework === 'solid' ? 'solid-js' : 'react');
+      }
+      for (const { name, replacement } of enabled) if (name !== 'mobx') dedupe.add(replacement);
+      const defaults = {
         // The initial scan cannot see virtual modules or generated imports.
         // Late optimization can reload a hydrating page and repeat requests.
         optimizeDeps: {
           include: adapter ? [adapter, adapter + '/runtime', '@xmob/core/model'] : [],
         },
         resolve: {
-          alias: enabledAliases.map((name) => ({
+          alias: enabled.map(({ name, replacement }) => ({
             find: new RegExp(`^${name}$`),
-            replacement: aliases[name],
+            replacement,
           })),
-          dedupe: [
-            '@xmob/core',
-            ...(adapter ? [adapter, framework === 'solid' ? 'solid-js' : 'react'] : []),
-          ],
+          dedupe: [...dedupe],
         },
       };
+      if (!enabled.length) return defaults;
+      const dir = resolve(config.root ?? '.');
+      if (dir !== root) {
+        root = dir;
+        analysis = undefined;
+      }
+      if (env.command === 'build') {
+        return import('vite').then(({ version, BuildEnvironment }) => {
+          if (version !== '6.0.0') return defaults;
+          // Only Vite 6.0.0 skips per-environment plugins for workers.
+          // Instantiate its own CommonJS plugin separately for each bundle.
+          let resolved: ResolvedConfig;
+          plugin.configResolved = (config) => {
+            resolved = config;
+          };
+          const plugins = () => {
+            const cjs = resolved.plugins.find((p) => p.name === 'commonjs');
+            const worker = new BuildEnvironment('client', resolved);
+            return [cjs?.applyToEnvironment?.(worker) as PluginOption];
+          };
+          return { ...defaults, worker: { plugins } };
+        });
+      }
+      if (env.mode === 'test' || process.env.VITEST) {
+        return consumers().then(async ({ vitest }) => ({
+          ...defaults,
+          ...(await vitest(config)),
+        }));
+      }
+      return defaults;
     },
   };
+  if (enabled.length) {
+    plugin.configEnvironment = async (name, options, env) => {
+      if (name === 'client' || options.consumer === 'client') return;
+      return (await consumers()).server(options, env.command === 'build');
+    };
+  }
   if (requested === false) return plugin;
 
   plugin.resolveId = {

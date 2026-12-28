@@ -19,7 +19,21 @@ export default defineConfig({
 });
 ```
 
-This configuration maps `mobx` to the store exports of `@xmob/core`. Import dependency injection APIs from `@xmob/core` directly. The other aliases are `mobx-react-lite` to `@xmob/react` and `mobx-solid` to `@xmob/solid`. Deep imports and externalized dependencies bypass these aliases. See [migration](migration.md#mobx-imports) for TypeScript and Vitest.
+## MobX compatibility
+
+To [migrate an existing application](migration.md#mobx-imports), use `xmob({ compat: ['mobx', 'mobx-solid'] })` for Solid or `xmob({ compat: ['mobx', 'mobx-react-lite'] })` for React. Keep the framework plugin installed. Use `framework: false` as shown above when you only want aliases.
+
+| Exact import      | Vite loads        | Import directly after migration |
+| ----------------- | ----------------- | ------------------------------- |
+| `mobx`            | `@xmob/core/mobx` | `@xmob/core`                    |
+| `mobx-solid`      | `@xmob/solid`     | `@xmob/solid`                   |
+| `mobx-react-lite` | `@xmob/react`     | `@xmob/react`                   |
+
+Only the selected package names are redirected. Deep imports and packages such as `mobx-view-model` keep their own entry points. The `mobx` alias exposes the store API and integration hooks without pulling dependency injection into dynamic namespace lookups. Import DI directly from `@xmob/core`.
+
+Vite applies the aliases in development, production and workers. For SSR and Vitest, the plugin follows declared dependencies, including peers and optional packages. It keeps consumers and their parent packages in Vite's pipeline and optimizes CommonJS entries when needed. Reuse the same Vite config in separate builds and tests.
+
+Code run directly by Node, dependencies explicitly marked as external and libraries that already bundle MobX can bypass these aliases. TypeScript reads the declarations of the installed packages until you [switch to direct imports](migration.md#finish-the-migration).
 
 ## Tracking JSX
 
@@ -53,6 +67,6 @@ Conditions surrounding a statement still run in the constructor. A normal `new S
 
 ## Files and bundling
 
-The plugin processes application JavaScript and TypeScript, including standard decorators. It skips dependencies in `node_modules`, virtual modules, declaration files and raw, URL or worker requests. If a library ships JSX helpers already compiled into a dependency, apply the plugin while building the source that uses `component`.
+The source transforms process application JavaScript and TypeScript, including standard decorators. They skip dependencies in `node_modules`, virtual modules, declaration files and raw, URL or worker requests. Import aliases work independently of these transforms. If a library ships JSX helpers already compiled into a dependency, apply the plugin while building the source that uses `component`.
 
 The plugin deduplicates the core, selected adapter and UI framework. Vite prepares the virtual runtime dependencies together in development. Production bundling removes unused model and DI code for ordinary tracked views.

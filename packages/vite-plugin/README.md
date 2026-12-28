@@ -43,7 +43,16 @@ export default defineConfig({ plugins: [xmob(), solid()] });
 | `framework` | Detect the Solid plugin, otherwise use React. Set `'react'` or `'solid'` explicitly to override. `false` disables source transforms for alias-only use. |
 | `compat`    | Default `false`. Pass `true` for all aliases or an array of exact package names.                                                                        |
 
-`xmob({ compat: ['mobx', 'mobx-react-lite'] })` redirects `mobx` to the store API of `@xmob/core` and `mobx-react-lite` to `@xmob/react`. The third supported alias is `mobx-solid` to `@xmob/solid`. Deep imports and other package names are unchanged. Vite aliases only apply to modules that Vite processes. See [TypeScript and Vitest configuration](https://github.com/js2me/xmob/blob/main/docs/migration.md).
+## Migrate from MobX
+
+Keep your imports and existing MobX packages for TypeScript. Change the `xmob()` call in your Vite config to match your framework.
+
+- Solid uses `xmob({ compat: ['mobx', 'mobx-solid'] })`.
+- React uses `xmob({ compat: ['mobx', 'mobx-react-lite'] })`.
+
+Vite redirects `mobx` to `@xmob/core/mobx`, `mobx-solid` to `@xmob/solid` and `mobx-react-lite` to `@xmob/react` only when selected. Deep imports and other package names stay unchanged. The plugin follows nested consumers in SSR and Vitest. Use the same Vite config for the app and its tests.
+
+After verifying the app, replace your own imports with `@xmob/core` and the matching adapter. Keep only the aliases still needed by dependencies. See the [migration guide](https://js2me.github.io/xmob/migration.html) or [copy the AI migration prompt](https://js2me.github.io/xmob/migration.html#migrate-with-an-ai-agent).
 
 ## Shared application code
 

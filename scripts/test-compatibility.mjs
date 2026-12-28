@@ -149,6 +149,20 @@ try {
   }
   cpSync('scripts/check-react-hydration.mjs', join(app, 'check-react-hydration.mjs'));
   run('node', ['check-react-hydration.mjs']);
+
+  // Keep the optional-tooling checks above isolated from the migration fixture.
+  run('npm', [
+    'install',
+    '--no-audit',
+    '--no-fund',
+    '--ignore-scripts',
+    'vitest@4',
+    'mobx@6',
+    'mobx-solid@0.4',
+    'mobx-react-lite@4',
+  ]);
+  cpSync('scripts/check-vite-compat.mjs', join(app, 'check-vite-compat.mjs'));
+  run('node', ['check-vite-compat.mjs']);
 } finally {
   rmSync(app, { recursive: true, force: true });
 }
