@@ -6,13 +6,10 @@ function actions() {
     getIDToken: vi.fn(async () => 'github-id'),
     info: vi.fn(),
     setFailed: vi.fn(),
-    setOutput: vi.fn(),
-    warning: vi.fn(),
-    summary: { addRaw: vi.fn().mockReturnThis(), write: vi.fn() },
   };
 }
 
-test('a registered package without a trusted publisher blocks the release', async () => {
+test('a missing trusted publisher blocks the release before Changesets can publish', async () => {
   const core = actions();
   const fetch = vi.fn(async (url, { method }) => {
     if (method === 'HEAD' && !url.includes('/@xmob%2fqueries-api/')) return new Response();
@@ -28,7 +25,6 @@ test('a registered package without a trusted publisher blocks the release', asyn
   expect(core.setFailed).toHaveBeenCalledExactlyOnceWith(
     expect.stringMatching(/@xmob\/queries-api.*404.*version-or-publish.yml/),
   );
-  expect(core.setOutput).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -46,37 +42,9 @@ test.each([
   expect(core.setFailed).toHaveBeenCalledExactlyOnceWith(
     expect.stringContaining('@xmob/' + name),
   );
-  expect(core.setOutput).not.toHaveBeenCalled();
 });
 
-test('only the unreserved queries-api name can be deferred during a release', async () => {
-  const core = actions();
-  const fetch = async (url, { method }) => {
-    if (url.endsWith('/@xmob%2fqueries') && method === 'POST')
-      return Response.json({ token: 'npm-credential' });
-    if (url.includes('/@xmob%2fqueries')) return new Response(null, { status: 404 });
-    return new Response();
-  };
-  await verifyNpm(core, { fetch });
-
-  expect(core.info).toHaveBeenCalledExactlyOnceWith('@xmob/queries authenticated with npm');
-  expect(core.warning).toHaveBeenCalledExactlyOnceWith(
-    expect.stringContaining('@xmob/queries-api'),
-  );
-  expect(core.summary.write).toHaveBeenCalledOnce();
-  expect(core.setOutput).toHaveBeenCalledExactlyOnceWith('deferQueriesApi', 'true');
-  expect(core.setFailed).not.toHaveBeenCalled();
-});
-
-test('all unregistered packages fail manual verification', async () => {
-  const core = actions();
-  const fetch = async () => new Response(null, { status: 404 });
-  await verifyNpm(core, { all: true, fetch });
-  expect(core.setFailed).toHaveBeenCalledWith(expect.stringContaining('@xmob/queries-api'));
-  expect(core.setOutput).not.toHaveBeenCalled();
-});
-
-test('queries-api joins the release as soon as npm grants it access', async () => {
+test('only unpublished versions need authentication during a release', async () => {
   const core = actions();
   const fetch = async (url, { method }) => {
     if (method === 'POST') return Response.json({ token: 'npm-credential' });
@@ -84,7 +52,6 @@ test('queries-api joins the release as soon as npm grants it access', async () =
   };
   await verifyNpm(core, { fetch });
   expect(core.info).toHaveBeenCalledExactlyOnceWith('@xmob/queries-api authenticated with npm');
-  expect(core.setOutput).not.toHaveBeenCalled();
   expect(core.setFailed).not.toHaveBeenCalled();
 });
 

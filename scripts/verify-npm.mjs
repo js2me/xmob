@@ -28,19 +28,6 @@ export async function verifyNpm(core, { all = false, fetch = globalThis.fetch } 
       headers: { Authorization: 'Bearer ' + id },
       redirect: 'error',
     });
-    // npm requires a reserved name before a trusted publisher can be configured.
-    if (!all && pkg.name === '@xmob/queries-api' && response.status === 404) {
-      const registration = await fetch(registry + name, { method: 'HEAD', redirect: 'error' });
-      if (registration.status === 404) {
-        const message =
-          `Deferred ${pkg.name}@${pkg.version}. Reserve the name on npm and configure ` +
-          'trusted publishing as described in .changeset/README.md, then rerun this job.';
-        core.warning(message);
-        await core.summary.addRaw(message).write();
-        core.setOutput('deferQueriesApi', 'true');
-        continue;
-      }
-    }
     if (!response.ok || !(await response.json()).token) {
       core.setFailed(
         `${pkg.name} failed npm authentication (HTTP ${response.status}). ` +

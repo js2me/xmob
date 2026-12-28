@@ -29,7 +29,6 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
       - &check-npm
-        id: npm
         name: Check npm trusted publishing
         if: >-
           github.event_name == 'workflow_dispatch' ||
@@ -50,10 +49,6 @@ jobs:
       - run: pnpm build
       # pnpm 10.12 forwards Changesets' --no-git-checks flag to npm. npm 12 rejects it.
       - run: npm install -g npm@11.21.3
-      # Changesets skips private packages. Only change the disposable publish checkout.
-      - name: Defer the first queries-api release until its npm name is reserved
-        if: steps.npm.outputs.deferQueriesApi == 'true'
-        run: npm pkg set private=true --json --prefix packages/queries-api
       - name: Create release pull request or publish
         uses: changesets/action@v1
         with:

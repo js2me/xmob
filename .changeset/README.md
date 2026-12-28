@@ -28,8 +28,6 @@ For a new package, reserve its name with [npm staged publishing](https://docs.np
 
 If npm authentication returns HTTP 404, check that the package name is reserved and the trusted publisher matches the repository and workflow above. After fixing the settings, rerun the failed release job on the current tip of `main`.
 
-The first release of `@xmob/queries-api` is pending name reservation. Only when both the npm package and its OIDC exchange return 404 does the automatic job defer it and show a warning in the job summary. Other packages can still ship. Once the name is reserved, the next publish run requires working npm access for this package too. After the first release, remove the `deferQueriesApi` exception.
-
 To test access, run **Version or Publish** manually on `main` in the Actions tab. Only `verify-npm` runs. It checks the OIDC exchange for every package and discards the credentials. This check publishes nothing and does not replace the first release.
 
 ## Documentation
