@@ -1,5 +1,17 @@
 # @xmob/core
 
+## 0.1.5
+
+### Patch Changes
+
+- 8697812: Speed up class store creation, reaction updates, batched writes and common array, map and set operations. Observable objects store their metadata under a non-enumerable symbol. Call `makeObservable` and `makeAutoObservable` on extensible instances. The full core now has a 6.5 KiB gzip budget. The framework and internal reference box budgets are unchanged.
+
+  The shared graph now uses protocol 4. Rebuild and deploy the host and independently bundled modules that share observables or injectors together. Protocols 3 and 4 keep separate reaction queues and injection contexts.
+
+- 70c6721: Remove the public `refBox` export. Import `observable` from `@xmob/core` and replace `refBox(value)` with `observable.box(value, { deep: false })` to preserve object identity. The `.get()` and `.set(next)` calls stay the same.
+
+  Upgrade `@xmob/queries`, `@xmob/queries-api` and `@xmob/routing` together with core if you use them. These packages now use an internal helper to keep collection conversion out of their bundles.
+
 ## 0.1.4
 
 ### Patch Changes

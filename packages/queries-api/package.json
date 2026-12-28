@@ -1,6 +1,6 @@
 {
   "name": "@xmob/queries-api",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed HTTP endpoints and OpenAPI generation for xmob queries",
   "type": "module",
   "sideEffects": false,
