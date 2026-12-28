@@ -3,30 +3,26 @@ import * as core from '@xmob/core/mobx';
 export * from '#native-core';
 
 type Callable = (...args: any[]) => any;
-type Annotations = Record<PropertyKey, Callable>;
-const pending = new WeakMap<object, Annotations>();
+const pending = new WeakMap<object, Map<PropertyKey, Callable | undefined>>();
 const originals = new WeakMap<Callable, Callable>();
 
-// У каждого экземпляра своя очередь, включая аннотации прототипа.
 function annotations(target: object) {
   let own = pending.get(target);
-  if (!own) {
-    let proto = Object.getPrototypeOf(target);
-    while (proto && !pending.has(proto)) proto = Object.getPrototypeOf(proto);
-    own = Object.assign(Object.create(null), pending.get(proto)) as Annotations;
-    pending.set(target, own);
-  }
+  if (!own) pending.set(target, (own = new Map()));
   return own;
 }
 
 function collect(target: object) {
-  const stored = annotations(target);
-  const result: Annotations = Object.create(null);
-  for (const key of Reflect.ownKeys(stored)) {
-    // Поля подкласса появятся после вызова super().
-    if (key in target) {
-      result[key] = stored[key];
-      delete stored[key];
+  const own = annotations(target);
+  const result = Object.create(null);
+  for (let owner = target; owner; owner = Object.getPrototypeOf(owner)) {
+    const stored = pending.get(owner);
+    if (!stored) continue;
+    for (const [key, annotation] of stored) {
+      if (!annotation || !(key in target) || (owner !== target && own.has(key))) continue;
+      result[key] = annotation;
+      // Не применяем унаследованный декоратор повторно после super().
+      own.set(key, undefined);
     }
   }
   return result;
@@ -35,22 +31,22 @@ function collect(target: object) {
 // Ядро различает аннотации методов по ссылке.
 function unwrap<T>(map: T): T {
   if (!map || typeof map !== 'object') return map;
-  const source = map as Annotations;
-  let result = source;
+  const source = map as Record<PropertyKey, Callable>;
+  const result = Object.create(null);
+  let changed = false;
   for (const key of Reflect.ownKeys(source)) {
-    const annotation = originals.get(source[key]);
-    if (annotation) {
-      if (result === source) result = { ...source };
-      result[key] = annotation;
-    }
+    const value = source[key];
+    const annotation = originals.get(value);
+    if (annotation) changed = true;
+    result[key] = annotation ?? value;
   }
-  return result as T;
+  return changed ? result : map;
 }
 
 function legacy<T extends Callable>(annotation: T, invoke: Callable = annotation): T {
   function decorate(target: object, key?: unknown, options?: unknown) {
     if (typeof key === 'string' || typeof key === 'symbol') {
-      annotations(target)[key] = annotation;
+      annotations(target).set(key, annotation);
       return;
     }
     return invoke(target, key, options);

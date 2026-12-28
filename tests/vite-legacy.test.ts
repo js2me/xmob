@@ -170,3 +170,44 @@ test('сохраняет стандартные декораторы и явны
     expect(inc()).toBe(1);
   }
 });
+
+test('учитывает аннотации базового класса, добавленные после аннотаций подкласса', async () => {
+  const { isObservable, isObservableProp, makeObservable, observable } = await store(true);
+  class Base {
+    base = 1;
+    data = {};
+  }
+  class Child extends Base {
+    child = 2;
+  }
+  observable(Child.prototype, 'child');
+  observable.ref(Child.prototype, 'data');
+  observable(Base.prototype, 'base');
+  observable(Base.prototype, 'data');
+
+  const instance = makeObservable(new Child());
+  expect(isObservableProp(instance, 'base')).toBe(true);
+  expect(isObservableProp(instance, 'child')).toBe(true);
+  expect(isObservableProp(instance, 'data')).toBe(true);
+  expect(isObservable(instance.data)).toBe(false);
+  expect(isObservable(makeObservable(new Base()).data)).toBe(true);
+});
+
+test('сохраняет неперечислимые строковые и символьные ключи карты аннотаций', async () => {
+  const { isObservableProp, makeObservable, observable } = await store(true);
+  const key = Symbol('value');
+  const map = Object.freeze(
+    Object.defineProperties(
+      { count: observable },
+      {
+        value: { value: true },
+        [key]: { value: true },
+      },
+    ),
+  );
+  const instance = makeObservable({ count: 1, value: 2, [key]: 3 }, map);
+  expect(isObservableProp(instance, 'count')).toBe(true);
+  expect(isObservableProp(instance, 'value')).toBe(true);
+  expect(isObservableProp(instance, key)).toBe(true);
+  expect(map.count).toBe(observable);
+});
