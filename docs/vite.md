@@ -41,6 +41,8 @@ Check for a second copy of MobX if you run code directly in Node, mark a depende
 
 **React.** In `.tsx` and `.jsx` files, the plugin recognizes synchronous components named in PascalCase, default exports, `memo`, `forwardRef`, common ways of returning JSX and local functions used as JSX tags. It skips class components, generators and async functions. If a function returns only text, [wrap it in `observer`](react.md#explicit-tracking).
 
+The plugin keeps hooks out of JSX helpers like `Heading(text: string)` and functions called directly or passed to `map` or `flatMap` in the same file. Using the function as a JSX tag, in `createElement`, `memo` or `forwardRef` takes precedence. If a helper takes an object and only other files call it, use a name like `renderHeading`. Render components through React, including in tests.
+
 **Solid.** The plugin registers xmob as an external source with Solid. Read fields inside [reactive expressions](solid.md#keep-reads-inside-reactive-expressions) so Solid knows which parts of the page depend on them.
 
 If the Solid adapter needs polyfills, put side-effect imports such as `import './polyfills'` at the top of your JSX entry file, before imports that bind runtime values. The plugin loads the adapter after these setup imports. Type-only imports can appear among them.

@@ -98,6 +98,77 @@ test('tracks text-only components referenced from JSX and React factory calls', 
   expect(await transform(result.code)).toBeUndefined();
 });
 
+test('leaves exported JSX helpers with non-props signatures callable outside React', async () => {
+  const source = `export const Heading = (text: string) => <h1>{text}</h1>;
+    export function Amount(value: number | bigint | null) { return <span>{value}</span>; }
+    export const Status = (state: 'open' | 'closed' = 'open') => <i>{state}</i>;
+    export const Row: (id: number) => JSX.Element = id => <tr>{id}</tr>;
+    export const Range = (start, end) => <div>{start}–{end}</div>;
+    export const List = (items: readonly string[]) => <ul>{items}</ul>;
+    export const Pair = ([key, value]) => <>{key}{value}</>;
+    export const Labels = (...labels) => <>{labels}</>;
+    export const Link = (url: string & Brand) => <a href={url} />;
+    export default (enabled: boolean) => enabled && <b />;`;
+  expect(await transform(source)).toBeUndefined();
+});
+
+test('keeps plain JavaScript helpers free of hooks in callbacks and indirect calls', async () => {
+  const source = `export const Title = (label = '') => <h1>{label}</h1>;
+    const Icon = name => <i>{name}</i>;
+    const Note = message => <p>{message}</p>;
+    const Cell = item => <td>{item}</td>;
+    export const content = [Icon.call(null, 'a'), Note.apply(null, ['b']), items?.flatMap(Cell)];`;
+  expect(await transform(source, '/src/helpers.jsx')).toBeUndefined();
+});
+
+test('tracks the component returning a local helper call, keeping hooks out of the helper', async () => {
+  const source = `export const Page = () => Title({ label: store.name });
+    function Title({ label }) { return <h1>{label}</h1>; }
+    export function Rows() { return store.items.map(Item); }
+    const Item = item => <li>{item.name}</li>;
+    const Maybe = value => <i>{value}</i>;
+    export const icon = (Maybe as any)?.('optional');`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('Page = () => useXmobObserver(() => Title(');
+  expect(result.code).toContain('function Rows() {\nreturn useXmobObserver');
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('keeps React component evidence and ignores calls to shadowed names', async () => {
+  const source = `import { createElement as h, forwardRef as withRef } from 'react';
+    const Text = () => store.text;
+    const Input = (props, ref) => <input {...props} ref={ref} />;
+    export const Field = withRef(Input);
+    export function Box(this: void, props: Props | null) { return <div>{props?.name}</div>; }
+    export const Tag = ({ text } = defaults) => <span>{text}</span>;
+    export const Page = () => <>{h(Text)}<Tag /></>;
+    function other(Box) { return Box(); }`;
+  const result = (await transform(source))!;
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(5);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test('does not inject React context in helpers or change Solid injection', async () => {
+  const source = `import { inject } from '@xmob/core';
+    export const Format = (id: number) => <b>{inject(Store).get(id)}</b>;
+    const Badge = data => <span>{inject(Store).label(data)}</span>;
+    export const label = Badge(data);`;
+  expect(await transform(source)).toBeUndefined();
+  const solid = await transform(source, 'View.tsx', xmob({ framework: 'solid' }));
+  expect(solid?.code.match(/useXmobInjection\(/g)).toHaveLength(2);
+});
+
+test('keeps forwardRef evidence through casts on both the wrapper and its argument', async () => {
+  const source = `import { forwardRef } from 'react';
+    export const Input = forwardRef((props, ref) => <input {...props} ref={ref} />) as unknown as Field;
+    function Render(props, ref) { return <div ref={ref} />; }
+    export const Field = (forwardRef(Render as Renderer) satisfies FieldType);`;
+  const result = (await transform(source))!;
+  expect(result.code.match(/useXmobObserver\(/g)).toHaveLength(2);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
 test('keeps factory and wrapper components without JSX tags and preserves annotations', async () => {
   const code = `import { createElement as h, memo as cached, forwardRef as ref } from 'react';
     export const Article = /* @__PURE__ */ cached(() => store.title);

@@ -97,6 +97,7 @@ During preparation of a component model or its injected services, the entire sta
 ## Transform rules
 
 - React mode tracks the body of synchronous PascalCase function components, arrows, default exports, `memo` and `forwardRef` in application `.tsx` or `.jsx` files. It recognizes returned JSX, mapped JSX children, React element factories and local components used as JSX tags. It preserves the original export and skips recognized `observer` and `useObserver` calls.
+- In React mode the plugin skips helpers like `Heading(text: string)` and functions called directly or passed to `map` or `flatMap` in the same file. JSX tags, `createElement`, `memo` and `forwardRef` take precedence. If a helper receives an object and only other files call it, use a name like `renderHeading`. Render components through React, including in tests.
 - Use `observer` from `@xmob/core` for a render function the transform cannot identify, such as an exported primitive-only render function with no local JSX use. Class components, generators and async components are excluded. A callback invoked outside render needs its own boundary.
 - Solid mode inserts a virtual module to enable tracking once. Use expressions in JSX or Solid computations so that Solid can re-evaluate them.
 - The plugin lowers standard decorators in application source before React Fast Refresh or the Solid compiler parses it. Use `@observable accessor` and disable TypeScript's `experimentalDecorators` mode.
