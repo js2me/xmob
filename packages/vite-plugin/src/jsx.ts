@@ -1,17 +1,18 @@
-import type { NodePath } from '@babel/traverse';
+import type { NodePath, TraverseOptions } from '@babel/traverse';
 import type {
   ArrowFunctionExpression,
-  File,
   FunctionDeclaration,
   FunctionExpression,
+  Identifier,
+  JSXIdentifier,
   Node,
 } from '@babel/types';
 import type MagicString from 'magic-string';
-import { walk } from './traverse.js';
+import { coreEntry } from './filter.js';
 
 type Component = NodePath<ArrowFunctionExpression | FunctionDeclaration | FunctionExpression>;
 
-const coreModules = ['@xmob/core', 'virtual:xmob/core'];
+const coreModules = ['@xmob/core', coreEntry];
 const injectionModules = [...coreModules, '@xmob/core/di'];
 const observerModules = ['@xmob/react', 'mobx-react-lite', 'mobx-react', ...coreModules];
 
@@ -119,121 +120,146 @@ function componentKind(path: Component): false | 'confirmed' | 'candidate' | 'ob
   return value.isCallExpression() ? 'confirmed' : 'candidate';
 }
 
-function rendersJsx(path: NodePath<Node | null | undefined>, seen: Set<Node>): boolean {
+function rendersJsx(
+  path: NodePath<Node | null | undefined>,
+  mapped: Map<Node, NodePath[]>,
+  seen: Set<Node>,
+): boolean {
   if (!path.node || seen.has(path.node)) return false;
   seen.add(path.node);
   if (path.isJSXElement() || path.isJSXFragment()) return true;
   if (isTransparent(path)) {
-    return rendersJsx(path.get('expression') as NodePath, seen);
+    return rendersJsx(path.get('expression') as NodePath, mapped, seen);
   }
   if (path.isConditionalExpression()) {
-    return rendersJsx(path.get('consequent'), seen) || rendersJsx(path.get('alternate'), seen);
+    return (
+      rendersJsx(path.get('consequent'), mapped, seen) ||
+      rendersJsx(path.get('alternate'), mapped, seen)
+    );
   }
   if (path.isLogicalExpression()) {
     return (
-      (path.node.operator !== '&&' && rendersJsx(path.get('left'), seen)) ||
-      rendersJsx(path.get('right'), seen)
+      (path.node.operator !== '&&' && rendersJsx(path.get('left'), mapped, seen)) ||
+      rendersJsx(path.get('right'), mapped, seen)
     );
   }
   if (path.isSequenceExpression()) {
-    return rendersJsx(path.get('expressions').at(-1)!, seen);
+    return rendersJsx(path.get('expressions').at(-1)!, mapped, seen);
   }
   if (path.isArrayExpression())
-    return path.get('elements').some((element) => rendersJsx(element, seen));
+    return path.get('elements').some((element) => rendersJsx(element, mapped, seen));
   if (path.isSpreadElement() || path.isAssignmentExpression()) {
-    return rendersJsx(path.isSpreadElement() ? path.get('argument') : path.get('right'), seen);
+    return rendersJsx(
+      path.isSpreadElement() ? path.get('argument') : path.get('right'),
+      mapped,
+      seen,
+    );
   }
   if (path.isIdentifier()) {
     const binding = path.scope.getBinding(path.node.name);
     return !!(
       binding?.constant &&
       binding.path.isVariableDeclarator() &&
-      rendersJsx(binding.path.get('init'), seen)
+      rendersJsx(binding.path.get('init'), mapped, seen)
     );
   }
   if (path.isCallExpression()) {
     const callee = path.get('callee');
     if (isImportedCall(callee, ['createElement'], ['react'])) return true;
-    const callback = path.get('arguments')[0];
-    if (
-      callee.isMemberExpression({ computed: false }) &&
-      callee.node.property.type === 'Identifier' &&
-      ['map', 'flatMap'].includes(callee.node.property.name) &&
-      (callback?.isArrowFunctionExpression() || callback?.isFunctionExpression())
-    ) {
-      return inspectBody(callback.get('body') as NodePath, seen).jsx;
-    }
+    return mapped.get(path.node)?.some((result) => rendersJsx(result, mapped, seen)) ?? false;
   }
   return false;
 }
 
-function inspectBody(body: NodePath, seen = new Set<Node>()) {
-  let jsx = !body.isBlockStatement() && rendersJsx(body, seen);
-  let observed = false;
-  const injections: Node[] = [];
-  function inspectCall(callee: NodePath) {
-    while (isTransparent(callee)) callee = callee.get('expression') as NodePath;
-    if (isImportedCall(callee, ['inject'], injectionModules, false)) {
-      injections.push(callee.node);
-    } else if (!observed) {
-      observed =
-        isImportedCall(callee, ['useObserver'], observerModules) ||
-        isImportedCall(
-          callee,
-          ['useInjectedObserver', 'useInjection'],
-          ['@xmob/react/runtime'],
-        );
-    }
+type View = {
+  path: Component;
+  kind: ReturnType<typeof componentKind>;
+  results: NodePath[];
+  observed: boolean;
+  injections: Node[];
+};
+
+export function componentAnalysis(
+  code: string,
+  framework: 'react' | 'solid',
+  edit: () => MagicString,
+) {
+  const candidates: View[] = [];
+  const mapped = new Map<Node, NodePath[]>();
+  const identifiers = new Set<string>();
+  const stack: (View | undefined)[] = [];
+  let current: View | undefined;
+
+  // Calls in nested functions, class fields and parameter defaults are not render calls.
+  function suspend() {
+    stack.push(current);
+    current = undefined;
   }
-  if (body.isCallExpression()) inspectCall(body.get('callee'));
-  body.traverse({
-    // Constructors and callbacks have their own execution context.
-    Function(path) {
-      path.skip();
-    },
-    Class(path) {
-      path.skip();
+  function resume() {
+    current = stack.pop();
+  }
+  const visitor: TraverseOptions = {
+    Class: { enter: suspend, exit: resume },
+    Function: {
+      enter(path) {
+        suspend();
+        if (
+          !path.isFunctionDeclaration() &&
+          !path.isFunctionExpression() &&
+          !path.isArrowFunctionExpression()
+        )
+          return;
+        const kind = componentKind(path);
+        const parent = path.parentPath;
+        if (!kind) {
+          if (path.listKey !== 'arguments' || path.key !== 0 || !parent.isCallExpression())
+            return;
+          const { callee } = parent.node;
+          if (
+            callee.type !== 'MemberExpression' ||
+            callee.computed ||
+            callee.property.type !== 'Identifier' ||
+            !['map', 'flatMap'].includes(callee.property.name)
+          )
+            return;
+        }
+        const body = path.get('body') as NodePath;
+        const results = body.isBlockStatement() ? [] : [body];
+        current = { path, kind, results, observed: false, injections: [] };
+        if (kind) candidates.push(current);
+        else mapped.set(parent.node, results);
+      },
+      exit: resume,
     },
     ReturnStatement(path) {
-      if (!jsx) jsx = rendersJsx(path.get('argument'), seen);
+      if (current && path.node.argument) current.results.push(path.get('argument') as NodePath);
     },
-    CallExpression(path) {
-      inspectCall(path.get('callee'));
-    },
-  });
-  return { jsx, observed, injections };
-}
-
-export function transformComponents(
-  ast: File,
-  output: MagicString,
-  framework: 'react' | 'solid',
-) {
-  const components: { path: Component; track: boolean; injections: Node[] }[] = [];
-  const identifiers = new Set<string>();
-  walk(ast, {
-    Identifier(path) {
-      identifiers.add(path.node.name);
-    },
-    JSXIdentifier(path) {
-      identifiers.add(path.node.name);
-    },
-    Function(path) {
-      if (
-        path.isFunctionDeclaration() ||
-        path.isFunctionExpression() ||
-        path.isArrowFunctionExpression()
-      ) {
-        const kind = componentKind(path);
-        if (!kind) return;
-        const { jsx, observed, injections } = inspectBody(path.get('body') as NodePath);
-        if (!jsx && kind === 'candidate') return;
-        const track = framework === 'react' && kind !== 'observed' && !observed;
-        if (track || injections.length) components.push({ path, track, injections });
+  };
+  if (/inject|useObserver|useInject|\\/.test(code)) {
+    visitor.CallExpression = (path) => {
+      if (!current?.kind || path.node.start! < current.path.node.body.start!) return;
+      let callee = path.get('callee') as NodePath;
+      while (isTransparent(callee)) callee = callee.get('expression') as NodePath;
+      if (isImportedCall(callee, ['inject'], injectionModules, false)) {
+        current.injections.push(callee.node);
+      } else if (!current.observed && framework === 'react') {
+        current.observed =
+          isImportedCall(callee, ['useObserver'], observerModules) ||
+          isImportedCall(
+            callee,
+            ['useInjectedObserver', 'useInjection'],
+            ['@xmob/react/runtime'],
+          );
       }
-    },
-  });
-  if (!components.length) return;
+    };
+  }
+  if (/useXmob|__xmobInject|\\/.test(code)) {
+    visitor.Identifier = visitor.JSXIdentifier = (
+      path: NodePath<Identifier | JSXIdentifier>,
+    ) => {
+      identifiers.add(path.node.name);
+    };
+  }
 
   function unique(base: string) {
     let local = base;
@@ -241,33 +267,45 @@ export function transformComponents(
     return local;
   }
 
-  const imports = new Map<string, Set<string>>();
-  const read = unique('__xmobInject');
-  for (const { path, track, injections } of components) {
-    // Read the framework context once at the top, even if a lookup is conditional.
-    // Keep the call and its arguments in place for Solid's lazy JSX expressions.
-    const helper = !injections.length
-      ? 'useObserver'
-      : track
-        ? 'useInjectedObserver'
-        : 'useInjection';
-    const local = unique(helper.replace('use', 'useXmob'));
-    const source = injections.length ? '@xmob/' + framework + '/runtime' : '@xmob/react';
-    if (!imports.has(source)) imports.set(source, new Set());
-    imports.get(source)!.add(helper + ' as ' + local);
-    for (const callee of injections) output.overwrite(callee.start!, callee.end!, read);
-    const wrap = local + '(' + (injections.length ? read : '()') + ' => ';
-    const body = path.node.body;
-    if (body.type === 'BlockStatement') {
-      const directive = body.directives.at(-1);
-      output.appendLeft(directive?.end ?? body.start! + 1, '\nreturn ' + wrap + '{');
-      output.prependLeft(body.end! - 1, '\n});\n');
-    } else {
-      output.appendLeft(body.start!, wrap);
-      output.prependLeft(body.end!, ')');
+  function finish() {
+    if (!candidates.length) return;
+    const imports = new Map<string, Set<string>>();
+    const read = unique('__xmobInject');
+    // A render may refer to a mapped value declared later in the module.
+    for (const { path, kind, results, injections, observed } of candidates) {
+      const track = framework === 'react' && kind !== 'observed' && !observed;
+      if (!track && !injections.length) continue;
+      if (kind === 'candidate') {
+        const seen = new Set<Node>();
+        if (!results.some((result) => rendersJsx(result, mapped, seen))) continue;
+      }
+      const output = edit();
+      // Read the framework context once at the top, even if a lookup is conditional.
+      // Keep the call and its arguments in place for Solid's lazy JSX expressions.
+      const helper = !injections.length
+        ? 'useObserver'
+        : track
+          ? 'useInjectedObserver'
+          : 'useInjection';
+      const local = unique(helper.replace('use', 'useXmob'));
+      const source = injections.length ? '@xmob/' + framework + '/runtime' : '@xmob/react';
+      if (!imports.has(source)) imports.set(source, new Set());
+      imports.get(source)!.add(helper + ' as ' + local);
+      for (const callee of injections) output.overwrite(callee.start!, callee.end!, read);
+      const wrap = local + '(' + (injections.length ? read : '()') + ' => ';
+      const body = path.node.body;
+      if (body.type === 'BlockStatement') {
+        const directive = body.directives.at(-1);
+        output.appendLeft(directive?.end ?? body.start! + 1, '\nreturn ' + wrap + '{');
+        output.prependLeft(body.end! - 1, '\n});\n');
+      } else {
+        output.appendLeft(body.start!, wrap);
+        output.prependLeft(body.end!, ')');
+      }
+    }
+    for (const [source, helpers] of imports) {
+      edit().append('\nimport { ' + [...helpers].join(', ') + " } from '" + source + "';\n");
     }
   }
-  for (const [source, helpers] of imports) {
-    output.append('\nimport { ' + [...helpers].join(', ') + " } from '" + source + "';\n");
-  }
+  return { visitor, finish };
 }

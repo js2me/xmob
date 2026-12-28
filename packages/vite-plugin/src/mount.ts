@@ -1,6 +1,6 @@
-import type { Expression, File, MemberExpression, Node } from '@babel/types';
+import type { NodePath } from '@babel/traverse';
+import type { Expression, ExpressionStatement, MemberExpression, Node } from '@babel/types';
 import type MagicString from 'magic-string';
-import { walk } from './traverse.js';
 
 function unwrap(node: Node): Node {
   switch (node.type) {
@@ -53,16 +53,16 @@ function task(statement: Expression) {
   }
 }
 
-export function deferConstructorTasks(ast: File, output: MagicString) {
+export function constructorTasks(code: string, edit: () => MagicString) {
   const imports = new Map<string, string>();
   function unique(base: string) {
     let name = base;
-    for (let i = 1; output.original.includes(name); i++) name = base + i;
+    for (let i = 1; code.includes(name); i++) name = base + i;
     return name;
   }
   const wrap = unique('__xmobRequest');
-  walk(ast, {
-    ExpressionStatement(path) {
+  return {
+    statement(path: NodePath<ExpressionStatement>) {
       const match = task(path.node.expression);
       if (!match || path.scope.getBinding(match.global)) return;
       const constructor = path.findParent((p) => p.isFunction() || p.isStaticBlock());
@@ -85,6 +85,7 @@ export function deferConstructorTasks(ast: File, output: MagicString) {
       const helper = request ? 'mountFetch' : 'mountTimer';
       const local = imports.get(helper) ?? unique(request ? '__xmobFetch' : '__xmobTimer');
       imports.set(helper, local);
+      const output = edit();
       output.appendLeft(expression.start!, local + '(' + (request ? wrap : '()') + ' => ');
       if (request) {
         output.appendLeft(callee.start!, wrap + '(');
@@ -96,9 +97,10 @@ export function deferConstructorTasks(ast: File, output: MagicString) {
       }
       output.prependLeft(expression.end!, name === 'setInterval' ? ', true)' : ')');
     },
-  });
-  if (imports.size) {
-    const list = Array.from(imports, ([name, local]) => name + ' as ' + local).join(', ');
-    output.append('\nimport { ' + list + " } from '@xmob/core/model';\n");
-  }
+    finish() {
+      if (!imports.size) return;
+      const list = Array.from(imports, ([name, local]) => name + ' as ' + local).join(', ');
+      edit().append('\nimport { ' + list + " } from '@xmob/core/model';\n");
+    },
+  };
 }

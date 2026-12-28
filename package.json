@@ -12,6 +12,7 @@
     "size": "node scripts/size.mjs",
     "format": "prettier --write .",
     "check": "pnpm build && pnpm typecheck && pnpm test && pnpm size && prettier --check .",
+    "bench:vite": "pnpm build && node scripts/bench-vite.mjs",
     "dev:react": "pnpm build && vite examples/react",
     "dev:solid": "pnpm build && vite examples/solid",
     "dev:modules": "pnpm build && vite examples/modules",

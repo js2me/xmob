@@ -1,8 +1,8 @@
-import { isAbsolute } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import { transform as compile } from 'esbuild';
-import { build, mergeConfig, resolveConfig } from 'vite';
+import { build, createServer, mergeConfig, resolveConfig } from 'vite';
 import type { Plugin } from 'vite';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import xmob, { xmob as namedXmob } from '@xmob/vite-plugin';
 
 function hook<K extends 'transform' | 'resolveId' | 'load'>(plugin: Plugin, name: K) {
@@ -98,6 +98,45 @@ test('tracks text-only components referenced from JSX and React factory calls', 
   expect(await transform(result.code)).toBeUndefined();
 });
 
+test('keeps factory and wrapper components without JSX tags and preserves annotations', async () => {
+  const code = `import { createElement as h, memo as cached, forwardRef as ref } from 'react';
+    export const Article = /* @__PURE__ */ cached(() => store.title);
+    export const Label = ref((props, target) => store.label);
+    export function Item() { return h('div', null, store.name); }`;
+  const result = (await transform(code, '/src/factory.jsx?import'))!;
+  expect(result.code.match(/useXmobObserver\(\(\) =>/g)).toHaveLength(3);
+  expect(result.code).toContain('/* @__PURE__ */ cached(');
+  expect(result.map.sourcesContent).toEqual([code]);
+  expect(await transform(result.code, '/src/factory.jsx')).toBeUndefined();
+  for (const expression of [
+    'React.cre\\u0061teElement("div")',
+    'React["createElement"]("div")',
+  ]) {
+    const view = await transform('export default () => ' + expression);
+    expect(view?.code).toContain('useXmobObserver');
+  }
+});
+
+test('follows mapped results declared later without capturing calls in callbacks', async () => {
+  const source = `import { inject } from '@xmob/core';
+    export function Rows() { return children; }
+    const children = rows.flatMap(row => {
+      if (row.hidden) return [];
+      return row.items.map(item => { return <span>{inject(Label).text(item)}</span> });
+    });
+    export function View(p = inject(Defaults)) {
+      const read = () => inject(Label);
+      class Local { value = inject(Label); }
+      function Inner() { return <b>{inject(Label).text(p)}</b> }
+      return <Inner title={inject(Title).text} />;
+    }`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('function Rows() {\nreturn useXmobObserver');
+  expect(result.code.match(/useXmobInjectedObserver\(__xmobInject =>/g)).toHaveLength(2);
+  expect(result.code.match(/\binject\(/g)).toHaveLength(4);
+  expect(await transform(result.code)).toBeUndefined();
+});
+
 test('handles React wrappers, mapped children, directives and import name collisions', async () => {
   const source = `import * as React from 'react';
 import { memo as remember, forwardRef as withRef } from 'react';
@@ -161,6 +200,95 @@ test('supports standalone JSX and excludes dependencies and asset requests', asy
   }
 });
 
+function spyOnHooks(plugin: Plugin) {
+  const { resolveId, load, transform } = plugin;
+  if (
+    typeof resolveId !== 'object' ||
+    typeof load !== 'object' ||
+    typeof transform !== 'object'
+  )
+    throw new Error('Expected filtered hooks');
+  return {
+    resolveId: vi.spyOn(resolveId, 'handler'),
+    load: vi.spyOn(load, 'handler'),
+    transform: vi.spyOn(transform, 'handler'),
+  };
+}
+
+test('Vite dev skips irrelevant hooks before calling their handlers', async () => {
+  const plugin = xmob();
+  const calls = spyOnHooks(plugin);
+  const server = await createServer({
+    configFile: false,
+    logLevel: 'silent',
+    server: { middlewareMode: true, hmr: false, watch: null, preTransformRequests: false },
+    plugins: [
+      plugin,
+      {
+        name: 'fixture',
+        enforce: 'pre',
+        config(config) {
+          config.optimizeDeps = { noDiscovery: true, include: [] };
+        },
+        resolveId(id) {
+          if (id.includes('fixture')) return id;
+        },
+        load(id) {
+          if (id === '/fixture/store.ts')
+            return "import { observable } from '@xmob/core'; export const n = observable.box(0)";
+          if (id === '/fixture/factory.jsx') return 'export const View = memo(() => value)';
+          if (id.includes('fixture'))
+            return id.includes('plain')
+              ? 'export const value = 1'
+              : 'export class Store { constructor() { fetch(url) } }';
+        },
+      },
+    ],
+  });
+  try {
+    const env = server.environments.client;
+    await env.pluginContainer.resolveId('virtual:xmob/core');
+    await env.pluginContainer.load('\0virtual:xmob/core');
+    const matches = [
+      '/fixture/App.tsx?import',
+      'C:\\fixture\\App.tsx?mode=raw',
+      '/fixture/a.mjs',
+    ];
+    for (const id of matches) {
+      expect((await env.transformRequest(id))?.code).toContain('__xmobFetch');
+    }
+    expect((await env.transformRequest('/fixture/factory.jsx'))?.code).toContain(
+      'useXmobObserver',
+    );
+    for (const id of [
+      resolve('fixture/view.ts') + '?raw',
+      resolve('fixture/view.ts') + '?import&url',
+      '/fixture/view.js?x=1&worker=1',
+      '/fixture/view.js?sharedworker',
+      '/fixture/view.d.ts',
+      '/fixture/view.d.mts',
+      '/fixture/view.d.cts',
+      '/fixture/node_modules/lib/a.js',
+      'C:\\fixture\\node_modules\\lib\\App.tsx',
+      '\0fixture:App.tsx',
+      '/fixture/plain.js',
+      '/fixture/plain.tsx',
+      '/fixture/store.ts',
+      '/fixture/notes.txt',
+    ]) {
+      expect((await env.transformRequest(id))?.code, id).not.toContain('__xmobFetch');
+    }
+    expect(calls.resolveId.mock.calls.map(([id]) => id)).toEqual(['virtual:xmob/core']);
+    expect(calls.load.mock.calls.map(([id]) => id)).toEqual(['\0virtual:xmob/core']);
+    expect(calls.transform.mock.calls.map(([, id]) => id)).toEqual([
+      ...matches,
+      '/fixture/factory.jsx',
+    ]);
+  } finally {
+    await server.close();
+  }
+});
+
 test('inserts one Solid tracking module before JSX module dependencies', async () => {
   const plugin = xmob({ framework: 'solid' });
   const source = `'use client';
@@ -200,12 +328,14 @@ test('runs Solid tracking once before JSX modules evaluate in a Vite build', asy
       export const enableObservableTracking = () => { count++ };
       export const isTracking = () => count === 1;`,
   };
+  const plugin = xmob({ framework: 'solid' });
+  const calls = spyOnHooks(plugin);
   const result = await build({
     configFile: false,
     logLevel: 'silent',
     resolve: { alias: { '@xmob/solid': '/fixture/solid.js' } },
     plugins: [
-      xmob({ framework: 'solid' }),
+      plugin,
       {
         name: 'fixture',
         resolveId(id) {
@@ -221,6 +351,14 @@ test('runs Solid tracking once before JSX modules evaluate in a Vite build', asy
       lib: { entry: '/fixture/App.tsx', formats: ['es'], fileName: 'app' },
     },
   });
+  expect(calls.transform.mock.calls.map(([, id]) => id).sort()).toEqual([
+    '/fixture/App.tsx',
+    '/fixture/Other.tsx',
+  ]);
+  expect(calls.load.mock.calls.map(([id]) => id)).toEqual(['\0virtual:xmob/solid-tracking']);
+  expect(new Set(calls.resolveId.mock.calls.map(([id]) => id))).toEqual(
+    new Set(['virtual:xmob/solid-tracking']),
+  );
   const buildOutput = Array.isArray(result) ? result[0] : result;
   if (!('output' in buildOutput)) throw new Error('Expected a build output');
   const chunk = buildOutput.output[0];
@@ -236,21 +374,23 @@ test('auto-detects the Solid plugin and allows explicit overrides', async () => 
       { configFile: false, plugins: [[{ name: 'solid' }], plugin] },
       'serve',
     );
-    const result = await transform('export const View = () => <b/>;', 'App.jsx', plugin);
     const adapter = framework === 'react' ? '@xmob/react' : '@xmob/solid';
     // Late discovery of the virtual runtime or constructor helpers can change
     // Vite's dependency URLs during hydration.
     expect(config.optimizeDeps.include?.filter((id) => id.startsWith('@xmob/'))).toEqual(
       framework === false ? [] : [adapter, adapter + '/runtime', '@xmob/core/model'],
     );
-    if (framework !== false) expect(config.resolve.dedupe).toContain(adapter);
+    if (framework === false) {
+      expect(plugin).not.toHaveProperty('transform');
+      continue;
+    }
+    expect(config.resolve.dedupe).toContain(adapter);
+    const result = await transform('export const View = () => <b/>;', 'App.jsx', plugin);
     if (framework === undefined) {
       expect(result?.code).toContain('virtual:xmob/solid-tracking');
       expect(config.resolve.dedupe).toContain('solid-js');
-    } else if (framework) {
-      expect(result?.code).toContain('useXmobObserver');
     } else {
-      expect(result).toBeUndefined();
+      expect(result?.code).toContain('useXmobObserver');
     }
   }
 });
@@ -258,15 +398,8 @@ test('auto-detects the Solid plugin and allows explicit overrides', async () => 
 test('is opt-in for bare MobX aliases and dedupes the core runtime', async () => {
   expect(namedXmob).toBe(xmob);
   const aliasOnly = xmob({ framework: false, compat: ['mobx', 'mobx-solid'] });
-  expect(
-    await transform('export default () => <div />', '/src/App.tsx', aliasOnly),
-  ).toBeUndefined();
-  expect(
-    await hook(aliasOnly, 'resolveId')('virtual:xmob/solid-tracking', undefined, {
-      isEntry: false,
-      attributes: {},
-    }),
-  ).toBeUndefined();
+  for (const name of ['resolveId', 'load', 'transform'])
+    expect(aliasOnly).not.toHaveProperty(name);
 
   for (const [plugin, expected] of [
     [xmob(), {}],
@@ -343,11 +476,12 @@ test('binds namespaces and barrel re-exports, leaving types and other modules al
     "export { observer } from '@xmob/core';",
     "export * from '@xmob/core';",
     "export * as xmob from '@xmob/core';",
+    "export * /* public API */ from '@xmob/core';",
+    "import * // namespace\n as x from '@xmob/core';",
   ]) {
     const result = await transform(code, '/src/barrel.ts');
     expect(result?.code).toContain('virtual:xmob/core');
     expect(await transform(result!.code, '/src/barrel.ts')).toBeUndefined();
-    expect(await transform(code, '/src/barrel.ts', xmob({ framework: false }))).toBeUndefined();
   }
   for (const code of [
     "import type { component } from '@xmob/core';",
@@ -460,7 +594,6 @@ test('constructor helpers work with decorators, JSX and the existing file filter
     '/src/store.d.ts',
   ])
     expect(await transform(plain, id)).toBeUndefined();
-  expect(await transform(plain, 'test.js', xmob({ framework: false }))).toBeUndefined();
 });
 
 test('dynamic lookups in a MobX compatibility namespace keep DI out of a store bundle', async () => {
@@ -630,7 +763,6 @@ test.each(['react', 'solid'] as const)(
     ]) {
       expect(await transform(view, id, plugin)).toBeUndefined();
     }
-    expect(await transform(view, 'App.tsx', xmob({ framework: false }))).toBeUndefined();
   },
 );
 
