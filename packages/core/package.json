@@ -33,6 +33,11 @@
       "import": "./dist/di.js",
       "default": "./dist/di.js"
     },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "import": "./dist/internal.js",
+      "default": "./dist/internal.js"
+    },
     "./model": {
       "types": "./dist/model.d.ts",
       "import": "./dist/model.js",

@@ -1,4 +1,5 @@
-import { autorun, getCurrentInjector, refBox, runInAction } from '@xmob/core';
+import { autorun, getCurrentInjector, runInAction } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 import { emptyState, resolveClient } from './client.js';
 import { hashKey } from './key.js';
 import type { Query, QueryClient, QueryOptions, QueryState, QueryUpdater } from './types.js';
@@ -16,7 +17,7 @@ export function query<T, E = Error>(source: Source<T>): Query<T, E> {
 
 export class QueryView<T, E> implements Query<T, E> {
   private readonly owner = getCurrentInjector();
-  private readonly snapshot = refBox<QueryState<T> | undefined>(undefined);
+  private readonly snapshot = signal<QueryState<T> | undefined>(undefined);
   private binding?: Binding<T>;
   private release?: () => void;
   private stop: () => void;
@@ -30,7 +31,7 @@ export class QueryView<T, E> implements Query<T, E> {
     const unsubscribe = autorun(
       () => {
         if (constructing && typeof source === 'function') {
-          const ready = refBox(false);
+          const ready = signal(false);
           ready.get();
           this.activate = () => {
             this.activate = undefined;

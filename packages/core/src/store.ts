@@ -1,6 +1,5 @@
 export {
   observable,
-  refBox,
   observableRef,
   observableDeep,
   observableShallow,

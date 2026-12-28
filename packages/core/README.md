@@ -75,7 +75,7 @@ class Progress {
 
 | Area        | APIs                                                                                                                                                                                            |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| State       | `observable`, `observable.object`, `observable.box`, `refBox`, `observable.array`, `observable.map`, `observable.set`, `extendObservable`                                                       |
+| State       | `observable`, `observable.object`, `observable.box`, `observable.array`, `observable.map`, `observable.set`, `extendObservable`                                                                 |
 | Annotations | `observable.ref`, `observable.shallow`, `observable.deep`, `observable.struct`, `computed.struct`, `action.bound`, `flow.bound` and their named forms such as `observableRef` and `actionBound` |
 | Derivations | `computed(fn, { equals, set, keepAlive })`, `autorun`, `reaction`, `when`, `untracked`                                                                                                          |
 | Updates     | `action`, `runInAction`, `transaction`, `flow`, `flowResult`, `isFlowCancellationError`                                                                                                         |
@@ -85,7 +85,7 @@ class Progress {
 
 Plain nested objects, arrays, maps and sets are enhanced recursively. `observable.ref` tracks replacement, `observable.shallow` tracks the immediate container and `observable.struct` compares assignments structurally. Class instances retain their identity. Make their fields observable in their own constructors. Use `observable({})` or `observable.map()` for dynamic keys.
 
-For a snapshot that should keep its original identity, use `refBox(value)`. It works like `observable.box(value, { deep: false })` and supports `.get()` and `.set(next)`. Only replacing the value triggers an update. Importing `refBox` alone leaves collection support out of the bundle.
+Use `observable.box(value)` for a single value. Read it with `.get()` and update it with `.set(next)`. For a snapshot that should keep its original identity, use `observable.box(value, { deep: false })`. Only replacing the value triggers an update.
 
 ## Timing and lifetime
 

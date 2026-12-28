@@ -1,4 +1,5 @@
-import { refBox, type IObservableValue } from '@xmob/core';
+import type { IObservableValue } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 import type { Disposer, Location } from './history.js';
 import type { GuardResult, RouteHooks } from './types.js';
 
@@ -46,7 +47,7 @@ export function runAll(tasks: Disposer[]) {
 
 /** The activation signal outlives individual navigation guards and updates. */
 export class Lifetime {
-  readonly active = refBox<AbortSignal | undefined>(undefined);
+  readonly active = signal<AbortSignal | undefined>(undefined);
   private live?: { controller: AbortController; data: Snapshot; cleanup?: Disposer };
 
   constructor(private hooks: RouteHooks<any, any>) {}

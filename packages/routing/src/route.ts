@@ -1,4 +1,5 @@
-import { computed, reaction, refBox, untracked } from '@xmob/core';
+import { computed, reaction, untracked } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 import { compile, match, parse, type ParamData } from 'path-to-regexp';
 import { buildSearchString, type RawQuery } from './search.js';
 import { createRouteQuery, encodeQuery, type QuerySchema } from './schema.js';
@@ -42,13 +43,13 @@ function join(parent: string, path: string) {
 
 export class PathRoute {
   readonly lifetime: Lifetime;
-  readonly hit = refBox<Hit | null>(null);
-  readonly pending = refBox<Pending>(undefined);
+  readonly hit = signal<Hit | null>(null);
+  readonly pending = signal<Pending>(undefined);
   readonly order: number;
   readonly depth: number;
   readonly pathDeclaration: string;
   readonly base: string;
-  readonly descendants = refBox<readonly PathRoute[]>([]);
+  readonly descendants = signal<readonly PathRoute[]>([]);
   readonly meta: unknown;
   readonly isIndex: boolean;
   readonly cleanups: Disposer[] = [];

@@ -1,4 +1,4 @@
-import { autorun, configure, isObservable, makeAutoObservable, refBox } from '@xmob/core';
+import { autorun, configure, isObservable, makeAutoObservable, observable } from '@xmob/core';
 import { createInjector } from '@xmob/core/di';
 import { createModel } from '@xmob/core/model';
 import { createModule } from '@xmob/core/modules';
@@ -51,7 +51,7 @@ test('static and reactive queries share one flight for equivalent keys and detac
 
 test('A → B → A ignores obsolete results and errors even when the transport ignores abort', async () => {
   const client = clientForTest();
-  const account = refBox('A');
+  const account = observable.box('A');
   const flights: {
     resolve: (s: string) => void;
     reject: (e: Error) => void;
@@ -82,8 +82,8 @@ test('A → B → A ignores obsolete results and errors even when the transport 
 test('a reactive configuration can pause, switch clients and feed other queries', async () => {
   const a = clientForTest();
   const b = clientForTest();
-  const account = refBox<QueryClient | null>(null);
-  const enabled = refBox(false);
+  const account = observable.box<QueryClient | null>(null, { deep: false });
+  const enabled = observable.box(false);
   const fn = vi.fn(async () => 42);
   const item = query(() => {
     const client = account.get();
@@ -355,7 +355,7 @@ test('client lifetimes work with structural implementations and reactive client 
 
 test('reactive option errors drop the old key and recover when the inputs are fixed', async () => {
   const client = clientForTest();
-  const id = refBox(1);
+  const id = observable.box(1);
   const item = query(() => {
     if (!id.get()) throw new Error('Missing ID');
     const key = [id.get()];

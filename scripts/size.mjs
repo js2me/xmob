@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
 const core = '@xmob/core';
+const internal = '@xmob/core/internal';
 const queries = '@xmob/queries';
 const api = '@xmob/queries-api';
 const routing = '@xmob/routing';
@@ -35,7 +36,7 @@ const cases = [
     core,
     '{observable, actionBound, computed, runInAction, reaction, observableRef, compareShallow, action, compareStructural, computedStruct, autorun, untracked, configure, observableShallow}',
   ],
-  ['Reference box', core, '{refBox}', [], 1024],
+  ['Internal reference box', internal, '{signal}', [], 1024],
   ['Scoped autorun', core, '{autorun}'],
   ['DI', core, di],
   ['Modules including DI', core + '/modules', '*'],
@@ -79,17 +80,18 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   const code = result.outputFiles[0].contents;
   const gzip = gzipSync(code, { level: 9 }).length;
   const [output] = Object.values(result.metafile.outputs);
-  if (pkg === core && names === '*' && output.exports.length !== 67) {
-    throw new Error(`Expected all 67 core exports, got ${output.exports.length}`);
+  if (pkg === core && names === '*' && output.exports.length !== 66) {
+    throw new Error(`Expected all 66 core exports, got ${output.exports.length}`);
   }
   const included = Object.entries(output.inputs)
     .filter(([, size]) => size.bytesInOutput > 0)
     .map(([path]) => path);
+  const usesInternal = pkg === queries || pkg === api || pkg === routing;
   if (
-    (pkg === queries || pkg === api || pkg === routing) &&
-    output.imports.some(({ path }) => path.startsWith(core + '/'))
+    usesInternal &&
+    output.imports.some(({ path }) => path.startsWith(core + '/') && path !== internal)
   )
-    throw new Error(name + ' must import only the main core entry');
+    throw new Error(name + ' imports an unsupported core entry');
   if (
     pkg !== queries &&
     pkg !== api &&
@@ -138,11 +140,7 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
     )
       throw new Error('Unexpected dependencies in ' + name);
   }
-  const optional =
-    pkg === routing ||
-    pkg === queries ||
-    pkg === api ||
-    /\/(modules|di|model|runtime)$/.test(pkg);
+  const optional = usesInternal || /\/(modules|di|model|runtime)$/.test(pkg);
   const subscriptions = included.some((path) => path.endsWith('/effects.js'));
   const withDI = pkg === core && (names === '*' || names === di);
   if (names === di && included.some((path) => !/\/(di|context|shared)\.js$/.test(path))) {
@@ -173,11 +171,14 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   ) {
     throw new Error('Unused constructor helpers bundled into ' + name);
   }
-  if (pkg === core && included.some((path) => !path.includes('packages/core/dist/'))) {
+  if (
+    (pkg === core || pkg === internal) &&
+    included.some((path) => !path.includes('packages/core/dist/'))
+  ) {
     throw new Error('Unexpected runtime dependency in ' + name);
   }
   if (
-    (names === '{refBox}' || pkg === queries || pkg === api || pkg === routing) &&
+    (pkg === internal || usesInternal) &&
     included.some((path) => /\/(collections|objects|modules|model|mount)\.js$/.test(path))
   ) {
     throw new Error('Reference storage pulled in unrelated code: ' + name);

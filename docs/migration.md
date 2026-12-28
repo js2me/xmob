@@ -104,13 +104,15 @@ The [computed cache inside actions](computed.md#when-the-cache-is-shared) uses v
 
 ## Migrating from Signals
 
-The separate Signals API was removed before 1.0. Import the replacements from `@xmob/core`. The shared graph and injection context also changed. Upgrade all xmob packages together and rebuild the host and its independently built microfrontends.
+If you used `refBox(value)`, import `observable` from `@xmob/core` and use `observable.box(value, { deep: false })`. Keep using `.get()` and `.set(next)`. Upgrade any installed copies of `@xmob/queries`, `@xmob/queries-api` and `@xmob/routing` together with core.
+
+The older `@xmob/core/signals` entry point was removed before 1.0. If you used its callable signals, follow the table below. The shared graph and injection context also changed. Rebuild the host and its independently built microfrontends together.
 
 The undocumented `$mobx`, `_getGlobalState` and `_isComputingDerivation` hooks are confined to the opt-in `mobx` alias. Use the [public inspection functions](api.md#inspect-a-value) to check observable values.
 
 | Previous code                             | Core equivalent                                                    |
 | ----------------------------------------- | ------------------------------------------------------------------ |
-| `signal(value)`                           | `refBox(value)` or `observable.box(value, { deep: false })`        |
+| `signal(value)` from `@xmob/core/signals` | `observable.box(value, { deep: false })`                           |
 | `count()`, `count.set(n)`                 | `count.get()`, `count.set(n)`                                      |
 | `count.update(n => n + 1)`                | `runInAction(() => count.set(count.get() + 1))`                    |
 | `count.asReadonly()`                      | Pass `count.get` as a read-only callback                           |

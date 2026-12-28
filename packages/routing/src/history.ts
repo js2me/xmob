@@ -1,4 +1,5 @@
-import { autorun, computed, refBox, runInAction, untracked } from '@xmob/core';
+import { autorun, computed, runInAction, untracked } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 import { runAll } from './lifetime.js';
 import { createPath, parsePath, type Path, type To } from './url.js';
 
@@ -79,13 +80,13 @@ export function entry(
 }
 
 export function createHistory(driver: HistoryDriver, deferred = false): History {
-  const snapshot = refBox<HistoryUpdate>({ location: driver.location, action: 'POP' });
+  const snapshot = signal<HistoryUpdate>({ location: driver.location, action: 'POP' });
   const url = computed(() => createPath(snapshot.get().location));
   const listeners = new Set<Listener>();
   const blockers = new Set<Blocker>();
   const cleanups = new Set<Disposer>();
-  const count = refBox(0);
-  const blocked = refBox<Transition | null>(null);
+  const count = signal(0);
+  const blocked = signal<Transition | null>(null);
   let prepare: Prepare | undefined;
   let pending: AbortController | undefined;
   let connected = false;

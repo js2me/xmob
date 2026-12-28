@@ -1,4 +1,5 @@
-import { getCurrentInjector, refBox, runInAction } from '@xmob/core';
+import { getCurrentInjector, runInAction } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 import { resolveClient } from './client.js';
 import type { QueryClient } from './types.js';
 
@@ -46,7 +47,7 @@ export function mutation<TData, TVariables = void, TError = Error>(
   const client = resolveClient(options.client);
   const controller = new AbortController();
   const context = { client, signal: controller.signal };
-  const state = refBox<{
+  const state = signal<{
     status: MutationStatus;
     isPending: boolean;
     variables?: TVariables;

@@ -1,4 +1,4 @@
-import { createInjector, refBox, runInAction } from '@xmob/core';
+import { createInjector, observable, runInAction } from '@xmob/core';
 import { QUERY_CLIENT, type InfiniteData } from '@xmob/queries';
 import {
   Endpoint,
@@ -69,8 +69,8 @@ test('reactive params, async transformation, raw responses and imperative update
     Response.json({ id: Number(String(url).split('/').at(-1)) }),
   );
   const root = scope(fetch);
-  const id = refBox<number | null>(null);
-  const tenant = refBox('a');
+  const id = observable.box<number | null>(null);
+  const tenant = observable.box('a');
   const view = root.run(() =>
     getUser.toQuery({
       params: () => (id.get() == null ? null : { id: id.get()! }),
@@ -123,7 +123,7 @@ test('a shared flight retained by another observer cannot overwrite the latest r
   const root = scope(async (url) =>
     String(url).endsWith('/1') ? promise : Response.json({ id: 2 }),
   );
-  const id = refBox(1);
+  const id = observable.box(1);
   const first = root.run(() => getUser.toQuery(() => ({ params: { id: id.get() } })));
   const second = root.run(() => getUser.toQuery({ params: { id: 1 } }));
   expect(first.isFetching).toBe(true);

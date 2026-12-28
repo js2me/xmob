@@ -50,6 +50,7 @@ try {
       import assert from 'node:assert/strict';
       import { readFileSync } from 'node:fs';
       import * as core from '@xmob/core';
+      import { signal } from '@xmob/core/internal';
       import { observable } from '@xmob/core/mobx';
       import { infiniteQuery, query } from '@xmob/queries';
       import { Endpoint, HttpClient } from '@xmob/queries-api';
@@ -60,7 +61,8 @@ try {
       import { createComponent } from 'solid-js';
       import { renderToString } from 'solid-js/web';
       assert.equal(observable, core.observable);
-      const count = observable.box(1);
+      const count = signal(1);
+      assert.equal(core.isBoxedObservable(count), true);
       const cached = core.computed(() => ({ count: count.get() }));
       core.runInAction(() => {
         const first = cached.get();
@@ -111,7 +113,7 @@ try {
       assert.throws(() => import.meta.resolve('@xmob/core/signals'), {
         code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
       });
-      for (const name of ['signal', 'batch', 'effect']) assert.equal(name in core, false);
+      for (const name of ['refBox', 'signal', 'batch', 'effect']) assert.equal(name in core, false);
     `,
   ]);
 

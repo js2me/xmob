@@ -1,4 +1,5 @@
-import { reaction, refBox, runInAction, untracked } from '@xmob/core';
+import { reaction, runInAction, untracked } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 import type { RawQuery } from './search.js';
 import type { Disposer, Location } from './history.js';
 import { Lifetime, runAll, waitForGuard, type Change, type Pending } from './lifetime.js';
@@ -6,8 +7,8 @@ import type { RouteOwner } from './route.js';
 import type { VirtualOptions, VirtualRoute } from './types.js';
 
 export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
-  private readonly value = refBox<P | null>(null);
-  readonly pending = refBox<Pending>(undefined);
+  private readonly value = signal<P | null>(null);
+  readonly pending = signal<Pending>(undefined);
   readonly depth = 0;
   readonly order: number;
   private readonly lifetime: Lifetime;

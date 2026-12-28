@@ -1,11 +1,5 @@
-import {
-  computed,
-  createAtom,
-  InjectionToken,
-  refBox,
-  runInAction,
-  untracked,
-} from '@xmob/core';
+import { computed, createAtom, InjectionToken, runInAction, untracked } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 import { webHistory } from './browser.js';
 import { buildSearchString, parseSearchString } from './search.js';
 import {
@@ -170,13 +164,13 @@ export function createRouter(options: RouterOptions = {}): Router {
     sorted = undefined;
     registry.reportChanged();
   }
-  const virtuals = refBox<readonly Virtual<any, any>[]>([]);
+  const virtuals = signal<readonly Virtual<any, any>[]>([]);
   const matches = computed(() =>
     [...records(), ...virtuals.get()]
       .filter((route) => route.isOpened)
       .sort((a, b) => a.depth - b.depth || a.order - b.order),
   );
-  const settled = refBox(false);
+  const settled = signal(false);
   const cleanups: Disposer[] = [];
   let ready = Promise.resolve(false);
   let detach: Disposer | undefined;

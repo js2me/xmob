@@ -9,9 +9,9 @@ import {
   Injectable,
   InjectionToken,
   type ModelType,
+  observable,
   observer,
   reaction,
-  refBox,
   runInAction,
   when,
 } from '@xmob/core';
@@ -184,7 +184,7 @@ test('a microfrontend owns its mounted models and services across reconnects', a
   const workspace = new InjectionToken<string>('workspace');
   const root = createInjector([{ provide: workspace, useValue: 'shared' }]);
   const host = createModule(root);
-  const page = refBox(1);
+  const page = observable.box(1);
   const log: string[] = [];
   class Request {
     name = inject(workspace);
@@ -319,7 +319,7 @@ test('a child committing first rolls back a failing parent startup and leaves it
 });
 
 test('a staged model can cancel work before commit and activate remaining tasks only once', async () => {
-  const source = refBox(1);
+  const source = observable.box(1);
   const skipped = vi.fn();
   const runs: number[] = [];
   class Model {

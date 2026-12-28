@@ -43,7 +43,7 @@ test('separately bundled modules share tracking and scoped tokens, without shari
   const token = shell.InjectionToken.shared<typeof workspace>('example/v1/workspace');
   const root = shell.createInjector([{ provide: token, useValue: workspace }]);
   const host = shell.createModule(root);
-  const relative = remote.refBox(0);
+  const relative = remote.observable.box(0);
   const events: number[] = [];
   const totals: number[] = [];
   const stop = shell.autorun(() => totals.push(total.get() + relative.get()));

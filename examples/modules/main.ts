@@ -1,9 +1,9 @@
-import { autorun, createInjector, refBox } from '@xmob/core';
+import { autorun, createInjector, observable } from '@xmob/core';
 import { createModule } from '@xmob/core/modules';
 import { Reviewed, Target } from './contracts';
 import '../style.css';
 
-const count = refBox(0);
+const count = observable.box(0);
 const root = createInjector([{ provide: Reviewed, useValue: count.get }]);
 const { connect, disconnect } = createModule(root);
 const total = document.querySelector('output')!;

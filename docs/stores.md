@@ -27,13 +27,13 @@ The first run prints `Ada 0 1`. The final run prints `Lin 1 2`. Keep the value r
 
 For a single value, use `const count = observable.box(0)`, then `count.get()` and `count.set(1)`. A field such as `review.done` already supports assignment.
 
-By default `observable.box(value)` converts nested plain objects and collections. Use `observable.box(value, { deep: false })` for a snapshot whose identity must stay intact. The named import `refBox(value)` creates the same reference-only box and lets a bundler omit collection conversion.
+By default `observable.box(value)` converts nested plain objects and collections. Use `observable.box(value, { deep: false })` to keep the original object and track only its replacement.
 
 ```ts
-import { refBox } from '@xmob/core';
+import { observable } from '@xmob/core';
 
 const response = { name: 'Ada' };
-const user = refBox(response);
+const user = observable.box(response, { deep: false });
 console.log(user.get() === response); // true
 user.set({ name: 'Lin' }); // replacing the reference notifies observers
 ```

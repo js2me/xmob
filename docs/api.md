@@ -4,19 +4,19 @@ Start with `@xmob/core`. Its store API works in TypeScript without a renderer. F
 
 ## @xmob/core
 
-| Task                                                        | Exports                                                                                                                   |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| [Create observable state](stores.md)                        | `observable`, `observable.object`, `observable.box`, `refBox`, `makeAutoObservable`, `makeObservable`, `extendObservable` |
-| [Choose conversion depth](stores.md#choose-what-to-observe) | `observable.deep`, `observable.ref`, `observable.shallow`, `observable.struct`                                            |
-| [Use standard decorators](stores.md#standard-decorators)    | `observableDeep`, `observableRef`, `observableShallow`, `observableStruct`, `computedStruct`, `actionBound`, `flowBound`  |
-| [Manage collections](collections.md)                        | `observable.array`, `observable.map`, `observable.set`, `ObservableMap`, `ObservableSet`                                  |
-| [Work with dynamic data](collections.md#dynamic-fields)     | `keys`, `values`, `entries`, `get`, `has`, `set`, `remove`, `toJS`                                                        |
-| [Batch updates](actions.md)                                 | `action`, `action.bound`, `runInAction`, `transaction`, `untracked`, `configure`                                          |
-| [Run asynchronous steps](actions.md#cancel-a-flow)          | `flow`, `flow.bound`, `flowResult`, `FlowCancellationError`, `isFlowCancellationError`                                    |
-| [Derive values](computed.md)                                | `computed`, `computed.struct`, `comparer`, `compareDefault`, `compareIdentity`, `compareShallow`, `compareStructural`     |
-| [Subscribe to changes](reactions.md)                        | `autorun`, `reaction`, `when`                                                                                             |
-| [Connect an external source](atoms.md)                      | `createAtom`, `getAtom`, `Atom`, `Reaction`, `onBecomeObserved`, `onBecomeUnobserved`                                     |
-| [Define views](models.md)                                   | `component`, `observer`, `ComponentOptions`, `ModelType`, `OnMount`                                                       |
+| Task                                                        | Exports                                                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [Create observable state](stores.md)                        | `observable`, `observable.object`, `observable.box`, `makeAutoObservable`, `makeObservable`, `extendObservable`          |
+| [Choose conversion depth](stores.md#choose-what-to-observe) | `observable.deep`, `observable.ref`, `observable.shallow`, `observable.struct`                                           |
+| [Use standard decorators](stores.md#standard-decorators)    | `observableDeep`, `observableRef`, `observableShallow`, `observableStruct`, `computedStruct`, `actionBound`, `flowBound` |
+| [Manage collections](collections.md)                        | `observable.array`, `observable.map`, `observable.set`, `ObservableMap`, `ObservableSet`                                 |
+| [Work with dynamic data](collections.md#dynamic-fields)     | `keys`, `values`, `entries`, `get`, `has`, `set`, `remove`, `toJS`                                                       |
+| [Batch updates](actions.md)                                 | `action`, `action.bound`, `runInAction`, `transaction`, `untracked`, `configure`                                         |
+| [Run asynchronous steps](actions.md#cancel-a-flow)          | `flow`, `flow.bound`, `flowResult`, `FlowCancellationError`, `isFlowCancellationError`                                   |
+| [Derive values](computed.md)                                | `computed`, `computed.struct`, `comparer`, `compareDefault`, `compareIdentity`, `compareShallow`, `compareStructural`    |
+| [Subscribe to changes](reactions.md)                        | `autorun`, `reaction`, `when`                                                                                            |
+| [Connect an external source](atoms.md)                      | `createAtom`, `getAtom`, `Atom`, `Reaction`, `onBecomeObserved`, `onBecomeUnobserved`                                    |
+| [Define views](models.md)                                   | `component`, `observer`, `ComponentOptions`, `ModelType`, `OnMount`                                                      |
 
 ### Inspect a value
 

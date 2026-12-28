@@ -1,5 +1,5 @@
 import { JSDOM } from 'jsdom';
-import { autorun, configure, createInjector, observable, reaction, refBox } from '@xmob/core';
+import { autorun, configure, createInjector, observable, reaction } from '@xmob/core';
 import {
   blockHistoryWhile,
   createBrowserHistory,
@@ -59,7 +59,7 @@ test('memory history retains keys and state on POP and discards forward entries 
 
 test('subscriptions receive one complete location, blockers are disposable and retry rechecks them', async () => {
   const history = createMemoryHistory();
-  const dirty = refBox(true);
+  const dirty = observable.box(true);
   const ctrl = new AbortController();
   const observed: number[] = [];
   const stop = reaction(

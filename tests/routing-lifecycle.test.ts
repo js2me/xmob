@@ -1,4 +1,4 @@
-import { refBox, autorun } from '@xmob/core';
+import { autorun, observable } from '@xmob/core';
 import { createInjector } from '@xmob/core/di';
 import { createModule } from '@xmob/core/modules';
 import { createMemoryHistory, createRouter, type GuardResult } from '@xmob/routing';
@@ -317,7 +317,7 @@ test('virtual routes can be manual or controlled by a query field and Back', asy
 
 test('reactive virtual routes unsubscribe and late manual work is cancelled', async () => {
   const { router } = setup();
-  const visible = refBox(true);
+  const visible = observable.box(true);
   const close = vi.fn();
   const modal = router.virtual({ checkOpened: () => visible.get(), afterClose: close });
   const wait = gate<boolean>();
@@ -376,7 +376,7 @@ test('start awaits initial virtual guards and reversing a reactive predicate abo
   const { router } = setup('/?preview=yes');
   const load = gate<boolean>();
   const later = gate<boolean>();
-  const visible = refBox(true);
+  const visible = observable.box(true);
   const checks: AbortSignal[] = [];
   const preview = router.virtual({
     checkOpened: ({ query }) => visible.get() && query.preview === 'yes',

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { refBox, autorun, computed } from '@xmob/core';
+import { autorun, computed, observable } from '@xmob/core';
 import { DestroyRef, inject } from '@xmob/core/di';
 import { renderComponent, useInjection } from '@xmob/solid/runtime';
 import { enableObservableTracking, disableObservableTracking } from '@xmob/solid';
@@ -80,7 +80,7 @@ test('changing accounts cancels old work and prevents late results from replacin
       requests.set(id, { signal, finish });
     });
   class Avatar {
-    url = refBox('');
+    url = observable.box('');
     constructor(readonly props: { account: string }) {
       autorun(({ onCleanup }) => {
         const controller = new AbortController();
@@ -121,7 +121,7 @@ test('changing accounts cancels old work and prevents late results from replacin
 
 test('a lazy JSX read after mount resolves once and cleans up with the enclosing owner', () => {
   const [visible, show] = createSignal(false);
-  const count = refBox(0);
+  const count = observable.box(0);
   const events: number[] = [];
   class Status {}
   class Logger {

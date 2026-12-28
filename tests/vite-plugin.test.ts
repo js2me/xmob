@@ -510,7 +510,11 @@ test('dynamic lookups in a MobX compatibility namespace keep DI out of a store b
     expect(core).not.toHaveProperty(key);
     expect(compiled.lookup(key)).toBe(compiled[key]);
   }
-  const count = core.refBox(1);
+  for (const key of ['signal', 'refBox']) {
+    expect(core).not.toHaveProperty(key);
+    expect(compiled.lookup(key)).toBeUndefined();
+  }
+  const count = core.observable.box(1);
   const log: number[] = [];
   const stop = core.autorun(() => {
     expect(compiled._isComputingDerivation()).toBe(true);

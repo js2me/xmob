@@ -9,16 +9,16 @@ import {
   isObservable,
   observable,
   reaction,
-  refBox,
   runInAction,
   toJS,
   untracked,
   when,
 } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 
-test('reference boxes share the observable graph without converting snapshots', () => {
+test('internal boxes share the observable graph without converting snapshots', () => {
   const source = { nested: { count: 1 }, items: ['one'] };
-  const box = refBox(source);
+  const box = signal(source);
   const shallow = observable.box(source, { deep: false });
   const deep = observable.box(source);
   expect(isBoxedObservable(box)).toBe(true);
@@ -133,7 +133,7 @@ test('manual subscriptions survive their owner and drain every cleanup on dispos
 test('aborting a scheduled subscription runs cleanup and cancels the pending callback', () => {
   const controller = new AbortController();
   const scope = createInjector();
-  const source = refBox(1);
+  const source = observable.box(1);
   const cleanup = vi.fn();
   const schedule: Array<() => void> = [];
   const log: number[] = [];
@@ -156,8 +156,8 @@ test('aborting a scheduled subscription runs cleanup and cancels the pending cal
 });
 
 test('cleanup reads never become dependencies of the next run or its caller', () => {
-  const tick = refBox(0);
-  const other = refBox(0);
+  const tick = observable.box(0);
+  const other = observable.box(0);
   const runs = vi.fn();
   const stop = autorun(({ onCleanup }) => {
     runs(tick.get());
@@ -185,7 +185,7 @@ test('self-disposal still releases a cleanup registered at the end of the callba
 
 test('when is aborted with the declaring scope even without a UI adapter', async () => {
   const root = createInjector();
-  const done = refBox(false);
+  const done = observable.box(false);
   const started = vi.fn();
   const waiting = root.run(() => when(done.get));
   root.run(() => when(done.get, started));

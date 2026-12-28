@@ -171,9 +171,6 @@ export class Box<T> extends Atom implements IObservableValue<T> {
   }
 }
 
-/** A reference-only observable.box that can be imported without collection support. */
-export const refBox = <T>(value: T): IObservableValue<T> => new Box(value);
-
 export function box<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
 export function box<T>(
   value?: T,

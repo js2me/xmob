@@ -1,4 +1,5 @@
-import { getCurrentInjector, refBox, runInAction } from '@xmob/core';
+import { getCurrentInjector, runInAction } from '@xmob/core';
+import { signal } from '@xmob/core/internal';
 import {
   hashQueryKey,
   infiniteQuery,
@@ -265,8 +266,8 @@ export class Endpoint<P extends object, T, E = unknown> {
     merge?: (params: Input<P>, ctx: C, options: O) => Input<P>,
   ) {
     const owner = getCurrentInjector();
-    const overrides = refBox<Partial<O>>({});
-    const response = refBox<HttpResponse<T, E> | null>(null);
+    const overrides = signal<Partial<O>>({});
+    const response = signal<HttpResponse<T, E> | null>(null);
     let applied: Partial<O> | undefined;
     let active: { hash: string; client?: QueryClient } | undefined;
     const resolve = (patch = overrides.get()) => {

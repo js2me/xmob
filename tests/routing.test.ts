@@ -1,4 +1,4 @@
-import { refBox, autorun, reaction } from '@xmob/core';
+import { autorun, observable, reaction } from '@xmob/core';
 import { createInjector } from '@xmob/core/di';
 import { createMemoryHistory, createRouter, ROUTER, type Router } from '@xmob/routing';
 import { expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
@@ -273,7 +273,7 @@ test('query schemas inherit Zod fields and can override a parent field', async (
 
 test('checkOpened is local and reactive, visibility changes release only that lifetime', async () => {
   const { router } = setup('/a');
-  const visible = refBox(false);
+  const visible = observable.box(false);
   const cleanup = vi.fn();
   const other = router.route('/a');
   const route = router.route('/:section', {
@@ -340,7 +340,7 @@ test('two SSR requests and injected routers have independent histories and deter
 test('imperative navigation does not subscribe its caller to the router', async () => {
   const { router } = setup('/users/42?tab=files');
   const user = router.route('/users/:id');
-  const via = refBox(0);
+  const via = observable.box(0);
   await router.start();
   let runs = 0;
   let task: Promise<boolean> | undefined;

@@ -1,4 +1,4 @@
-import { createInjector, refBox } from '@xmob/core';
+import { createInjector, observable } from '@xmob/core';
 import {
   createQueryClient,
   infiniteQuery,
@@ -79,7 +79,7 @@ test('a failed page is retryable and invalidation follows new cursors without pa
 test('changing reactive filters and destroying a scope cancel pending page loads', async () => {
   const root = createInjector();
   onTestFinished(() => root.destroy());
-  const filter = refBox<string | null>('a');
+  const filter = observable.box<string | null>('a');
   const signals: AbortSignal[] = [];
   const view = root.run(() =>
     infiniteQuery(() => {
