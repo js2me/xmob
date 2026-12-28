@@ -1,5 +1,11 @@
 # @xmob/chrome-extension
 
+## 0.1.1
+
+### Patch Changes
+
+- 057e408: Show the installed xmob DevTools version in **Settings** and link directly to its GitHub release notes from both the Chrome side panel and the DevTools tab.
+
 ## 0.1.0
 
 ### Minor Changes

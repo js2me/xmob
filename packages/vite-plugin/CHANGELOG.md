@@ -1,5 +1,12 @@
 # @xmob/vite-plugin
 
+## 0.1.4
+
+### Patch Changes
+
+- 4be2de1: Apply opt-in MobX aliases through nested dependencies in SSR and Vitest. Keep existing imports during migration with `xmob({ compat: ['mobx', 'mobx-solid'] })` or the React equivalent.
+- 2e1f050: Skip unrelated modules before invoking Vite hooks, load the transformer on demand, and analyze components and constructor tasks in a single pass. Alias-only configurations no longer register module hooks.
+
 ## 0.1.3
 
 ### Patch Changes
