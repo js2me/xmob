@@ -236,3 +236,9 @@ test('a filtered file list updates its rows independently of the list of matchin
     ['renamed.ts', 'hidden.ts', 'c.ts'],
   ]);
 });
+
+test('in-place conversion needs an extensible target', () => {
+  const create = () => Object.preventExtensions({ count: 0 });
+  expect(() => makeAutoObservable(create())).toThrow();
+  expect(() => makeObservable(create(), { count: observable })).toThrow();
+});

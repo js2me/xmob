@@ -1,4 +1,4 @@
-import { GraphKey, ScopeKey } from './shared.js';
+import { GraphKey, ReactionKey, ScopeKey } from './shared.js';
 import {
   type IEqualsComparer,
   type IReactionDisposer,
@@ -52,7 +52,7 @@ function watch<T>(
   let queue = owner?.[ScopeKey.Pending];
   let unregister: Lambda | undefined;
   const cleanups: Lambda[] = [];
-  const clean = () => untracked(() => disposeAll(cleanups));
+  const clean = () => cleanups.length && untracked(() => disposeAll(cleanups));
   const { signal, scheduler, delay } = options;
   let value: T, timer: ReturnType<typeof setTimeout>;
   let first = true;
@@ -92,9 +92,10 @@ function watch<T>(
     },
   };
 
+  const track = once ? (read as () => T) : () => read(handle);
   const evaluate = () => {
     if (!effect) clean();
-    const next = tracker.track(once ? (read as () => T) : () => read(handle)) as T;
+    const next = tracker.track(track) as T;
     if (tracker.disposed) return;
     if (effect) {
       const old = value;
@@ -114,7 +115,7 @@ function watch<T>(
 
   const run = () => {
     try {
-      transaction(() => (!owner || owner.destroyed ? evaluate() : owner.run(evaluate)));
+      transaction(!owner || owner.destroyed ? evaluate : () => owner.run(evaluate));
     } catch (e) {
       fail(e);
     }
@@ -140,7 +141,7 @@ function watch<T>(
     signal?.addEventListener('abort', abort);
     if (options.timeout != null && once)
       timer = setTimeout(fail, options.timeout, Error('WHEN_TIMEOUT'));
-    tracker.stale = true;
+    tracker[ReactionKey.Dirty] = tracker.stale = true;
     transaction(() => state[GraphKey.Queue].push(tracker));
   };
   // Destroying a prepared model must also settle a pending when() promise.

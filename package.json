@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tests && tsc -p examples/solid",
     "test": "vitest run",
     "test:mobx": "vitest run --config scripts/mobx/vitest.config.mjs",
+    "bench": "pnpm build && node scripts/mobx/bench.mjs",
     "size": "node scripts/size.mjs",
     "format": "prettier --write .",
     "check": "pnpm build && pnpm typecheck && pnpm test && pnpm size && prettier --check .",

@@ -100,7 +100,9 @@ xmob covers the [documented API subset](api.md). Validate third-party packages t
 
 ## Upgrading independent bundles
 
-The [computed cache inside actions](computed.md#when-the-cache-is-shared) uses version 3 of the internal graph. If a host and [independently built modules](modules.md#independent-bundles) share state or services, upgrade their copies of `@xmob/core` and deploy the rebuilt bundles together. Protocol 2 and 3 runtimes keep separate reaction queues and injection contexts. Applications with a single copy of core need no setup changes.
+The current core uses version 4 of the internal graph. If a host and [independently built modules](modules.md#independent-bundles) share state or services, upgrade their copies of `@xmob/core` and deploy the rebuilt bundles together. Protocols 3 and 4 keep separate reaction queues and injection contexts. Applications with a single copy of core need no setup changes.
+
+Call `makeObservable` or `makeAutoObservable` while the instance is still extensible. Each observable instance now stores its metadata under a non-enumerable symbol. It is visible to `Reflect.ownKeys` and `Object.getOwnPropertySymbols`. Use `Object.keys` to enumerate string fields and [the inspection API](api.md#inspect-a-value) to check observability.
 
 ## Migrating from Signals
 

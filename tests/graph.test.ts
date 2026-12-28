@@ -187,8 +187,9 @@ test('a circular reaction does not retain the batch cache', () => {
 });
 
 test('the global graph and atoms from an incompatible graph are not observables', () => {
-  const previous = { [Symbol.for('@xmob')]: 'computed' };
-  for (const value of [globalThis, previous]) {
+  const previous = { [Symbol.for('@xmob/3/a')]: 'computed' };
+  const legacy = { [Symbol.for('@xmob')]: 'computed' };
+  for (const value of [globalThis, legacy, previous]) {
     expect(isObservable(value)).toBe(false);
     expect(() => getAtom(value)).toThrow(/No observable/);
   }
@@ -262,4 +263,82 @@ test('replaying a caught error notices recovery even when the next answer is und
   expect(staged.track(() => reads.map((replay) => replay()))).toEqual([true]);
   expect(value.get()).toBeUndefined();
   staged.dispose();
+});
+
+test('a computed can consume several writes before the batch commits', () => {
+  const count = observable.box(0);
+  const twice = computed(() => count.get() * 2);
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(twice.get()));
+  runInAction(() => {
+    count.set(1);
+    count.set(2);
+    expect(twice.get()).toBe(4);
+    count.set(3);
+    expect(twice.get()).toBe(6);
+    count.set(4);
+  });
+  stop();
+  expect(seen).toEqual([0, 8]);
+});
+
+test('a cycle interrupted by the queue limit can recover on the next change', () => {
+  const count = observable.box(0);
+  const seen: number[] = [];
+  let loop = true;
+  const stop = reaction(
+    () => count.get(),
+    (next) => {
+      seen.push(next);
+      if (loop) count.set(next + 1);
+    },
+  );
+  try {
+    expect(() => count.set(1)).toThrow(/Circular reaction/);
+    loop = false;
+    count.set(-1);
+    expect(seen.at(-1)).toBe(-1);
+  } finally {
+    stop();
+  }
+});
+
+test('detaching during a track allows a later read of the same set to subscribe', () => {
+  const paths = observable.set<string>();
+  const invalidate = vi.fn();
+  const reader = new Reaction('reader', invalidate);
+  reader.track(() => {
+    paths.has('a');
+    reader.detach();
+    paths.has('b');
+  });
+  paths.add('b');
+  reader.dispose();
+  expect(invalidate).toHaveBeenCalledOnce();
+});
+
+test('nested set readers subscribe independently, including after a write and a branch switch', () => {
+  const paths = observable.set(['a']);
+  const other = observable.set<string>();
+  const active = observable.box(true);
+  const first: boolean[] = [];
+  const second: boolean[] = [];
+  const inner = computed(() => paths.has('a'));
+  const stop = autorun(() => {
+    const current = active.get() ? paths : other;
+    first.push(current.has('a'));
+    second.push(inner.get() && current.has('b'));
+  });
+  runInAction(() => {
+    paths.delete('a');
+    expect(inner.get()).toBe(false);
+    paths.add('a');
+    paths.add('b');
+  });
+  active.set(false);
+  paths.delete('b');
+  other.add('a');
+  stop();
+  expect(first).toEqual([true, true, false, true]);
+  expect(second).toEqual([false, true, false, false]);
 });

@@ -68,7 +68,7 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-The `autoBind` option keeps `this` when you pass a method to another function. An arrow field also keeps its receiver. Initialize fields before calling `makeAutoObservable` so xmob can find them. A nested class instance keeps its identity and can instrument its own fields.
+The `autoBind` option keeps `this` when you pass a method to another function. An arrow field also keeps its receiver. Initialize fields before calling `makeAutoObservable` so xmob can find them. Call it before `Object.preventExtensions`, `Object.seal` or `Object.freeze` because it adds a non-enumerable symbol to the instance. A nested class instance keeps its identity and can instrument its own fields.
 
 ## Choose what to observe
 

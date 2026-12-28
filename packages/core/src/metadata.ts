@@ -1,12 +1,18 @@
 import { transaction, isAtom, Atom, type KeyedAtom, type IAtom, type Lambda } from './graph.js';
-import { $mobx, AtomKey, fail, GraphKey, state } from './shared.js';
+import { AtomKey, fail } from './shared.js';
 
-export { $mobx };
-export const registry = (state[GraphKey.Fields] ??= new WeakMap());
+// The collection itself is separate from entries, which can use any map key.
+export interface Fields extends Map<any, Atom> {
+  root?: Atom;
+}
 
-export const administration = (target: object) => {
-  return registry.get(target) || registry.set(target, new Map()).get(target)!;
-};
+export const fieldsKey = Symbol.for('@xmob/4/m');
+// Keep metadata on its owner so that a short-lived model and its bound
+// methods can be collected together, without a global weak-map entry.
+export const lookup = (target: any): Fields | undefined =>
+  target && Object.hasOwn(target, fieldsKey) ? target[fieldsKey] : undefined;
+export const administration = (target: any): Fields =>
+  lookup(target) || Object.defineProperty(target, fieldsKey, { value: new Map() })[fieldsKey];
 
 const listen =
   (event: AtomKey.Observed | AtomKey.Unobserved) =>
@@ -23,15 +29,15 @@ const listen =
 export const onBecomeObserved = /* @__PURE__ */ listen(AtomKey.Observed);
 export const onBecomeUnobserved = /* @__PURE__ */ listen(AtomKey.Unobserved);
 
-export const isObservable = (target: unknown): boolean =>
-  isAtom(target) || registry.has(target as object);
+export const isObservable = (target: unknown): boolean => isAtom(target) || !!lookup(target);
 
 export const isObservableProp = (target: object, key: PropertyKey) =>
-  !!registry.get(target)?.get(key);
+  !!lookup(target)?.get(key);
 
 export const getAtom = (target: object, key?: any): IAtom => {
   if (isAtom(target)) return target;
-  return registry.get(target)?.get(key ?? $mobx) || fail(5);
+  const fields = lookup(target) || fail(5);
+  return key === undefined ? (fields.root ??= new Atom()) : fields.get(key) || fail(5);
 };
 
 export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda): IAtom {
@@ -45,7 +51,7 @@ export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda
 // Notify the old value, membership and enumeration together in the caller’s batch.
 export function changeKey(atom: Atom, key: unknown, previous?: Atom) {
   previous?.reportChanged();
-  registry.get(atom)?.get(key)?.reportChanged();
+  lookup(atom)?.get(key)?.reportChanged();
   atom.reportChanged();
 }
 
@@ -75,6 +81,7 @@ export function trackKeys<T extends object>(
       return key in target;
     },
   });
-  const fields = administration(proxy).set($mobx, atom);
+  const fields = administration(source);
+  fields.root = atom;
   return proxy;
 }

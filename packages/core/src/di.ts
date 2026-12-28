@@ -22,7 +22,7 @@ export type Provider<T = any> =
   | { provide: Token<T>; useFactory: () => T }
   | { provide: Token<T>; useExisting: Token<T> };
 
-const provider = Symbol.for('@xmob/3/di');
+const provider = Symbol.for('@xmob/4/di');
 
 type Cleanup = () => void;
 

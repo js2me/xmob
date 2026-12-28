@@ -37,10 +37,11 @@ export const enum GraphKey {
   Capturing = 'p',
   Actions = 'n',
   Context = 's',
-  Fields = 'm',
   Active = 'r',
   Batch = 't',
   Queue = 'q',
+  LastWrite = 'w',
+  LastSet = 'l',
 }
 export const enum ScopeKey {
   Recipe = 'r',
@@ -55,7 +56,8 @@ export const enum AtomKey {
   Release = 'f',
 }
 export const enum ReactionKey {
-  Old = 'p',
+  Tracking = 'p',
+  Dirty = 'd',
   Output = 'o',
 }
 
@@ -63,16 +65,17 @@ export const enum ReactionKey {
 export interface Graph {
   [GraphKey.Capturing]?: true | Reaction['capture'];
   [GraphKey.Context]?: Injector;
-  [GraphKey.Fields]?: WeakMap<object, Map<any, Atom>>;
   [GraphKey.Active]: Reaction | undefined;
   [GraphKey.Batch]?: Set<Atom>;
   [GraphKey.Actions]: number;
   enforceActions?: 'never' | 'always' | 'observed';
   [GraphKey.Queue]: Reaction[];
+  [GraphKey.LastWrite]?: Atom;
+  [GraphKey.LastSet]?: Set<unknown>;
 }
-export const $mobx = Symbol.for('@xmob/3/a');
+export const $mobx = Symbol.for('@xmob/4/a');
 // A new graph protocol must not reuse the queue of an incompatible bundle.
-export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/3')] ??= {
+export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/4')] ??= {
   [GraphKey.Actions]: 0,
   [GraphKey.Queue]: [],
 });

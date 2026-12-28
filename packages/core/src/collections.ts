@@ -1,6 +1,7 @@
 import { Atom, type KeyedAtom, runInAction, transaction } from './graph.js';
-import { $mobx, administration, changeKey, trackKeys } from './metadata.js';
+import { fieldsKey, administration, changeKey, trackKeys } from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
+import { GraphKey, state } from './shared.js';
 
 export type IObservableMapInitialValues<K, V> = Iterable<readonly [K, V]> | Record<string, V>;
 export type IObservableSetInitialValues<T> = Iterable<T>;
@@ -8,6 +9,7 @@ export type IObservableSetInitialValues<T> = Iterable<T>;
 // Derive iterator signatures from the consumer’s lib, including TypeScript 5.5.
 export class ObservableMap<K, V> extends Map<K, V> {
   #all: KeyedAtom = new Atom();
+  #fields = administration(this);
   #keysAtom: KeyedAtom = new Atom();
 
   #options?: CreateObservableOptions;
@@ -16,23 +18,24 @@ export class ObservableMap<K, V> extends Map<K, V> {
     super();
     this.#options = options;
 
-    administration(this).set($mobx, this.#all);
+    this.#fields.root = this.#all;
     if (initial) this.merge(initial);
   }
 
   override get(key: K) {
-    this.#all.reportObserved(administration(this), key);
+    if (state[GraphKey.Active]) this.#all.reportObserved(this.#fields, key);
     return super.get(key);
   }
 
   override has(key: K) {
-    this.#keysAtom.reportObserved(administration(this.#keysAtom), key);
+    if (state[GraphKey.Active])
+      this.#keysAtom.reportObserved(administration(this.#keysAtom), key);
     return super.has(key);
   }
 
   #changed(key: K, keys: boolean) {
     transaction(() => {
-      administration(this).get(key)?.reportChanged();
+      this.#fields.get(key)?.reportChanged();
       if (keys) changeKey(this.#keysAtom, key);
       this.#all.reportChanged();
     });
@@ -130,7 +133,7 @@ export class ObservableSet<T> extends Set<T> {
     super();
     this.#options = options;
 
-    administration(this).set($mobx, this.#atom);
+    administration(this).root = this.#atom;
     if (initial) this.replace(initial);
   }
   override values(): ReturnType<Set<T>['values']> {
@@ -157,7 +160,12 @@ export class ObservableSet<T> extends Set<T> {
     return super.size;
   }
   override has(value: T) {
-    this.#atom.reportObserved();
+    // A run of membership checks depends on this set only once. Starting or
+    // leaving a tracker, detaching and writing all invalidate this shortcut.
+    if (state[GraphKey.Active] && state[GraphKey.LastSet] !== this) {
+      this.#atom.reportObserved();
+      state[GraphKey.LastSet] = this;
+    }
     return super.has(value);
   }
 
@@ -210,13 +218,22 @@ const mutators = new Set([
   'fill',
 ]);
 
+const readers = new Set(['map', 'filter', 'find', 'forEach', 'reduce']);
+
 export function array<T = any>(
   initial: readonly T[] = [],
   options?: CreateObservableOptions,
 ): IObservableArray<T> {
   const data: any[] = initial.map((v) => enhance(v, options));
   const atom = new Atom();
+  const wrappers: Record<string, Function> = {};
+  let plain = true;
   const result = trackKeys(data, atom, {
+    // Custom index getters must receive the proxy as their receiver.
+    defineProperty(target, key, descriptor) {
+      plain = false;
+      return Reflect.defineProperty(target, key, descriptor);
+    },
     get(target, key, receiver) {
       if (key === 'clear') return () => result.splice(0);
       if (key === 'replace') return (values: T[]) => result.splice(0, data.length, ...values);
@@ -226,9 +243,43 @@ export function array<T = any>(
           return index >= 0 && !!result.splice(index, 1);
         };
       const value = Reflect.get(target, key, receiver);
+      // Report one read for the collection. Element callbacks see the proxy.
+      // Borrowed and replaced methods retain their original receiver semantics.
+      if (plain && readers.has(key as string) && value === (Array.prototype as any)[key])
+        return (wrappers[key as string] ??=
+          key === 'reduce'
+            ? function (this: T[], callback: Function, initial?: unknown) {
+                if (
+                  !plain ||
+                  this !== result ||
+                  typeof callback !== 'function' ||
+                  target[key] !== value
+                )
+                  return Reflect.apply(value, this, arguments);
+                atom.reportObserved();
+                const fold = (acc: any, item: T, i: number) => callback(acc, item, i, result);
+                return arguments.length > 1
+                  ? target.reduce(fold, initial)
+                  : target.reduce(fold);
+              }
+            : function (this: T[], callback: Function, context?: unknown) {
+                if (
+                  !plain ||
+                  this !== result ||
+                  typeof callback !== 'function' ||
+                  (target as any)[key] !== value
+                )
+                  return Reflect.apply(value, this, arguments);
+                atom.reportObserved();
+                const call =
+                  context === undefined
+                    ? callback
+                    : Function.prototype.bind.call(callback, context);
+                return (target as any)[key]((item: T, i: number) => call(item, i, result));
+              });
       if (mutators.has(key as string))
         return (...args: any[]) => runInAction(() => value.apply(receiver, args));
-      atom.reportObserved();
+      if (key !== fieldsKey) atom.reportObserved();
       return value;
     },
     set(target, key, value) {

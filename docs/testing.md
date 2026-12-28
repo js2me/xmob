@@ -106,6 +106,45 @@ The [reactivity suite](../tests/reactivity/computed.test.ts) checks public store
 
 CI runs both checks. Keep tests for xmob-specific features outside `tests/reactivity`.
 
+## Compare runtime performance
+
+Run the [same workloads](../scripts/mobx/cases.mjs) against the local build of xmob and the pinned MobX releases from the repository root.
+
+```sh
+pnpm bench
+CHROME_BIN=google-chrome pnpm bench
+```
+
+The first command uses Node.js. The second runs Chrome headlessly with a temporary profile. Replace `google-chrome` with the path to the executable on your system.
+
+The [runner](../scripts/mobx/bench.mjs) bundles the same imports with esbuild in production mode. It runs all six orderings of the three libraries, starting a fresh process for each measurement. Each case warms up for at least 120 ms, then times seven batches. The table shows the median of the six run medians in nanoseconds per operation. Lower values mean less elapsed time.
+
+Each row covers a complete operation. For example, updating a map key includes running the affected subscriber. The batch case writes to a box 20 times and runs one subscriber. The file case toggles a path in an observable set and filters 100 file names. Setup, disposal and assertions run outside the timed intervals. The assertions check results and subscriber counts so skipped updates cannot count as speedups.
+
+Compare libraries within one invocation on an idle machine. Repeat close results. These tests cover synchronous JavaScript work in a single engine. Rendering, DOM updates, application startup and memory use need separate measurements. CI checks behavior and bundle sizes independently of the timing results.
+
+### Example results
+
+These measurements used the local xmob build with graph protocol 4, MobX 6.16.1 and MobX 7.1.7 on Linux with an Intel Core i9-10900. Both Node.js 24.15.0 and headless Chrome 158.0.8127.107 use V8. Values are median nanoseconds per operation, including any synchronous reactions.
+
+| Operation                               | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
+| --------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
+| Create a store and read one field       |     1,798 |       2,018 |       1,841 |       1,265 |         1,417 |         1,270 |
+| Increment without subscribers           |       179 |         286 |         223 |         127 |           228 |           165 |
+| Increment with one `autorun`            |       332 |         608 |         472 |         265 |           447 |           352 |
+| Increment with `computed` and `autorun` |       574 |       1,025 |         749 |         472 |           696 |           608 |
+| Increment with 100 subscribers          |    16,028 |      27,410 |      18,449 |      13,005 |        20,728 |        15,553 |
+| Batch 20 box writes                     |       271 |         955 |         476 |         272 |           914 |           340 |
+| Update one of 100 map keys              |       247 |         523 |         374 |         223 |           441 |           328 |
+| Recompute the sum of 100 items          |       947 |       2,242 |       1,947 |         759 |         1,790 |         1,564 |
+| Toggle a path and filter 100 files      |     1,895 |       2,482 |       2,266 |       1,444 |         1,806 |         1,644 |
+| Map 100 items                           |     1,267 |       2,166 |       1,904 |       1,080 |         1,669 |         1,619 |
+| Filter 100 items                        |     1,827 |       2,882 |       2,572 |       1,464 |         2,289 |         2,215 |
+| Find the last item among 100            |     1,566 |       2,544 |       2,258 |       1,254 |         2,047 |         1,958 |
+| Run `forEach` on 100 items              |     1,619 |       2,607 |       2,330 |       1,379 |         2,131 |         2,102 |
+
+The store creation case was close to MobX 7 in both environments, within 3% in this run. Treat that result as a tie. The largest difference from MobX 7 was in the sum over 100 array items, which took about half as long in both environments.
+
 ## Check the repository
 
 Run `pnpm check` for package builds, type checks, tests, gzip budgets and formatting. Run `pnpm docs:build` to type-check the guide examples and build the documentation with embedded apps. Use `pnpm docs:serve` to inspect the output at `/xmob/`.

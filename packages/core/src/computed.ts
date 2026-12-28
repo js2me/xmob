@@ -1,6 +1,7 @@
 import { AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
 import {
   Atom,
+  AtomKind,
   atomKind,
   equals,
   isAtom,
@@ -11,7 +12,7 @@ import {
   type IEqualsComparer,
 } from './graph.js';
 import { compareStructural } from './compare.js';
-import { administration, registry } from './metadata.js';
+import { administration, lookup } from './metadata.js';
 
 export interface IComputedValueOptions<T> {
   name?: string;
@@ -28,14 +29,13 @@ export interface IWritableComputedValue<T> extends IComputedValue<T> {
 }
 
 export class Derived<T> extends Atom {
-  override readonly [atomKind] = 'computed';
+  override readonly [atomKind] = AtomKind.Computed;
   declare get: () => T;
   declare set: (value: T) => void;
 
   constructor(read: () => T, options: IComputedValueOptions<T> = {}) {
     super();
-    const tracker = new Reaction(options.name ?? '', () => {});
-    tracker[ReactionKey.Output] = this;
+    let tracker: Reaction;
     // An empty cache has no status. A failed read caches the thrown value
     // (ready = false) until its dependencies change.
     let value: T;
@@ -50,6 +50,10 @@ export class Derived<T> extends Atom {
     this[AtomKey.Refresh] = (observe) => {
       // Temporary links can invalidate the result, but must not pin an
       // external source if React discards the render before subscribing.
+      if (!tracker) {
+        tracker = new Reaction(options.name ?? '', () => {});
+        tracker[ReactionKey.Output] = this;
+      }
       if (ready == null) state[GraphKey.Batch]!.add(this);
       if (options.keepAlive && this[AtomKey.Release] && !state[GraphKey.Capturing]) {
         this[AtomKey.Release] = undefined;
@@ -75,14 +79,14 @@ export class Derived<T> extends Atom {
 
     // A standalone read owns a short batch so nested getters can reuse
     // their results without subscribing between independent calls.
-    this.get = () =>
-      transaction(() => {
-        // A tracker holds its old sources only while its getter is on the stack.
-        if (tracker[ReactionKey.Old]) fail(3);
-        if (!this.reportObserved()) this[AtomKey.Refresh]!();
-        if (!ready) throw value;
-        return value;
-      });
+    this.get = () => {
+      if (!state[GraphKey.Batch]) return transaction(this.get);
+      // Only a getter that is still on the stack can be circular.
+      if (tracker?.[ReactionKey.Tracking]) fail(3);
+      if (!this.reportObserved()) this[AtomKey.Refresh]!();
+      if (!ready) throw value;
+      return value;
+    };
     this.set = (next) => {
       if (!options.set) fail(4);
       runInAction(() => options.set!(next));
@@ -91,9 +95,9 @@ export class Derived<T> extends Atom {
 }
 
 export const isComputed = (value: unknown): value is IComputedValue<unknown> =>
-  isAtom(value) && value[atomKind] === 'computed';
+  isAtom(value) && value[atomKind] === AtomKind.Computed;
 export const isComputedProp = (target: object, key: PropertyKey) =>
-  isComputed(registry.get(target)?.get(key));
+  isComputed(lookup(target)?.get(key));
 
 type Getter = (this: any) => any;
 

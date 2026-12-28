@@ -455,3 +455,111 @@ test('field names from decorator contexts remain valid store annotations', () =>
   stop();
   expect(seen).toEqual(['task1', 'task2']);
 });
+
+test('array reduction skips holes, validates callbacks and supports borrowed calls', () => {
+  const values = observable.array<number>();
+  expect(() => values.reduce(null as any, 0)).toThrow(TypeError);
+  values[3] = 4;
+  values[6] = 7;
+  const sum = (a: number, b: number) => a + b;
+  const reduce = values.reduce<number>;
+  expect(reduce.call(values, sum, 0)).toBe(11);
+  expect(reduce.call([1, 2], sum, 0)).toBe(3);
+  const custom = vi.fn(() => -1);
+  Object.defineProperty(values, 'reduce', { value: custom, configurable: true });
+  expect(values.reduce(sum, 0)).toBe(-1);
+  expect(reduce.call(values, sum, 0)).toBe(11);
+  expect(custom).toHaveBeenCalledOnce();
+  const calls: number[] = [];
+  const stop = autorun(() => {
+    calls.push(reduce.call(values, sum, 0));
+  });
+  values[2] = 1;
+  stop();
+  expect(calls).toEqual([11, 12]);
+});
+
+test('auto actions respect replacement methods, new keys and per-instance binding', () => {
+  const key = Symbol('count');
+  class Counter {
+    [key] = 0;
+    constructor(autoBind = false) {
+      makeAutoObservable(this, {}, { autoBind });
+    }
+    increment() {
+      this[key]++;
+    }
+  }
+  const first = new Counter();
+  const second = new Counter();
+  first.increment.call(second);
+  expect(first[key]).toBe(0);
+  expect(second[key]).toBe(1);
+
+  Counter.prototype.increment = function () {
+    this[key] += 10;
+  };
+  Object.defineProperty(Counter.prototype, 'doubled', {
+    get(this: Counter) {
+      return this[key] * 2;
+    },
+  });
+  const next = new Counter() as Counter & { doubled: number };
+  const bound = new Counter(true);
+  const { increment } = bound;
+  increment();
+  expect(bound[key]).toBe(10);
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(next.doubled));
+  next.increment();
+  first.increment();
+  stop();
+  expect(seen).toEqual([0, 20]);
+  expect(first[key]).toBe(1);
+});
+
+test('shared accessors preserve enumerability and keep field values local', () => {
+  const state = observable({ value: 1 });
+  const derived = observable({
+    get value() {
+      return 2;
+    },
+  });
+  const other = observable({ value: 3 });
+  expect(Object.keys(derived)).toEqual([]);
+  expect(Object.keys(state)).toEqual(['value']);
+  expect(Object.keys(other)).toEqual(['value']);
+  state.value++;
+  expect([state.value, derived.value, other.value]).toEqual([2, 2, 3]);
+});
+
+test('observable array methods keep holes and respect borrowed and overridden implementations', () => {
+  const list = observable.array<number>();
+  list[2] = 3;
+  const map = list.map<number>;
+  expect(map).toBe(list.map);
+  const doubled = list.map((n) => n * 2);
+  expect(doubled.length).toBe(3);
+  expect(0 in doubled).toBe(false);
+  expect(doubled[2]).toBe(6);
+  expect(map.call([5], (n) => n * 2)).toEqual([10]);
+  expect(() => list.filter(null as any)).toThrow(TypeError);
+  const replacement = vi.fn(() => [7]);
+  Object.defineProperty(list, 'map', { value: replacement, configurable: true });
+  expect(list.map(Number)).toEqual([7]);
+  expect(map.call(list, Number)).toEqual(list.slice());
+  expect(replacement).toHaveBeenCalledOnce();
+});
+
+test('a custom array index getter receives the observable proxy, even with saved methods', () => {
+  const rows = observable.array([1, 2]);
+  const reduce = rows.reduce<number>;
+  Object.defineProperty(rows, '1', {
+    get() {
+      expect(this).toBe(rows);
+      return 2;
+    },
+  });
+  expect(reduce.call(rows, (sum, n) => sum + n, 0)).toBe(3);
+  expect(rows.map(Number)).toEqual([1, 2]);
+});

@@ -146,6 +146,6 @@ Pass the host's existing service and the target element as providers in the thir
 
 Prefer one copy of the core and one of each framework and adapter. Compatible xmob bundles in the same JavaScript realm share tracking and the synchronous injection context through versioned symbols. Their root injectors stay separate. Use messages or snapshots across windows, workers and incompatible runtime versions.
 
-When upgrading to [computed caching inside actions](computed.md#when-the-cache-is-shared), rebuild the host and each bundle that shares observables or injectors with it using the same core version. The new graph uses protocol 3. Bundles on protocol 2 have a separate reaction queue and injection context.
+The current core uses graph protocol 4. It stores observable field metadata on the instance and reuses dependency maps between reads. Hosts and remotes using earlier protocols have separate reaction queues and injection contexts. [Rebuild and deploy them together](migration.md#upgrading-independent-bundles) when sharing observables or injectors.
 
 The [integration test](../tests/microfrontends.test.ts) builds a [React host](../tests/fixtures/host.tsx) and a [Solid remote](../tests/fixtures/remote.tsx) independently. Both can increment the same observable counter. After reconnecting, the remote retains the host's value and starts its own counter at zero.

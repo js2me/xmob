@@ -1,6 +1,6 @@
-import { Atom, atomKind, isAtom, type IEqualsComparer, equals } from './graph.js';
+import { Atom, AtomKind, atomKind, isAtom, type IEqualsComparer, equals } from './graph.js';
 import { compareStructural } from './compare.js';
-import { administration, isObservable } from './metadata.js';
+import { fieldsKey, administration, isObservable } from './metadata.js';
 import {
   array,
   type IObservableArray,
@@ -43,19 +43,36 @@ export function enhance<T>(value: T, options?: Options): T {
   return typeof value === 'object' && value ? convert(value, child, child) : value;
 }
 
+// Reuse the same accessors across instances without retaining arbitrary keys.
+const descriptors = /* @__PURE__ */ new Map<PropertyKey, PropertyDescriptor>();
+
+function accessors(key: PropertyKey) {
+  return {
+    get(this: any) {
+      return this[fieldsKey].get(key).get();
+    },
+    set(this: any, v: any) {
+      this[fieldsKey].get(key).set(v);
+    },
+    enumerable: false,
+    configurable: true,
+  };
+}
 export function install(
   target: object,
   key: PropertyKey,
   atom: Box<any> | ({ get(): any; set(value: any): void } & Atom),
   enumerable?: boolean,
+  fields = administration(target),
 ) {
-  administration(target).set(key, atom);
-  Object.defineProperty(target, key, {
-    get: atom.get,
-    enumerable,
-    set: atom.set,
-    configurable: true,
-  });
+  fields.set(key, atom);
+  let descriptor = descriptors.get(key);
+  if (!descriptor) {
+    if (descriptors.size >= 256) descriptors.clear();
+    descriptors.set(key, (descriptor = accessors(key)));
+  }
+  descriptor.enumerable = enumerable;
+  Object.defineProperty(target, key, descriptor);
 }
 
 type Field = ClassAccessorDecoratorContext<any> | ClassFieldDecoratorContext<any>;
@@ -73,12 +90,7 @@ function annotation(config: Options) {
       init(this: object, initial: any) {
         administration(this).set(key, box(initial, config) as Box<any>);
       },
-      get(this: object) {
-        return (administration(this).get(key) as Box<any>).get();
-      },
-      set(this: object, value: any) {
-        (administration(this).get(key) as Box<any>).set(value);
-      },
+      ...accessors(key),
     };
   }
   decorate.config = config;
@@ -139,7 +151,7 @@ export const observable = /* @__PURE__ */ Object.assign(createObservable, {
 });
 
 export const isBoxedObservable = (value: unknown): value is IObservableValue<any> =>
-  isAtom(value) && value[atomKind] === 'box';
+  isAtom(value) && value[atomKind] === AtomKind.Box;
 export const isObservableArray = (value: unknown): value is IObservableArray<any> =>
   isObservable(value) && Array.isArray(value);
 export const isObservableMap = (value: unknown): value is ObservableMap<any, any> =>
@@ -151,7 +163,7 @@ export const isObservableObject = (value: unknown): value is object =>
   !(isAtom(value) || value instanceof Map || value instanceof Set || Array.isArray(value));
 
 export class Box<T> extends Atom implements IObservableValue<T> {
-  override readonly [atomKind] = 'box';
+  override readonly [atomKind] = AtomKind.Box;
   declare get: () => T;
   declare set: (value: T) => void;
 

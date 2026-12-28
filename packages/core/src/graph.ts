@@ -41,7 +41,7 @@ export const runInAction = <T>(fn: () => T): T =>
   });
 
 export function untracked<T>(fn: () => T): T {
-  return withObserver(fn);
+  return state[GraphKey.Active] ? withObserver(fn) : fn();
 }
 function withObserver<T>(
   fn: () => T,
@@ -71,6 +71,7 @@ export function transaction<T>(fn: () => T, context?: unknown): T {
   try {
     return fn.call(context);
   } finally {
+    // All trackers run inside a batch and restore their reader before it ends.
     finish();
   }
 }
@@ -83,8 +84,8 @@ export function renderStatic<T>(render: () => T): T {
   return transaction(() => withObserver(render, undefined, true));
 }
 
-export function equals<T>(a: T, b: T, compare: IEqualsComparer<T> = Object.is) {
-  return untracked(() => compare(a, b));
+export function equals<T>(a: T, b: T, compare?: IEqualsComparer<T>) {
+  return compare ? untracked(() => compare(a, b)) : Object.is(a, b);
 }
 
 // Cross-bundle inspection cannot rely on instanceof.
@@ -93,7 +94,10 @@ export const isAtom = (value: unknown): value is Atom =>
 
 export class Reaction implements IReactionPublic {
   sources = new Map<Atom, number>();
-  declare [ReactionKey.Old]?: Map<Atom, number>;
+  declare [ReactionKey.Tracking]?: boolean;
+  // A direct write guarantees a change. Computed values and writes during a
+  // read still need a version check before scheduling the next render.
+  declare [ReactionKey.Dirty]?: boolean;
   stale = false;
   disposed = false;
   declare [ReactionKey.Output]?: Atom;
@@ -116,6 +120,7 @@ export class Reaction implements IReactionPublic {
 
   // A computed can be dirty yet equal to its previous value.
   changed(observe?: boolean) {
+    if (!observe && this[ReactionKey.Dirty]) return true;
     this.stale = false;
     for (const [atom, version] of this.sources) {
       if (refresh(atom, observe) !== version) return true;
@@ -124,39 +129,48 @@ export class Reaction implements IReactionPublic {
   }
 
   runReaction_() {
-    if (this.disposed || !this.stale || (this.sources.size && !this.changed())) return;
+    if (this.disposed || !this.stale || !this.changed()) return;
     this.stale = true;
     this.#invalidate();
   }
 
   track<T>(fn: () => T): T | undefined {
     if (this.disposed) return;
-    return transaction(() => {
-      const old = (this[ReactionKey.Old] = this.sources);
-      this.sources = new Map();
-      this.stale = false;
+    if (!state[GraphKey.Batch]) return transaction(() => this.track(fn));
+    state[GraphKey.LastSet] = undefined;
+    this[ReactionKey.Tracking] = true;
+    this[ReactionKey.Dirty] = this.stale = false;
 
-      try {
-        return withObserver(fn, this);
-      } catch (error) {
-        if (!this.#onError) throw error;
-        untracked(() => this.#onError!(error, this));
-      } finally {
-        this[ReactionKey.Old] = undefined;
-        this.detach(old);
-      }
-    });
+    try {
+      return withObserver(fn, this);
+    } catch (error) {
+      if (!this.#onError) throw error;
+      untracked(() => this.#onError!(error, this));
+    } finally {
+      this[ReactionKey.Tracking] = state[GraphKey.LastWrite] = undefined;
+      this.#sweep(this.disposed);
+    }
   }
 
-  detach(old = this.sources): void {
-    transaction(() => {
-      for (const [atom] of old) {
-        if (this.sources !== old && this.sources.has(atom)) continue;
+  // A read marks a version v as -(v + 1). Sweep in place to reuse the
+  // source map, dropping entries not touched by this run. Attach new inputs
+  // only now so a first read followed by a write cannot schedule itself.
+  #sweep(clear: boolean) {
+    state[GraphKey.LastSet] = undefined;
+    for (const [atom, version] of this.sources) {
+      if (clear || version >= 0) {
+        this.sources.delete(atom);
         atom.observers.delete(this);
         state[GraphKey.Batch]!.add(atom);
+      } else {
+        this.sources.set(atom, -version - 1);
+        atom.observers.add(this);
       }
-      old.clear();
-    });
+    }
+  }
+
+  detach() {
+    transaction(() => this.#sweep(true));
   }
 
   dispose() {
@@ -174,8 +188,14 @@ export interface KeyedAtom extends Atom {
   reportObserved(fields?: Map<any, Atom>, key?: unknown): boolean;
 }
 
+export const enum AtomKind {
+  Atom = 1,
+  Box,
+  Computed,
+}
+
 export class Atom implements IAtom {
-  readonly [atomKind]: string | true = true;
+  readonly [atomKind]: AtomKind = AtomKind.Atom;
   version = 0;
   observers = new Set<Reaction>();
   declare [AtomKey.Observed]?: Set<Lambda>;
@@ -212,22 +232,22 @@ export class Atom implements IAtom {
     // reader (or keepAlive) also starts the external subscriptions.
     observer.sources.set(
       atom,
-      refresh(
-        atom,
-        !observer[ReactionKey.Output]?.[AtomKey.Release] ||
-          observer[ReactionKey.Output][AtomKey.Live],
-      ),
+      -1 -
+        refresh(
+          atom,
+          !observer[ReactionKey.Output]?.[AtomKey.Release] ||
+            observer[ReactionKey.Output][AtomKey.Live],
+        ),
     );
-    atom.observers.add(observer);
+
     return atom[AtomKey.Live] === true;
   }
 
   // Propagate dirtiness immediately. Values are checked lazily when a consumer reads.
   notify() {
     for (const r of this.observers) {
-      // New dependencies take effect after tracking. A first read followed by a
-      // write (e.g. attaching a DOM ref) must not schedule its own observer.
-      if (r.stale || r[ReactionKey.Old]?.has(this) === false) continue;
+      if (r.stale) continue;
+      r[ReactionKey.Dirty] = !this[AtomKey.Refresh] && !r[ReactionKey.Tracking];
       r.stale = true;
       if (r[ReactionKey.Output]) r[ReactionKey.Output].notify();
       else state[GraphKey.Queue].push(r);
@@ -242,8 +262,14 @@ export class Atom implements IAtom {
         (this[AtomKey.Live] && state.enforceActions === 'observed'))
     )
       console.warn('Use action');
+    state[GraphKey.LastSet] = undefined;
     this.version++;
-    transaction(this.notify, this);
+    // Repeated writes can reuse the first notification until a reader
+    // checks the version again, including a read in the middle of a batch.
+    if (this !== state[GraphKey.LastWrite] && this.observers.size) {
+      state[GraphKey.LastWrite] = this;
+      transaction(this.notify, this);
+    }
   }
 }
 
@@ -264,9 +290,10 @@ function finish() {
   let rounds = 100;
   let rethrow: Lambda | undefined;
   // Drain every cleanup, retaining the first failure even if it is undefined.
-  const attempt = (fn: Lambda) => {
+  const attempt = (fn: Lambda | Reaction) => {
     try {
-      untracked(fn);
+      if (typeof fn === 'function') fn();
+      else fn.runReaction_();
     } catch (e) {
       rethrow ??= () => {
         throw e;
@@ -276,10 +303,12 @@ function finish() {
   // Let queued readers claim temporary results before releasing the rest.
   do {
     while (queue.length) {
-      for (const r of queue.splice(0)) {
-        if (rounds > 0) attempt(() => r.runReaction_());
-        else r.stale = false;
-      }
+      if (queue.length === 1 && rounds > 0) attempt(queue.pop()!);
+      else
+        for (const r of queue.splice(0)) {
+          if (rounds > 0) attempt(r);
+          else r.stale = false;
+        }
       rounds--;
     }
     for (const atom of pending) {
@@ -293,7 +322,7 @@ function finish() {
   } while (queue.length);
 
   // Release the shared batch before surfacing any reaction or cleanup failure.
-  state[GraphKey.Batch] = undefined;
+  state[GraphKey.LastWrite] = state[GraphKey.Batch] = undefined;
   if (rounds < 0) fail(2);
   rethrow?.();
 }

@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
-xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](docs/migration.md#compatibility-boundary). The full core, including dependency injection, fits in **6 KiB gzip** and has no runtime dependencies.
+xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](docs/migration.md#compatibility-boundary). The full core, including dependency injection, fits in **6.5 KiB gzip** and has no runtime dependencies.
 
 The [GitHome migration](https://github.com/js2me/githome/pull/3) changed imports and enabled [Vite aliases](docs/migration.md#mobx-imports) for third-party packages. The business logic stayed the same. [All 1,153 tests and 628 browser checks passed](https://github.com/js2me/githome/actions/runs/52121918402/job/161169275563).
 
@@ -224,24 +224,30 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 - `pnpm test:compatibility 18 6` installs packed archives outside the workspace, checks types, builds both views with React 18, Solid and Vite 6, and hydrates the React example under Strict Mode. CI also checks React 19 with Vite 7 and 8.
 - Run `pnpm exec changeset` for a package change. See [release and Pages setup](.changeset/README.md).
 
+## Performance
+
+In [measurements on Node.js and Chrome](docs/testing.md#example-results), xmob took less time than MobX 6 and 7 on 12 update workloads. Creating a store was close to MobX 7.
+
+Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node.js. Set `CHROME_BIN` to a Chrome executable to run the same workloads in a browser. The [benchmark guide](docs/testing.md#compare-runtime-performance) explains the measurements and their limits.
+
 ## Size and checks
 
-`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The 6,144-byte gzip budget applies separately to the full core and to a class model using `component`, `makeAutoObservable` and `inject` on each framework, including automatic fetch and timer handling and injection in child functions.
+`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 6,656-byte gzip budget. Each framework has a separate 6,144-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The internal reference box has a 1,024-byte budget.
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 66 `@xmob/core` exports including DI, before UI binding     |         16,913 |      6,133 |
-| `makeAutoObservable` and `autorun`                              |          9,686 |      3,768 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         11,480 |      4,378 |
+| All 66 `@xmob/core` exports including DI, before UI binding     |         18,140 |      6,637 |
+| `makeAutoObservable` and `autorun`                              |         10,938 |      4,258 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         12,675 |      4,863 |
 | DI exports alone                                                |          2,717 |      1,253 |
-| Scoped model including DI                                       |          5,825 |      2,490 |
-| React runtime with tracking, model and child DI                 |          9,230 |      3,732 |
-| Solid runtime with tracking, model and child DI                 |          8,194 |      3,312 |
-| React class model with `makeAutoObservable` and `inject`        |         14,085 |      5,276 |
-| Solid class model with `makeAutoObservable` and `inject`        |         13,128 |      4,882 |
-| React class model including fetch and timers                    |         14,521 |      5,443 |
-| Solid class model including fetch and timers                    |         13,561 |      5,053 |
-| React class model with fetch, timers and child DI               |         15,002 |      5,609 |
-| Solid class model with fetch, timers and child DI               |         13,961 |      5,193 |
+| Scoped model including DI                                       |          6,149 |      2,617 |
+| React runtime with tracking, model and child DI                 |          9,638 |      3,881 |
+| Solid runtime with tracking, model and child DI                 |          8,600 |      3,466 |
+| React class model with `makeAutoObservable` and `inject`        |         15,332 |      5,750 |
+| Solid class model with `makeAutoObservable` and `inject`        |         14,372 |      5,356 |
+| React class model including fetch and timers                    |         15,770 |      5,930 |
+| Solid class model including fetch and timers                    |         14,810 |      5,525 |
+| React class model with fetch, timers and child DI               |         16,251 |      6,094 |
+| Solid class model with fetch, timers and child DI               |         15,210 |      5,676 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

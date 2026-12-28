@@ -376,3 +376,31 @@ test('a host action shares the remote computed cache and releases it at the oute
   expect(remote.runInAction(() => images.get())).not.toBe(last);
   expect(hook).not.toHaveBeenCalled();
 });
+
+test('independent bundles track fields and repeated set reads on a class instance', async () => {
+  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
+  class Queue {
+    paths = host.observable.set<string>();
+    constructor() {
+      host.makeAutoObservable(this);
+    }
+    get pending() {
+      return ['a', 'b'].filter((path) => !this.paths.has(path));
+    }
+  }
+  const queue = new Queue();
+  expect(remote.isComputedProp(queue, 'pending')).toBe(true);
+  expect(remote.getAtom(queue, 'paths')).toBe(host.getAtom(queue, 'paths'));
+  expect(remote.isObservable(Object.create(queue))).toBe(false);
+  const seen: string[][] = [];
+  const stop = remote.autorun(() => seen.push(queue.pending));
+  remote.runInAction(() => {
+    queue.paths.add('a');
+    expect(queue.pending).toEqual(['b']);
+    host.runInAction(() => queue.paths.add('b'));
+  });
+  queue.paths.delete('a');
+  stop();
+  queue.paths.clear();
+  expect(seen).toEqual([['a', 'b'], [], ['a']]);
+});

@@ -3,7 +3,7 @@ import { Derived } from './computed.js';
 import { action, actionBound, wrapAction } from './action.js';
 import { flow, flowBound } from './flow.js';
 import { Atom, type KeyedAtom, runInAction, transaction, untracked } from './graph.js';
-import { $mobx, administration, changeKey, trackKeys } from './metadata.js';
+import { fieldsKey, getAtom, administration, changeKey, trackKeys } from './metadata.js';
 import { box, Box, enhance, install, type CreateObservableOptions } from './observable.js';
 
 export type AnnotationMapEntry = boolean | Function;
@@ -24,77 +24,87 @@ export function extendObservable<T extends object, P extends object>(
       if (fields.has(key)) fail(6);
     }
     apply(target, props, annotations, options);
-    const index = fields.get($mobx)!;
+    const index = getAtom(target) as Atom;
     for (const key of keys) changeKey(index, key);
     return target as T & P;
   });
 }
 
+// Share an unbound auto action only while its original method is reachable.
+// Inspect the prototype on every call so changes and overrides still take effect.
+const methods = /* @__PURE__ */ new WeakMap<Function, PropertyDescriptor>();
+
 function apply(
   target: any,
   source: any,
-  annotations: any = {},
+  annotations: any,
   options: CreateObservableOptions | undefined,
   auto = true,
 ) {
   return untracked(() => {
+    const own: PropertyKey[] = Object.getOwnPropertyNames(source);
+    for (const key of Object.getOwnPropertySymbols(source)) own.push(key);
     const fields = administration(target);
-    if (!fields.get($mobx)) fields.set($mobx, new Atom());
     for (
       let obj = source;
       obj && obj !== Object.prototype && obj !== Function.prototype;
       obj = target === source && Object.getPrototypeOf(obj)
     ) {
-      for (const key of Reflect.ownKeys(obj)) {
-        // Installing a member creates an own property. Keep the most derived
-        // implementation when walking the rest of the prototype chain.
-        if (obj !== source && (key === 'constructor' || Object.hasOwn(target, key))) continue;
-        const annotation = Object.hasOwn(annotations, key) ? (annotations[key] ?? true) : auto;
-        const descriptor = Reflect.getOwnPropertyDescriptor(obj, key)!;
-        if (!annotation) {
-          if (target !== source) Object.defineProperty(target, key, descriptor);
+      for (const key of obj === source ? own : Reflect.ownKeys(obj)) {
+        if (
+          key === fieldsKey ||
+          (obj !== source && (key === 'constructor' || Object.hasOwn(target, key)))
+        )
+          continue;
+        const desc = Object.getOwnPropertyDescriptor(obj, key)!;
+        const ann =
+          annotations && Object.hasOwn(annotations, key) ? (annotations[key] ?? true) : auto;
+        if (!ann) {
+          if (target !== source) Object.defineProperty(target, key, desc);
           continue;
         }
-        const { value } = descriptor;
-        if (descriptor.get) {
+        const { value, get, set, enumerable } = desc;
+        if (get) {
           install(
             target,
             key,
-            new Derived(descriptor.get.bind(target), {
-              ...annotation.options,
-              set: descriptor.set?.bind(target),
-            }),
+            new Derived(get.bind(target), { ...ann.options, set: set?.bind(target) }),
             false,
+            fields,
           );
         } else if (
           typeof value === 'function' &&
-          (annotation === true ||
-            annotation === action ||
-            annotation === actionBound ||
-            annotation === flow ||
-            annotation === flowBound)
+          (ann === true ||
+            ann === action ||
+            ann === flow ||
+            ann === actionBound ||
+            ann === flowBound)
         ) {
-          const generator =
-            annotation === true
-              ? value.constructor.name === 'GeneratorFunction'
-              : annotation === flow || annotation === flowBound;
-          const method =
-            options?.autoBind || annotation === actionBound || annotation === flowBound
-              ? value.bind(target)
-              : value;
-          Object.defineProperty(target, key, {
-            value: generator ? flow(method) : wrapAction(method, annotation === true),
-            writable: true,
-            configurable: true,
-          });
-        } else {
+          const bind = options?.autoBind || ann === actionBound || ann === flowBound;
+          const shared = ann === true && obj !== source && !bind;
+          let descriptor = shared && methods.get(value);
+          if (!descriptor) {
+            const method = bind ? value.bind(target) : value;
+            const generator =
+              ann === true
+                ? value.constructor.name === 'GeneratorFunction'
+                : ann === flow || ann === flowBound;
+            descriptor = {
+              value: generator ? flow(method) : wrapAction(method, ann === true),
+              writable: true,
+              configurable: true,
+            };
+            if (shared) methods.set(value, descriptor);
+          }
+          Object.defineProperty(target, key, descriptor);
+        } else
           install(
             target,
             key,
-            box(value, annotation.config ?? options) as Box<any>,
-            descriptor.enumerable,
+            box(value, ann.config ?? options) as Box<any>,
+            enumerable,
+            fields,
           );
-        }
       }
     }
     return target;
@@ -137,14 +147,14 @@ export function createRecord(
   options?: CreateObservableOptions,
 ) {
   const keys: KeyedAtom = new Atom();
-  const proxy = trackKeys(Object.create(prototype), keys, {
-    get(target, key, receiver) {
+  const proxy: any = trackKeys(Object.create(prototype), keys, {
+    get(target, key) {
       if (!(key in target)) keys.reportObserved(administration(keys), key);
-      return Reflect.get(target, key, receiver);
+      return Reflect.get(target, key, proxy);
     },
-    set(target, key, value, receiver) {
-      if (Object.hasOwn(target, key)) return Reflect.set(target, key, value, receiver);
-      install(receiver, key, new Box(value, convert, options), true);
+    set(target, key, value) {
+      if (Object.hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
+      install(proxy, key, new Box(value, convert, options), true);
       transaction(() => changeKey(keys, key));
       return true;
     },

@@ -115,3 +115,63 @@ test('a transaction can move an observable item between arrays without cloning i
     [0, 1, 2],
   ]);
 });
+
+test('reduce supplies the observable array and visits only the original range', () => {
+  const list = observable.array([1, 2]);
+  const seen: unknown[] = [];
+  const sum = list.reduce((a, b, i, rows) => {
+    seen.push([b, i, rows === list]);
+    if (i === 0) {
+      rows.push(4);
+      rows[1] = 3;
+    }
+    return a + b;
+  }, 0);
+  expect(seen).toEqual([
+    [1, 0, true],
+    [3, 1, true],
+  ]);
+  expect(sum).toBe(4);
+  expect([...list]).toEqual([1, 3, 4]);
+});
+
+test('reduce distinguishes a missing initial value from an explicit undefined', () => {
+  const list = observable.array<number>();
+  const read = vi.fn((a: number | undefined, n: number) => (a ?? 0) + n);
+  expect(() => list.reduce((a, b) => a + b)).toThrow(TypeError);
+  expect(list.reduce(read, undefined)).toBeUndefined();
+  list.push(4);
+  expect(list.reduce(read)).toBe(4);
+  expect(read).not.toHaveBeenCalled();
+  expect(list.reduce(read, undefined)).toBe(4);
+  expect(read).toHaveBeenCalledOnce();
+});
+
+test('map, filter, forEach and find pass the receiver, index and observable array', () => {
+  const list = observable.array([2, 4, 6]);
+  const context = { min: 4 };
+  const visits: number[] = [];
+  function visit(this: typeof context, value: number, index: number, rows: number[]) {
+    expect(this).toBe(context);
+    expect(rows).toBe(list);
+    expect(rows[index]).toBe(value);
+    visits.push(value);
+    return value >= this.min;
+  }
+  expect(list.map(visit, context)).toEqual([false, true, true]);
+  expect(list.filter(visit, context)).toEqual([4, 6]);
+  expect(list.forEach(visit, context)).toBeUndefined();
+  expect(list.find(visit, context)).toBe(4);
+  expect(visits).toEqual([2, 4, 6, 2, 4, 6, 2, 4, 6, 2, 4]);
+});
+
+test('array callbacks track changes to the collection and the visited observable fields', () => {
+  const items = observable.array([{ n: 1 }, { n: 2 }]);
+  const selected = computed(() => items.filter((item) => item.n > 1).map((item) => item.n));
+  const view = record(() => selected.get());
+  items[0].n++;
+  const [removed] = items.splice(1, 1, { n: 3 });
+  removed.n++;
+  items[1].n++;
+  expect(view.values).toEqual([[2], [2, 2], [2, 3], [2, 4]]);
+});

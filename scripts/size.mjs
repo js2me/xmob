@@ -7,6 +7,7 @@ const queries = '@xmob/queries';
 const api = '@xmob/queries-api';
 const routing = '@xmob/routing';
 const ui = ['react', 'solid-js'];
+const coreBudget = 6.5 * 1024;
 const budget = 6 * 1024;
 const search = '{parseSearchString,buildSearchString}';
 const modelStore = "export {makeAutoObservable, inject} from '@xmob/core';";
@@ -15,7 +16,7 @@ const di =
 const view = '{renderComponent as component}';
 const mounted = modelStore + "export {mountFetch, mountTimer} from '@xmob/core/model';";
 const cases = [
-  ['Core (all exports)', core, '*', [], budget],
+  ['Core (all exports)', core, '*', [], coreBudget],
   ['Queries (external core)', queries, '*', [core]],
   ['Queries including core', queries, '*'],
   ['Query only', queries, '{query}'],

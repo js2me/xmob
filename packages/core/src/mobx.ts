@@ -1,5 +1,6 @@
 // MobX integrations such as yummies/mobx import these internals even for
 // ordinary store helpers. This entry keeps DI out of dynamic namespace lookups.
+import { lookup } from './metadata.js';
 import { GraphKey, state } from './shared.js';
 
 export * from './store.js';
@@ -28,9 +29,7 @@ function compatibilityState() {
     get context() {
       return state[GraphKey.Context];
     },
-    get fields() {
-      return state[GraphKey.Fields];
-    },
+    fields: { get: lookup, has: (target: object) => !!lookup(target) },
     get enforceActions() {
       return state.enforceActions;
     },
