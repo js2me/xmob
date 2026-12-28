@@ -1,4 +1,4 @@
-import type { NodePath, TraverseOptions } from '@babel/traverse';
+import type { Binding, NodePath, TraverseOptions } from '@babel/traverse';
 import type {
   ArrowFunctionExpression,
   FunctionDeclaration,
@@ -6,10 +6,12 @@ import type {
   Identifier,
   JSXIdentifier,
   Node,
+  Program,
 } from '@babel/types';
 import type MagicString from 'magic-string';
 import { coreEntry } from './filter.js';
-import { hasHelperSignature, isReactRenderType } from './props.js';
+import { isTransparent, wrapBody } from './jsx-fast.js';
+import { helperSignatures, isReactRenderType } from './props.js';
 
 type Component = NodePath<ArrowFunctionExpression | FunctionDeclaration | FunctionExpression>;
 
@@ -64,17 +66,6 @@ function isImportedCall(
   );
 }
 
-function isTransparent(path: NodePath<Node | null | undefined>): boolean {
-  return (
-    path.isParenthesizedExpression() ||
-    path.isTSAsExpression() ||
-    path.isTSSatisfiesExpression() ||
-    path.isTSNonNullExpression() ||
-    path.isTSTypeAssertion() ||
-    path.isTSInstantiationExpression()
-  );
-}
-
 type Kind = 'confirmed' | 'candidate' | 'observed';
 
 function enclosingWrapper(path: NodePath): {
@@ -85,7 +76,7 @@ function enclosingWrapper(path: NodePath): {
   let kind: 'confirmed' | undefined;
   while (value.parentPath) {
     const parent = value.parentPath;
-    if (isTransparent(parent)) {
+    if (isTransparent(parent.node)) {
       if (
         (parent.isTSAsExpression() || parent.isTSSatisfiesExpression()) &&
         isReactRenderType(parent.node.typeAnnotation, parent.scope)
@@ -110,22 +101,49 @@ function enclosingWrapper(path: NodePath): {
   return { value, kind };
 }
 
+function* references(binding: Binding, react: boolean) {
+  const bindings = new Set([binding]);
+  for (const current of bindings) {
+    for (const ref of current.referencePaths) {
+      const use = enclosingWrapper(ref);
+      yield use;
+      // Only follow aliases that preserve the exact function. A wrapper call
+      // has its own identity, and a reassigned variable may be unrelated.
+      if (!react || !current.constant || use.kind || use.value.key !== 'init') continue;
+      const parent = use.value.parentPath;
+      if (!parent?.isVariableDeclarator() || parent.node.id.type !== 'Identifier') continue;
+      const alias = parent.scope.getBinding(parent.node.id.name);
+      if (alias?.constant && alias.kind === 'const') bindings.add(alias);
+    }
+  }
+}
+
 function mapCall(value: NodePath) {
   const parent = value.parentPath;
   if (
     value.listKey !== 'arguments' ||
-    value.key !== 0 ||
+    (value.key !== 0 && value.key !== 1) ||
     !(parent?.isCallExpression() || parent?.isOptionalCallExpression())
   )
     return;
-  const { callee } = parent.node;
+  const callee = parent.get('callee') as NodePath;
+  if (!callee.isMemberExpression() && !callee.isOptionalMemberExpression()) return;
+  const { property, computed } = callee.node;
+  const method = computed
+    ? property.type === 'StringLiteral' && property.value
+    : property.type === 'Identifier' && property.name;
+  if (value.key === 0) {
+    if (method === 'map' || method === 'flatMap') return parent.node;
+    return;
+  }
+  const object = callee.get('object') as NodePath;
   if (
-    (callee.type === 'MemberExpression' || callee.type === 'OptionalMemberExpression') &&
-    !callee.computed &&
-    callee.property.type === 'Identifier' &&
-    ['map', 'flatMap'].includes(callee.property.name)
+    method === 'from' &&
+    object.isIdentifier({ name: 'Array' }) &&
+    !object.scope.getBinding('Array')
   )
     return parent.node;
+  if (method === 'map' && isImportedCall(object, ['Children'], ['react'])) return parent.node;
 }
 
 function helperCall(value: NodePath) {
@@ -157,7 +175,24 @@ function isElementType(value: NodePath, react: boolean) {
   );
 }
 
-function componentRole(path: Component, react: boolean): false | Kind | { calls: Node[] } {
+function markedHelper(path: NodePath): boolean {
+  if (path.node.leadingComments?.some((c) => /^\s*\*?\s*@xmob-helper(?=\s|$)/m.test(c.value)))
+    return true;
+  const parent = path.parentPath;
+  if (
+    parent?.isVariableDeclarator() ||
+    parent?.isExportDeclaration() ||
+    (parent?.isVariableDeclaration() && path.key === 0)
+  )
+    return markedHelper(parent);
+  return false;
+}
+
+function componentRole(
+  path: Component,
+  react: boolean,
+  isHelper: ReturnType<typeof helperSignatures>,
+): false | Kind | { calls: Node[] } {
   if (path.node.async || path.node.generator) return false;
   const { value, kind } = enclosingWrapper(path);
   if (kind === 'observed') return kind;
@@ -171,7 +206,9 @@ function componentRole(path: Component, react: boolean): false | Kind | { calls:
   const name =
     declaration?.node.id ?? (path.isFunctionDeclaration() ? path.node.id : undefined);
   const id = name?.type === 'Identifier' ? name : undefined;
-  const candidate = parent.isExportDefaultDeclaration() || (id && /^[A-Z]/.test(id.name));
+  const candidate =
+    (parent.isExportDefaultDeclaration() || (id && /^[A-Z]/.test(id.name))) &&
+    !(react && markedHelper(value));
   if (!candidate && (!react || !id)) return false;
 
   // A lowercase helper can supply JSX to a caller but cannot acquire hooks.
@@ -184,8 +221,7 @@ function componentRole(path: Component, react: boolean): false | Kind | { calls:
     candidate && (react ? kind === 'confirmed' || typed : value.isCallExpression());
   const binding = id && parent.scope.getBinding(id.name);
   const calls: Node[] = [];
-  for (const ref of binding?.referencePaths ?? []) {
-    const use = enclosingWrapper(ref);
+  for (const use of binding ? references(binding, react) : []) {
     // An existing observer takes precedence even if we saw a JSX tag first.
     if (candidate && use.kind === 'observed') return 'observed';
     if (confirmed) continue;
@@ -198,7 +234,7 @@ function componentRole(path: Component, react: boolean): false | Kind | { calls:
   }
   if (confirmed) return 'confirmed';
   if (calls.length) return { calls };
-  if (!candidate || (react && hasHelperSignature(path.node.params, id))) return false;
+  if (!candidate || (react && isHelper(parent.scope, path.node, id))) return false;
   return 'candidate';
 }
 
@@ -210,7 +246,7 @@ function rendersJsx(
   if (!path.node || seen.has(path.node)) return false;
   seen.add(path.node);
   if (path.isJSXElement() || path.isJSXFragment()) return true;
-  if (isTransparent(path)) {
+  if (isTransparent(path.node)) {
     return rendersJsx(path.get('expression') as NodePath, callResults, seen);
   }
   if (path.isConditionalExpression()) {
@@ -273,10 +309,12 @@ type View = {
 };
 
 export function componentAnalysis(
+  program: Program,
   code: string,
   framework: 'react' | 'solid',
   edit: () => MagicString,
 ) {
+  const isHelper = helperSignatures(program);
   const candidates: View[] = [];
   const callResults = new Map<Node, NodePath[]>();
   const identifiers = new Set<string>();
@@ -302,7 +340,7 @@ export function componentAnalysis(
           !path.isArrowFunctionExpression()
         )
           return;
-        const role = componentRole(path, framework === 'react');
+        const role = componentRole(path, framework === 'react', isHelper);
         if (!role) return;
         const kind = typeof role === 'string' && role;
         const body = path.get('body') as NodePath;
@@ -324,7 +362,7 @@ export function componentAnalysis(
     visitor.CallExpression = (path) => {
       if (!current?.kind || path.node.start! < current.path.node.body.start!) return;
       let callee = path.get('callee') as NodePath;
-      while (isTransparent(callee)) callee = callee.get('expression') as NodePath;
+      while (isTransparent(callee.node)) callee = callee.get('expression') as NodePath;
       if (isImportedCall(callee, ['inject'], injectionModules, false)) {
         current.injections.push(callee.node);
       } else if (!current.observed && framework === 'react') {
@@ -378,15 +416,7 @@ export function componentAnalysis(
       imports.get(source)!.add(helper + ' as ' + local);
       for (const callee of injections) output.overwrite(callee.start!, callee.end!, read);
       const wrap = local + '(' + (injections.length ? read : '()') + ' => ';
-      const body = path.node.body;
-      if (body.type === 'BlockStatement') {
-        const directive = body.directives.at(-1);
-        output.appendLeft(directive?.end ?? body.start! + 1, '\nreturn ' + wrap + '{');
-        output.prependLeft(body.end! - 1, '\n});\n');
-      } else {
-        output.appendLeft(body.start!, wrap);
-        output.prependLeft(body.end!, ')');
-      }
+      wrapBody(output, path.node.body, wrap);
     }
     for (const [source, helpers] of imports) {
       edit().append('\nimport { ' + [...helpers].join(', ') + " } from '" + source + "';\n");

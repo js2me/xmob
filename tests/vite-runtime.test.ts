@@ -141,6 +141,7 @@ for (const fixture of ['plain', 'observer']) {
           await vi.waitFor(() => expect(count()).toBe('1'));
           if (fixture === 'plain') {
             expect(document.querySelector('h1')?.textContent).toBe('Review');
+            expect(document.querySelector('h2')?.textContent).toBe('Changes');
             expect(document.querySelectorAll('li')).toHaveLength(1);
             expect(document.querySelector('p')?.textContent).toBe('Lin');
             expect(document.querySelector('span')?.textContent).toBe('Lin');

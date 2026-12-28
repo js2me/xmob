@@ -1,6 +1,7 @@
 import { parse, type ParserPlugin } from '@babel/parser';
 import type { File } from '@babel/types';
 import MagicString from 'magic-string';
+import { tryReact } from './jsx-fast.js';
 import { coreEntry, solidEntry, solidCjsEntry, isSolidEntry, type Source } from './filter.js';
 
 let compiler: Promise<typeof import('vite')> | undefined;
@@ -9,6 +10,7 @@ let types: Promise<typeof import('@babel/types')> | undefined;
 
 export async function transform(code: string, source: Source, rolldownClient: boolean) {
   const { filename, jsx, bind, components, tasks, tracking, decorators } = source;
+  const annotated = components && source.framework === 'react' && code.includes('@xmob-helper');
   const plugins: ParserPlugin[] = ['decorators', 'decoratorAutoAccessors'];
   if (jsx) plugins.push('jsx');
   if (/\.[cm]?tsx?$/.test(filename)) plugins.push('typescript');
@@ -16,7 +18,7 @@ export async function transform(code: string, source: Source, rolldownClient: bo
     sourceType: 'module',
     sourceFilename: filename,
     createParenthesizedExpressions: true,
-    attachComment: false,
+    attachComment: annotated,
     plugins,
   });
 
@@ -31,7 +33,12 @@ export async function transform(code: string, source: Source, rolldownClient: bo
     );
   let hasJsx = false;
   let hasDecorator = false;
-  if (components || tasks) {
+  let needsScopes = components || tasks;
+  if (components && !tasks && !decorators && !annotated && source.framework === 'react') {
+    const { traverseFast } = await (types ??= import('@babel/types'));
+    needsScopes = !tryReact(ast, edit, traverseFast);
+  }
+  if (needsScopes) {
     const { analyze } = await (scoped ??= import('./traverse.js'));
     ({ hasJsx, hasDecorator } = analyze(ast, code, source, edit));
   } else if (needsTracking || decorators) {

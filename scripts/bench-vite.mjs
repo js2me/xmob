@@ -11,15 +11,16 @@ import { pathToFileURL } from 'node:url';
 const median = (samples) => samples.sort((a, b) => a - b)[Math.floor(samples.length / 2)];
 const graphEntry = '/src/bench-entry.js';
 
-// The examples are small. Also measure a warm build with 40 views, 200 stores
-// and 360 TSX data modules that don't need to be parsed by xmob.
+// Include injected, plain and already observed views, plus stores and TSX
+// data modules that don't need to be parsed by xmob.
 function mixedGraph() {
   const files = new Map();
   const data = Array.from({ length: 40 }, (_, i) => '["col' + i + '", ' + i + ']').join(',\n');
   let exports = '';
   for (let i = 0; i < 600; i++) {
     const id = '/src/m' + i + (i % 3 === 1 ? '.ts' : '.tsx');
-    exports += `export { item as item${i} } from "${id}";\n`;
+    const name = i % 3 === 0 ? 'View' + i : 'item';
+    exports += `export { ${name} as item${i} } from "${id}";\n`;
     if (i % 15 === 0) {
       files.set(
         id,
@@ -28,14 +29,26 @@ function mixedGraph() {
         export function View${i}(props: {label: string}) {
           const theme = inject(Theme);
           return <div>{theme.value}{props.label}</div>
-        }
-        export {View${i} as item}`,
+        }`,
       );
     } else if (i % 3 === 1) {
       files.set(
         id,
         `import {observable} from '@xmob/core';
         export class item { constructor(readonly label: string) {} value = observable.box(${i}) }`,
+      );
+    } else if (i % 3 === 0) {
+      files.set(
+        id,
+        `export const View${i} = ({rows}: {rows: string[]}) => (
+          <ul>{rows.map((row, index) => <li key={index}>{row}</li>)}</ul>
+        );`,
+      );
+    } else if (i % 2 === 0) {
+      files.set(
+        id,
+        `import {observer} from '@xmob/core';
+        export const item = observer(({label}: {label: string}) => <p>{label}</p>)`,
       );
     } else files.set(id, 'export const item = [' + data + '] as const;');
   }
@@ -123,7 +136,7 @@ async function run(entry, framework, mode) {
             config.optimizeDeps = { noDiscovery: true, include: [] };
           },
           load(id) {
-            if (id === view) return source.replace('File review', 'File review ' + revision);
+            if (id === view) return source.replace('xmob /', 'xmob ' + revision + ' /');
           },
         },
       ],
@@ -153,7 +166,7 @@ async function run(entry, framework, mode) {
         env.moduleGraph.invalidateModule(mod, new Set(), Date.now(), true);
         const result = await env.transformRequest('/examples/file-list.tsx');
         samples.push(performance.now() - before);
-        assert.ok(result.code.includes('File review ' + revision));
+        assert.ok(result.code.includes('xmob ' + revision + ' /'));
       }
       times.hmr = median(samples);
     } finally {

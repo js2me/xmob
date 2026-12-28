@@ -13,7 +13,8 @@ const walk =
   (traverse as unknown as { default?: Walk }).default ?? (traverse as unknown as Walk);
 
 export function analyze(ast: File, code: string, source: Source, edit: () => MagicString) {
-  const views = source.components && componentAnalysis(code, source.framework, edit);
+  const views =
+    source.components && componentAnalysis(ast.program, code, source.framework, edit);
   const tasks = source.tasks && constructorTasks(code, edit);
   const visitor: TraverseOptions = views ? views.visitor : {};
   let hasJsx = false;

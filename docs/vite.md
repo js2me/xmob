@@ -41,7 +41,9 @@ Check for a second copy of MobX if you run code directly in Node, mark a depende
 
 **React.** In `.tsx` and `.jsx` files, the plugin recognizes synchronous components named in PascalCase, default exports, `memo`, `forwardRef`, common ways of returning JSX and local functions used as JSX tags. It skips class components, generators and async functions. If a function returns only text, [wrap it in `observer`](react.md#explicit-tracking).
 
-The plugin keeps hooks out of JSX helpers like `Heading(text: string)` and functions called directly or passed to `map` or `flatMap` in the same file. Using the function as a JSX tag, in `createElement`, `memo` or `forwardRef` takes precedence. If a helper takes an object and only other files call it, use a name like `renderHeading`. If a component returns only a call to an imported helper, wrap the component in `observer` so reads inside the helper trigger updates. Render components through React, including in tests.
+The plugin skips JSX helpers such as `Heading(text: string)`. It recognizes direct calls, local `const` aliases and callbacks passed to `map`, `flatMap`, `Array.from` or `React.Children.map`. JSX tags, `createElement`, `memo` and `forwardRef` take precedence. Render components through React, including in tests.
+
+The plugin analyzes one file at a time. A helper that takes an object and is called only from another file can look like a component. Use a name such as `renderHeading` or put `/** @xmob-helper */` directly above its declaration to keep hooks out of it. If a component returns only a call to an imported helper, wrap the component in `observer` so reads inside the helper trigger updates.
 
 **Solid.** The plugin registers xmob as an external source with Solid. Read fields inside [reactive expressions](solid.md#keep-reads-inside-reactive-expressions) so Solid knows which parts of the page depend on them.
 
