@@ -121,7 +121,13 @@ The first command uses Node.js. The second runs Chrome headlessly with a tempora
 
 The [runner](../scripts/mobx/bench.mjs) bundles the same imports with esbuild in production mode. It runs all six orderings of the three libraries, starting a fresh process for each measurement. Each case warms up for at least 120 ms, then times seven batches. The table shows the median of the six run medians in nanoseconds per operation. Lower values mean less elapsed time.
 
-Each row covers a complete operation. For example, updating a map key includes running the affected subscriber. The batch case writes to a box 20 times and runs one subscriber. The file case toggles a path in an observable set and filters 100 file names. Setup, disposal and assertions run outside the timed intervals. The assertions check results and subscriber counts so skipped updates cannot count as speedups.
+Each row covers a complete operation. For example, updating a map key includes running the affected subscriber. The batch case writes to a box 20 times and runs one subscriber. The file case toggles a path in an observable set and filters 100 file names.
+
+The last three cases measure the cost of reading many dependencies in a stable order. The price case changes one observable field and runs a `computed` that sums all 100 prices. In the box cases, a single `autorun` reads and sums 100 or 1,000 independent boxes after each write. All three cases rotate through the inputs so every item changes in turn.
+
+xmob keeps an ordered list of sources and their versions for each reaction. When the next run reads the same sources in order, xmob reuses the subscriptions and updates only the changed versions. The sum still visits every item. This shortcut uses extra memory per dependency, and a change in read order can reduce the speedup.
+
+Setup, disposal and assertions run outside the timed intervals. The assertions check results and subscriber counts so skipped updates cannot count as speedups.
 
 Compare libraries within one invocation on an idle machine. Repeat close results. These tests cover synchronous JavaScript work in a single engine. Rendering, DOM updates, application startup and memory use need separate measurements. CI checks behavior and bundle sizes independently of the timing results.
 
@@ -131,21 +137,26 @@ These measurements used the local xmob build with graph protocol 4, MobX 6.16.1 
 
 | Operation                               | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
 | --------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
-| Create a store and read one field       |     1,798 |       2,018 |       1,841 |       1,265 |         1,417 |         1,270 |
-| Increment without subscribers           |       179 |         286 |         223 |         127 |           228 |           165 |
-| Increment with one `autorun`            |       332 |         608 |         472 |         265 |           447 |           352 |
-| Increment with `computed` and `autorun` |       574 |       1,025 |         749 |         472 |           696 |           608 |
-| Increment with 100 subscribers          |    16,028 |      27,410 |      18,449 |      13,005 |        20,728 |        15,553 |
-| Batch 20 box writes                     |       271 |         955 |         476 |         272 |           914 |           340 |
-| Update one of 100 map keys              |       247 |         523 |         374 |         223 |           441 |           328 |
-| Recompute the sum of 100 items          |       947 |       2,242 |       1,947 |         759 |         1,790 |         1,564 |
-| Toggle a path and filter 100 files      |     1,895 |       2,482 |       2,266 |       1,444 |         1,806 |         1,644 |
-| Map 100 items                           |     1,267 |       2,166 |       1,904 |       1,080 |         1,669 |         1,619 |
-| Filter 100 items                        |     1,827 |       2,882 |       2,572 |       1,464 |         2,289 |         2,215 |
-| Find the last item among 100            |     1,566 |       2,544 |       2,258 |       1,254 |         2,047 |         1,958 |
-| Run `forEach` on 100 items              |     1,619 |       2,607 |       2,330 |       1,379 |         2,131 |         2,102 |
+| Create a store and read one field       |     1,711 |       1,816 |       1,726 |       1,165 |         1,305 |         1,140 |
+| Increment without subscribers           |       169 |         261 |         207 |         121 |           213 |           159 |
+| Increment with one `autorun`            |       349 |         573 |         425 |         272 |           420 |           330 |
+| Increment with `computed` and `autorun` |       522 |         955 |         689 |         437 |           646 |           553 |
+| Increment with 100 subscribers          |    11,734 |      25,548 |      16,919 |       9,679 |        19,432 |        15,653 |
+| Batch 20 box writes                     |       265 |         918 |         449 |         246 |           854 |           320 |
+| Update one of 100 map keys              |       262 |         481 |         353 |         251 |           408 |           309 |
+| Recompute the sum of 100 items          |       921 |       2,168 |       1,813 |         676 |         1,670 |         1,484 |
+| Toggle a path and filter 100 files      |     1,563 |       2,363 |       2,006 |       1,289 |         1,648 |         1,550 |
+| Map 100 items                           |     1,118 |       2,059 |       1,700 |         954 |         1,599 |         1,444 |
+| Filter 100 items                        |     1,607 |       2,668 |       2,358 |       1,356 |         2,203 |         2,045 |
+| Find the last item among 100            |     1,452 |       2,419 |       2,084 |       1,170 |         1,941 |         1,828 |
+| Run `forEach` on 100 items              |     1,495 |       2,394 |       2,108 |       1,270 |         2,051 |         1,913 |
+| Change and sum 100 product prices       |     8,727 |      11,281 |      10,880 |       6,549 |         8,990 |         8,566 |
+| Read 100 boxes in one `autorun`         |     1,578 |       3,058 |       2,925 |       1,569 |         2,741 |         2,580 |
+| Read 1,000 boxes in one `autorun`       |    19,569 |      26,818 |      27,360 |      15,033 |        24,221 |        23,290 |
 
-The store creation case was close to MobX 7 in both environments, within 3% in this run. Treat that result as a tie. The largest difference from MobX 7 was in the sum over 100 array items, which took about half as long in both environments.
+In this run, xmob took less time than both MobX versions on all 15 update workloads. Compared with MobX 7, summing 100 product prices took about 20% less time in Node.js and 24% less in Chrome. Reading 1,000 boxes in one `autorun` took about 28% less time in Node.js and 35% less in Chrome.
+
+Store creation was close. xmob took 15 ns less than MobX 7 in Node.js and 25 ns more in Chrome. Differences this small can change direction between runs.
 
 ## Check the repository
 

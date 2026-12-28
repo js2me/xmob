@@ -30,10 +30,6 @@ export function extendObservable<T extends object, P extends object>(
   });
 }
 
-// Share an unbound auto action only while its original method is reachable.
-// Inspect the prototype on every call so changes and overrides still take effect.
-const methods = /* @__PURE__ */ new WeakMap<Function, PropertyDescriptor>();
-
 function apply(
   target: any,
   source: any,
@@ -42,18 +38,17 @@ function apply(
   auto = true,
 ) {
   return untracked(() => {
-    const own: PropertyKey[] = Object.getOwnPropertyNames(source);
-    for (const key of Object.getOwnPropertySymbols(source)) own.push(key);
     const fields = administration(target);
     for (
       let obj = source;
       obj && obj !== Object.prototype && obj !== Function.prototype;
       obj = target === source && Object.getPrototypeOf(obj)
     ) {
-      for (const key of obj === source ? own : Reflect.ownKeys(obj)) {
+      for (const key of Reflect.ownKeys(obj)) {
         if (
-          key === fieldsKey ||
-          (obj !== source && (key === 'constructor' || Object.hasOwn(target, key)))
+          obj === source
+            ? key === fieldsKey
+            : key === 'constructor' || Object.hasOwn(target, key)
         )
           continue;
         const desc = Object.getOwnPropertyDescriptor(obj, key)!;
@@ -80,23 +75,19 @@ function apply(
             ann === actionBound ||
             ann === flowBound)
         ) {
-          const bind = options?.autoBind || ann === actionBound || ann === flowBound;
-          const shared = ann === true && obj !== source && !bind;
-          let descriptor = shared && methods.get(value);
-          if (!descriptor) {
-            const method = bind ? value.bind(target) : value;
-            const generator =
-              ann === true
-                ? value.constructor.name === 'GeneratorFunction'
-                : ann === flow || ann === flowBound;
-            descriptor = {
-              value: generator ? flow(method) : wrapAction(method, ann === true),
-              writable: true,
-              configurable: true,
-            };
-            if (shared) methods.set(value, descriptor);
-          }
-          Object.defineProperty(target, key, descriptor);
+          const method =
+            options?.autoBind || ann === actionBound || ann === flowBound
+              ? value.bind(target)
+              : value;
+          const generator =
+            ann === true
+              ? value.constructor.name === 'GeneratorFunction'
+              : ann === flow || ann === flowBound;
+          Object.defineProperty(target, key, {
+            value: generator ? flow(method) : wrapAction(method, ann === true),
+            writable: true,
+            configurable: true,
+          });
         } else
           install(
             target,

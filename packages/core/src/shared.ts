@@ -51,6 +51,7 @@ export const enum ScopeKey {
 }
 export const enum AtomKey {
   Live = 'a',
+  Read = 'g',
   Observed = 'o',
   Unobserved = 'e',
   Refresh = 'r',
@@ -60,6 +61,8 @@ export const enum ReactionKey {
   Tracking = 'p',
   Dirty = 'd',
   Output = 'o',
+  Inputs = 'c',
+  Matched = 'i',
 }
 
 // Bundles in one realm share the graph and current call stack. Each root owns its services.
@@ -73,7 +76,8 @@ export interface Graph {
   enforceActions?: 'never' | 'always' | 'observed';
   [GraphKey.Queue]: Reaction[];
   [GraphKey.LastWrite]?: Atom;
-  [GraphKey.LastRead]?: Set<unknown> | Atom;
+  // Older v4 bundles cache a set here instead of its atom.
+  [GraphKey.LastRead]?: Atom | Set<unknown>;
 }
 export const $mobx = Symbol.for('@xmob/4/a');
 // A new graph protocol must not reuse the queue of an incompatible bundle.

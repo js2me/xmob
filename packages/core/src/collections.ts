@@ -1,15 +1,15 @@
 import { Atom, type KeyedAtom, runInAction, transaction } from './graph.js';
 import { fieldsKey, administration, changeKey, trackKeys } from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
-import { GraphKey, state } from './shared.js';
+import { AtomKey } from './shared.js';
 
 export type IObservableMapInitialValues<K, V> = Iterable<readonly [K, V]> | Record<string, V>;
 export type IObservableSetInitialValues<T> = Iterable<T>;
 
 // Derive iterator signatures from the consumer’s lib, including TypeScript 5.5.
 export class ObservableMap<K, V> extends Map<K, V> {
-  #all: KeyedAtom = new Atom();
   #fields = administration(this);
+  #all: KeyedAtom = (this.#fields.root = new Atom());
   #keysAtom: KeyedAtom = new Atom();
 
   #options?: CreateObservableOptions;
@@ -18,18 +18,16 @@ export class ObservableMap<K, V> extends Map<K, V> {
     super();
     this.#options = options;
 
-    this.#fields.root = this.#all;
     if (initial) this.merge(initial);
   }
 
   override get(key: K) {
-    if (state[GraphKey.Active]) this.#all.reportObserved(this.#fields, key);
+    this.#all.reportObserved(this.#fields, key);
     return super.get(key);
   }
 
   override has(key: K) {
-    if (state[GraphKey.Active])
-      this.#keysAtom.reportObserved(administration(this.#keysAtom), key);
+    this.#keysAtom.reportObserved(administration(this.#keysAtom), key);
     return super.has(key);
   }
 
@@ -61,27 +59,27 @@ export class ObservableMap<K, V> extends Map<K, V> {
   }
 
   override keys(): ReturnType<Map<K, V>['keys']> {
-    this.#keysAtom.reportObserved();
+    this.#keysAtom[AtomKey.Read]();
     return super.keys();
   }
   override entries(): ReturnType<Map<K, V>['entries']> {
-    this.#all.reportObserved();
+    this.#all[AtomKey.Read]();
     return super.entries();
   }
   override values(): ReturnType<Map<K, V>['values']> {
-    this.#all.reportObserved();
+    this.#all[AtomKey.Read]();
     return super.values();
   }
   override [Symbol.iterator](): ReturnType<Map<K, V>[typeof Symbol.iterator]> {
     return this.entries();
   }
   override forEach(fn: (value: V, key: K, map: Map<K, V>) => void, context?: unknown) {
-    this.#all.reportObserved();
+    this.#all[AtomKey.Read]();
     super.forEach(fn, context);
   }
 
   override get size() {
-    this.#keysAtom.reportObserved();
+    this.#keysAtom[AtomKey.Read]();
     return super.size;
   }
 
@@ -106,11 +104,10 @@ export class ObservableMap<K, V> extends Map<K, V> {
         // Keep the matching prefix. Move the rest into order without notifying
         // individual get/has readers about a change in iteration order alone.
         const order = super.keys();
-        let moved = false;
+        let moved: boolean | undefined;
         for (const [key, value] of next) {
           this.set(key, value);
-          moved ||= order.next().value !== key;
-          if (moved) {
+          if ((moved ||= order.next().value !== key)) {
             const stored = super.get(key)!;
             super.delete(key);
             super.set(key, stored);
@@ -126,46 +123,40 @@ export class ObservableMap<K, V> extends Map<K, V> {
 }
 
 export class ObservableSet<T> extends Set<T> {
-  #atom = new Atom();
+  #atom = (administration(this).root = new Atom());
   #options?: CreateObservableOptions;
 
   constructor(initial?: Iterable<T>, options?: CreateObservableOptions) {
     super();
     this.#options = options;
 
-    administration(this).root = this.#atom;
     if (initial) this.replace(initial);
   }
   override values(): ReturnType<Set<T>['values']> {
-    this.#atom.reportObserved();
+    this.#atom[AtomKey.Read]();
     return super.values();
   }
   override keys(): ReturnType<Set<T>['keys']> {
     return this.values();
   }
   override entries(): ReturnType<Set<T>['entries']> {
-    this.#atom.reportObserved();
+    this.#atom[AtomKey.Read]();
     return super.entries();
   }
   override [Symbol.iterator](): ReturnType<Set<T>[typeof Symbol.iterator]> {
     return this.values();
   }
   override forEach(fn: (value: T, key: T, set: Set<T>) => void, context?: unknown) {
-    this.#atom.reportObserved();
+    this.#atom[AtomKey.Read]();
     super.forEach(fn, context);
   }
 
   override get size() {
-    this.#atom.reportObserved();
+    this.#atom[AtomKey.Read]();
     return super.size;
   }
   override has(value: T) {
-    // A run of membership checks depends on this set only once. Starting or
-    // leaving a tracker, detaching and writing all invalidate this shortcut.
-    if (state[GraphKey.Active] && state[GraphKey.LastRead] !== this) {
-      this.#atom.reportObserved();
-      state[GraphKey.LastRead] = this;
-    }
+    this.#atom[AtomKey.Read]();
     return super.has(value);
   }
 
@@ -246,40 +237,31 @@ export function array<T = any>(
       // Report one read for the collection. Element callbacks see the proxy.
       // Borrowed and replaced methods retain their original receiver semantics.
       if (plain && readers.has(key as string) && value === (Array.prototype as any)[key])
-        return (wrappers[key as string] ??=
-          key === 'reduce'
-            ? function (this: T[], callback: Function, initial?: unknown) {
-                if (
-                  !plain ||
-                  this !== result ||
-                  typeof callback !== 'function' ||
-                  target[key] !== value
-                )
-                  return Reflect.apply(value, this, arguments);
-                atom.reportObserved();
-                const fold = (acc: any, item: T, i: number) => callback(acc, item, i, result);
-                return arguments.length > 1
-                  ? target.reduce(fold, initial)
-                  : target.reduce(fold);
-              }
-            : function (this: T[], callback: Function, context?: unknown) {
-                if (
-                  !plain ||
-                  this !== result ||
-                  typeof callback !== 'function' ||
-                  (target as any)[key] !== value
-                )
-                  return Reflect.apply(value, this, arguments);
-                atom.reportObserved();
-                const call =
-                  context === undefined
-                    ? callback
-                    : Function.prototype.bind.call(callback, context);
-                return (target as any)[key]((item: T, i: number) => call(item, i, result));
-              });
+        return (wrappers[key as string] ??= function (
+          this: T[],
+          callback: Function,
+          arg?: unknown,
+        ) {
+          if (
+            !plain ||
+            this !== result ||
+            typeof callback !== 'function' ||
+            (key === 'reduce' ? arguments.length < 2 : arg !== undefined)
+          )
+            return value.apply(this, arguments);
+          atom[AtomKey.Read]();
+          // Keep the reducer's four-argument callback at its own call site.
+          if (key === 'reduce')
+            return value.call(
+              target,
+              (acc: any, item: T, i: number) => callback(acc, item, i, result),
+              arg,
+            );
+          return value.call(target, (item: T, i: number) => callback(item, i, result));
+        });
       if (mutators.has(key as string))
         return (...args: any[]) => runInAction(() => value.apply(receiver, args));
-      if (key !== fieldsKey) atom.reportObserved();
+      if (key !== fieldsKey) atom[AtomKey.Read]();
       return value;
     },
     set(target, key, value) {

@@ -100,6 +100,29 @@ test('a wide reader keeps the prefix it read before throwing and recovers the ta
   expect(view.values).toEqual([100, 101, null, 103, 104]);
 });
 
+test('readers can reorder and release shared inputs independently', () => {
+  const inputs = Array.from({ length: 100 }, () => observable.box(1));
+  const order = observable.box(inputs, { deep: false });
+  const sum = (items: typeof inputs) => items.reduce((n, item) => n + item.get(), 0);
+  const all = record(() => sum(inputs));
+  const selection = record(() => sum(order.get()));
+  const released = vi.fn();
+  onBecomeUnobserved(inputs[99], released);
+
+  inputs[99].set(2);
+  order.set(inputs.slice().reverse());
+  order.set(inputs.slice(0, 50));
+  inputs[99].set(3);
+  expect(released).not.toHaveBeenCalled();
+  all.stop();
+  expect(released).toHaveBeenCalledOnce();
+  inputs[0].set(2);
+  order.set(inputs);
+  inputs[99].set(4);
+  expect(all.values).toEqual([100, 101, 102]);
+  expect(selection.values).toEqual([100, 101, 101, 50, 51, 103, 104]);
+});
+
 test('a conditional graph stays in sync with direct evaluation across batches', () => {
   const plan = observable({ first: 0, second: 1, includeSecond: true });
   const data = [3, 1, 4, 1, 5];

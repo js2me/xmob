@@ -317,6 +317,73 @@ test('detaching during a track allows a later read of the same set to subscribe'
   expect(invalidate).toHaveBeenCalledOnce();
 });
 
+test('detaching after a matched read can replace the entire dependency list', () => {
+  const first = observable.box(1);
+  const next = observable.box(2);
+  const invalidate = vi.fn();
+  const reader = new Reaction('reader', invalidate);
+  try {
+    reader.track(() => first.get());
+    reader.track(() => {
+      first.get();
+      reader.detach();
+      next.get();
+    });
+    first.set(3);
+    expect(invalidate).not.toHaveBeenCalled();
+    next.set(4);
+    expect(invalidate).toHaveBeenCalledOnce();
+  } finally {
+    reader.dispose();
+  }
+});
+
+test('retrying a box read after a failed observation hook still subscribes', () => {
+  const input = observable.box(0);
+  const start = vi.fn().mockImplementationOnce(() => {
+    throw Error('offline');
+  });
+  const stop = vi.fn();
+  onBecomeObserved(input, start);
+  onBecomeUnobserved(input, stop);
+  const invalidate = vi.fn();
+  const reader = new Reaction('reader', invalidate);
+  try {
+    reader.track(() => {
+      expect(() => input.get()).toThrow('offline');
+      expect(input.get()).toBe(0);
+    });
+    input.set(1);
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledOnce();
+  } finally {
+    reader.dispose();
+  }
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+test('a repeated read after a write keeps the newest version of a matched input', () => {
+  const first = observable.box(1);
+  const last = observable.box(2);
+  const invalidate = vi.fn();
+  const reader = new Reaction('reader', invalidate);
+  const read = () => first.get() + last.get();
+  try {
+    reader.track(read);
+    reader.track(() => {
+      read();
+      last.set(3);
+      return last.get();
+    });
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(reader.changed()).toBe(false);
+    first.set(4);
+    expect(invalidate).toHaveBeenCalledOnce();
+  } finally {
+    reader.dispose();
+  }
+});
+
 test('nested set readers subscribe independently, including after a write and a branch switch', () => {
   const paths = observable.set(['a']);
   const other = observable.set<string>();

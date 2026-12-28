@@ -41,19 +41,15 @@ export const runInAction = <T>(fn: () => T): T =>
   });
 
 export function untracked<T>(fn: () => T): T {
-  return state[GraphKey.Active] ? withObserver(fn) : fn();
+  return withObserver(fn);
 }
-function withObserver<T>(
-  fn: () => T,
-  observer?: Reaction,
-  capture: true | Reaction['capture'] = observer?.capture,
-) {
+function withObserver<T>(fn: () => T, observer?: Reaction, staticRender?: true) {
   const previous = state[GraphKey.Active];
   // Nested computed trackers replace the active reader. Preserve the
   // enclosing render until we leave it, even through an untracked call.
   const staged = state[GraphKey.Capturing];
   state[GraphKey.Active] = observer;
-  state[GraphKey.Capturing] ||= capture;
+  state[GraphKey.Capturing] ||= staticRender || observer?.capture;
   try {
     return fn();
   } finally {
@@ -92,57 +88,12 @@ export function equals<T>(a: T, b: T, compare?: IEqualsComparer<T>) {
 export const isAtom = (value: unknown): value is Atom =>
   !!value && Object.hasOwn(value, atomKind);
 
-// A read records -(version + 1). Keep the Map protocol used by other bundles,
-// but skip hashing and reattaching inputs read in the same order as last time.
-class Sources extends Map<Atom, number> {
-  #order: { atom: Atom; mark: number }[] = [];
-  #used = 0;
-
-  override set(atom: Atom, mark: number) {
-    const input = this.#order[this.#used];
-    if (input?.atom === atom) {
-      this.#used++;
-      if (input.mark === mark) return this;
-      input.mark = mark;
-      return super.set(atom, -1 - mark);
-    }
-    if (this.#order.length) this.#markPrefix();
-    return super.set(atom, mark);
-  }
-
-  // If a branch changes or ends early, include the matched prefix in the
-  // regular sweep. Repeated reads overwrite the version of the same input.
-  #markPrefix() {
-    while (this.#used) {
-      const { atom, mark } = this.#order[--this.#used];
-      super.set(atom, mark);
-    }
-    this.#order = [];
-  }
-
-  sweep(owner: Reaction, clear: boolean) {
-    if (!clear && this.#used === this.size) {
-      this.#used = 0;
-      return;
-    }
-    this.#markPrefix();
-    for (const [atom, mark] of this) {
-      if (clear || mark >= 0) {
-        this.delete(atom);
-        atom.observers.delete(owner);
-        state[GraphKey.Batch]!.add(atom);
-      } else {
-        super.set(atom, -1 - mark);
-        this.#order.push({ atom, mark });
-        // A first read followed by a write must not schedule its own reader.
-        atom.observers.add(owner);
-      }
-    }
-  }
-}
-
 export class Reaction implements IReactionPublic {
-  sources: Map<Atom, number> = new Sources();
+  sources = new Map<Atom, number>();
+  // The index counts the unchanged prefix in Map insertion order. A miss
+  // discards the indexable copy but leaves that prefix subscribed.
+  declare [ReactionKey.Inputs]?: [Atom, number][];
+  [ReactionKey.Matched] = 0;
   declare [ReactionKey.Tracking]?: boolean;
   // A direct write guarantees a change. Computed values and writes during a
   // read still need a version check before scheduling the next render.
@@ -204,7 +155,24 @@ export class Reaction implements IReactionPublic {
 
   #sweep(clear: boolean) {
     state[GraphKey.LastRead] = undefined;
-    (this.sources as Sources).sweep(this, clear);
+    let matched = this[ReactionKey.Matched];
+    this[ReactionKey.Matched] = 0;
+    if (matched === this.sources.size && !clear && this[ReactionKey.Inputs]) return;
+
+    // After a miss, reads store -(version + 1), including any repeated
+    // reads of the prefix. Keep their latest versions and drop unused inputs.
+    for (const [atom, version] of this.sources) {
+      if (clear || (--matched < 0 && version >= 0)) {
+        this.sources.delete(atom);
+        atom.observers.delete(this);
+        state[GraphKey.Batch]!.add(atom);
+      } else if (version < 0) {
+        this.sources.set(atom, -1 - version);
+        // Attach after tracking so a first read and write cannot schedule itself.
+        atom.observers.add(this);
+      }
+    }
+    this[ReactionKey.Inputs] = [...this.sources];
   }
 
   detach() {
@@ -243,6 +211,29 @@ export class Atom implements IAtom {
   declare [AtomKey.Refresh]?: (observe?: boolean) => unknown;
   declare [AtomKey.Release]?: Lambda;
 
+  // Simple live sources can skip refresh and snapshot creation. For a computed
+  // or a keyed read, reportObserved passes the reader after refreshing the atom.
+  [AtomKey.Read](observer?: Reaction) {
+    if (!observer) {
+      // Repeated reads such as Set.has in a filter need only one subscription.
+      if (this === state[GraphKey.LastRead]) return;
+      observer = state[GraphKey.Active];
+      if (!observer || observer.disposed) return;
+      if (!this[AtomKey.Live] || observer.capture) return this.reportObserved();
+    }
+    // The shortcut lasts only until a write, a nested track or a detach.
+    state[GraphKey.LastRead] = this;
+    const input = observer[ReactionKey.Inputs]?.[observer[ReactionKey.Matched]];
+    if (input?.[0] === this) {
+      observer[ReactionKey.Matched]++;
+      if (input[1] !== this.version) observer.sources.set(this, (input[1] = this.version));
+    } else {
+      // After the first mismatch, use v4's negative version marks until sweep.
+      observer[ReactionKey.Inputs] = undefined;
+      observer.sources.set(this, -1 - this.version);
+    }
+  }
+
   reportObserved(): boolean;
   reportObserved(this: KeyedAtom, fields?: Map<any, Atom>, key?: unknown): boolean {
     const observer = state[GraphKey.Active];
@@ -268,17 +259,13 @@ export class Atom implements IAtom {
     }
     // An unobserved computed tracks versions for the batch only. A real
     // reader (or keepAlive) also starts the external subscriptions.
-    observer.sources.set(
+    refresh(
       atom,
-      -1 -
-        refresh(
-          atom,
-          !observer[ReactionKey.Output]?.[AtomKey.Release] ||
-            observer[ReactionKey.Output][AtomKey.Live],
-        ),
+      !observer[ReactionKey.Output]?.[AtomKey.Release] ||
+        observer[ReactionKey.Output][AtomKey.Live],
     );
-
-    return atom[AtomKey.Live] === true;
+    atom[AtomKey.Read](observer);
+    return !!atom[AtomKey.Live];
   }
 
   // Propagate dirtiness immediately. Values are checked lazily when a consumer reads.
@@ -343,12 +330,10 @@ function finish() {
   // Let queued readers claim temporary results before releasing the rest.
   do {
     while (queue.length) {
-      if (queue.length === 1 && rounds > 0) attempt(queue.pop()!);
-      else
-        for (const r of queue.splice(0)) {
-          if (rounds > 0) attempt(r);
-          else r.stale = false;
-        }
+      for (const r of queue.splice(0)) {
+        if (rounds > 0) attempt(r);
+        else r.stale = false;
+      }
       rounds--;
     }
     for (const atom of pending) {
