@@ -1,6 +1,6 @@
 {
   "name": "@xmob/core",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Lightweight observable state, computed values and actions with optional DI",
   "type": "module",
   "sideEffects": false,

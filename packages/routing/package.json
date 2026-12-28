@@ -1,6 +1,6 @@
 {
   "name": "@xmob/routing",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Typed reactive routing, navigation history and URL query parameters for xmob",
   "type": "module",
   "sideEffects": false,
