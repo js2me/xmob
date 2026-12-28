@@ -68,17 +68,7 @@ export const CounterButton = component(Counter, (counter) => (
 
 両方に同じ数を表示するには、共通の親にカウントを持たせ、[親のモデルを注入します](models.md#inject-a-parent-model)。既存の MobX ストアがある場合は [MobX からの移行](migration.md)をご覧ください。
 
-## ファイル確認の例をローカルで動かす {#run-the-repository-examples}
-
-リポジトリには、確認済みのファイルにチェックを付ける小さなアプリがあります。Node.js 24 と Corepack を用意し、リポジトリのルートで次のコマンドを実行すると React 版が起動します。
-
-```sh
-corepack enable
-pnpm install --frozen-lockfile
-pnpm dev:react
-```
-
-ファイルを 1 件チェックすると、残りの件数が 1 つ減ります。**Pending only** を押すと、そのファイルが非表示になります。`pnpm dev:solid` を実行すると、同じ [JSX](../examples/file-list.tsx) と[モデル](../examples/review.ts)を Solid で試せます。
+<div id="run-the-repository-examples"></div>
 
 ## 次に読むページ {#choose-the-next-step}
 

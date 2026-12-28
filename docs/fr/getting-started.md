@@ -68,17 +68,7 @@ Chaque bouton a sa propre instance de `Counter`. L’appel à `makeAutoObservabl
 
 Pour afficher le même nombre sur les deux boutons, placez le compteur dans un parent commun et [injectez le modèle du parent](models.md#inject-a-parent-model). Vous avez déjà un store MobX ? Consultez [Migrer depuis MobX](migration.md).
 
-## Lancer l’exemple de revue des fichiers en local {#run-the-repository-examples}
-
-Le dépôt contient une petite application pour cocher les fichiers déjà vérifiés. Avec Node.js 24 et Corepack installés, exécutez ces commandes à la racine du dépôt pour lancer la version React.
-
-```sh
-corepack enable
-pnpm install --frozen-lockfile
-pnpm dev:react
-```
-
-Cochez un fichier. Le nombre de fichiers restants baisse d’une unité. Cliquez sur **Pending only** pour masquer le fichier coché. Lancez `pnpm dev:solid` pour essayer les mêmes [modèles](../examples/review.ts) et le même [JSX](../examples/file-list.tsx) avec Solid.
+<div id="run-the-repository-examples"></div>
 
 ## Pour continuer {#choose-the-next-step}
 

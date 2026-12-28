@@ -68,17 +68,7 @@ export const CounterButton = component(Counter, (counter) => (
 
 Щоб обидві кнопки показували однакове число, зберігайте його в спільному батьківському компоненті й [отримайте його модель через inject](models.md#inject-a-parent-model). Якщо у вас уже є сховище MobX, перегляньте [інструкції з переходу](migration.md).
 
-## Як запустити приклад перевірки файлів локально {#run-the-repository-examples}
-
-У репозиторії є невеликий застосунок, де можна позначати перевірені файли. Установіть Node.js 24 та Corepack і виконайте ці команди в корені репозиторію, щоб запустити версію для React.
-
-```sh
-corepack enable
-pnpm install --frozen-lockfile
-pnpm dev:react
-```
-
-Позначте файл. Лічильник неперевірених файлів зменшиться на одиницю. Натисніть **Pending only**, щоб приховати цей файл. Команда `pnpm dev:solid` запустить той самий [JSX](../examples/file-list.tsx) із тими самими [моделями](../examples/review.ts) в Solid.
+<div id="run-the-repository-examples"></div>
 
 ## Що далі {#choose-the-next-step}
 

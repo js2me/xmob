@@ -68,17 +68,7 @@ Each button gets its own `Counter`. The call to `makeAutoObservable(this)` lets 
 
 Want both buttons to show the same number? Put the count in a common parent and [inject the parent model](models.md#inject-a-parent-model). If you already have a MobX store, see [Migrating from MobX](migration.md).
 
-## Run the file review example locally {#run-the-repository-examples}
-
-The repository includes a small app for checking files off a list. With Node.js 24 and Corepack installed, run these commands from the repository root to start the React version.
-
-```sh
-corepack enable
-pnpm install --frozen-lockfile
-pnpm dev:react
-```
-
-Check one file. The remaining count drops by one. Click **Pending only** to hide that file. You can run `pnpm dev:solid` to see the same [JSX](../examples/file-list.tsx) and [models](../examples/review.ts) in Solid.
+<div id="run-the-repository-examples"></div>
 
 ## Where to go next {#choose-the-next-step}
 
