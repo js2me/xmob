@@ -1,5 +1,11 @@
 # @xmob/solid
 
+## 0.1.5
+
+### Patch Changes
+
+- 1fdfcba: Deprecate `obs` while keeping it available for `mobx-solid` compatibility. With `xmob()`, read observables directly in JSX or use Solid's `createMemo` for derived values.
+
 ## 0.1.4
 
 ### Patch Changes
