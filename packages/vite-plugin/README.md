@@ -52,6 +52,8 @@ Keep your imports and existing MobX packages for TypeScript. Change the `xmob()`
 
 Vite redirects `mobx` to `@xmob/core/mobx`, `mobx-solid` to `@xmob/solid` and `mobx-react-lite` to `@xmob/react` only when selected. Deep imports and other package names stay unchanged. The plugin follows nested consumers in SSR and Vitest. Use the same Vite config for the app and its tests.
 
+With `compat: true` or a list that includes `'mobx'`, the plugin accepts legacy decorator calls such as `computed.struct(this, 'params')` and `action.bound(this, 'setInput')`. Call `makeObservable(this)` after initializing the fields. This also works for decorators stored on a prototype by precompiled libraries. The adapter stays out of builds that leave `mobx` untouched.
+
 After verifying the app, replace your own imports with `@xmob/core` and the matching adapter. Keep only the aliases still needed by dependencies. See the [migration guide](https://js2me.github.io/xmob/migration.html) or [copy the AI migration prompt](https://js2me.github.io/xmob/migration.html#migrate-with-an-ai-agent).
 
 ## Shared application code

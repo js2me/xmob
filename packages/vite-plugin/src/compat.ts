@@ -107,6 +107,8 @@ export async function analyze(root: string, aliases: Alias[]) {
     }
   }
   const packagesToInline = [...names].sort();
+  const shared = ['@xmob/core', 'react'];
+  if (users.has('mobx')) shared.push('@xmob/vite-plugin/legacy');
   const usesAlias = new RegExp(
     `\\brequire\\s*\\(\\s*['"](?:${aliases.map((a) => a.name).join('|')})['"]`,
   );
@@ -132,6 +134,10 @@ export async function analyze(root: string, aliases: Alias[]) {
     const external = options.resolve?.external;
     const skip = Array.isArray(external) ? external : [];
     const included = packagesToInline.filter((name) => !skip.includes(name));
+    // На сервере пакет плагина может отсутствовать после установки без devDependencies.
+    if (build && users.has('mobx') && !skip.includes('@xmob/vite-plugin')) {
+      included.push('@xmob/vite-plugin');
+    }
     if (!included.length) return;
 
     // Vite matches package names. Vitest also applies noExternal to file paths.
@@ -150,11 +156,7 @@ export async function analyze(root: string, aliases: Alias[]) {
     );
     return {
       resolve: { noExternal },
-      optimizeDeps: optimize(
-        entries,
-        ['@xmob/core', 'react', 'solid-js'],
-        options.optimizeDeps,
-      ),
+      optimizeDeps: optimize(entries, [...shared, 'solid-js'], options.optimizeDeps),
     };
   }
 
@@ -182,7 +184,7 @@ export async function analyze(root: string, aliases: Alias[]) {
       if (options?.enabled === false) return;
       // Solid DOM tests need the browser conditions selected by vite-plugin-solid.
       if (entries.includes('@xmob/solid')) entries.push('solid-js', 'solid-js/web');
-      const deps = optimize(entries, ['@xmob/core', 'react'], options);
+      const deps = optimize(entries, shared, options);
       if (deps) return { ...deps, enabled: true };
     };
     return {
