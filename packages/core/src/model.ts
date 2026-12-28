@@ -1,9 +1,11 @@
+import { DEV, state } from './shared.js';
 import { inject, Injector, type InjectOptions, type Token } from './di.js';
 import type { ComponentOptions, ModelType } from './component.js';
 import { failInitialization, type Lookup, type Setup } from './context.js';
 import { renderStatic, runInAction } from './graph.js';
 import { createRecord } from './objects.js';
-import { mountModel } from './mount.js';
+import type { Renderer } from './devtools-protocol.js';
+import { afterMount, mountModel } from './mount.js';
 
 export { renderStatic };
 export { mountTimer, mountFetch } from './mount.js';
@@ -53,6 +55,7 @@ export function createModel<P extends object, M extends object>(
   Model: ModelType<P, M>,
   initial: NoInfer<P>,
   options: ComponentOptions & { deferred?: boolean } = {},
+  renderer?: Renderer,
 ): ModelScope<P, M> {
   const injector = new Injector(Model.providers, options.injector, options.deferred);
   const props: P = createRecord(Object.prototype);
@@ -80,6 +83,18 @@ export function createModel<P extends object, M extends object>(
     const model = options.deferred
       ? renderStatic(() => injector.get(Model))
       : injector.get(Model);
+    if (DEV && state.devtools) {
+      afterMount(injector, () =>
+        state.devtools?.mount({
+          name: Model.name || 'Anonymous',
+          renderer: renderer ?? 'Model',
+          model,
+          props,
+          owner: injector,
+          run: (fn) => injector.run(() => runInAction(fn)),
+        }),
+      );
+    }
     mountModel(injector, model);
     return { injector, model, update, destroy: () => injector.destroy() };
   } catch (error) {

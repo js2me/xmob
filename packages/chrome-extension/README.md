@@ -1,0 +1,36 @@
+# xmob DevTools for Chrome
+
+Inspect a running xmob application in the **xmob** DevTools tab or Chrome's side panel. Open either panel after the app has started. The inspector discovers mounted models from development builds of `@xmob/core` in the main frame.
+
+![The Review model, its reactive links, props and actions](../../docs/public/devtools.png)
+
+## Install
+
+Chrome 116 or later supports both surfaces. Unzip the versioned archive from the **xmob-chrome-extension** CI artifact, or run these commands from the repository root with Node.js 24.
+
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+pnpm build:extension
+```
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and select the directory containing `manifest.json`. Local builds put it in `packages/chrome-extension/dist`.
+3. Run `pnpm dev:react` or `pnpm dev:solid`. Open the local URL and click the xmob toolbar icon. Alternatively, open DevTools and select **xmob** in the tab bar or its **»** menu.
+
+The build also writes `artifacts/xmob-chrome-extension-<version>.zip` in this package. After rebuilding, reload the extension in Chrome and reopen the inspector. This workspace is private. Its version controls the manifest and ZIP independently of npm packages.
+
+## Try it
+
+Select **Review**. Hover or focus `pendingOnly`, pin it and click **Pending only** in the app. **Watches** keeps recent values, **Activity** links changes to live models and **Runtime** lists the shared graph, stores and root services. Use **Show reactive links** on an observable to see its readers.
+
+See the [guide](../../docs/devtools.md) for editing, invoking methods, supported models and privacy. Edits and calls affect the live application.
+
+## Test
+
+```sh
+pnpm --filter @xmob/chrome-extension exec playwright install chromium
+pnpm test:extension
+```
+
+Playwright extracts the built ZIP, loads it into a fresh Chromium profile and controls the actual side panel and DevTools targets through CDP. The tests use the repository's React and Solid examples. `pnpm check` also verifies the inspector protocol, development registry, production tree-shaking and size budgets.

@@ -41,7 +41,8 @@ export function renderComponent<P extends object, M extends object>(
       }
       untrack(() => {
         if (binding) binding.update(next);
-        else binding = createModel(Model, next, { ...options, injector, deferred: true });
+        else
+          binding = createModel(Model, next, { ...options, injector, deferred: true }, 'Solid');
       });
     });
     onCleanup(binding.destroy);

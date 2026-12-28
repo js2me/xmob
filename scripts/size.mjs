@@ -87,6 +87,11 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   const included = Object.entries(output.inputs)
     .filter(([, size]) => size.bytesInOutput > 0)
     .map(([path]) => path);
+  if (
+    included.some((path) => path.endsWith('/devtools.js')) ||
+    /recordUntil|\.devtools\b/.test(result.outputFiles[0].text)
+  )
+    throw new Error('Development inspector bundled into ' + name);
   const usesInternal = pkg === queries || pkg === api || pkg === routing;
   if (
     usesInternal &&

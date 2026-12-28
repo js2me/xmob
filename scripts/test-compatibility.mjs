@@ -14,7 +14,11 @@ const app = mkdtempSync(join(tmpdir(), 'xmob-consumer-'));
 const run = (command, args) => execFileSync(command, args, { cwd: app, stdio: 'inherit' });
 
 try {
-  execFileSync('pnpm', ['-r', 'pack', '--pack-destination', app], { stdio: 'inherit' });
+  execFileSync(
+    'pnpm',
+    ['-r', '--filter', '!@xmob/chrome-extension', 'pack', '--pack-destination', app],
+    { stdio: 'inherit' },
+  );
   cpSync('tsconfig.base.json', join(app, 'tsconfig.base.json'));
   cpSync('examples', join(app, 'examples'), {
     recursive: true,

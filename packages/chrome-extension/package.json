@@ -1,0 +1,23 @@
+{
+  "name": "@xmob/chrome-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Live xmob inspector for Chrome DevTools and the side panel",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "check": "tsc -p tsconfig.json",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/chrome": "^0.3.10",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

@@ -4,3 +4,5 @@ docs/.vitepress/
 docs/changelog/
 docs/changelog.md
 docs/public/demos/
+packages/chrome-extension/test-results/
+packages/chrome-extension/playwright-report/

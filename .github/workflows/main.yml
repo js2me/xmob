@@ -34,6 +34,28 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  chrome-extension:
+    name: Chrome extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @xmob/chrome-extension exec playwright install --with-deps chromium
+      - name: Test the packaged extension in Chromium
+        run: pnpm test:extension
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xmob-chrome-extension
+          path: packages/chrome-extension/artifacts/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
   compatibility:
     name: React ${{ matrix.react }} and Solid on Vite ${{ matrix.vite }}
     runs-on: ubuntu-latest

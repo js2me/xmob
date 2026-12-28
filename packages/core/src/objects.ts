@@ -1,4 +1,4 @@
-import { fail } from './shared.js';
+import { DEV, fail, GraphKey, state } from './shared.js';
 import { Derived } from './computed.js';
 import { action, actionBound, wrapAction } from './action.js';
 import { flow, flowBound } from './flow.js';
@@ -107,6 +107,9 @@ function apply(
           );
       }
     }
+    // Ignore nested deep conversions and stores owned by a DI scope.
+    if (DEV && !state[GraphKey.Context] && (target === source || options?.name))
+      state.devtools?.store(target, options?.name);
     return target;
   });
 }

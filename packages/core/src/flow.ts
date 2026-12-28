@@ -1,3 +1,4 @@
+import { DEV, state } from './shared.js';
 import { runInAction } from './graph.js';
 import type { CancellablePromise } from './effects.js';
 
@@ -34,6 +35,7 @@ export function flow<Args extends any[], T>(
 ): (...args: Args) => CancellablePromise<T>;
 export function flow(fn: GeneratorFn): any {
   function execute(this: unknown, ...args: any[]) {
+    if (DEV) state.devtools?.trace('flow', fn, this, execute);
     const iterator = fn.apply(this, args);
     let done: boolean;
     let yielded: any;
@@ -69,6 +71,7 @@ export function flow(fn: GeneratorFn): any {
       { cancel },
     );
   }
+  if (DEV) state.devtools?.methods.set(execute, 'flow');
   flows.add(execute);
   return execute;
 }

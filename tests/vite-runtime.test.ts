@@ -13,6 +13,8 @@ async function runExample(
   const result = await build({
     root: resolve('examples', name),
     logLevel: 'silent',
+    esbuild: { jsxDev: false },
+    define: { 'process.env.NODE_ENV': '"production"' },
     resolve: fixture
       ? { alias: { '../file-list': resolve('tests/fixtures', fixture + '.tsx') } }
       : undefined,
@@ -32,6 +34,8 @@ async function runExample(
     (path) => entry.modules[path].renderedLength > 0,
   );
   expect(modules.some((path) => path.includes('/node_modules/mobx/'))).toBe(false);
+  expect(modules.some((path) => path.endsWith('/core/dist/devtools.js'))).toBe(false);
+  expect(entry.code).not.toContain('recordUntil');
   if (fixture === 'plain' || fixture === 'observer') {
     expect(
       modules.filter(

@@ -4,7 +4,7 @@ import type { OnMount } from './component.js';
 import type { Injector } from './di.js';
 
 // Re-enter the declaring scope so inject() works in delayed arguments and hooks.
-function afterMount(owner: Injector, start: () => void) {
+export function afterMount(owner: Injector, start: () => void) {
   const queue = owner[ScopeKey.Pending];
   if (queue) queue.add(() => owner.run(start));
   else owner.run(start);

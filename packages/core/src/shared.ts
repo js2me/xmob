@@ -1,3 +1,4 @@
+import { createDevTools, type DevTools } from './devtools.js';
 import type { Injector, Token } from './di.js';
 import type { Atom, Reaction } from './graph.js';
 import { DEV } from './env.js';
@@ -63,6 +64,7 @@ export const enum ReactionKey {
 
 // Bundles in one realm share the graph and current call stack. Each root owns its services.
 export interface Graph {
+  devtools?: DevTools;
   [GraphKey.Capturing]?: true | Reaction['capture'];
   [GraphKey.Context]?: Injector;
   [GraphKey.Active]: Reaction | undefined;
@@ -79,3 +81,15 @@ export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/4')] ??= {
   [GraphKey.Actions]: 0,
   [GraphKey.Queue]: [],
 });
+
+// The local NODE_ENV check lets esbuild drop even the registry factory.
+// DEV also protects direct ESM imports in browsers without a Node global.
+if (
+  DEV &&
+  process.env.NODE_ENV !== 'production' &&
+  typeof window !== 'undefined' &&
+  typeof WeakRef !== 'undefined' &&
+  typeof FinalizationRegistry !== 'undefined' &&
+  !state.devtools
+)
+  Object.defineProperty(state, 'devtools', { value: createDevTools(state) });

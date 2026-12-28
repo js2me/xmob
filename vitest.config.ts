@@ -1,6 +1,7 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  test: { exclude: [...configDefaults.exclude, 'packages/chrome-extension/tests/**'] },
   resolve: {
     // Node's default export condition for Solid selects the static server renderer.
     alias: [

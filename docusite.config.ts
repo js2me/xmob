@@ -65,6 +65,7 @@ export default defineConfig({
       items: [
         { text: 'API by package', link: '/api' },
         { text: 'Custom observables', link: '/atoms' },
+        { text: 'Chrome DevTools', link: '/devtools' },
         { text: 'Testing and troubleshooting', link: '/testing' },
       ],
     },

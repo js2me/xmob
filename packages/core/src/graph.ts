@@ -130,6 +130,7 @@ export class Reaction implements IReactionPublic {
 
   runReaction_() {
     if (this.disposed || !this.stale || !this.changed()) return;
+    if (DEV) state.devtools?.trace('reaction', this.name || 'Reaction');
     this.stale = true;
     this.#invalidate();
   }
@@ -255,13 +256,15 @@ export class Atom implements IAtom {
   }
 
   reportChanged() {
-    if (
-      DEV &&
-      !state[GraphKey.Actions] &&
-      (state.enforceActions === 'always' ||
-        (this[AtomKey.Live] && state.enforceActions === 'observed'))
-    )
-      console.warn('Use action');
+    if (DEV) {
+      state.devtools?.trace('write', 'Observable', this, undefined, this.observers.size);
+      if (
+        !state[GraphKey.Actions] &&
+        (state.enforceActions === 'always' ||
+          (this[AtomKey.Live] && state.enforceActions === 'observed'))
+      )
+        console.warn('Use action');
+    }
     state[GraphKey.LastSet] = undefined;
     this.version++;
     // Repeated writes can reuse the first notification until a reader

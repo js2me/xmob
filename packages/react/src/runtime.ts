@@ -108,7 +108,12 @@ export function renderComponent<P extends object, M extends object>(
       () =>
         parent?.destroyed
           ? undefined
-          : createModel(Model, props, { ...options, injector: parent, deferred: true }),
+          : createModel(
+              Model,
+              props,
+              { ...options, injector: parent, deferred: true },
+              'React',
+            ),
       [Model, parent, generation],
     );
 

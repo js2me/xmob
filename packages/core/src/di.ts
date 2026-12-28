@@ -1,6 +1,6 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
-import { fail, GraphKey, ScopeKey, state } from './shared.js';
+import { DEV, fail, GraphKey, ScopeKey, state } from './shared.js';
 import {
   type Lookup,
   assertAlive,
@@ -112,6 +112,7 @@ export class Injector extends DestroyRef implements Disposable {
     super();
     assertAlive(parent);
     this.parent = parent;
+    if (DEV) state.devtools?.scope(this, this.#definitions, deferred);
     if (providers) this.provide(providers);
     if (deferred) this[ScopeKey.Pending] = new Set();
     else parent?.[ScopeKey.Scopes].add(this);

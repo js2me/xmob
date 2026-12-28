@@ -2,6 +2,8 @@
 
 Start with the model and add a renderer test for the view. A model test can check state transitions and cancellation without a browser. To verify JSX tracking, constructor transforms or hydration, run the framework's Vite pipeline.
 
+Use [xmob DevTools for Chrome](devtools.md) to inspect mounted models, watch individual fields and trace writes in a running development build.
+
 ## Test a model without a renderer
 
 ```ts

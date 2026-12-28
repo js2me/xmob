@@ -1,0 +1,199 @@
+import { bridgeKey, type Request, type Reply } from './protocol.js';
+
+export const inDevTools = !!chrome.devtools?.inspectedWindow;
+export const origins = ['http://*/*', 'https://*/*'];
+
+type Target = 'devtools' | { tabId: number; documentIds: [string] };
+export type Select = (target?: Target, message?: string) => void;
+
+// Chrome serializes this function into the inspected page's main world. It
+// must have no closed-over names. All dynamic inputs travel as data.
+function invoke(key: string, request: Request): Reply {
+  const handler = Object.getOwnPropertyDescriptor(globalThis, Symbol.for(key))?.value;
+  if (typeof handler === 'function') return handler(request);
+  const found = ['@xmob/4', '@xmob/3', '@xmob/2', '@xmob'].some((name) =>
+    Object.hasOwn(globalThis, Symbol.for(name)),
+  );
+  return found ? { install: true } : { absent: true };
+}
+
+function evaluate<T>(expression: string) {
+  return new Promise<T>((resolve, reject) => {
+    chrome.devtools.inspectedWindow.eval<T>(expression, (result, error) => {
+      if (error)
+        reject(new Error(error.value || error.description || 'Unable to inspect this page'));
+      else resolve(result);
+    });
+  });
+}
+
+let script: Promise<string> | undefined;
+
+export class Connection {
+  readonly token = crypto.randomUUID();
+  private alive = true;
+  constructor(readonly target: Target) {}
+
+  private async send(request: Request): Promise<Reply> {
+    if (this.target === 'devtools') {
+      return evaluate(
+        '(' + invoke.toString() + ')(...' + JSON.stringify([bridgeKey, request]) + ')',
+      );
+    }
+    const [frame] = await chrome.scripting.executeScript({
+      target: this.target,
+      world: 'MAIN',
+      func: invoke,
+      args: [bridgeKey, request],
+    });
+    if (!frame?.result) throw new Error('The page did not respond');
+    return frame.result;
+  }
+
+  async request(task: Request['task'], document?: string) {
+    const request = { token: this.token, task, document };
+    if (this.target !== 'devtools' && task.kind !== 'read') {
+      const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!this.alive || active?.id !== this.target.tabId)
+        throw new Error('The active tab changed');
+    }
+    let response = await this.send(request);
+    if (this.alive && 'install' in response && task.kind === 'read') {
+      if (this.target === 'devtools') {
+        script ??= fetch(chrome.runtime.getURL('page.js')).then((r) => r.text());
+        const source = await script;
+        if (this.alive) await evaluate(source + '\n; null');
+      } else {
+        await chrome.scripting.executeScript({
+          target: this.target,
+          world: 'MAIN',
+          files: ['page.js'],
+        });
+      }
+      // Never retry a command. It could already have changed application state.
+      if (this.alive) response = await this.send(request);
+    }
+    return response;
+  }
+
+  async copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (error) {
+      if (!this.alive || this.target !== 'devtools') throw error;
+      // DevTools provides its own clipboard helper when the embedded frame
+      // does not have focus. The copied string is passed as a JSON literal.
+      await evaluate('copy(' + JSON.stringify(text) + '); null');
+    }
+  }
+
+  close() {
+    this.alive = false;
+    this.suspend();
+  }
+
+  suspend() {
+    void this.send({ token: this.token, task: { kind: 'close' } }).catch(() => {});
+  }
+}
+
+export function observeTarget(select: Select) {
+  if (inDevTools) {
+    let visible = true;
+    let changed = false;
+    const show = () => {
+      visible = true;
+      if (changed) select('devtools');
+      changed = false;
+    };
+    const hide = () => {
+      visible = false;
+    };
+    const navigate = () => {
+      if (visible) select('devtools');
+      else changed = true;
+    };
+    chrome.devtools.network.onNavigated.addListener(navigate);
+    window.addEventListener('xmob-shown', show);
+    window.addEventListener('xmob-hidden', hide);
+    select('devtools');
+    return () => {
+      chrome.devtools.network.onNavigated.removeListener(navigate);
+      window.removeEventListener('xmob-shown', show);
+      window.removeEventListener('xmob-hidden', hide);
+    };
+  }
+
+  let generation = 0;
+  let tabId: number | undefined;
+  let windowId: number | undefined;
+  let current: string | undefined;
+  const access =
+    'Click the xmob toolbar icon on this tab to grant access. Chrome blocks extensions on internal pages.';
+  const update = async () => {
+    const revision = ++generation;
+    if (document.hidden) return;
+    try {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        ...(windowId == null ? { currentWindow: true } : { windowId }),
+      });
+      if (revision !== generation || !tab?.id) return;
+      windowId = tab.windowId;
+      tabId = tab.id;
+      if (!/^https?:/.test(tab.url || tab.pendingUrl || '')) {
+        current = undefined;
+        select(undefined, access);
+        return;
+      }
+      const [frame] = await chrome.scripting.executeScript({
+        target: { tabId },
+        injectImmediately: true,
+        func: () => null,
+      });
+      if (revision !== generation || !frame || current === frame.documentId) return;
+      current = frame.documentId;
+      select({ tabId, documentIds: [current] });
+    } catch {
+      if (revision !== generation) return;
+      current = undefined;
+      select(undefined, access);
+    }
+  };
+  const reset = () => {
+    current = undefined;
+    tabId = undefined;
+    select();
+    void update();
+  };
+  const activate = (event: chrome.tabs.OnActivatedInfo) => {
+    if (windowId == null || windowId === event.windowId) reset();
+  };
+  const change = (id: number, info: chrome.tabs.OnUpdatedInfo) => {
+    if (id === tabId && info.status) void update();
+  };
+  const grant = (tab: chrome.tabs.Tab) => {
+    if (tab.id === tabId) void update();
+  };
+  const replace = (_added: number, removed: number) => {
+    if (removed === tabId) reset();
+  };
+  chrome.tabs.onActivated.addListener(activate);
+  chrome.tabs.onUpdated.addListener(change);
+  chrome.tabs.onReplaced.addListener(replace);
+  chrome.permissions.onAdded.addListener(update);
+  chrome.permissions.onRemoved.addListener(reset);
+  chrome.action.onClicked.addListener(grant);
+  document.addEventListener('visibilitychange', reset);
+  void update();
+  return () => {
+    generation++;
+    chrome.tabs.onActivated.removeListener(activate);
+    chrome.tabs.onUpdated.removeListener(change);
+    chrome.tabs.onReplaced.removeListener(replace);
+    chrome.permissions.onAdded.removeListener(update);
+    chrome.permissions.onRemoved.removeListener(reset);
+    chrome.action.onClicked.removeListener(grant);
+    document.removeEventListener('visibilitychange', reset);
+  };
+}

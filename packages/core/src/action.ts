@@ -1,4 +1,4 @@
-import { GraphKey } from './shared.js';
+import { DEV, GraphKey } from './shared.js';
 import { runInAction, transaction, state } from './graph.js';
 
 type Fn = (this: any, ...args: any[]) => any;
@@ -6,9 +6,11 @@ type Context = ClassMethodDecoratorContext<any, Fn> | ClassFieldDecoratorContext
 
 export function wrapAction(fn: Fn, auto = false) {
   function wrapped(this: unknown, ...args: any[]) {
+    if (DEV) state.devtools?.trace('action', fn, this, wrapped);
     const batch = auto && state[GraphKey.Active] ? transaction : runInAction;
     return batch(() => fn.apply(this, args));
   }
+  if (DEV) state.devtools?.methods.set(wrapped, 'action');
   actions.add(wrapped);
   return wrapped;
 }

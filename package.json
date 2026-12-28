@@ -5,7 +5,9 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -p tests && tsc -p examples/solid",
+    "build:extension": "pnpm --filter @xmob/chrome-extension build",
+    "test:extension": "pnpm build && pnpm build:extension && pnpm --filter @xmob/chrome-extension test:e2e",
+    "typecheck": "tsc -p tests && tsc -p examples/solid && pnpm --filter @xmob/chrome-extension check",
     "test": "vitest run",
     "test:mobx": "vitest run --config scripts/mobx/vitest.config.mjs",
     "bench": "pnpm build && node scripts/mobx/bench.mjs",
