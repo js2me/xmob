@@ -83,4 +83,4 @@ Check a file and click **Pending only**. The list hides the checked file and upd
 - [Connect a module](modules.md) to start and stop a plugin, a lazy panel or a microfrontend.
 - [Declare routes](routing.md) and keep typed filters in the URL.
 - [Set up server rendering](ssr.md) to render full HTML and start browser work on mount.
-- [Find an API by package](api.md) to check imports and available options.
+- [Look up an export](api.md) to check its signature, options and return value.

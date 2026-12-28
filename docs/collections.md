@@ -1,6 +1,6 @@
 # Collections and snapshots
 
-Choose an array for ordered rows, a map for lookup by ID and a set for membership. Use plain objects for named fields. You can mutate all four in place.
+Choose an [array](api/observable-array.md) for ordered rows, a [map](api/observable-map.md) for lookup by ID and a [set](api/observable-set.md) for membership. Use plain objects for named fields. You can mutate all four in place.
 
 ## Arrays
 
@@ -66,7 +66,7 @@ stop();
 
 Reading a missing field such as `filters.owner` tracks that specific key. Adding `filters.state` leaves that reader idle. The expression `'owner' in filters` responds to adding and removing `owner`. Assigning a new value to an existing `owner` only affects value readers.
 
-`keys`, `values` and `entries` return arrays. `get` and `has` read a key. `set` can write one key, add a value to a set or apply a group of fields in a batch. `remove` deletes an object property, map key or set value. For an array it splices out the given index.
+[`keys`, `values` and `entries`](api/collection-helpers.md) return arrays. `get` and `has` read a key. `set` can write one key, add a value to a set or apply a group of fields in a batch. `remove` deletes an object property, map key or set value. For an array it splices out the given index.
 
 ## Convert to plain data
 
@@ -81,6 +81,6 @@ console.log(copy.paths.size); // 1
 console.log(JSON.stringify({ paths: [...copy.paths] }));
 ```
 
-`toJS` unwraps boxes and computed values. It copies enumerable own string fields of observable objects, observable arrays, maps and sets. Non-observable objects pass through by reference. Map keys retain their identity and back-references in an observable graph are preserved.
+[`toJS`](api/to-js.md) unwraps boxes and computed values. It copies enumerable own string fields of observable objects, observable arrays, maps and sets. Non-observable objects pass through by reference. Map keys retain their identity and back-references in an observable graph are preserved.
 
 For JSON, explicitly encode maps and sets, omit cycles and select the fields you want to send. Getters, prototype methods and non-enumerable accessors need explicit handling.

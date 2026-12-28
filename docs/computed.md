@@ -1,6 +1,6 @@
 # Computed values
 
-Put a calculation in a getter when the answer follows from existing state. A computed value records its own dependencies and evaluates lazily. Its readers can skip updates when the answer stays the same.
+Put a calculation in a getter when the answer follows from existing state. A [computed value](api/computed.md) records its own dependencies and evaluates lazily. Its readers can skip updates when the answer stays the same.
 
 ## Derive a value
 
@@ -89,7 +89,7 @@ A filter returns a fresh array. A shallow comparison can avoid notifying readers
 | `comparer.shallow`    | Compare one level of entries      |
 | `comparer.structural` | Compare nested values recursively |
 
-The same functions are exported as `compareDefault`, `compareIdentity`, `compareShallow` and `compareStructural`. Use `computed.struct` for a structurally compared class getter. Comparisons cost work, so use them when they avoid a more expensive update.
+The [comparison functions](api/comparer.md) are also exported as `compareDefault`, `compareIdentity`, `compareShallow` and `compareStructural`. Use `computed.struct` for a structurally compared class getter. Comparisons cost work, so use them when they avoid a more expensive update.
 
 ## Write through a computed value
 

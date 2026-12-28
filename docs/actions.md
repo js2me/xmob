@@ -1,6 +1,6 @@
 # Actions and async work
 
-Use an action for a change that involves several writes. Readers see the final values when the outermost action finishes. The writes themselves take effect immediately, even if a later statement throws.
+Use an [action](api/action.md) for a change that involves several writes. Readers see the final values when the outermost action finishes. The writes themselves take effect immediately, even if a later statement throws.
 
 ## Batch writes
 
@@ -24,13 +24,13 @@ The output is `0 0` followed by `4 4`. The nested call to `finish` runs inside t
 
 Repeated reads of a [computed value](computed.md#when-the-cache-is-shared) share one cached result throughout the batch. A read after a write sees the updated value, even before the action finishes.
 
-| API                                | Use                                                                     |
-| ---------------------------------- | ----------------------------------------------------------------------- |
-| `action(fn)` or `action(name, fn)` | Reuse a function that batches writes and leaves its own reads untracked |
-| `runInAction(fn)`                  | Execute a batch immediately and return the result                       |
-| `transaction(fn)`                  | Batch writes while preserving the current tracking context              |
-| `untracked(fn)`                    | Read values without subscribing to them                                 |
-| `action.bound`                     | Bind a class method to its instance and run it as an action             |
+| API                                                 | Use                                                                     |
+| --------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`action(fn)` or `action(name, fn)`](api/action.md) | Reuse a function that batches writes and leaves its own reads untracked |
+| [`runInAction(fn)`](api/run-in-action.md)           | Execute a batch immediately and return the result                       |
+| [`transaction(fn)`](api/transaction.md)             | Batch writes while preserving the current tracking context              |
+| [`untracked(fn)`](api/untracked.md)                 | Read values without subscribing to them                                 |
+| [`action.bound`](api/action.md#action-bound)        | Bind a class method to its instance and run it as an action             |
 
 Methods instrumented by `makeAutoObservable` act as actions when invoked by an event. When called inside a tracked read they keep dependency tracking, so a helper method can read other fields for a getter.
 
@@ -66,7 +66,7 @@ For requests tied to changing props, cancel the previous request and check the s
 
 ## Cancel a flow
 
-`flow` turns a synchronous generator into a function returning a cancellable promise. Each step, including the step after a `yield`, runs as an action.
+[`flow`](api/flow.md) turns a synchronous generator into a function returning a cancellable promise. Each step, including the step after a `yield`, runs as an action.
 
 ```ts
 import { flow, isFlowCancellationError, observable } from '@xmob/core';
@@ -99,4 +99,4 @@ Use `flow.bound` for an explicitly annotated method. When TypeScript sees the or
 
 ## Check action boundaries
 
-In development, `configure({ enforceActions: 'observed' })` warns about writes to observed state outside actions. Use `'always'` to warn even for unobserved state. The default is `'never'`. This setting affects the shared runtime, so restore it after tests. Production builds omit these warnings. Both modes apply the write.
+In development, [`configure({ enforceActions: 'observed' })`](api/configure.md) warns about writes to observed state outside actions. Use `'always'` to warn even for unobserved state. The default is `'never'`. This setting affects the shared runtime, so restore it after tests. Production builds omit these warnings. Both modes apply the write.

@@ -50,7 +50,7 @@ Use [`inject(Draft)` in a nested JSX function](models.md#inject-a-parent-model) 
 
 ## Explicit tracking
 
-Use `observer` when the plugin cannot recognize a React component. A function returning only text has no JSX return to identify.
+Use [`observer`](api/observer.md) when the plugin cannot recognize a React component. A function returning only text has no JSX return to identify.
 
 ```tsx
 import { observable, observer } from '@xmob/core';

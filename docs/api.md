@@ -1,82 +1,121 @@
-# API by package
+---
+title: API reference
+description: Find xmob functions by name, with call signatures, return types, options and TypeScript examples.
+---
 
-Start with `@xmob/core`. Its store API works in TypeScript without a renderer. For JSX, install the adapter for your framework and add [`xmob()` to Vite](vite.md). Application code can keep importing from the core in both frameworks.
+# API reference {#api-by-package}
 
 ## @xmob/core
 
-| Task                                                        | Exports                                                                                                                  |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| [Create observable state](stores.md)                        | `observable`, `observable.object`, `observable.box`, `makeAutoObservable`, `makeObservable`, `extendObservable`          |
-| [Choose conversion depth](stores.md#choose-what-to-observe) | `observable.deep`, `observable.ref`, `observable.shallow`, `observable.struct`                                           |
-| [Use standard decorators](stores.md#standard-decorators)    | `observableDeep`, `observableRef`, `observableShallow`, `observableStruct`, `computedStruct`, `actionBound`, `flowBound` |
-| [Manage collections](collections.md)                        | `observable.array`, `observable.map`, `observable.set`, `ObservableMap`, `ObservableSet`                                 |
-| [Work with dynamic data](collections.md#dynamic-fields)     | `keys`, `values`, `entries`, `get`, `has`, `set`, `remove`, `toJS`                                                       |
-| [Batch updates](actions.md)                                 | `action`, `action.bound`, `runInAction`, `transaction`, `untracked`, `configure`                                         |
-| [Run asynchronous steps](actions.md#cancel-a-flow)          | `flow`, `flow.bound`, `flowResult`, `FlowCancellationError`, `isFlowCancellationError`                                   |
-| [Derive values](computed.md)                                | `computed`, `computed.struct`, `comparer`, `compareDefault`, `compareIdentity`, `compareShallow`, `compareStructural`    |
-| [Subscribe to changes](reactions.md)                        | `autorun`, `reaction`, `when`                                                                                            |
-| [Connect an external source](atoms.md)                      | `createAtom`, `getAtom`, `Atom`, `Reaction`, `onBecomeObserved`, `onBecomeUnobserved`                                    |
-| [Define views](models.md)                                   | `component`, `observer`, `ComponentOptions`, `ModelType`, `OnMount`                                                      |
+| Export                                | Use it to                                                      |
+| ------------------------------------- | -------------------------------------------------------------- |
+| [`observable`](api/observable.md)     | Create reactive state from a value, record or collection.      |
+| [`computed`](api/computed.md)         | Derive a value on demand and skip updates when it stays equal. |
+| [`action`](api/action.md)             | Wrap a function so its writes reach readers together.          |
+| [`runInAction`](api/run-in-action.md) | Run a batch immediately, including after an `await`.           |
+| [`autorun`](api/autorun.md)           | Run now and again when a value read by the callback changes.   |
+| [`reaction`](api/reaction.md)         | Run an effect when a selected result changes.                  |
+| [`when`](api/when.md)                 | Wait for a condition once, with a callback or promise.         |
+
+### Stores and annotations
+
+- [`makeAutoObservable`](api/make-auto-observable.md) infers fields, computed getters, actions and flows on an instance.
+- [`makeObservable`](api/make-observable.md) instruments only the members you list. [`extendObservable`](api/extend-observable.md) adds new members.
+- [`observable.object`](api/observable.md#observable-object) creates a record with dynamic keys. [`observable.box`](api/observable-box.md) holds a single value with `get` and `set`.
+- Choose [`observable.deep`](api/observable.md#observable-deep), [`observable.ref`](api/observable.md#observable-ref), [`observable.shallow`](api/observable.md#observable-shallow) or [`observable.struct`](api/observable.md#observable-struct) per field. The [named decorators](api/observable.md#excluded-fields-and-decorators) are `observableDeep`, `observableRef`, `observableShallow` and `observableStruct`.
+- [`comparer`](api/comparer.md) groups four equality checks, also exported as [`compareDefault`, `compareIdentity`, `compareShallow` and `compareStructural`](api/comparer.md#functions). Use [`computed.struct` or `computedStruct`](api/computed.md#computed-struct) for getters.
+
+### Collections and snapshots
+
+- [`observable.array`](api/observable-array.md) keeps an ordered list with `remove`, `replace` and `clear`.
+- [`observable.map`](api/observable-map.md) creates an `ObservableMap` with per-key tracking. [`observable.set`](api/observable-set.md) creates an `ObservableSet` for membership.
+- [`keys`, `values` and `entries`](api/collection-helpers.md#keys-values-and-entries) return arrays. Read with [`get` and `has`](api/collection-helpers.md#get-and-has), write with [`set`](api/collection-helpers.md#set) or [`remove`](api/collection-helpers.md#remove).
+- [`toJS`](api/to-js.md) copies observable data into ordinary objects and collections.
+
+### Async work and batching
+
+- [`flow`](api/flow.md) wraps a generator in cancellable actions. [`flowResult`](api/flow.md#flowresult) exposes the promise type. [`isFlowCancellationError`](api/flow.md#cancellation) identifies a `FlowCancellationError`.
+- Bind callbacks with [`action.bound` or `actionBound`](api/action.md#action-bound) and [`flow.bound` or `flowBound`](api/flow.md#flow-bound).
+- [`transaction`](api/transaction.md) batches writes while preserving tracking. [`untracked`](api/untracked.md) excludes reads from tracking.
+- [`configure`](api/configure.md) sets development warnings for writes outside actions.
 
 ### Inspect a value
 
-`isObservable` tests whether a value participates in the graph. Use `isObservableObject`, `isObservableArray`, `isObservableMap`, `isObservableSet` or `isBoxedObservable` for a specific representation. Check members with `isObservableProp` and `isComputedProp`. Check a computed value, action or flow with `isComputed`, `isAction` or `isFlow`.
+Given `const order = observable({ price: 4 })`, [`isObservable(order)`](api/is-observable.md) returns `true`. Checking `order.price` alone tests the number `4` and returns `false`. To check the field, call [`isObservableProp(order, 'price')`](api/is-observable.md#properties).
 
-### TypeScript types
+| Check                     | Functions                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Object, array, map or set | [`isObservableObject`, `isObservableArray`, `isObservableMap`, `isObservableSet`](api/is-observable.md#containers) |
+| Box or derived value      | [`isBoxedObservable`, `isComputed`](api/is-observable.md#containers)                                               |
+| Computed getter           | [`isComputedProp`](api/is-observable.md#properties)                                                                |
+| Wrapped function          | [`isAction`, `isFlow`](api/is-observable.md#functions)                                                             |
 
-- Stores and containers use `CreateObservableOptions`, `AnnotationsMap`, `AnnotationMapEntry`, `IObservableValue`, `IObservableArray`, `IObservableMapInitialValues` and `IObservableSetInitialValues`.
-- Computed values use `IComputedValue`, `IWritableComputedValue`, `IComputedValueOptions` and `IEqualsComparer`.
-- Subscriptions expose `IAutorunOptions`, `IReactionOptions`, `IWhenOptions`, `IReactionDisposer`, `IReactionPublic`, `IReactionContext`, `IAtom` and `Lambda`.
-- `CancellablePromise` describes the returned promises of flows and predicate-only `when` calls.
+### Custom tracking
+
+- [`createAtom` and `Atom`](api/create-atom.md) connect external sources. [`getAtom`](api/create-atom.md#getatom) retrieves an existing atom.
+- [`onBecomeObserved` and `onBecomeUnobserved`](api/create-atom.md#onbecomeobserved-and-onbecomeunobserved) follow the first and last reader.
+- [`Reaction`](api/reaction-class.md) lets a renderer control tracking and invalidation.
+
+### Views
+
+[`component`](api/component.md) gives each mounted view a model. [`observer`](api/observer.md) explicitly tracks a React view and preserves the original view in Solid. Both imports from `@xmob/core` require [`xmob()` in Vite](vite.md).
 
 ### Dependency injection
 
-A [component model](models.md#choose-a-factory-lifetime) can declare `static providers` as a `readonly Provider[]`. The `providers` option on `component` or `createModel` overrides matching tokens for that model.
+- [`createInjector` and `Injector`](api/create-injector.md) own providers. [`DestroyRef`](api/create-injector.md#destroyref) exposes cleanup and an abort signal.
+- [`inject`](api/inject.md) resolves a service. Define [`InjectionToken` and `Injectable`](api/inject.md#injectiontoken-and-injectable) for shared dependencies.
+- [`getCurrentInjector` and `runInInjectionContext`](api/inject.md#injection-context) inspect or set the current scope. The same DI exports are available from `@xmob/core/di`.
 
-[Create scopes and services](di.md) with `createInjector`, `Injector`, `Injectable`, `InjectionToken`, `inject`, `DestroyRef`, `getCurrentInjector` and `runInInjectionContext`. Use `Type`, `Token`, `Provider` and `InjectOptions` for reusable provider definitions. The same exports are available from `@xmob/core/di` for compatibility.
+### TypeScript types
 
-## @xmob/core/mobx
+Use `import type` from `@xmob/core`. Each link opens the API that uses the type.
 
-The [Vite alias](migration.md#mobx-imports) loads the store namespace and the MobX integration hooks from this entry. Use the main `@xmob/core` entry for application code.
-
-## @xmob/core/cli
-
-Core installs the `xmob` binary. The Node entry exports `runCli`, `commands`, `CommandRegistry`, `CommandHandler` and `CommandContext`. Run `xmob generate --help` to list registered generators. Each entry points to a package subpath that exports an async `run({ cwd, args })` handler. To add a generator, add its description and module entry to `commands.generate` and implement the handler in its package.
+- **Fields** · [`CreateObservableOptions`](api/observable.md#options) · [`AnnotationsMap`, `AnnotationMapEntry`](api/make-observable.md#annotations)
+- **Containers** · [`IObservableValue`](api/observable-box.md) · [`IObservableArray`](api/observable-array.md) · [`IObservableMapInitialValues`](api/observable-map.md) · [`IObservableSetInitialValues`](api/observable-set.md)
+- **Derivations** · [`IComputedValue`, `IWritableComputedValue`](api/computed.md#signatures-and-return-values) · [`IComputedValueOptions`](api/computed.md#options) · [`IEqualsComparer`](api/comparer.md#functions)
+- **Effects** · [`IAutorunOptions`](api/autorun.md#options) · [`IReactionOptions`](api/reaction.md#options) · [`IWhenOptions`](api/when.md#options-and-cancellation) · [`CancellablePromise`](api/flow.md)
+- **Tracking** · [`IReactionDisposer`, `IReactionContext`](api/autorun.md#callback-and-return-value) · [`IReactionPublic`](api/reaction.md#parameters-and-return-value) · [`IAtom`, `Lambda`](api/create-atom.md#iatom)
+- **Views** · [`ComponentOptions`, `ModelType`](api/component.md#parameters-and-result) · [`OnMount`](api/component.md#lifetime)
+- **Injection** · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
 
 ## @xmob/core/model
 
-[`createModel(Model, initialProps, options?)`](testing.md#test-a-model-without-a-renderer) returns a `ModelScope` with `model`, `injector`, `update(nextProps)` and `destroy()`. Pass `{ deferred: true }` for explicit activation in a custom host.
+[`createModel`](api/create-model.md) returns a `ModelScope` for tests and custom hosts with `model`, `injector`, `update` and `destroy`.
 
 ## @xmob/core/modules
 
-[`createModule(parent?)`](modules.md) returns `connect`, `disconnect` and `destroy` for managing local plugins, lazy features and microfrontends. A `ModuleLoader` supplies a `Module` whose `mount` function receives a `ModuleContext`. Calling `connect` returns a `ModuleConnection`.
+[`createModule`](api/create-module.md) connects and disconnects plugins and lazy features. Each `ModuleLoader` supplies a `Module` with a `mount` function that receives a `ModuleContext`. `connect` returns a `ModuleConnection`.
 
 ## @xmob/queries
 
-[Queries and mutations](queries.md) use `query(options)`, `mutation(fn, options?)` and `createQueryClient(options?)`. These factories return `Query<TData, TError>`, `Mutation<TData, TVariables, TError>` and `QueryClient`. Provide a client through `QUERY_CLIENT` or pass `client` in the options. Extend `BaseQueryClient` to customize the default implementation.
-
-Use [`infiniteQuery(options)`](queries.md#load-pages) for paginated reads. Its `InfiniteQuery<TPage, TPageParam, TError>` stores `InfiniteData<TPage, TPageParam>` in the same cache.
-
-`hashQueryKey(key)` returns the stable JSON representation used by the client. Object property order does not affect the hash.
+- [`query`](api/query.md) reads a cached result. [`infiniteQuery`](api/infinite-query.md) loads pages. [`mutation`](api/mutation.md) runs writes and tracks their progress.
+- [`createQueryClient`](api/create-query-client.md) creates a shared cache. Provide it through `QUERY_CLIENT` or extend `BaseQueryClient`. [`hashQueryKey`](api/create-query-client.md#hashquerykey) computes cache identity.
 
 ## @xmob/queries-api
 
-[Generated endpoints](queries-api.md) use `Endpoint<TParams, TData, TError>` and `HttpClient`. Each endpoint exposes `request`, `toQuery`, `toInfiniteQuery` and `toMutation`. Configure the transport with `HTTP_CLIENT`. Use `invalidateEndpoints` with any query client.
-
-`@xmob/queries-api/cli` exports `defineConfig` and `generateApi`. The `@xmob/queries-api/testing` entry provides Vitest mocks, request capture and MSW handlers.
+- [`Endpoint` and `HttpClient`](queries-api.md#use-the-generated-endpoints) issue HTTP requests. Configure transport through `HTTP_CLIENT`.
+- Generated endpoints expose `request`, [`toQuery`, `toMutation`](queries-api.md#reactive-reads-and-writes) and [`toInfiniteQuery`](queries-api.md#load-more-pages). Use `invalidateEndpoints` to refresh related reads.
+- `@xmob/queries-api/cli` exports [`defineConfig` and `generateApi`](queries-api.md#generator-options). `@xmob/queries-api/testing` provides [Vitest mocks, request capture and MSW handlers](queries-api.md#test-endpoints).
 
 ## @xmob/routing
 
-[Routing and navigation](routing.md) start with `createRouter(options?)` or the `ROUTER` injection token. Declare typed paths with `router.route`, overlays with `router.virtual` and groups with `router.group`. Call `start()` to resolve the initial URL. The public types include `Router`, `Route`, `VirtualRoute`, `RouteGroup`, `PathParams`, `InputParams` and `Navigation`.
-
-Use `createBrowserHistory`, `createHashHistory`, `createMemoryHistory` and `blockHistoryWhile` independently. Use `createQueryParams` for raw URL values. For typed query parameters, pass Zod schemas to `query.param(name, schema)` or the route’s `query` option. Zod is an optional peer dependency.
+- [`createRouter` and `ROUTER`](api/create-router.md) provide a router for typed paths, virtual routes and groups.
+- [`createBrowserHistory`, `createHashHistory`, `createMemoryHistory` and `blockHistoryWhile`](routing.md#choose-and-block-a-history) manage navigation independently.
+- [`createQueryParams`](routing.md#work-with-query-parameters) reads URL values. [Zod schemas](routing.md#validate-query-parameters-with-zod) are optional.
 
 ## @xmob/vite-plugin
 
-Import the default or named `xmob` function. `XmobOptions` controls the [framework selection and compatibility aliases](vite.md#options). The plugin runs at build time.
+[`xmob(options?)`](vite.md#options) is the default and named export. `XmobOptions` selects the framework and compatibility aliases.
 
 ## React and Solid adapters
 
-Install `@xmob/react` for [React](react.md) or `@xmob/solid` for [Solid](solid.md). Vite loads the selected adapter. New components can use `component` or plain JSX with observable reads.
+- [`@xmob/react`](react.md#explicit-tracking) exports `observer`, `Observer`, `useObserver`, `useLocalObservable`, `enableStaticRendering` and `isUsingStaticRendering`.
+- [`@xmob/solid`](solid.md#combine-solid-signals-with-xmob) exports `obs`, `enableObservableTracking` and `disableObservableTracking`.
 
-For migrations, the React adapter also exposes `observer`, `Observer`, `useObserver`, `useLocalObservable`, `enableStaticRendering` and `isUsingStaticRendering`. The Solid adapter exposes `obs`, `enableObservableTracking` and `disableObservableTracking`. See [MobX import aliases](migration.md#mobx-imports) before replacing dependencies.
+## @xmob/core/mobx
+
+The [MobX compatibility alias](migration.md#mobx-imports) loads the store namespace and integration hooks from this entry. Import application APIs from `@xmob/core`.
+
+## @xmob/core/cli
+
+The `xmob` binary runs [generators](queries-api.md#install-and-generate). Run `xmob generate --help` to list them. The Node entry exports `runCli`, `commands`, `CommandRegistry`, `CommandHandler` and `CommandContext`. To add a generator, register its description and module entry in `commands.generate`. The module exports an async `run({ cwd, args })` handler.

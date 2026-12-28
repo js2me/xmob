@@ -23,7 +23,7 @@ review.count++; // count is no longer read
 stop();
 ```
 
-By default `autorun` runs immediately, then follows the fields read on its latest run. New subscriptions inside a batch wait until the batch ends. Reads after an `await`, in a timer or in an explicit action sit outside the tracked read.
+By default [`autorun`](api/autorun.md) runs immediately, then follows the fields read on its latest run. New subscriptions inside a batch wait until the batch ends. Reads after an `await`, in a timer or in an explicit action sit outside the tracked read.
 
 ## Watch a selected value with reaction
 
@@ -42,7 +42,7 @@ review.file = 'test.ts';
 stop();
 ```
 
-Only the selector tracks reads. The effect runs as an action when the selector result changes. With `fireImmediately: true` the first effect receives `undefined` as its previous value. The default is to wait for the first change.
+In [`reaction`](api/reaction.md), only the selector tracks reads. The effect runs as an action when the selector result changes. With `fireImmediately: true` the first effect receives `undefined` as its previous value. The default is to wait for the first change.
 
 Returning a mutable object by itself tracks its identity. Select the specific fields you care about. For a newly allocated array of values, pass `{ equals: comparer.shallow }`.
 
@@ -57,7 +57,7 @@ connected.set(true);
 await ready;
 ```
 
-`when(predicate, effect)` runs the effect once and returns a disposer. Without an effect, `when` returns a promise. Calling `ready.cancel()`, aborting a supplied signal or reaching the timeout rejects the promise with `WHEN_CANCELLED`, `WHEN_ABORTED` or `WHEN_TIMEOUT` respectively. Handle these outcomes when work can be interrupted.
+[`when(predicate, effect)`](api/when.md) runs the effect once and returns a disposer. Without an effect, `when` returns a promise. Calling `ready.cancel()`, aborting a supplied signal or reaching the timeout rejects the promise with `WHEN_CANCELLED`, `WHEN_ABORTED` or `WHEN_TIMEOUT` respectively. Handle these outcomes when work can be interrupted.
 
 ## Restart work when inputs change
 

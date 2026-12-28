@@ -1,6 +1,6 @@
 # Observable stores
 
-An observable records which fields a view or reaction reads. When one of those fields changes, xmob can run that reader again. You can try the core examples in a TypeScript module without a UI framework or Vite plugin.
+An [observable](api/observable.md) records which fields a view or reaction reads. When one of those fields changes, xmob can run that reader again. You can try the core examples in a TypeScript module without a UI framework or Vite plugin.
 
 ## Start with a plain object
 
@@ -25,7 +25,7 @@ stop();
 
 The first run prints `Ada 0 1`. The final run prints `Lin 1 2`. Keep the value returned by `observable` and use it for subsequent reads and writes. Deep conversion wraps plain objects, arrays, maps and sets. If you still hold the original plain object, writes through that reference bypass the observable.
 
-For a single value, use `const count = observable.box(0)`, then `count.get()` and `count.set(1)`. A field such as `review.done` already supports assignment.
+For a single value, use [`const count = observable.box(0)`](api/observable-box.md), then `count.get()` and `count.set(1)`. A field such as `review.done` already supports assignment.
 
 By default `observable.box(value)` converts nested plain objects and collections. Use `observable.box(value, { deep: false })` to keep the original object and track only its replacement.
 
@@ -40,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## Give a class behavior
 
-`makeAutoObservable(this)` instruments the existing instance. It turns fields into observable values, getters into computed values, methods into auto actions and synchronous generator methods into flows.
+[`makeAutoObservable(this)`](api/make-auto-observable.md) instruments the existing instance. It turns fields into observable values, getters into computed values, methods into auto actions and synchronous generator methods into flows.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -72,7 +72,7 @@ The `autoBind` option keeps `this` when you pass a method to another function. A
 
 ## Choose what to observe
 
-Use overrides on `makeAutoObservable` to change a few fields. Use `makeObservable` to list exactly the members you want to instrument.
+Use overrides on `makeAutoObservable` to change a few fields. Use [`makeObservable`](api/make-observable.md) to list exactly the members you want to instrument.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -108,7 +108,7 @@ class Queue {
 | `observable.struct`               | Assigning a structurally different value. Treat the assigned object as immutable.   |
 | `false`                           | Exclude the member from automatic annotation                                        |
 
-Use a reference for opaque clients or cyclic external data. Recursive conversion expects acyclic input. For keys added at runtime, use [an observable object or map](collections.md). To add known fields to an existing instance, `extendObservable(target, { enabled: true })` returns the same target with the new fields. Repeating an existing observable key throws [`Already observable` (xmob 6)](errors/6.md).
+Use a reference for opaque clients or cyclic external data. Recursive conversion expects acyclic input. For keys added at runtime, use [an observable object or map](collections.md). To add known fields to an existing instance, [`extendObservable(target, { enabled: true })`](api/extend-observable.md) returns the same target with the new fields. Repeating an existing observable key throws [`Already observable` (xmob 6)](errors/6.md).
 
 ## Standard decorators
 

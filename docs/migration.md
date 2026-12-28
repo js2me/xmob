@@ -80,7 +80,7 @@ xmob supports a [subset of the MobX API](api.md). Check third-party packages tha
 
 The current core uses version 4 of the internal graph. If a host and [independently built modules](modules.md#independent-bundles) share state or services, upgrade their copies of `@xmob/core` and deploy the rebuilt bundles together. Protocols 3 and 4 keep separate reaction queues and injection contexts. Applications with a single copy of core need no setup changes.
 
-Call `makeObservable` or `makeAutoObservable` while the instance is still extensible. Each observable instance now stores its metadata under a non-enumerable symbol. It is visible to `Reflect.ownKeys` and `Object.getOwnPropertySymbols`. Use `Object.keys` to enumerate string fields and [the inspection API](api.md#inspect-a-value) to check observability.
+Call `makeObservable` or `makeAutoObservable` while the instance is still extensible. Each observable instance now stores its metadata under a non-enumerable symbol. It is visible to `Reflect.ownKeys` and `Object.getOwnPropertySymbols`. Use `Object.keys` to enumerate string fields and [the inspection API](api/is-observable.md) to check observability.
 
 ### Migrating from Signals
 
@@ -90,7 +90,7 @@ If you used `refBox(value)`, import `observable` from `@xmob/core` and use `obse
 
 The older `@xmob/core/signals` entry point was removed before 1.0. If you used its callable signals, follow the table below. The shared graph and injection context also changed. Rebuild the host and its independently built microfrontends together.
 
-The undocumented `$mobx`, `_getGlobalState` and `_isComputingDerivation` hooks are confined to the opt-in `mobx` alias. Use the [public inspection functions](api.md#inspect-a-value) to check observable values.
+The undocumented `$mobx`, `_getGlobalState` and `_isComputingDerivation` hooks are confined to the opt-in `mobx` alias. Use the [public inspection functions](api/is-observable.md) to check observable values.
 
 | Previous code                             | Core equivalent                                                    |
 | ----------------------------------------- | ------------------------------------------------------------------ |
