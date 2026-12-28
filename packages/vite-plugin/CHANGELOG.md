@@ -1,5 +1,11 @@
 # @xmob/vite-plugin
 
+## 0.1.5
+
+### Patch Changes
+
+- 21364af: Run leading side-effect imports such as `import './polyfills'` before loading the Solid adapter. Tracking still starts before the first value import and the JSX module body.
+
 ## 0.1.4
 
 ### Patch Changes
