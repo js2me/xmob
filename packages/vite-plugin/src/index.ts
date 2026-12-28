@@ -39,6 +39,17 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
   const enabled = (Object.keys(aliases) as (keyof typeof aliases)[])
     .filter((name) => compat === true || (compat && compat.includes(name)))
     .map((name) => ({ name, replacement: aliases[name] }));
+  const alias = enabled.map(({ name, replacement }) => ({
+    find: new RegExp(`^${name}$`),
+    replacement,
+  }));
+  // Старые и новые импорты должны использовать одни и те же декораторы.
+  if (enabled.some(({ name }) => name === 'mobx')) {
+    alias.push({
+      find: /^@xmob\/core$/,
+      replacement: fileURLToPath(new URL('./compat-core.js', import.meta.url)),
+    });
+  }
   let root: string;
   let analysis: ReturnType<typeof import('./compat.js').analyze> | undefined;
   const consumers = () =>
@@ -63,10 +74,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
           include: adapter ? [adapter, adapter + '/runtime', '@xmob/core/model'] : [],
         },
         resolve: {
-          alias: enabled.map(({ name, replacement }) => ({
-            find: new RegExp(`^${name}$`),
-            replacement,
-          })),
+          alias,
           dedupe: [...dedupe],
         },
       };
