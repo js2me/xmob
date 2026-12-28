@@ -6,7 +6,7 @@ Inspect a running xmob application in the **xmob** DevTools tab or Chrome's side
 
 ## Install
 
-Chrome 116 or later supports both surfaces. Open the latest [Chrome extension release](https://github.com/js2me/xmob/releases?q=chrome-extension), download `xmob-chrome-extension-<version>.zip` from **Assets** and unzip it. See the [changelog](CHANGELOG.md) for each version.
+Chrome 116 or later supports both surfaces. Open the latest [Chrome extension release](https://github.com/js2me/xmob/releases?q=chrome-extension), download `xmob-chrome-extension-<version>.zip` from **Assets** and unzip it. See the [changelog](CHANGELOG.md) for each version. From version 0.1.1, **Settings → Release notes** opens the GitHub release for the installed version.
 
 To build from source, run these commands from the repository root with Node.js 24.
 

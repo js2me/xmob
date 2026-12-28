@@ -12,6 +12,8 @@ Use **xmob** to inspect [component models](models.md), standalone stores and [DI
 
 To try [File review](examples.md#file-review), run `pnpm dev:react` or `pnpm dev:solid` and open the URL it prints. The embedded demos on this site are production builds inside frames. The extension inspects the main document.
 
+From version 0.1.1, open **Settings** in either panel to see the installed version. **Release notes** opens its GitHub release in a new tab.
+
 ## Follow a change
 
 Select **Review** in **Components**. The tree follows model injection scopes. Each **Row** has a stable instance number and a filename from its props. Search by name, instance number, prop, field or method. Use **Ctrl+F** or **Cmd+F** to focus search.

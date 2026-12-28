@@ -241,6 +241,25 @@ header b {
 .settings p {
   color: var(--subtle);
 }
+.release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  color: var(--subtle);
+  font-size: 12px;
+}
+.release a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand);
+  text-underline-offset: 2px;
+}
 select,
 .filter,
 .editor input {

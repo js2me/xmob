@@ -34,6 +34,20 @@ test('the toolbar inspects live React models and their parents, writes and activ
   expect(await panel.text('.stats')).toContain('5Mounted');
 });
 
+test('settings link to the installed version’s release notes', async ({ context }) => {
+  const page = context.pages()[0];
+  await page.goto(react);
+  const panel = await openSidePanel(page);
+  await expect.poll(() => panel.text('.framework')).toBe('React');
+  const version = await panel.run<string>('chrome.runtime.getManifest().version');
+  await panel.click('[aria-label=Settings]');
+  await expect.poll(() => panel.text('.release span')).toBe('xmob v' + version);
+  expect(await panel.run("document.querySelector('.release a').href")).toBe(
+    'https://github.com/js2me/xmob/releases/tag/%40xmob/chrome-extension%40' + version,
+  );
+  expect(await panel.run("document.querySelector('.release a').target")).toBe('_blank');
+});
+
 test.describe('Chrome DevTools', () => {
   test.use({ devtools: true });
   test('can inspect an existing Solid tree, call a method and follow navigation', async ({

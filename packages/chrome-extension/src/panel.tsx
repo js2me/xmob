@@ -6,6 +6,7 @@ import {
   Check,
   CircleAlert,
   Cpu,
+  ExternalLink,
   LoaderCircle,
   Pause,
   Pin,
@@ -22,6 +23,7 @@ import { useInspection } from './use-inspection.js';
 import { Components, Runtime, Timeline, Watches } from './views.js';
 import './panel.css';
 
+const version = chrome.runtime.getManifest().version;
 const tabs = {
   Components: [Boxes, Components],
   Runtime: [Cpu, Runtime],
@@ -123,6 +125,19 @@ function Settings() {
               <SiteAccess />
             </>
           )}
+          <div className="release">
+            <span>xmob v{version}</span>
+            <a
+              href={
+                'https://github.com/js2me/xmob/releases/tag/%40xmob/chrome-extension%40' +
+                version
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Release notes <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          </div>
         </div>
       )}
     </div>
