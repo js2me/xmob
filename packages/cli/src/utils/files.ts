@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import {
+  type FileHandle,
+  lstat,
+  mkdir,
+  open,
+  rename,
+  rm,
+  rmdir,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 // Scaffolds become user code. Never follow a directory symlink or replace an existing file.
@@ -9,7 +18,8 @@ export async function createFiles(directory: string, contents: Record<string, st
     code,
   }));
   const createdDirs: string[] = [];
-  const created: string[] = [];
+  // Keep the handles open so a replaced file's inode cannot be reused during rollback.
+  const created = new Map<string, FileHandle>();
   try {
     for (const dir of new Set([directory, ...files.map(({ path }) => dirname(path))])) {
       try {
@@ -23,21 +33,25 @@ export async function createFiles(directory: string, contents: Record<string, st
     }
     for (const { path, code } of files) {
       const file = await open(path, 'wx');
-      created.push(path);
-      try {
-        await file.writeFile(code);
-      } finally {
-        await file.close();
+      created.set(path, file);
+      await file.writeFile(code);
+    }
+    return [...created.keys()];
+  } catch (error) {
+    // An editor may have replaced the path with a new file since we opened it.
+    for (const [path, file] of created) {
+      const original = await file.stat({ bigint: true });
+      const current = await lstat(path, { bigint: true }).catch(() => undefined);
+      if (current?.dev === original.dev && current.ino === original.ino) {
+        await rm(path, { force: true });
       }
     }
-    return created;
-  } catch (error) {
-    // Remove only our own files and empty directories if a later write failed.
-    for (const path of created) await rm(path, { force: true });
     for (const dir of createdDirs.reverse()) await rmdir(dir).catch(() => {});
     const { code, path } = error as NodeJS.ErrnoException;
     if (code === 'EEXIST') throw new Error(`Refusing to overwrite ${path}.`, { cause: error });
     throw error;
+  } finally {
+    await Promise.all(Array.from(created.values(), (file) => file.close()));
   }
 }
 

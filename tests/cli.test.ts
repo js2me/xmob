@@ -1,6 +1,7 @@
 import { commands, runCli, type CommandRegistry } from '@xmob/core/cli';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFile, mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import fs, { copyFile, mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { resolve } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { project } from './api-project.js';
@@ -169,6 +170,34 @@ test('an existing VM prevents partial generation and preserves other files', asy
   expect((await readdir(card)).sort()).toEqual(['model', 'style.css']);
   expect(await readFile(vm, 'utf8')).toBe('my VM');
   expect(await readFile(resolve(card, 'style.css'), 'utf8')).toBe('body {}');
+});
+
+test('rollback preserves a view replaced by an editor before a VM conflict', async () => {
+  const cwd = await project();
+  const view = resolve(cwd, 'user-card/index.tsx');
+  const vm = resolve(cwd, 'user-card/model/vm.ts');
+  const saved = resolve(cwd, 'saved.tsx');
+  await mkdir(resolve(cwd, 'user-card/model'), { recursive: true });
+  await writeFile(vm, 'existing VM');
+  await writeFile(saved, 'editor version');
+
+  // Simulate an atomic save between the two exclusive opens without relying on timing.
+  const open = fs.open;
+  const spy = vi.spyOn(fs, 'open').mockImplementation(async (path, ...args) => {
+    if (path === vm) await fs.rename(saved, view);
+    return open(path, ...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    await expect(runCli(['generate', 'component', 'UserCard'], commands, cwd)).rejects.toThrow(
+      'vm.ts',
+    );
+  } finally {
+    spy.mockRestore();
+    syncBuiltinESMExports();
+  }
+  expect(await readFile(view, 'utf8')).toBe('editor version');
+  expect(await readFile(vm, 'utf8')).toBe('existing VM');
 });
 
 test('scaffolds reject invalid identifiers, paths and directory symlinks', async () => {
