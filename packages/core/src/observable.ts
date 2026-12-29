@@ -41,7 +41,7 @@ function convert(value: any, collections?: Options, options?: Options, annotatio
 export function enhance<T>(value: T, options?: Options): T {
   if (options?.deep === false) return value;
   const child = options?.shallow ? { deep: false } : undefined;
-  return typeof value === 'object' && value ? convert(value, child, child) : value;
+  return value && typeof value === 'object' ? convert(value, child, child) : value;
 }
 
 // Reuse the same accessors across instances without retaining arbitrary keys.
@@ -133,7 +133,7 @@ function createObservable<T extends object>(
 function createObservable<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
 function createObservable(value: any, args?: any, options?: CreateObservableOptions): any {
   if (typeof args?.kind === 'string') return observableDeep(value, args);
-  return typeof value === 'object' && value
+  return value && typeof value === 'object'
     ? convert(value, args, options, args)
     : box(value, args);
 }

@@ -35,14 +35,14 @@ export const runInAction = <T>(fn: () => T): T =>
   transaction(() => {
     state[GraphKey.Actions]++;
     try {
-      return untracked(fn);
+      return withObserver(fn);
     } finally {
       state[GraphKey.Actions]--;
     }
   });
 
 export function untracked<T>(fn: () => T): T {
-  return state[GraphKey.Active] ? withObserver(fn) : fn();
+  return withObserver(fn);
 }
 function withObserver<T>(fn: () => T, observer?: Reaction, staticRender?: true) {
   const previous = state[GraphKey.Active];
@@ -216,9 +216,12 @@ export class Atom implements IAtom {
   [AtomKey.Read](observer?: Reaction) {
     if (!observer) {
       // Repeated reads such as Set.has in a filter need only one subscription.
-      if (state[GraphKey.LastRead] === this) return;
-      observer = state[GraphKey.Active];
-      if (!observer || observer.disposed) return;
+      if (
+        !(observer = state[GraphKey.Active]) ||
+        observer.disposed ||
+        state[GraphKey.LastRead] === this
+      )
+        return;
       if (!this[AtomKey.Live] || observer.capture) return this.reportObserved();
     }
     // The shortcut lasts only until a write, a nested track or a detach.
@@ -335,17 +338,17 @@ function finish(queue = state[GraphKey.Queue], rethrow?: Lambda) {
       rounds--;
       // Remove the current round before running it. A single reader needs no
       // snapshot, and reactions it schedules still run in the next round.
-      if (queue.length === 1) attempt(queue.pop()!);
-      else for (const reader of queue.splice(0)) attempt(reader);
+      if (queue.length > 1) queue.splice(0).forEach(attempt);
+      else attempt(queue.pop()!);
     } else {
-      for (const atom of pending) {
+      pending.forEach((atom) => {
         pending.delete(atom);
         if (atom[AtomKey.Live] && !atom.observers.size) {
           atom[AtomKey.Live] = false;
           atom[AtomKey.Unobserved]?.forEach(attempt);
         }
         if (atom[AtomKey.Release] && !atom.observers.size) attempt(atom[AtomKey.Release]);
-      }
+      });
     }
   }
 

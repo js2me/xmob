@@ -724,6 +724,76 @@ test('a saved shift respects new index getters and an override gets the proxy', 
   expect(rows.length).toBe(1);
 });
 
+test.each(['map', 'constructor'] as const)(
+  'creating an observable array reads the source %s getter only once',
+  (key) => {
+    const get = vi.fn(() => Array.prototype[key]);
+    const source = Object.defineProperty([1, 2], key, { get });
+    expect(observable.array(source).slice()).toEqual([1, 2]);
+    expect(get).toHaveBeenCalledOnce();
+  },
+);
+
+test('a sparse source can install index getters through its array species', () => {
+  const receivers: unknown[] = [];
+  function createRows(length: number) {
+    return Object.defineProperty(Array(length), 1, {
+      configurable: true,
+      get() {
+        receivers.push(this);
+        return { n: 1 };
+      },
+    });
+  }
+  class Rows extends Array<{ n: number }> {}
+  Object.defineProperty(Rows, Symbol.species, { value: createRows });
+  const source = new Rows(2);
+  source[0] = { n: 0 };
+  const rows = observable.array(source);
+  expect(rows.some((row) => row.n === 1)).toBe(true);
+  expect(rows.shift()!.n).toBe(0);
+  expect(receivers).toHaveLength(2);
+  for (const receiver of receivers) expect(receiver).toBe(rows);
+
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(rows[0].n));
+  try {
+    rows[0].n++;
+    expect(seen).toEqual([1, 2]);
+  } finally {
+    stop();
+  }
+});
+
+test('replacing array prototype methods bypasses cached readers and keeps writes observable', () => {
+  const rows = observable.array([{ n: 0 }]);
+  const saved = rows.some;
+  const { some, shift } = Array.prototype;
+  let matched: boolean;
+  let reader: unknown;
+  let writer: unknown;
+  try {
+    Array.prototype.some = function () {
+      reader = this;
+      return true;
+    };
+    Array.prototype.shift = function () {
+      writer = this;
+      this.push({ n: 1 });
+    };
+    matched = rows.some(() => false);
+    rows.shift();
+  } finally {
+    Array.prototype.some = some;
+    Array.prototype.shift = shift;
+  }
+  expect(matched).toBe(true);
+  expect(reader).toBe(rows);
+  expect(writer).toBe(rows);
+  expect(rows.some).toBe(saved);
+  expect(isObservableObject(rows[1])).toBe(true);
+});
+
 test.each(['setPrototypeOf', '__proto__', 'subclass'])(
   'saved methods pass the proxy to inherited array getters (%s)',
   (mode) => {

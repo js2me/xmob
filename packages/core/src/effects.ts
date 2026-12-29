@@ -53,7 +53,7 @@ function watch<T>(
   let unregister: Lambda | undefined;
   const cleanups: Lambda[] = [];
   const clean = () => cleanups.length && untracked(() => disposeAll(cleanups));
-  const { signal, scheduler, delay } = options;
+  const { signal, delay, scheduler } = options;
   let value: T, timer: ReturnType<typeof setTimeout>;
   // Only reaction needs a synchronous first read to seed the previous value.
   // Synchronous subscriptions can run directly on every invalidation.
@@ -130,12 +130,10 @@ function watch<T>(
   function fail(e: unknown) {
     const handler = reject || options.onError;
     if (once) stop();
-    if (handler) {
-      try {
-        return untracked(() => handler(e));
-      } catch (error) {
-        e = error;
-      }
+    try {
+      if (handler) return untracked(() => handler(e));
+    } catch (error) {
+      e = error;
     }
     stop();
     throw e;
