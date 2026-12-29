@@ -8,6 +8,9 @@ import {
   isSolidEntry,
   filter,
   selectSource,
+  selectVue,
+  vueEntry,
+  vueFilter,
 } from './filter.js';
 
 const aliases = {
@@ -17,20 +20,21 @@ const aliases = {
 } as const;
 
 const resolvedCoreEntry = '\0' + coreEntry;
+const resolvedVueEntry = '\0' + vueEntry;
 const resolvedSolidEntry = '\0' + solidEntry;
 const resolvedSolidCjsEntry = '\0' + solidCjsEntry;
 let transformer: Promise<typeof import('./transform.js')> | undefined;
 
 export interface XmobOptions {
-  framework?: 'react' | 'solid' | false;
+  framework?: 'react' | 'solid' | 'vue' | false;
   compat?: boolean | readonly (keyof typeof aliases)[];
 }
 
-function hasSolid(plugins: PluginOption[] = []): boolean {
+function hasPlugin(name: string, plugins: PluginOption[] = []): boolean {
   return plugins.some((plugin) =>
     Array.isArray(plugin)
-      ? hasSolid(plugin)
-      : !!plugin && 'name' in plugin && plugin.name === 'solid',
+      ? hasPlugin(name, plugin)
+      : !!plugin && 'name' in plugin && plugin.name === name,
   );
 }
 
@@ -57,21 +61,24 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
 
   const plugin: Plugin = {
     name: 'xmob',
-    enforce: 'pre',
+    enforce: framework === 'vue' ? 'post' : 'pre',
     config(config, env) {
-      if (requested === undefined) framework = hasSolid(config.plugins) ? 'solid' : 'react';
       const adapter = requested !== false && `@xmob/${framework}`;
       const dedupe = new Set(['@xmob/core']);
       if (adapter) {
         dedupe.add(adapter);
-        dedupe.add(framework === 'solid' ? 'solid-js' : 'react');
+        dedupe.add(framework === 'solid' ? 'solid-js' : framework);
       }
       for (const { name, replacement } of enabled) if (name !== 'mobx') dedupe.add(replacement);
       const defaults = {
         // The initial scan cannot see virtual modules or generated imports.
         // Late optimization can reload a hydrating page and repeat requests.
         optimizeDeps: {
-          include: adapter ? [adapter, adapter + '/runtime', '@xmob/core/model'] : [],
+          include: !adapter
+            ? []
+            : framework === 'vue'
+              ? [adapter, 'vue', '@xmob/core']
+              : [adapter, adapter + '/runtime', '@xmob/core/model'],
         },
         resolve: {
           alias,
@@ -119,8 +126,9 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
   if (requested === false) return plugin;
 
   plugin.resolveId = {
-    filter: { id: /^virtual:xmob\/(?:core|solid-tracking(?:\.cjs)?)$/ },
+    filter: { id: /^virtual:xmob\/(?:core|vue|solid-tracking(?:\.cjs)?)$/ },
     handler(id) {
+      if (framework === 'vue') return id === vueEntry ? resolvedVueEntry : undefined;
       if (id === coreEntry) return resolvedCoreEntry;
       if (framework === 'solid' && isSolidEntry(id)) {
         return { id: '\0' + id, moduleSideEffects: true };
@@ -128,8 +136,13 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
     },
   };
   plugin.load = {
-    filter: { id: /^\x00virtual:xmob\/(?:core|solid-tracking(?:\.cjs)?)$/ },
+    filter: { id: /^\x00virtual:xmob\/(?:core|vue|solid-tracking(?:\.cjs)?)$/ },
     handler(id) {
+      if (framework === 'vue') {
+        if (id === resolvedVueEntry)
+          return "export * from 'vue'; export { computed, watch, watchEffect } from '@xmob/vue';";
+        return;
+      }
       if (id === resolvedCoreEntry) {
         // A module-local binding allows React and Solid apps to coexist in one realm.
         return `
@@ -146,10 +159,27 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
       }
     },
   };
-  plugin.transform = {
+  // A linked workspace adapter can live outside node_modules. It must import Vue itself.
+  let vueAdapter: string | undefined;
+  plugin.buildStart = async function () {
+    if (framework === 'vue') vueAdapter = (await this.resolve('@xmob/vue'))?.id;
+  };
+  const vueTransform: Plugin['transform'] = {
+    filter: vueFilter,
+    handler(code, id, options) {
+      if (options?.ssr || id === vueAdapter) return;
+      const source = selectVue(code, id);
+      if (!source) return;
+      return (transformer ??= import('./transform.js')).then(({ transformVue }) =>
+        transformVue(code, id, source === 'component'),
+      );
+    },
+  };
+  const jsxTransform: Plugin['transform'] = {
     order: 'pre',
     filter,
     handler(code, id) {
+      if (framework === 'vue') return;
       const source = selectSource(code, id, framework);
       if (!source) return;
       const rolldownClient =
@@ -162,6 +192,21 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
       );
     },
   };
+  plugin.transform = framework === 'vue' ? vueTransform : jsxTransform;
+  if (requested === undefined) {
+    // Vite sorts plugins after apply, before config. Vue needs the compiled SFC
+    // after vite:vue but before the dev server resolves newly added imports.
+    plugin.apply = ({ plugins }) => {
+      framework = hasPlugin('solid', plugins)
+        ? 'solid'
+        : hasPlugin('vite:vue', plugins)
+          ? 'vue'
+          : 'react';
+      plugin.enforce = framework === 'vue' ? 'post' : 'pre';
+      plugin.transform = framework === 'vue' ? vueTransform : jsxTransform;
+      return true;
+    };
+  }
   return plugin;
 }
 
