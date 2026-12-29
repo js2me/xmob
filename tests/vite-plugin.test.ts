@@ -1012,6 +1012,36 @@ test.each(['react', 'solid'] as const)(
 );
 
 test.each(['react', 'solid'] as const)(
+  'binds inline and named fallback views only in xmob components for %s',
+  async (framework) => {
+    const source = `import { component as bind, inject } from '@xmob/core';
+      import * as core from '@xmob/core';
+      const Loader = () => inject.get(Label);
+      export const Page = bind(PageModel, view, { fallback: Loader });
+      export const Inline = core.component(PageModel, view, {
+        ['fallback']: props => <b>{props.id}{inject.get(Title)}</b>
+      } as const);
+      export const Other = external(PageModel, view, {
+        fallback: () => <i>{inject.get(OtherTitle)}</i>
+      });`;
+    const plugin = xmob({ framework });
+    const result = (await transform(source, 'App.tsx', plugin))!;
+    expect(result.code).toContain('__xmobInject.get(Label)');
+    expect(result.code).toContain('__xmobInject.get(Title)');
+    expect(result.code).toContain('fallback: () => <i>{inject.get(OtherTitle)}</i>');
+    expect(await transform(result.code, 'App.tsx', plugin)).toBeUndefined();
+  },
+);
+
+test('React tracks inline component fallbacks without any dependency reads', async () => {
+  const source = `import { component } from '@xmob/core';
+    export const Page = component(Model, render, { fallback: () => <i>{status.text}</i> });`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('fallback: () => useXmobObserver(() => <i>{status.text}</i>)');
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test.each(['react', 'solid'] as const)(
   'declaring a token in a %s view needs no injection hook',
   async (framework) => {
     const source = `import { inject as read } from '@xmob/core';

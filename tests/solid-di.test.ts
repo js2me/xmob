@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
 import { autorun, computed, observable } from '@xmob/core';
-import { Injector, inject } from '@xmob/core/di';
+import { createInjector, Injector, inject } from '@xmob/core/di';
 import { renderComponent, useInjection } from '@xmob/solid/runtime';
 import { enableObservableTracking, disableObservableTracking } from '@xmob/solid';
-import { createMemo, createSignal, createComponent, createRoot, type JSX } from 'solid-js';
+import {
+  createMemo,
+  createSignal,
+  createComponent,
+  createRoot,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
 beforeEach(enableObservableTracking);
@@ -41,6 +49,89 @@ test('Solid inputs update the same model and dispose with the owner', () => {
   setName('unused');
   expect(log).toEqual(['OLD', 'NEW']);
   expect(model.scope.signal.aborted).toBe(true);
+});
+
+test('Solid passes live props to a fallback and disposes it before creating the model', () => {
+  type Props = { id: number };
+  const events: string[] = [];
+  const [id, change] = createSignal(1);
+  class AppModel {
+    constructor(readonly props: Props) {
+      events.push('model ' + props.id);
+    }
+    onMount() {
+      events.push('mount');
+      return () => {
+        events.push('stop');
+      };
+    }
+  }
+  function Loader(props: Props) {
+    events.push('loader ' + props.id);
+    onMount(() => events.push('show'));
+    onCleanup(() => events.push('release'));
+    return 'loading';
+  }
+  let current!: AppModel;
+  const App = renderComponent(
+    AppModel,
+    (model) => {
+      current = model;
+      return String(model.props.id);
+    },
+    { fallback: Loader },
+  );
+  const mount = () =>
+    createRoot((stop) => {
+      createComponent(App, {
+        get id() {
+          return id();
+        },
+      });
+      return stop;
+    });
+  expect(events).toEqual([]);
+  const stop = mount();
+  expect(events).toEqual(['loader 1', 'show', 'release', 'model 1', 'mount']);
+  change(2);
+  expect(current.props.id).toBe(2);
+  stop();
+  expect(events.at(-1)).toBe('stop');
+  events.length = 0;
+  const stopAgain = mount();
+  stopAgain();
+  expect(events).toEqual(['loader 2', 'show', 'release', 'model 2', 'mount', 'stop']);
+});
+
+test('a Solid model can select a static parent inside a different view tree', () => {
+  const token = inject.token<string>('key');
+  using root = createInjector([{ provide: token, useValue: 'root' }]);
+  class Parent {
+    static providers = [{ provide: token, useValue: 'parent' }];
+  }
+  class Child {
+    static injector = root;
+    name = inject.get(token);
+  }
+  const seen: string[] = [];
+  const Nested = renderComponent(Child, (child) => {
+    seen.push(child.name);
+    return child.name;
+  });
+  const Page = renderComponent(Parent, () => createComponent(Nested, {}));
+  const mount = () =>
+    createRoot((stop) => {
+      createComponent(Page, {});
+      return stop;
+    });
+  const dispose = mount();
+  expect(seen).toEqual(['root']);
+  dispose();
+  expect(root.destroyed).toBe(false);
+  root.destroy();
+  const unmount = mount();
+  expect(seen).toEqual(['root']);
+  unmount();
 });
 
 test('lazy children inherit the parent model and instantiate exactly once', () => {
@@ -123,12 +214,14 @@ test('a lazy JSX read after mount resolves once and cleans up with the enclosing
   const [visible, show] = createSignal(false);
   const count = observable.box(0);
   const events: number[] = [];
-  class Status {}
   class Logger {
     status = inject.get(Status);
     constructor() {
       autorun(() => events.push(count.get()));
     }
+  }
+  class Status {
+    static providers = [Logger];
   }
   let status!: Status;
   let lookup!: () => Logger | undefined;
@@ -138,14 +231,10 @@ test('a lazy JSX read after mount resolves once and cleans up with the enclosing
       return null;
     });
   }
-  const Badge = renderComponent(
-    Status,
-    (model) => {
-      status = model;
-      return createComponent(Subcomp, {});
-    },
-    { providers: [Logger] },
-  );
+  const Badge = renderComponent(Status, (model) => {
+    status = model;
+    return createComponent(Subcomp, {});
+  });
   const dispose = createRoot((stop) => {
     createComponent(Badge, {});
     return stop;

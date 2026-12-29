@@ -7,7 +7,13 @@ class Session {}
 
 class Status {
   session = inject.singleton(Session);
-  static providers = [{ provide: scope, useValue: 'local' }];
+  static providers = [
+    {
+      provide: scope,
+      useFactory: () =>
+        inject.optional(scope, { skipSelf: true }) === null ? 'local' : 'override',
+    },
+  ];
 
   count = 0;
   constructor(readonly props: { label: string }) {
@@ -44,16 +50,12 @@ function Subcomp() {
 
 // Solid evaluates this expression again outside the original setup call.
 const Count = observer(() => <span>{inject.get(Status).count}</span>);
-const Inner = component(
-  Status,
-  () => (
-    <div>
-      <Subcomp />
-      <Count />
-    </div>
-  ),
-  { providers: [{ provide: scope, useValue: 'override' }] },
-);
+const Inner = component(Status, () => (
+  <div>
+    <Subcomp />
+    <Count />
+  </div>
+));
 
 const Badge = component(Status, () => (
   <section>

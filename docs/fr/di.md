@@ -35,7 +35,7 @@ root.destroy();
 
 Pour donner à chaque [modèle de composant](models.md#choose-a-factory-lifetime) son propre service, déclarez `static providers = [Service]`. xmob enregistre ces fournisseurs avant l’initialisation des champs et l’exécution du constructeur. L’enregistrement local prime sur celui du parent.
 
-`static providers` accepte les mêmes entrées que `createInjector()`. L’option `providers` de `component()` et de `createModel()` ajoute ses entrées après les enregistrements statiques. Vous pouvez ainsi remplacer un seul service dans un test.
+`static providers` accepte les mêmes entrées que `createInjector()`. Choisissez l’injecteur parent avec [`static injector`](models.md#component-options). Pour remplacer des dépendances dans un test, utilisez [`createModel`](api/create-model.md#parameters).
 
 | Enregistrement                                               | Qui crée et libère la valeur ?                                                                               |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |

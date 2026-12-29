@@ -22,15 +22,6 @@ test('endpoint queries read the request-local SSR cache without starting HTTP', 
     path: '/teams/{team}/users',
   });
   const fetch = vi.fn<typeof globalThis.fetch>();
-  class Team {
-    constructor(readonly props: { team: number }) {}
-    users = users.toQuery({ params: () => this.props });
-    pages = users.toInfiniteQuery({
-      params: () => this.props,
-      initialPageParam: 0,
-      getNextPageParam: () => null,
-    });
-  }
   for (const name of ['Ada', 'Lin']) {
     const injector = createInjector([
       {
@@ -38,6 +29,16 @@ test('endpoint queries read the request-local SSR cache without starting HTTP', 
         useValue: new HttpClient({ baseUrl: 'https://users.test', fetch }),
       },
     ]);
+    class Team {
+      static injector = injector;
+      constructor(readonly props: { team: number }) {}
+      users = users.toQuery({ params: () => this.props });
+      pages = users.toInfiniteQuery({
+        params: () => this.props,
+        initialPageParam: 0,
+        getNextPageParam: () => null,
+      });
+    }
     const client = injector.get(QUERY_CLIENT);
     try {
       injector.run(() => {
@@ -47,11 +48,9 @@ test('endpoint queries read the request-local SSR cache without starting HTTP', 
           pageParams: [0],
         });
       });
-      const View = renderComponent(
-        Team,
-        ({ users, pages }) => <b>{users.data?.[0] + '/' + pages.data?.pages[0][0]}</b>,
-        { injector },
-      );
+      const View = renderComponent(Team, ({ users, pages }) => (
+        <b>{users.data?.[0] + '/' + pages.data?.pages[0][0]}</b>
+      ));
       expect(renderToString(<View team={1} />)).toBe('<b>' + name + '/' + name + '</b>');
       await Promise.resolve();
       expect(fetch).not.toHaveBeenCalled();
@@ -65,15 +64,16 @@ test('endpoint queries read the request-local SSR cache without starting HTTP', 
 test('StrictMode hydrates a request-local snapshot and refreshes it once after commit', async () => {
   const element = document.createElement('div');
   const load = vi.fn(async () => 'fresh');
-  class Project {
-    constructor(readonly props: { id: number }) {}
-    name = query(() => ({ key: ['project', this.props.id], fn: load, staleTime: 0 }));
-  }
   function page(seed: string) {
     const client = createQueryClient();
     client.setQueryData(['project', 1], seed);
     const injector = createInjector([{ provide: QUERY_CLIENT, useValue: client }]);
-    const View = renderComponent(Project, ({ name }) => <b>{name.data}</b>, { injector });
+    class Project {
+      static injector = injector;
+      constructor(readonly props: { id: number }) {}
+      name = query(() => ({ key: ['project', this.props.id], fn: load, staleTime: 0 }));
+    }
+    const View = renderComponent(Project, ({ name }) => <b>{name.data}</b>);
     return {
       view: (
         <StrictMode>
@@ -123,6 +123,7 @@ test('discarded React views never fetch or retain a query after the last unmount
   const pending = new Promise<never>(() => {});
   const requests: AbortSignal[] = [];
   class Project {
+    static injector = injector;
     name = query({
       key: ['project'],
       fn: ({ signal }) => {
@@ -131,7 +132,7 @@ test('discarded React views never fetch or retain a query after the last unmount
       },
     });
   }
-  const View = renderComponent(Project, ({ name }) => <b>{name.data}</b>, { injector });
+  const View = renderComponent(Project, ({ name }) => <b>{name.data}</b>);
   function Block(): never {
     throw pending;
   }

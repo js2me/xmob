@@ -4,7 +4,7 @@
 
 ## マウントごとに 1 インスタンス {#one-instance-per-mount}
 
-`component(Model, view, options?)` はモジュールのトップレベルで一度だけ定義します。モデルのコンストラクターでコンポーネントが受け取る props が決まります。JSX を返す関数にはモデルのインスタンスが渡ります。
+`component(Model, view)` はモジュールのトップレベルで一度だけ定義します。モデルのコンストラクターでコンポーネントが受け取る props が決まります。JSX を返す関数にはモデルのインスタンスが渡ります。
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -144,15 +144,36 @@ class ImagesFactory {
 }
 ```
 
-同じルートインジェクターを使うモデルはファクトリーを共有します。通常、最上位のコンポーネントにはそれぞれ別のルートがあります。共有するには両方に同じ `injector` を渡すか、共通のモデルの下で描画します。ローカルに登録したプロバイダーはその配下で優先されます。サーバーでは[リクエストごとにルートを作ってください](ssr.md#per-request-state)。
+最上位のコンポーネントは既定でそれぞれ別のルートインジェクターを使います。`ImagesFactory` のインスタンスを共有するには、両方のモデルに `static injector = root` を設定するか、共通のモデルの下に配置します。
 
-## コンポーネントのオプション {#component-options}
+## 親インジェクターとローカルプロバイダー {#component-options}
 
-| オプション  | 指定する値                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `providers` | 追加の[プロバイダー](di.md#register-providers)。同じトークンがあればモデルの静的な登録を上書きします。                         |
-| `injector`  | リクエストやモジュールなど、既存の親インジェクター。破棄は作成した側が行います。                                               |
-| `fallback`  | React でブラウザーを必要とするモデルをクライアントで作るまで表示する内容。省略するとサーバーでコンポーネント全体を描画します。 |
+`static injector` は親コンポーネントのインジェクターよりも優先されます。xmob はモデルのインスタンスごとに子インジェクターを作成し、フィールドを初期化する前に `static providers` を登録します。
+
+```tsx
+import { component, createInjector, inject } from '@xmob/core';
+
+const API_URL = inject.token<string>('API_URL');
+export const root = createInjector([{ provide: API_URL, useValue: '/api' }]);
+
+class Cart {}
+class Session {}
+
+class AppModel {
+  static injector = root;
+  static providers = [Cart];
+
+  url = inject.get(API_URL);
+  cart = inject.get(Cart);
+  session = inject.singleton(Session);
+}
+
+export const App = component(AppModel, (app) => <span>{app.url}</span>);
+```
+
+`App` を 2 つマウントすると、`Cart` はそれぞれ別のインスタンスになり、`Session` は共有されます。一方の `App` をアンマウントすると、その `Cart` が解放されます。`root` と `Session` は `root.destroy()` を呼ぶまで利用できます。
+
+[SSR](ssr.md#per-request-state) ではリクエストハンドラー内でルートモデルとインジェクターを宣言します。
 
 ## 購読の開始と解除 {#startup-and-cleanup}
 

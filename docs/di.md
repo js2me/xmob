@@ -35,7 +35,7 @@ root.destroy();
 
 To give each [component model](models.md#choose-a-factory-lifetime) a private service, declare `static providers = [Service]`. xmob registers these providers before the model’s fields and constructor run. The local registration takes priority over a parent’s.
 
-`static providers` accepts the same entries as `createInjector()`. The `providers` option of `component()` and `createModel()` adds entries after the static ones. In a test you can replace just one service this way.
+`static providers` accepts the same entries as `createInjector()`. Use [`static injector`](models.md#component-options) to select a parent injector. To override dependencies in a test, use [`createModel`](api/create-model.md#parameters).
 
 | Registration                                                 | Who creates and releases the value?                                                     |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |

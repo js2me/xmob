@@ -38,28 +38,27 @@ test('nested model SSR renders request-local dependencies without attaching aban
       autorun(started);
     }
   }
-  class Parent {
-    service = inject.get(Service);
-    constructor(readonly props: { count: number }) {
-      autorun(started);
-      reaction(started, started, { fireImmediately: true });
-      when(() => true, started);
-      inject.get(Injector).onDestroy(disposed);
-    }
-  }
-  class Child {
-    parent = inject.get(Parent);
-  }
-  const Row = renderComponent(Child, ({ parent }) => {
-    atom.reportObserved();
-    return <p>{parent.service.name + ' / ' + parent.props.count}</p>;
-  });
   function request(name: string) {
     const root = createInjector([{ provide: title, useValue: name }]);
-    const View = renderComponent(Parent, () => <Row />, {
-      injector: root,
-      providers: [Service],
+    class Parent {
+      static injector = root;
+      static providers = [Service];
+      service = inject.get(Service);
+      constructor(readonly props: { count: number }) {
+        autorun(started);
+        reaction(started, started, { fireImmediately: true });
+        when(() => true, started);
+        inject.get(Injector).onDestroy(disposed);
+      }
+    }
+    class Child {
+      parent = inject.get(Parent);
+    }
+    const Row = renderComponent(Child, ({ parent }) => {
+      atom.reportObserved();
+      return <p>{parent.service.name + ' / ' + parent.props.count}</p>;
     });
+    const View = renderComponent(Parent, () => <Row />);
     try {
       expect(renderToString(<View count={2} />)).toBe('<p>' + name + ' / 2</p>');
       expect(renderToStaticMarkup(<View count={7} />)).toBe('<p>' + name + ' / 7</p>');
@@ -106,26 +105,27 @@ test('streaming SSR preserves each parent model across concurrent Suspense retri
     name = inject.get(account);
     onMount = started;
   }
-  class Parent {
-    session = inject.singleton(Session);
-    constructor() {
-      autorun(started);
-    }
-  }
-  class Child {
-    parent = inject.get(Parent);
-  }
-  function Label() {
-    return useInjectedObserver((read) => {
-      const session = read.singleton(Session);
-      expect(read.get(Child).parent.session).toBe(session);
-      return <b>{session.name}</b>;
-    });
-  }
-  const User = renderComponent(Child, () => <Label />);
-
   async function stream(name: string) {
     const injector = createInjector([{ provide: account, useValue: name }]);
+    class Parent {
+      static injector = injector;
+      session = inject.singleton(Session);
+      constructor() {
+        autorun(started);
+      }
+    }
+    class Child {
+      parent = inject.get(Parent);
+    }
+    function Label() {
+      return useInjectedObserver((read) => {
+        const session = read.singleton(Session);
+        expect(read.get(Child).parent.session).toBe(session);
+        return <b>{session.name}</b>;
+      });
+    }
+    const User = renderComponent(Child, () => <Label />);
+
     let resume!: () => void;
     const pending = new Promise<void>((done) => {
       resume = done;
@@ -135,17 +135,13 @@ test('streaming SSR preserves each parent model across concurrent Suspense retri
       if (!ready) throw pending;
       return children;
     }
-    const Page = renderComponent(
-      Parent,
-      () => (
-        <Suspense fallback="loading">
-          <Gate>
-            <User />
-          </Gate>
-        </Suspense>
-      ),
-      { injector },
-    );
+    const Page = renderComponent(Parent, () => (
+      <Suspense fallback="loading">
+        <Gate>
+          <User />
+        </Gate>
+      </Suspense>
+    ));
     try {
       return await new Promise<string>((resolve, reject) => {
         const output = new PassThrough();
@@ -188,6 +184,7 @@ test('injecting a new provider during SSR leaves no active subscription or injec
   }
   const root = createInjector([Audit]);
   class Status {
+    static injector = root;
     label = 'ready';
   }
   function Subcomp() {
@@ -196,7 +193,7 @@ test('injecting a new provider during SSR leaves no active subscription or injec
       return <span>{read.get(Status).label}</span>;
     });
   }
-  const Badge = renderComponent(Status, () => <Subcomp />, { injector: root });
+  const Badge = renderComponent(Status, () => <Subcomp />);
   try {
     expect(renderToStaticMarkup(<Badge />)).toBe('<span>ready</span>');
     expect(started).not.toHaveBeenCalled();

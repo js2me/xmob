@@ -80,7 +80,7 @@ Put `onMount` on the component model itself. It can use services from providers.
 
 ## Keep requests separate {#per-request-state}
 
-Create a separate root injector per SSR request. Concurrent requests then have independent provider values, service instances and subscriptions.
+Create the injector and declare `Header` inside `createPage`. Concurrent requests get separate service instances. Assigning `Header.injector` on a shared class could expose one request’s data to another.
 
 ```tsx
 // page.tsx
@@ -88,14 +88,16 @@ import { component, createInjector, inject } from '@xmob/core';
 
 const Project = inject.token<string>('project');
 
-class Header {
-  project = inject.get(Project);
-}
-
 export function createPage(project: string) {
-  const injector = createInjector([{ provide: Project, useValue: project }]);
-  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector });
-  return { Page, destroy: () => injector.destroy() };
+  const root = createInjector([{ provide: Project, useValue: project }]);
+
+  class Header {
+    static injector = root;
+    project = inject.get(Project);
+  }
+
+  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  return { Page, destroy: () => root.destroy() };
 }
 ```
 
@@ -139,4 +141,4 @@ Two reads of a [computed getter](computed.md#when-the-cache-is-shared) in one sy
 
 Constructors, getters and provider factories may run on each attempt. Both adapters wait to start `autorun`, `reaction` and `when` created while preparing a model or service. If the framework discards the render, those subscriptions never start. Once a component using a shared service mounts, the service activates once in the injector that registered it.
 
-If an older React model needs the DOM in its constructor, pass `fallback` to build the model only in the browser. Even `fallback: null` selects this behavior. Leave the option out to get the full component HTML from the server.
+If the constructor needs the DOM, specify a [`fallback`](api/component.md#fallback). React and Solid render the placeholder on the server. With `fallback: null` the output stays empty until client mount.

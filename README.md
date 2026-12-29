@@ -78,6 +78,8 @@ export const Panel = component(Review, (review) => (
 
 Updating props preserves the model and its state. Unmounting the component releases the model and its subscriptions.
 
+Configure the [parent injector and local services](docs/models.md#component-options) on the model with `static injector = root` and `static providers = [Service]`. The third argument of `component` accepts only `fallback`.
+
 ### Creating and sharing models
 
 `inject(Product, { id })` creates a new instance with its own subscriptions. Capture `inject.factory(Product)` to create one later, even after `await`. A [lazy factory](docs/api/inject.md#lazy) also waits to load the class until its first call.
@@ -106,6 +108,8 @@ When upgrading, change service lookups from `inject(Token)` to `inject.get(Token
 ### Client work and SSR
 
 React and Solid render the full view on the server. With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in a model constructor start when the view mounts in the browser. Unmounting aborts pending requests and clears timers.
+
+If the constructor needs `window`, use [`component(Model, View, { fallback: Loader })`](examples/models/viewport.tsx). Both frameworks pass the view’s props to `Loader` and create the model after client mount.
 
 ```tsx
 import { component, inject, makeAutoObservable } from '@xmob/core';

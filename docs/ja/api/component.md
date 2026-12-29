@@ -1,6 +1,6 @@
 # component
 
-`component(Model, view, options?)` は React または Solid のコンポーネントを定義します。モジュールのトップレベルで 1 回だけ呼びます。マウントした各コンポーネントに専用のモデルと[インジェクター](create-injector.md)が作られます。
+`component(Model, view)` は React または Solid のコンポーネントを定義します。モジュールのトップレベルで 1 回だけ呼びます。マウントした各コンポーネントに専用のモデルと[インジェクター](create-injector.md)が作られます。
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -24,13 +24,17 @@ export const Button = component(Counter, ({ props, count }) => (
 
 - `Model: ModelType<P, M>` はクラスです。コンストラクターは props オブジェクトを受け取り、xmob はそのオブジェクトを直接更新します。トップレベルのプロパティの変更を追跡するには、JSX または[計算用ゲッター](computed.md)でその値を読み取ります。
 - `view(model)` が受け取るのは `M` のインスタンスです。コンポーネントはコンストラクターと同じ props `P` を受け取り、`view` が返す内容を表示します。
-- サービスの指定やマウント時の動作の変更には `options: ComponentOptions` を使います。
+- 省略可能な第 3 引数 `ComponentOptions<P>` には `fallback` だけを指定できます。[親インジェクターとローカルプロバイダー](/ja/models.md#component-options)はモデルクラスに設定します。
 
-| オプション  | 動作                                                                                                                         |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `providers` | `Model.providers` の後にローカルのプロバイダーを登録します。トークンを初めて検索するまでに最後に登録されたものが使われます。 |
-| `injector`  | 指定した親インジェクターを使います。破棄するタイミングは呼び出し側で決めます。                                               |
-| `fallback`  | React で代替表示を出し、クライアントでマウントするまでモデルの作成を待ちます。                                               |
+## ブラウザーでのマウントまで表示する内容 {#fallback}
+
+既定ではモデルのコンストラクターはサーバーでも実行されます。コンストラクターが `window` を参照する場合は `{ fallback: Loader }` を指定します。React と Solid はサーバーとハイドレーション時に `Loader` を表示し、ブラウザーでマウントした後にモデルを作成します。
+
+<<< ../../../examples/models/viewport.tsx
+
+`<Viewport id={42} />` の場合、`Loader` は `id={42}` を受け取ります。TypeScript は `ViewportModel` のコンストラクターから props の型を推論します。ビューに切り替わると、フレームワークは `Loader` をアンマウントします。
+
+どちらのフレームワークでも `fallback: () => <Loader id={0} />`、文字列、または何も表示しない場合は `null` を指定できます。React では `fallback: <Loader id={0} />` のような JSX 要素も使えます。
 
 ## マウントとアンマウント {#lifetime}
 

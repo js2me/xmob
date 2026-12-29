@@ -141,6 +141,40 @@ test('a keepAlive getter reuses the service between independent reads of model p
   scope.destroy();
 });
 
+test('a model uses its static parent unless createModel overrides it for a single mount', () => {
+  const url = inject.token<string>('API_URL');
+  using root = createInjector([{ provide: url, useValue: '/api' }]);
+  using other = createInjector([{ provide: url, useValue: '/test' }]);
+  class Session {}
+  class Local {
+    [Symbol.dispose] = vi.fn();
+  }
+  class AppModel {
+    static injector = root;
+    static providers = [Local];
+    url = inject.get(url);
+    local = inject.get(Local);
+    session = inject.singleton(Session);
+  }
+  const first = createModel(AppModel, {});
+  const test = createModel(AppModel, {}, { injector: other });
+  const second = createModel(AppModel, {});
+  expect(first.injector.parent).toBe(root);
+  expect(first.model.url).toBe('/api');
+  expect(test.model.url).toBe('/test');
+  expect(test.model.session).not.toBe(first.model.session);
+  expect(second.model.session).toBe(first.model.session);
+  expect(second.model.local).not.toBe(first.model.local);
+  first.destroy();
+  expect(root.destroyed).toBe(false);
+  root.destroy();
+  expect(first.model.local[Symbol.dispose]).toHaveBeenCalledOnce();
+  expect(second.model.local[Symbol.dispose]).toHaveBeenCalledOnce();
+  expect(test.model.local[Symbol.dispose]).not.toHaveBeenCalled();
+  expect(() => createModel(AppModel, {})).toThrow(/destroyed/);
+  test.destroy();
+});
+
 test('static providers resolve before fields and constructor with per-token overrides', () => {
   const base = new InjectionToken<string>('base');
   const url = new InjectionToken<string>('url');
@@ -281,6 +315,28 @@ test('the public component infers model props and gives a clear error without th
     static providers = [User]; // Requires props, so it must be provided with a factory.
   }
   expectTypeOf<typeof Invalid>().not.toExtend<ModelType<object, object>>();
+  class InvalidParent {
+    static injector = () => createInjector();
+  }
+  expectTypeOf<typeof InvalidParent>().not.toExtend<ModelType<object, object>>();
+  if (false) {
+    const view = (user: User) => user.props.id;
+    component(User, view, {
+      fallback: (props) => {
+        expectTypeOf(props).toEqualTypeOf<{ id: string }>();
+        return props.id;
+      },
+    });
+    component(User, view, { fallback: null });
+    // @ts-expect-error Only the model determines which props a fallback can require.
+    component(User, view, { fallback: (props: { id: number }) => props.id });
+    // @ts-expect-error The model supplies the parent injector.
+    component(User, view, { injector: createInjector() });
+    // @ts-expect-error Local providers belong on the class, including with a fallback.
+    component(User, view, { fallback: null, providers: [Service] });
+    // @ts-expect-error Headless models have no fallback view.
+    createModel(User, { id: 'key' }, { fallback: 'loading' });
+  }
   type ViewProps = Parameters<ReturnType<typeof define>>[0];
   expectTypeOf<ViewProps['id']>().toEqualTypeOf<string>();
   expectTypeOf<{}>().not.toExtend<ViewProps>();

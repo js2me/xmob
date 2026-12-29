@@ -108,7 +108,7 @@ Use `disconnect(id)` or `connection.disconnect()` to close one connection. `modu
 
 ## Mounting a React component {#attach-a-component}
 
-Rename `review.ts` to `review.tsx` and replace its contents with the code below. Add `<div id="review"></div>` to the host page. Passing the module’s injector to [`component`](models.md) lets `Panel` find the app’s `Workspace`.
+Rename `review.ts` to `review.tsx` and replace its contents with the code below. Add `<div id="review"></div>` to the host page. Declare `Panel` inside `mount` so each connection has its own [parent injector](models.md#component-options).
 
 ```tsx
 import { component, inject } from '@xmob/core';
@@ -116,12 +116,13 @@ import type { ModuleContext } from '@xmob/core/modules';
 import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
-class Panel {
-  workspace = inject.get(Workspace);
-}
-
 export function mount({ injector }: ModuleContext) {
-  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>, { injector });
+  class Panel {
+    static injector = injector;
+    workspace = inject.get(Workspace);
+  }
+
+  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>);
   const root = createRoot(document.getElementById('review')!);
   root.render(<Page />);
   return () => root.unmount();

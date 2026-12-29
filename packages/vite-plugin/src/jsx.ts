@@ -165,10 +165,34 @@ function helperCall(value: NodePath) {
   return mapCall(value);
 }
 
+// A fallback is mounted by the renderer as its own component. Only treat the
+// property as a view when the options belong to xmob's component() call.
+function isComponentFallback(value: NodePath) {
+  const field = value.parentPath;
+  if (value.key !== 'value' || !field?.isObjectProperty()) return false;
+  const key = field.get('key');
+  if (
+    !key.isStringLiteral({ value: 'fallback' }) &&
+    (field.node.computed || !key.isIdentifier({ name: 'fallback' }))
+  )
+    return false;
+  let options: NodePath = field.parentPath;
+  while (options.parentPath && isTransparent(options.parentPath.node))
+    options = options.parentPath;
+  const call = options.parentPath;
+  return (
+    options.key === 2 &&
+    options.listKey === 'arguments' &&
+    call?.isCallExpression() &&
+    isImportedCall(call.get('callee'), ['component'], coreModules, false)
+  );
+}
+
 function isElementType(value: NodePath, react: boolean) {
   const parent = value.parentPath;
   return (
     (value.isJSXIdentifier() && parent?.isJSXOpeningElement()) ||
+    isComponentFallback(value) ||
     (react &&
       value.listKey === 'arguments' &&
       value.key === 0 &&
@@ -198,6 +222,7 @@ function componentRole(
   if (path.node.async || path.node.generator) return false;
   const { value, kind } = enclosingWrapper(path);
   if (kind === 'observed') return kind;
+  if (isComponentFallback(value)) return 'confirmed';
   const map = mapCall(value);
   if (map) return { calls: [map] };
 

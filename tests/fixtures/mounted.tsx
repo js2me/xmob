@@ -1,4 +1,5 @@
 import { autorun, component, inject, makeAutoObservable, type OnMount } from '@xmob/core';
+import { Viewport } from '../../examples/models/viewport';
 
 export const events: string[] = [];
 
@@ -44,10 +45,36 @@ function Subcomp() {
   return <>{status.result === status.result ? status.result.title : 'uncached'}</>;
 }
 
+type Props = { id: string };
+class BrowserOnly {
+  constructor(readonly props: Props) {
+    if (typeof window === 'undefined') throw Error('Created a client model on the server');
+  }
+}
+
+function Loader(props: Props) {
+  return <i>{'loader ' + props.id}</i>;
+}
+
+const content = (model: BrowserOnly) => <b>{model.props.id}</b>;
+const Inline = component(BrowserOnly, content, {
+  fallback: () => <Loader id={'parent ' + inject.get(Results).props.id} />,
+});
+const Text = component(BrowserOnly, content, { fallback: 'waiting' });
+const Empty = component(BrowserOnly, content, { fallback: null });
+
 const Page = component(Results, () => (
-  <output>
-    <Subcomp />
-  </output>
+  <section>
+    <output>
+      <Subcomp />
+    </output>
+    <aside>
+      <Viewport id={42} />
+      <Inline id="inline" />
+      <Text id="text" />
+      <Empty id="empty" />
+    </aside>
+  </section>
 ));
 
 export const view = () => <Page id="one" />;

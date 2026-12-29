@@ -112,7 +112,9 @@ A [computed value](computed.md) caches its result while it has subscribers and d
 
 If you’re replacing `mobx-view-model` with xmob’s component models, start with one component. Otherwise you can [skip to the import changes](#finish-the-migration).
 
-Both React and Solid use `component(Model, view, options?)` from `@xmob/core`. Define the component outside the render function. Its constructor receives the props. The model can call `inject` in a field initializer or the constructor.
+Both React and Solid use `component(Model, view)` from `@xmob/core`. Define the component outside the render function. Its constructor receives the props. The model can call `inject` in a field initializer or the constructor.
+
+Move `injector` and `providers` from the third argument of `component` to `static injector` and `static providers` on the model. Only [`fallback`](api/component.md#fallback) remains in the third argument.
 
 When upgrading xmob, replace existing `inject(Token)` lookups with `inject.get(Token)` or `inject.optional(Token)`. Replace `inject(DestroyRef)` with `inject.get(Injector)`. Upgrade the core, renderer and Vite plugin together.
 
@@ -147,7 +149,7 @@ Changing `props.id` preserves the `Avatar` instance. If a service constructor ne
 | `withPropsViewModel` and payload                  | `component(Model, view)` and `constructor(readonly props: Props)`             |
 | Give each component a model its children can read | Each mount creates a model. Children get it with `inject.get(ParentModel)`.   |
 | Share a service within a subtree                  | Declare `static providers = [Images]` on the closest common parent model.     |
-| Use a module’s injector                           | Pass `{ injector: connection.injector }` to the module’s root component.      |
+| Use a module’s injector                           | Set `static injector = connection.injector` on the module’s root model.       |
 | Run code once in the browser                      | Define `onMount(signal: AbortSignal)` on the model.                           |
 | `unmountSignal`                                   | `inject.get(Injector).signal`                                                 |
 | Cancel work or stop subscriptions                 | Use `autorun(({ onCleanup }) => ...)`, `Injector.onDestroy` or `ngOnDestroy`. |
@@ -155,10 +157,10 @@ Changing `props.id` preserves the `Avatar` instance. If a service constructor ne
 
 xmob updates the same props object in place. Read `this.props.id` in a getter, an `autorun` callback or JSX to see the latest ID. Copying the ID into a field in the constructor freezes that initial value. Props are shallow, so objects and functions keep their identity. Keep local edits in separate observable fields.
 
-- **React.** To render the full HTML on the server, omit `fallback`. Any explicit value, including `null`, postpones model construction until the browser mounts the component. React applies prop changes before paint.
+- **React and Solid.** Omit `fallback` to render the full component on the server. With `fallback: null`, the model is created only in the browser. React applies prop changes before paint.
 - **Browser APIs.** With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in model constructors wait for mount in both frameworks. Use [`onMount(signal)`](ssr.md#custom-startup-with-onmount) for custom clients, calls whose results you store and work previously started in field initializers. To restart work when a prop changes, use [`autorun` with `onCleanup`](reactions.md#restart-work-when-inputs-change).
 - **Solid.** The current Solid owner also owns the model’s injector. JSX children are evaluated lazily, so they can look up the parent model. To create a fresh model when an ID changes, use a keyed boundary in Solid or `key` in React.
-- **Shared services.** Both adapters release models on unmount. Hot reload can create new ones. For a service that belongs to the app or a server request, create the injector outside the component. Pass it as `injector` and destroy it when the app or request finishes.
+- **Shared services.** The code that creates the parent specified by `static injector` owns it. Call `destroy()` when the application or request ends.
 
 See [`FileList`](../examples/file-list.tsx) and [its models](../examples/review.ts) for an example of a [service shared with descendants](scopes.md).
 

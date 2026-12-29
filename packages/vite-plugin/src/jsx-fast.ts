@@ -37,6 +37,7 @@ function jsx(node: Node | null | undefined): boolean {
 // Check decoded names, including aliased imports and escaped member keys.
 // These forms need bindings or collision-safe import names.
 const needsBindings = new Set([
+  'fallback',
   'memo',
   'forwardRef',
   'inject',

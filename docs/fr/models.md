@@ -4,7 +4,7 @@ Conservez l’état local dans le modèle du composant. Plusieurs composants peu
 
 ## Une instance par montage {#one-instance-per-mount}
 
-Définissez `component(Model, view, options?)` une seule fois au niveau du module. Le constructeur du modèle détermine les props acceptées par le composant. La fonction qui produit le JSX reçoit l’instance du modèle.
+Définissez `component(Model, view)` une seule fois au niveau du module. Le constructeur du modèle détermine les props acceptées par le composant. La fonction qui produit le JSX reçoit l’instance du modèle.
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -144,15 +144,36 @@ class ImagesFactory {
 }
 ```
 
-Les modèles qui ont le même injecteur racine partagent la fabrique. Deux composants de premier niveau ont généralement des racines distinctes. Pour en partager une, passez le même `injector` aux deux ou placez-les sous un modèle commun. Un fournisseur local est prioritaire dans sa branche. Sur le serveur, [créez une racine par requête](ssr.md#per-request-state).
+Deux composants de premier niveau ont par défaut des injecteurs racines distincts. Pour partager une instance de `ImagesFactory`, déclarez `static injector = root` sur les deux modèles ou placez les composants sous un modèle commun.
 
-## Options du composant {#component-options}
+## Injecteur parent et fournisseurs locaux {#component-options}
 
-| Option      | Valeur à fournir                                                                                                                                                                   |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `providers` | Des [fournisseurs](di.md#register-providers) supplémentaires. À jeton égal, ils remplacent l’enregistrement statique du modèle.                                                    |
-| `injector`  | Un injecteur parent existant, par exemple celui de la requête ou du module. Celui qui l’a créé reste responsable de sa destruction.                                                |
-| `fallback`  | Dans React, le contenu à afficher en attendant de pouvoir créer côté client un modèle qui dépend du navigateur. Omettez cette option pour rendre tout le composant sur le serveur. |
+`static injector` a priorité sur l’injecteur du composant parent. Chaque instance du modèle dispose de son propre injecteur enfant. xmob y enregistre les `static providers` avant l’initialisation des champs.
+
+```tsx
+import { component, createInjector, inject } from '@xmob/core';
+
+const API_URL = inject.token<string>('API_URL');
+export const root = createInjector([{ provide: API_URL, useValue: '/api' }]);
+
+class Cart {}
+class Session {}
+
+class AppModel {
+  static injector = root;
+  static providers = [Cart];
+
+  url = inject.get(API_URL);
+  cart = inject.get(Cart);
+  session = inject.singleton(Session);
+}
+
+export const App = component(AppModel, (app) => <span>{app.url}</span>);
+```
+
+Deux composants `App` montés ont chacun leur instance de `Cart` et partagent la même instance de `Session`. Le démontage d’un `App` libère son `Cart`. L’injecteur `root` et `Session` restent disponibles jusqu’à l’appel de `root.destroy()`.
+
+Pour le [SSR](ssr.md#per-request-state), déclarez le modèle racine et l’injecteur dans le gestionnaire de requête.
 
 ## Quand démarrer et arrêter les abonnements {#startup-and-cleanup}
 

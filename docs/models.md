@@ -4,7 +4,7 @@ Keep local state in a component model. Multiple components can [read a shared st
 
 ## One instance per mount {#one-instance-per-mount}
 
-Define `component(Model, view, options?)` once at module level. The model constructor determines which props the component accepts. The function that renders the JSX receives the model instance.
+Define `component(Model, view)` once at module level. The model constructor determines which props the component accepts. The function that renders the JSX receives the model instance.
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -144,15 +144,36 @@ class ImagesFactory {
 }
 ```
 
-Models share a factory if they have the same root injector. Two top-level components normally have separate roots. To share one, pass the same `injector` to both or render them under a common model. A local provider takes precedence for its part of the tree. On the server, [give each request its own root](ssr.md#per-request-state).
+Two top-level components have separate root injectors by default. To share one `ImagesFactory` instance, set `static injector = root` on both models or render them under a common model.
 
-## Component options
+## Parent injector and local providers {#component-options}
 
-| Option      | What to pass                                                                                                                                              |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `providers` | Extra [providers](di.md#register-providers). A matching token overrides the model’s static registration.                                                  |
-| `injector`  | An existing parent injector, such as the one for a request or module. Its creator remains responsible for destroying it.                                  |
-| `fallback`  | In React, content to show while a model that requires the browser waits for client-side construction. Omit it to render the full component on the server. |
+`static injector` takes precedence over the surrounding component’s injector. Each model instance gets a child injector with its `static providers` registered before field initialization.
+
+```tsx
+import { component, createInjector, inject } from '@xmob/core';
+
+const API_URL = inject.token<string>('API_URL');
+export const root = createInjector([{ provide: API_URL, useValue: '/api' }]);
+
+class Cart {}
+class Session {}
+
+class AppModel {
+  static injector = root;
+  static providers = [Cart];
+
+  url = inject.get(API_URL);
+  cart = inject.get(Cart);
+  session = inject.singleton(Session);
+}
+
+export const App = component(AppModel, (app) => <span>{app.url}</span>);
+```
+
+Two mounted copies of `App` have separate `Cart` instances and share a single `Session`. Unmounting one `App` releases its `Cart`. The `root` injector and `Session` remain available until you call `root.destroy()`.
+
+For [SSR](ssr.md#per-request-state), declare the root model and injector inside the request handler.
 
 ## When to start and stop subscriptions {#startup-and-cleanup}
 

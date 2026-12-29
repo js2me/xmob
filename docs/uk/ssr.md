@@ -80,7 +80,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 ## Як ізолювати запити {#per-request-state}
 
-Для кожного SSR-запиту створюйте окремий кореневий інжектор. Тоді паралельні запити матимуть власні значення провайдерів, екземпляри сервісів і підписки.
+Створюйте інжектор і оголошуйте клас `Header` усередині `createPage`. Кожен паралельний запит матиме власні екземпляри сервісів. Якщо присвоювати `Header.injector` спільному класу, один запит може отримати дані іншого.
 
 ```tsx
 // page.tsx
@@ -88,14 +88,16 @@ import { component, createInjector, inject } from '@xmob/core';
 
 const Project = inject.token<string>('project');
 
-class Header {
-  project = inject.get(Project);
-}
-
 export function createPage(project: string) {
-  const injector = createInjector([{ provide: Project, useValue: project }]);
-  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector });
-  return { Page, destroy: () => injector.destroy() };
+  const root = createInjector([{ provide: Project, useValue: project }]);
+
+  class Header {
+    static injector = root;
+    project = inject.get(Project);
+  }
+
+  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  return { Page, destroy: () => root.destroy() };
 }
 ```
 
@@ -139,4 +141,4 @@ export function attachPage(container: HTMLElement, project: string) {
 
 Конструктори, гетери й фабрики провайдерів можуть виконуватися під час кожної спроби. Обидва адаптери відкладають запуск `autorun`, `reaction` і `when`, створених під час підготовки моделі або сервісу. Якщо фреймворк відкине рендеринг, ці підписки не запустяться. Коли змонтується компонент, що використовує спільний сервіс, сервіс активується один раз в інжекторі, який його зареєстрував.
 
-Якщо старій моделі React потрібен DOM у конструкторі, передайте `fallback`, щоб створювати модель лише в браузері. Навіть `fallback: null` вмикає цю поведінку. Пропустіть параметр, щоб сервер повернув повний HTML компонента.
+Якщо конструктор звертається до DOM, задайте [`fallback`](api/component.md#fallback). React і Solid повернуть із сервера заглушку. З `fallback: null` місце залишиться порожнім до монтування в браузері.

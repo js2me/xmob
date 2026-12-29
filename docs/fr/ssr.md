@@ -80,7 +80,7 @@ Définissez `onMount` sur le modèle du composant lui-même. La méthode peut ut
 
 ## Isoler les requêtes {#per-request-state}
 
-Créez un injecteur racine par requête SSR. Ainsi, les requêtes simultanées ont chacune leurs propres valeurs de fournisseurs, instances de services et abonnements.
+Créez l’injecteur et déclarez `Header` dans `createPage`. Chaque requête dispose ainsi de ses propres instances de services. Modifier `Header.injector` sur une classe partagée risque d’exposer les données d’une requête à une autre.
 
 ```tsx
 // page.tsx
@@ -88,14 +88,16 @@ import { component, createInjector, inject } from '@xmob/core';
 
 const Project = inject.token<string>('project');
 
-class Header {
-  project = inject.get(Project);
-}
-
 export function createPage(project: string) {
-  const injector = createInjector([{ provide: Project, useValue: project }]);
-  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector });
-  return { Page, destroy: () => injector.destroy() };
+  const root = createInjector([{ provide: Project, useValue: project }]);
+
+  class Header {
+    static injector = root;
+    project = inject.get(Project);
+  }
+
+  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  return { Page, destroy: () => root.destroy() };
 }
 ```
 
@@ -139,4 +141,4 @@ Deux lectures d’un [getter calculé](computed.md#when-the-cache-is-shared) pen
 
 Les constructeurs, getters et fabriques de fournisseurs peuvent s’exécuter à chaque tentative. Les deux adaptateurs retardent le démarrage des `autorun`, `reaction` et `when` créés pendant la préparation du modèle ou du service. Si le framework abandonne le rendu, ces abonnements ne démarrent jamais. Au montage d’un composant qui utilise un service partagé, ce service s’active une seule fois dans l’injecteur où il est enregistré.
 
-Si le constructeur d’un ancien modèle React dépend du DOM, passez `fallback` pour créer le modèle uniquement dans le navigateur. Même `fallback: null` active ce comportement. Omettez l’option pour recevoir le HTML complet du composant depuis le serveur.
+Si le constructeur accède au DOM, spécifiez un [`fallback`](api/component.md#fallback). React et Solid affichent ce contenu provisoire sur le serveur. Avec `fallback: null`, l’emplacement reste vide jusqu’au montage dans le navigateur.

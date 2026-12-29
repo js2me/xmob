@@ -16,6 +16,7 @@ test('Solid follows the account prop, replaces old results and releases the quer
   const [account, change] = createSignal('one');
   const requests = new Map<string, { signal: AbortSignal; finish: (value: string) => void }>();
   class Avatar {
+    static injector = injector;
     constructor(readonly props: { account: string }) {}
     url = query(() => {
       const id = this.props.account;
@@ -29,16 +30,12 @@ test('Solid follows the account prop, replaces old results and releases the quer
     });
   }
   const element = document.createElement('output');
-  const View = renderComponent(
-    Avatar,
-    ({ url }) => {
-      createRenderEffect(() => {
-        element.textContent = url.data ?? 'loading';
-      });
-      return element;
-    },
-    { injector },
-  );
+  const View = renderComponent(Avatar, ({ url }) => {
+    createRenderEffect(() => {
+      element.textContent = url.data ?? 'loading';
+    });
+    return element;
+  });
   const dispose = createRoot((stop) => {
     createComponent(View, {
       get account() {

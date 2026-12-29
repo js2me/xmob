@@ -3,6 +3,8 @@ import type { Injector, Provider } from './di.js';
 
 export type ModelType<P extends object, M extends object> = {
   new (props: P): M;
+  /** Optional parent of the model's own injector, shared across mounts. */
+  readonly injector?: Injector;
   /** Static providers registered in each model's injector before construction. */
   readonly providers?: readonly Provider[];
 };
@@ -12,13 +14,20 @@ export interface OnMount {
   onMount(signal: AbortSignal): void | (() => void) | Promise<void | (() => void)>;
 }
 
-export interface ComponentOptions {
-  /** Additional local providers. Matching tokens override the model's static providers. */
-  providers?: readonly Provider[];
-  /** An explicit parent scope for an application or microfrontend. */
-  injector?: Injector;
-  /** Opt into client-only model construction in React with this placeholder. */
-  fallback?: unknown;
+// Accept React elements structurally without importing a renderer into core.
+type FallbackContent =
+  | string
+  | number
+  | bigint
+  | boolean
+  | null
+  | { readonly type: unknown; readonly props: unknown; readonly key: unknown }
+  | Iterable<FallbackContent | undefined>;
+
+export interface ComponentOptions<P extends object = object> {
+  /** Delay model construction until client mount. A component receives the view's props. */
+  fallback?:
+    FallbackContent | ((props: P) => unknown) | (new (props: P) => { render(): unknown });
 }
 
 // Vite binds these two exports per application. There is no process-wide renderer,
@@ -28,7 +37,7 @@ export interface ComponentOptions {
 export const component: <P extends object, M extends object, R>(
   Model: ModelType<P, M>,
   view: (model: M) => R,
-  options?: ComponentOptions,
+  options?: ComponentOptions<NoInfer<P>>,
 ) => (props: P & { key?: string | number | bigint | null }) => R = () => {
   fail(1);
 };

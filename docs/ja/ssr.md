@@ -80,7 +80,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 ## リクエストごとに状態を分ける {#per-request-state}
 
-SSR のリクエストごとにルートインジェクターを作成します。同時に処理するリクエスト間でプロバイダーの値、サービスのインスタンス、購読を分離できます。
+`createPage` 内でインジェクターを作成し、`Header` クラスを宣言します。同時に処理するリクエストごとに別のサービスインスタンスが作られます。共有クラスの `Header.injector` を書き換えると、別のリクエストのデータが見えてしまうおそれがあります。
 
 ```tsx
 // page.tsx
@@ -88,14 +88,16 @@ import { component, createInjector, inject } from '@xmob/core';
 
 const Project = inject.token<string>('project');
 
-class Header {
-  project = inject.get(Project);
-}
-
 export function createPage(project: string) {
-  const injector = createInjector([{ provide: Project, useValue: project }]);
-  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector });
-  return { Page, destroy: () => injector.destroy() };
+  const root = createInjector([{ provide: Project, useValue: project }]);
+
+  class Header {
+    static injector = root;
+    project = inject.get(Project);
+  }
+
+  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  return { Page, destroy: () => root.destroy() };
 }
 ```
 
@@ -139,4 +141,4 @@ export function attachPage(container: HTMLElement, project: string) {
 
 コンストラクター、ゲッター、プロバイダーのファクトリーは試行ごとに実行されることがあります。両アダプターとも、モデルやサービスの準備中に作った `autorun`、`reaction`、`when` の開始を待ちます。レンダリング結果が破棄された場合は開始しません。共有サービスを使うコンポーネントがマウントされると、サービスは登録先のインジェクターで一度だけ有効になります。
 
-既存の React モデルがコンストラクターで DOM を使うなら、`fallback` を指定してブラウザーでだけモデルを作れます。`fallback: null` でも同じ動作です。サーバーからコンポーネント全体の HTML を取得する場合はこのオプションを省略します。
+コンストラクターが DOM にアクセスする場合は [`fallback`](api/component.md#fallback) を指定します。React と Solid はサーバーで代替コンテンツを描画します。`fallback: null` を指定するとブラウザーでマウントするまで何も表示しません。

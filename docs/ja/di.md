@@ -35,7 +35,7 @@ root.destroy();
 
 [コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに専用のサービスを用意するには `static providers = [Service]` を宣言します。xmob はフィールドの初期化やコンストラクターの実行前にプロバイダーを登録します。親の登録よりローカルの登録が優先されます。
 
-`static providers` は `createInjector()` と同じ形式の登録を受け取ります。`component()` と `createModel()` の `providers` オプションは静的な登録の後に追加されます。テストで特定のサービスだけを差し替えるのに便利です。
+`static providers` には `createInjector()` と同じ形式の登録を指定できます。親インジェクターは [`static injector`](models.md#component-options) で選択します。テストで依存先を差し替えるには [`createModel`](api/create-model.md#parameters) を使います。
 
 | 登録方法                                                     | 値を作成・解放するのは誰か                                                          |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |

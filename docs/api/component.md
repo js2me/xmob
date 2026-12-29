@@ -1,6 +1,6 @@
 # component
 
-`component(Model, view, options?)` defines a React or Solid component. Call it once at module scope. Each mounted copy gets its own model and [injector](create-injector.md).
+`component(Model, view)` defines a React or Solid component. Call it once at module scope. Each mounted copy gets its own model and [injector](create-injector.md).
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -24,13 +24,17 @@ With [`xmob()` configured in Vite](/vite.md), updating props preserves the model
 
 - `Model: ModelType<P, M>` is a class. Its constructor receives a props object that xmob updates in place. Read a prop in JSX or in a [computed getter](computed.md) to track changes to that top-level property.
 - `view(model)` receives the instance of `M`. The component accepts the same props `P` as the constructor and renders what `view` returns.
-- Use `options: ComponentOptions` to supply services or change how the component mounts.
+- The optional third argument, `ComponentOptions<P>`, accepts only `fallback`. Set the [parent injector and local providers](/models.md#component-options) on the model class.
 
-| Option      | Behavior                                                                                                          |
-| ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| `providers` | Registers local providers after `Model.providers`. The last registration for a token wins until the first lookup. |
-| `injector`  | Uses a parent injector you supply. You decide when to destroy it.                                                 |
-| `fallback`  | In React, shows a placeholder and waits until client mount to construct the model.                                |
+## A placeholder until client mount {#fallback}
+
+By default the model constructor also runs on the server. If it reads `window`, pass `{ fallback: Loader }`. React and Solid render `Loader` on the server and during hydration, then construct the model after client mount.
+
+<<< ../../examples/models/viewport.tsx
+
+With `<Viewport id={42} />`, `Loader` receives `id={42}`. TypeScript infers its props from the `ViewportModel` constructor. The renderer unmounts the placeholder when the view takes its place.
+
+Both frameworks support `fallback: () => <Loader id={0} />`, a string, or `null` for an empty placeholder. React also accepts a JSX element such as `fallback: <Loader id={0} />`.
 
 ## Mount and unmount {#lifetime}
 

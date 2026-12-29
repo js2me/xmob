@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   autorun,
+  component,
   computed,
   makeAutoObservable,
   observable,
@@ -16,6 +17,9 @@ import {
   StrictMode,
   Suspense,
   act,
+  forwardRef,
+  memo,
+  useEffect,
   useLayoutEffect,
   useState,
   type ReactNode,
@@ -45,6 +49,7 @@ test('nested models share parent services, keep live props and dispose on key ch
   const active = new Set<Panel>();
   const log: string[] = [];
   class Panel {
+    static injector = parent;
     name = inject.get(Name);
     scope = inject.get(Injector);
     constructor(readonly props: { label: string; extra?: string }) {
@@ -70,16 +75,12 @@ test('nested models share parent services, keep live props and dispose on key ch
       </span>
     );
   });
-  const Page = renderComponent(
-    Panel,
-    () => (
-      <>
-        <Row />
-        <Row />
-      </>
-    ),
-    { injector: parent },
-  );
+  const Page = renderComponent(Panel, () => (
+    <>
+      <Row />
+      <Row />
+    </>
+  ));
   await render(
     <StrictMode>
       <Page label="one" extra="!" />
@@ -144,6 +145,97 @@ test('an explicit fallback opts into client-only construction after commit', asy
   expect(started).toHaveBeenCalledOnce();
 });
 
+test('React renders fallback components with props, hooks and independent cleanup', async () => {
+  type Props = { id: number };
+  const created = vi.fn();
+  const stopped = vi.fn();
+  class AppModel {
+    constructor(readonly props: Props) {
+      created(props.id);
+    }
+  }
+  function Loader({ id }: Props) {
+    const [label] = useState('Loading ' + id);
+    useEffect(
+      () => () => {
+        stopped(id);
+      },
+      [id],
+    );
+    return <span>{label}</span>;
+  }
+  const Forwarded = forwardRef<HTMLDivElement, Props>((props, ref) => (
+    <div ref={ref}>
+      <Loader {...props} />
+    </div>
+  ));
+  const view = (app: AppModel) => <b>{app.props.id}</b>;
+  if (false) {
+    component(AppModel, view, { fallback: <Loader id={1} /> });
+    component(AppModel, view, { fallback: memo(Loader) });
+    component(AppModel, view, { fallback: Forwarded });
+  }
+  for (const fallback of [Loader, memo(Loader), Forwarded, memo(Forwarded)]) {
+    const App = renderComponent(AppModel, view, { fallback });
+    created.mockClear();
+    stopped.mockClear();
+    expect(renderToString(<App id={42} />)).toContain('<span>Loading 42</span>');
+    expect(created).not.toHaveBeenCalled();
+    await render(<App id={7} />);
+    expect(element.textContent).toBe('7');
+    expect(created.mock.calls).toEqual([[7]]);
+    expect(stopped.mock.calls).toEqual([[7]]);
+    await render(<App id={8} />);
+    expect(element.textContent).toBe('8');
+    expect(created).toHaveBeenCalledOnce();
+    await render(null);
+    await render(<App id={9} />);
+    expect(stopped.mock.calls).toEqual([[7], [9]]);
+    expect(created.mock.calls).toEqual([[7], [9]]);
+    await render(null);
+  }
+});
+
+test('React preserves ready-made JSX, a render function and null during SSR', () => {
+  class AppModel {
+    constructor(readonly props: { id: number }) {
+      throw Error('unexpected server construction');
+    }
+  }
+  const view = (app: AppModel) => <b>{app.props.id}</b>;
+  const Fixed = renderComponent(AppModel, view, { fallback: <i>fixed</i> });
+  const Inline = renderComponent(AppModel, view, { fallback: ({ id }) => <i>{id}</i> });
+  const Empty = renderComponent(AppModel, view, { fallback: null });
+  expect(renderToString(<Fixed id={4} />)).toBe('<i>fixed</i>');
+  expect(renderToString(<Inline id={4} />)).toBe('<i>4</i>');
+  expect(renderToString(<Empty id={4} />)).toBe('');
+});
+
+test('an explicit static parent takes precedence over the surrounding React model', async () => {
+  const key = inject.token<string>('key');
+  using root = createInjector([{ provide: key, useValue: 'root' }]);
+  class Outer {
+    static providers = [{ provide: key, useValue: 'outer' }];
+  }
+  class Inner {
+    static injector = root;
+    value = inject.get(key);
+  }
+  class Row {
+    parent = inject.get(Inner);
+  }
+  const Child = renderComponent(Row, (row) => <span>{row.parent.value}</span>);
+  const Nested = renderComponent(Inner, () => <Child />);
+  const App = renderComponent(Outer, () => <Nested />);
+  await render(<App />);
+  expect(element.textContent).toBe('root');
+  await render(null);
+  expect(root.destroyed).toBe(false);
+  root.destroy();
+  await render(<App />);
+  expect(element.textContent).toBe('');
+});
+
 test('prop synchronization preserves callback and element identity', async () => {
   const original = vi.fn();
   const next = vi.fn();
@@ -205,11 +297,12 @@ test('a parent disconnected between render and commit cannot start a late subscr
   const parent = createInjector();
   const start = vi.fn();
   class Panel {
+    static injector = parent;
     constructor() {
       autorun(start);
     }
   }
-  const Page = renderComponent(Panel, () => <p>late</p>, { injector: parent });
+  const Page = renderComponent(Panel, () => <p>late</p>);
   function Disconnect() {
     useLayoutEffect(() => parent.destroy(), []);
     return null;
@@ -337,6 +430,7 @@ test('an abandoned tree does not activate views, services or reactions, even thr
   }
   const parent = createInjector([Service]);
   class Model {
+    static injector = parent;
     service = inject.get(Service);
     constructor() {
       autorun(() => events.push('autorun ' + source.get()));
@@ -354,7 +448,7 @@ test('an abandoned tree does not activate views, services or reactions, even thr
       });
     }
   }
-  const Page = renderComponent(Model, () => <p>{source.get()}</p>, { injector: parent });
+  const Page = renderComponent(Model, () => <p>{source.get()}</p>);
   const pending = new Promise<never>(() => {});
   function Block(): never {
     throw pending;
@@ -529,11 +623,12 @@ test('destroying the host disconnects a mounted model and drops its view subscri
   const count = observable.box(2);
   onBecomeUnobserved(count, released);
   class Model {
+    static injector = root;
     constructor() {
       autorun(({ onCleanup: cleanup }) => cleanup(stopped));
     }
   }
-  const Page = renderComponent(Model, () => <p>{count.get()}</p>, { injector: root });
+  const Page = renderComponent(Model, () => <p>{count.get()}</p>);
   await render(<Page />);
   expect(element.textContent).toBe('2');
   await act(() => root.destroy());
@@ -657,6 +752,7 @@ test('a plain child only starts a lazy service when its own Suspense boundary co
   }
   const host = createInjector([Service]);
   class Panel {
+    static injector = host;
     value = value;
   }
   let ready = false;
@@ -682,15 +778,11 @@ test('a plain child only starts a lazy service when its own Suspense boundary co
       );
     });
   }
-  const Page = renderComponent(
-    Panel,
-    () => (
-      <Suspense fallback="wait">
-        <Subcomp />
-      </Suspense>
-    ),
-    { injector: host },
-  );
+  const Page = renderComponent(Panel, () => (
+    <Suspense fallback="wait">
+      <Subcomp />
+    </Suspense>
+  ));
   try {
     await render(
       <StrictMode>
@@ -732,7 +824,9 @@ test('a child can request a provider for the first time after its parent commits
       });
     }
   }
-  class Panel {}
+  class Panel {
+    static providers = [Service];
+  }
   function Toolbar() {
     return useInjectedObserver((read) => {
       read.get(Panel);
@@ -741,7 +835,7 @@ test('a child can request a provider for the first time after its parent commits
       return <b>shown</b>;
     });
   }
-  const Page = renderComponent(Panel, () => <Toolbar />, { providers: [Service] });
+  const Page = renderComponent(Panel, () => <Toolbar />);
   await render(<Page />);
   expect(events).toEqual([]);
   await act(() => visible.set(true));

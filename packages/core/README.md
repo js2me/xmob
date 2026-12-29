@@ -115,7 +115,9 @@ For asynchronous writes, use `runInAction` after `await` or wrap a synchronous g
 
 ## React and Solid
 
-With the xmob Vite plugin, read observables directly in JSX. To give each mounted view a model, use `component(Model, view, options?)`. The constructor receives live props and runs in a child injection context. Declare `static providers = [Service]` on the model for one service per mount. The optional `providers` argument overrides matching tokens. An explicit `injector` selects an external parent. Both frameworks render the model tree during SSR. With `xmob()`, standalone constructor calls to `fetch`, `setTimeout` and `setInterval` start on client mount and are cancelled with the model. Assigned results and field initializers keep their original timing.
+With the xmob Vite plugin, read observables directly in JSX. Each mount of `component(Model, view)` creates a model with live props and its own injector. Set `static providers = [Service]` on the model for one service per mount. Use `static injector = root` to choose a parent instead of inheriting it from the enclosing component. The code that created `root` owns its lifetime.
+
+Both frameworks render the model tree during SSR by default. For a constructor that needs the browser, use [`component(Model, view, { fallback: Loader })`](https://github.com/js2me/xmob/blob/main/examples/models/viewport.tsx). The placeholder gets the component props until client mount. With `xmob()`, standalone constructor calls to `fetch`, `setTimeout` and `setInterval` start on client mount and are cancelled with the model. Assigned results and field initializers keep their original timing.
 
 ```tsx
 import { component } from '@xmob/core';

@@ -23,7 +23,7 @@ scope.destroy();
 
 ## Paramètres {#parameters}
 
-Passez la même classe de modèle qu’à [`component`](component.md#parameters-and-result), puis les props initiales. Dans le troisième argument, utilisez `providers` pour les services locaux et `injector` pour l’injecteur parent.
+Passez la même classe de modèle qu’à [`component`](component.md#parameters-and-result), puis les props initiales. Avec `ModelOptions`, vous pouvez remplacer des dépendances pour une seule instance. L’option `injector` a priorité sur `static injector`. Les entrées de `providers` suivent celles de `static providers` et remplacent les fournisseurs associés aux mêmes jetons.
 
 Par défaut, les abonnements et `onMount` démarrent à la création du modèle. Avec `deferred: true`, le constructeur s’exécute quand même immédiatement. Appelez `scope.injector.activate()` pour lancer les abonnements et `onMount`. Appelez toujours `destroy()` à la fin, même si vous n’avez pas activé le modèle.
 
