@@ -2,6 +2,7 @@ import {
   action,
   comparer,
   computed,
+  extendObservable,
   flow,
   isAction,
   isComputedProp,
@@ -255,6 +256,45 @@ test('reference and shallow fields preserve callbacks as supplied', () => {
   row.fn = () => 2;
   expect(isAction(row.fn)).toBe(false);
   expect(view.values).toEqual([1, 2]);
+});
+
+test('spreading an observable payload copies its callbacks', () => {
+  const submit = vi.fn();
+  const state = observable({ payload: { title: 'Edit', onSubmit: submit } });
+  const copy = { ...state.payload };
+  expect(copy.onSubmit).toBe(state.payload.onSubmit);
+  copy.onSubmit(copy.title);
+  expect(submit).toHaveBeenCalledWith('Edit');
+});
+
+test('extendObservable enumerates inferred callbacks and generators only', () => {
+  const record = extendObservable(
+    {},
+    {
+      save() {},
+      *load() {},
+      reset() {},
+      *reload() {},
+    },
+    { reset: action, reload: flow },
+  );
+  expect(Object.keys(record)).toEqual(['save', 'load']);
+  expect(isAction(record.save)).toBe(true);
+  expect(isFlow(record.load)).toBe(true);
+});
+
+test('a store enumerates callback fields but hides prototype methods and explicit actions', () => {
+  class Store {
+    onChange = () => 1;
+    reset = () => 2;
+    read() {
+      return this.onChange();
+    }
+  }
+  Object.defineProperty(Store.prototype, 'read', { enumerable: true });
+  const store = makeAutoObservable(new Store(), { reset: action }, { autoBind: true });
+  expect(Object.keys(store)).toEqual(['onChange']);
+  expect(store.read()).toBe(1);
 });
 
 test('autoBind binds inferred methods but leaves explicit actions with their caller', () => {
