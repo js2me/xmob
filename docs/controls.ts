@@ -1,5 +1,6 @@
 import { useData, type EnhanceAppContext } from 'vitepress';
 import { watch } from 'vue';
+import { languageKey } from './language';
 
 // VitePress 1.x hardcodes these labels in the theme and Markdown renderer.
 const labels = {
@@ -57,6 +58,16 @@ const labels = {
 
 export function localizeControls(app: EnhanceAppContext['app']) {
   const { page, lang } = app.runWithContext(() => useData());
+  // Only a switch between loaded pages is a choice. Opening a translated URL isn't.
+  watch([page, lang], ([next, language], [previous, oldLanguage]) => {
+    if (previous.isNotFound || next.isNotFound || language === oldLanguage) return;
+    try {
+      localStorage.setItem(languageKey, language);
+    } catch {
+      // The language menu also works without storage.
+    }
+  });
+
   function update() {
     const ui = labels[lang.value as keyof typeof labels] ?? labels.en;
     for (const button of document.querySelectorAll<HTMLButtonElement>('.vp-doc button.copy')) {

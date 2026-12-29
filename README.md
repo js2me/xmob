@@ -156,7 +156,9 @@ The React and Solid examples share [the same JSX](examples/file-list.tsx) and [t
 
 ## Documentation
 
-Run `pnpm run docs` to open the Docusite guide at `/xmob/`. Choose [English](docs/index.md), [Русский](docs/ru/index.md), [日本語](docs/ja/index.md), [Français](docs/fr/index.md) or [Українська](docs/uk/index.md) from the language menu.
+Run `pnpm run docs` to open the Docusite guide at `/xmob/`. Links without a language prefix use the first supported language in your browser preferences, with English as the fallback. Links with a language prefix always open that translation.
+
+Choose [English](docs/index.md), [Русский](docs/ru/index.md), [日本語](docs/ja/index.md), [Français](docs/fr/index.md) or [Українська](docs/uk/index.md) from the language menu to override the browser preference on future visits.
 
 Keep translations under `docs/<lang>/` with the same paths and heading IDs as the English pages. The sidebar uses each page’s first heading. The build checks that switching languages preserves section links. All languages use the original English AI prompts and share the generated English changelog.
 

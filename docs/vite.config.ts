@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import type { SiteConfig } from 'vitepress';
+import { languageScript } from './language';
 
 export default defineConfig({
   plugins: [
@@ -8,8 +9,23 @@ export default defineConfig({
       // Docusite serializes its config, so install the per-page hook here.
       configResolved(config) {
         const { vitepress } = config as { vitepress?: SiteConfig };
-        const root = vitepress?.sitemap?.hostname;
-        if (!vitepress || !root) return;
+        if (!vitepress) return;
+        const translations = Object.keys(vitepress.site.locales).filter(
+          (key) => key !== 'root',
+        );
+        const script = languageScript(vitepress.site.base, translations);
+        if (config.command === 'serve') {
+          vitepress.site.head.unshift(['script', {}, script]);
+        }
+        // Run before VitePress loads its module. WebKit can otherwise start it
+        // with incomplete page data when the redirect interrupts HTML parsing.
+        vitepress.transformHtml = (html, _id, { siteData, pageData }) => {
+          if (siteData.localeIndex !== 'root' || pageData.isNotFound) return;
+          return html.replace('<head>', `<head>\n    <script>${script}</script>`);
+        };
+
+        const root = vitepress.sitemap?.hostname;
+        if (!root) return;
         // Replace Docusite's site-wide canonical with one per translation.
         vitepress.site.head = vitepress.site.head.filter(
           ([tag, attrs]) => tag !== 'link' || attrs.rel !== 'canonical',
