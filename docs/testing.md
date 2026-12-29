@@ -38,13 +38,13 @@ test('updates the same model and stops the subscription on destroy', () => {
 });
 ```
 
-`row.update({ file: 'b.ts' })` replaces the entire set of props in one batch. It leaves the props object in place and removes `prefix` because the call omitted it. That’s why the log says `open b.ts` and never `open src/b.ts`. The final `close b.ts` confirms that `destroy()` stopped the subscription.
+Check the full sequence to catch stale props and leaked subscriptions. `update` replaces the entire set of props in one batch while preserving the props object. A missing key should disappear before the next effect runs. Closing the model should release the last file.
 
 If the model needs services, pass `providers` or a parent `injector` in the third argument to `createModel`.
 
 ## Check that a discarded render never starts work {#test-preparation-and-activation}
 
-By default `createModel` calls `onMount` right away. With `{ deferred: true }` you can test both paths a custom renderer takes. If it discards the model, it calls `destroy()` before activation. If it commits the view, it calls `injector.activate()` and later `destroy()` on unmount. Only the second model should call `start` and `stop`.
+Use `deferred: true` to test a render that might be discarded. Neither startup nor cleanup should run for a discarded view. A committed view should run both once. By default `createModel` calls `onMount` immediately.
 
 ```ts
 import { createModel } from '@xmob/core/model';

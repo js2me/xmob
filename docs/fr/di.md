@@ -2,7 +2,7 @@
 
 Deux onglets peuvent afficher des projets différents tout en partageant la même session. Avec l’injection de dépendances (DI), chacun demande un nom de projet et une session. Un **injecteur** les recherche. Un **fournisseur** indique quelle valeur renvoyer ou comment la créer.
 
-Donnez à l’application un injecteur racine et à chaque onglet un injecteur enfant. Sur le serveur, créez une racine par requête. Ici, l’onglet reçoit `project-a` de son propre injecteur et `Session` de la racine.
+Choisissez où enregistrer un service selon sa durée de vie. Fermer un onglet doit laisser la session ouverte. En [SSR](ssr.md#per-request-state), créez une racine par requête.
 
 ```ts
 import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
@@ -31,8 +31,6 @@ root.destroy();
 
 ## Où enregistrer un service {#register-providers}
 
-La console affiche `project-a true`. `inject.singleton(Session)` enregistre la session dans l’injecteur racine de l’application. Fermer l’onglet déclenche `model.lifetime.signal` et laisse la session disponible à la racine.
-
 Pour donner à chaque [modèle de composant](models.md#choose-a-factory-lifetime) son propre service, déclarez `static providers = [Service]`. xmob enregistre ces fournisseurs avant l’initialisation des champs et l’exécution du constructeur. L’enregistrement local prime sur celui du parent.
 
 `static providers` accepte les mêmes entrées que `createInjector()`. L’option `providers` de `component()` et de `createModel()` ajoute ses entrées après les enregistrements statiques. Vous pouvez ainsi remplacer un seul service dans un test.
@@ -47,7 +45,7 @@ Pour donner à chaque [modèle de composant](models.md#choose-a-factory-lifetime
 
 ## Un modèle distinct par appel {#owned-models}
 
-Appelez `inject(Product, { id })` pour créer une instance immédiatement. Pour en créer plus tard, conservez `inject.factory(Product)`. La fabrique garde l’injecteur de la page après `await`. Chaque produit possède ses abonnements et accède au panier de la page.
+Les fiches produit ont chacune leurs abonnements et partagent un panier. Appelez `inject.scoped(Cart)` sur la page. Répéter cet appel dans chaque fiche répartirait les achats entre plusieurs paniers.
 
 ```ts
 import { inject } from '@xmob/core';
@@ -72,7 +70,7 @@ class ProductPage {
 }
 ```
 
-Quand la page se ferme, xmob libère ses modèles, requêtes et abonnements. Pour libérer une instance plus tôt, écrivez `using product = this.createProduct({ id })`. Consultez [l’exemple du formulaire](api/inject.md#lazy) pour charger la classe au premier appel.
+La fabrique conserve l’injecteur de la page, ce qui permet d’ajouter des fiches après `await`. Chaque modèle a un injecteur enfant pour ses `static providers`. Fermer la page libère les fiches, leurs requêtes et leurs abonnements. Si le modèle ne sert que le temps d’une opération, [utilisez `using`](api/inject.md#lazy).
 
 ## Comment inject trouve une dépendance {#resolve-dependencies}
 
@@ -88,7 +86,7 @@ Importez les fonctions d’injection et de store par leur nom depuis `@xmob/core
 
 ### Créer un service à partir d’une prop {#register-a-service-from-constructor-inputs}
 
-Ce panneau a besoin d’un client pour son URL initiale. Enregistrez une fabrique dans le constructeur, puis appelez `inject.get(Client)`. Le client garde cette URL jusqu’au démontage du panneau.
+Le client conserve l’URL utilisée à l’ouverture du panneau. Modifier la prop par la suite ne reconfigure pas la connexion existante.
 
 ```ts
 import { inject, Injector } from '@xmob/core';
@@ -119,7 +117,7 @@ L’injecteur courant arrête aussi [`autorun`, `reaction` et `when`](reactions.
 
 ## Remplacer l’horloge dans un test {#override-a-service-in-a-test}
 
-Le code testé attend une fonction qui renvoie un nombre. Donnez-lui un jeton typé, `Clock`. L’injecteur enfant peut fournir une fonction qui renvoie une constante pendant que le reste de l’application continue d’utiliser `Date.now`.
+Remplacez l’horloge dans un injecteur enfant pour fixer l’heure dans un seul test sans modifier `Date.now` pour les autres.
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';

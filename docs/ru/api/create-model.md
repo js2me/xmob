@@ -2,7 +2,7 @@
 
 `createModel(Model, initialProps, options?)` из `@xmob/core/model` позволяет запустить модель в тесте или подключить свой рендерер.
 
-В примере `deferred: true` откладывает первый запуск `autorun`. К этому моменту заголовок уже сменился с `Draft` на `Review`. В консоли появятся только `Review` и `Published`.
+С `deferred: true` можно проверить, что увидит подписчик, если пропсы изменились ещё до монтирования.
 
 ```ts
 import { autorun } from '@xmob/core';

@@ -2,8 +2,6 @@
 
 `createInjector(providers?, parent?)` renvoie un `Injector`. Omettez `parent` pour créer une racine indépendante. L’injecteur crée chaque service à sa première utilisation et le conserve jusqu’à sa propre destruction.
 
-Dans cet exemple, l’onglet est le premier à demander `Session`. Comme le service est enregistré à la racine, la session reste ouverte à la fermeture de l’onglet et prend fin à la fermeture de la racine.
-
 ```ts
 import { createInjector, Injector, inject } from '@xmob/core';
 

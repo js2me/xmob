@@ -34,11 +34,10 @@ export const Note = component(Editor, (editor) => (
 
 - 以降の変更を反映するには JSX、ゲッター、`autorun` のコールバック内で `editor.props.title` を読み取ります。コンストラクターでコピーした文字列は初期値のままです。
 - props の追跡は 1 階層だけです。xmob は prop の置き換えを検知します。ネストしたオブジェクトの内部の変更で更新するには、そのオブジェクト自体を監視可能にします。
-- `title` は親が渡します。`draft` はエディターが持つので、入力するとモデルのフィールドが更新されます。
 
 ## inject.get で親のモデルを取得する {#inject-a-parent-model}
 
-同じページにパネルが 2 つあるとき、**Clear selection** はどちらの選択を解除するのでしょうか。各 `Panel` は `Selection` クラスをキーに自分のモデルを登録します。[Vite で `xmob()` を有効にする](vite.md#tracking-jsx)と、内側の関数 `Clear` が `inject.get(Selection)` で最も近いパネルのモデルを取得できます。
+パネルが 2 つあっても、選択解除ボタンは自分のパネルだけに作用する必要があります。[Vite で `xmob()` を有効にすると](vite.md#tracking-jsx)、中間のコンポーネントにモデルを渡さずに最も近いパネルを参照できます。
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -65,13 +64,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-`Clear` はパネルのインジェクターとそのプロバイダーとトークン を使います。ボタンを隠しても選択は残ります。レンダリング時にモデルを取得し、JSX でフィールドを読み、クリックハンドラーでも同じオブジェクトを使います。
+ボタンを非表示にしても選択は残ります。クリック時には注入コンテキストがないため、レンダリング中にモデルを取得しておきます。
 
 子に専用の状態や終了処理が必要なら、子も `component` で定義します。子のモデルではフィールドの初期化時に `selection = inject.get(Selection)` と書けます。[ファイル確認の例](examples.md#file-review)では、カウンターは親モデルを読み取り、各行は一覧のサービスを使っています。
 
 ## ファクトリーを共有するかどうか {#choose-a-factory-lifetime}
 
-アバターの URL はアカウント ID と画像サイズで決まります。URL を組み立てるのは `Images` クラスです。`ImagesFactory` は指定サイズの `Images` インスタンスを作ります。モデルがファクトリーを取得するコードは常に `inject.get(ImagesFactory)` です。2 つのアバターがファクトリーを共有するかどうかは登録先で決まります。
+ファクトリーを共有しても、アバターごとにサイズを変えられます。登録先は、ファクトリーが個々のアバターの状態を保持するかどうかで決めます。
 
 ```ts
 // images.ts
@@ -89,7 +88,7 @@ export class Images {
 
 ### アバターごとにファクトリーを作る {#one-factory-per-mount}
 
-`ImagesFactory` を `Avatar.providers` に追加します。各 `Photo` は、モデルのフィールドを初期化する前にその登録を持つインジェクターを受け取ります。最初の `inject.get(ImagesFactory)` でファクトリーが作られます。
+アバターごとに設定やキャッシュを分ける場合はローカルプロバイダーを使います。モデルのフィールドを初期化するときから利用できます。
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -125,13 +124,13 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 子は `inject.get(ImagesFactory)` で任意のサイズの画像を作れます。アバターと同じサイズを使うには `const avatar = inject.get(Avatar)` でモデルを取得し、JSX で `avatar.images` を読みます。
 
-`id` を変えると URL が変わります。`compact` を変えると次の読み取りで新しい `Images` が作られます。それまではアクションの中や[ゲッターに購読者がいる間](computed.md#when-the-cache-is-shared)はキャッシュを再利用します。独立した読み取りの間も保持したい場合は [`@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) を使えますが、入力の購読も継続します。
+画像サイズとアカウント ID を分けると、アカウントを切り替えても画像の設定を再利用できます。ゲッターはアクションの実行中や購読者がいる間、[結果をキャッシュ](computed.md#when-the-cache-is-shared)します。[`keepAlive`](computed.md#keep-a-result-between-independent-reads) を使うと、独立した読み取りの間も結果と入力の購読を保持します。
 
-ファクトリーはインジェクターが管理し、複数の `Images` が入れ替わっても残ります。React はハイドレーション中に `create()` を呼び、ゲッターを購読するときにもう一度呼ぶことがあります。`create()` では明示的な破棄が不要なオブジェクトを返します。リクエストは[キャンセルできる場所](reactions.md#restart-work-when-inputs-change)で開始します。
+ハイドレーション時に React がゲッターを何度も呼ぶことがあります。明示的に解放する必要があるオブジェクトはゲッター内で作らず、リクエストは[キャンセルできる場所](reactions.md#restart-work-when-inputs-change)で開始します。
 
 ### ファクトリーを共有する {#one-factory-per-root}
 
-`Avatar` から `static providers` を削除し、ファクトリーに `@Injectable({ providedIn: 'root' })` を追加します。フィールド、ゲッター、JSX はそのままです。
+状態を持たないファクトリーはアプリ全体で共有できます。ローカルの登録が優先されないように、`Avatar` から `static providers` を削除します。
 
 ```ts
 import { Injectable } from '@xmob/core';

@@ -72,7 +72,7 @@ export const PeopleOnline = component(Presence, (model) => (
 ));
 ```
 
-When the component unmounts, xmob aborts the signal first. That removes the event listener. Then it calls the function you returned, which closes the connection.
+Unmount aborts the signal before cleanup runs. Passing it to `addEventListener` prevents events from arriving while you close the connection.
 
 An async `onMount` may return a cleanup function too. If the component unmounted while you were waiting, xmob runs that function immediately. Check `signal.aborted` before using a late result.
 

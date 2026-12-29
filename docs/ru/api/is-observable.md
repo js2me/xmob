@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` распознаёт наблюдаемые объекты, коллекции, `box`, вычисляемые значения и атомы.
 
-У поля и его текущего значения результат проверки может отличаться. Вызов `isObservable(order.price)` проверит число `4`. Чтобы проверить само поле цены, передайте объект и имя поля в `isObservableProp`.
+По самому числу нельзя узнать, отслеживает ли xmob поле с ценой. Передайте в `isObservableProp` сам объект и имя поля.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -23,8 +23,8 @@ console.log(isComputedProp(order, 'cents')); // true
 
 ## Как проверить поле без чтения {#properties}
 
-- `isObservableProp(target, key)` вернёт `true` и для наблюдаемого поля `price`, и для вычисляемого геттера `cents`.
-- `isComputedProp(target, key)` вернёт `true` только для вычисляемого геттера `cents`.
+- `isObservableProp(target, key)` распознаёт наблюдаемые поля и вычисляемые геттеры.
+- `isComputedProp(target, key)` распознаёт только вычисляемые геттеры.
 
 Обе функции принимают объект и ключ типа `PropertyKey`. Они пропускают вызов геттера и возвращают `false`, если поля нет. Получить атом поля можно через [`getAtom(target, key)`](create-atom.md#getatom).
 

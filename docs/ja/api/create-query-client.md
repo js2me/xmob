@@ -2,8 +2,6 @@
 
 `@xmob/queries` の `createQueryClient(options?)` は `QueryClient` を返します。書き込んだデータをほかのコンポーネントとキャッシュ経由で共有するには、[クエリ](query.md)、[ページ分割した一覧](infinite-query.md)、[ミューテーション](mutation.md)に同じクライアントを渡します。
 
-ここではクライアントがプロジェクト `42` のタイトルをキャッシュします。`invalidateQueries` に `['project']` を渡すと、このプロジェクトを含め、キーがこの配列で始まるすべてのデータが更新対象になります。
-
 ```ts
 import { createQueryClient } from '@xmob/queries';
 

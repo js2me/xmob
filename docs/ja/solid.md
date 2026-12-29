@@ -13,7 +13,7 @@ export function FileCount() {
 }
 ```
 
-Solid はコンポーネントのインスタンスごとに `FileCount` の本体を 1 回実行します。各ボタンには専用の配列があります。ファイルを追加すると JSX 内の式 `files.length` が再評価されます。
+Solid はマウント時に一度だけコンポーネント本体を実行します。ボタンごとに配列を持ち、変更時にはその配列に依存する JSX 式だけを更新できます。
 
 return の前に `const total = files.length` と書くと、表示は 1 のままです。`const total = () => files.length` と定義し、JSX の中で `total()` を呼んで現在の長さを読み取ってください。
 
@@ -40,7 +40,7 @@ export function FileSearch() {
 }
 ```
 
-フィルターに `model` と入力し、**Add model** を押してください。`createMemo` が `query()` と xmob の配列を両方追跡しているので、新しいファイルが表示されます。Solid のシグナルを読む計算は Solid のリアクティブな処理の中で行います。xmob のリアクションだけではシグナルを購読できません。
+Solid のシグナルを読む計算は Solid のリアクティブな処理の中で行います。xmob のリアクションだけではシグナルを購読できません。
 
 ## モデルを保持するか作り直すか {#component-lifetime}
 

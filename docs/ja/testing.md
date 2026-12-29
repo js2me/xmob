@@ -38,13 +38,13 @@ test('updates the same model and stops the subscription on destroy', () => {
 });
 ```
 
-`row.update({ file: 'b.ts' })` は props を一括で置き換えます。オブジェクト自体は同じままで、渡さなかった `prefix` が削除されます。ログに `open src/b.ts` が出ず `open b.ts` と出るのはこのためです。最後の `close b.ts` から `destroy()` が購読を解除したことが分かります。
+イベントの順序全体を検証します。`update` は props オブジェクトを維持したまま、すべてのプロパティをまとめて置き換えます。新しいファイルに古い接頭辞が付いたり、モデルの破棄後に購読が残ったりするとテストで検出できます。
 
 サービスが必要なモデルには `createModel` の第 3 引数で `providers` か親の `injector` を渡します。
 
 ## 破棄されたレンダリングで処理が始まらないことを確認する {#test-preparation-and-activation}
 
-通常、`createModel` はすぐに `onMount` を呼びます。`{ deferred: true }` を使うと独自レンダラーの 2 つの経路をテストできます。モデルを破棄する経路では有効化する前に `destroy()` を呼びます。描画を確定する経路では `injector.activate()` を呼び、後でアンマウント時に `destroy()` を呼びます。`start` と `stop` が呼ばれるのは後者だけです。
+`deferred: true` でレンダリングの中断をテストできます。破棄されたレンダリングでは `onMount` もそのクリーンアップも実行されず、マウントされた場合はそれぞれ 1 回だけ実行されることを確認します。既定では `createModel` がすぐに `onMount` を呼びます。
 
 ```ts
 import { createModel } from '@xmob/core/model';

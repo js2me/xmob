@@ -2,8 +2,6 @@
 
 `createInjector(providers?, parent?)` は `Injector` を返します。`parent` を省略すると独立したルートができます。インジェクターは各サービスが初めて使われるときにインスタンスを作り、自身が破棄されるまで保持します。
 
-次の例では最初に `Session` を要求するのはタブですが、登録先はルートです。タブを閉じてもセッションは残り、ルートを閉じると終了します。
-
 ```ts
 import { createInjector, Injector, inject } from '@xmob/core';
 

@@ -16,7 +16,7 @@ files.pop(); // true
 stop();
 ```
 
-`autorun` prints `false` at startup. Removing the first file leaves one in the list, so `empty` is still `false` and the console stays quiet. Removing the last file changes `empty` to `true`. In a class, [`makeAutoObservable`](stores.md#give-a-class-behavior) gives getters this behavior automatically.
+Subscribers only need an update when the list switches between empty and nonempty. In a class, [`makeAutoObservable`](stores.md#give-a-class-behavior) gives getters this behavior automatically.
 
 ## When reads share a cached result {#when-the-cache-is-shared}
 
@@ -37,7 +37,7 @@ runInAction(() => {
 });
 ```
 
-In the example, the first two reads share an object with `size: 128`. After `compact.set(true)` you get a new one with `size: 64`. This also works for `@computed` and getters set up by `makeAutoObservable`. One getter can read another twice and reuse its result during that calculation.
+This also works for `@computed` and getters set up by `makeAutoObservable`. One getter can read another twice and reuse its result during that calculation.
 
 A component or reaction keeps the result cached while it subscribes to it. Once the outermost action or transaction ends, xmob releases unused results and dependencies. A temporary read alone won’t open a subscription to an external source.
 
@@ -105,6 +105,6 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-Reading `kib` converts bytes to KiB. Writing `2` converts back to `2048` bytes. The setter runs as an action. Keep the getter free of writes and use a [reaction](reactions.md) for work such as saving to disk.
+The setter runs as an action. Keep the getter free of writes and use a [reaction](reactions.md) for work such as saving to disk.
 
 A getter that reads itself causes [xmob 3](errors/3.md). Calling `set` without a setter causes [xmob 4](errors/4.md).

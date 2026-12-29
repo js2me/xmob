@@ -64,8 +64,6 @@ export const CounterButton = component(Counter, (counter) => (
 
 `CounterButton` をインポートし、`<CounterButton />` を 2 つ並べて表示します。片方を何度かクリックしてみてください。押したボタンの数だけが増え、もう片方は 0 のままです。
 
-ボタンごとに `Counter` が 1 つ作られます。`makeAutoObservable(this)` を呼ぶと xmob が `count` を追跡できるようになります。ボタンは JSX で値を読み取り、クリック時に書き換えます。
-
 両方に同じ数を表示するには、共通の親にカウントを持たせ、[親のモデルを注入します](models.md#inject-a-parent-model)。既存の MobX ストアがある場合は [MobX からの移行](migration.md)をご覧ください。
 
 <div id="run-the-repository-examples"></div>

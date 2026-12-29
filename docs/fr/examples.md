@@ -12,9 +12,7 @@ import Examples from '../components/Examples.vue'
 
 Les versions React et Solid partagent le même [JSX](../examples/file-list.tsx) et les mêmes [modèles](../examples/review.ts). Seul le point d’entrée change.
 
-Quand vous cochez une ligne, elle ajoute le chemin du fichier à `ReviewedFiles.paths`. Si vous la décochez, elle l’en retire. Le getter `pending` de la liste renvoie les fichiers dont le chemin manque dans cet ensemble. Selon la valeur de `pendingOnly`, la liste affiche ces fichiers ou tous les fichiers.
-
-Comment le compteur tient-il compte des cases cochées ? `Review` déclare `inject.scoped(ReviewedFiles)`. La liste et ses lignes partagent donc la même instance du service. `Remaining` appelle `inject.get(Review)` pour lire le nombre de fichiers restants dans la liste parente la plus proche. Une deuxième liste aurait son propre ensemble de chemins.
+Cochez un fichier avec le filtre actif, puis désactivez le filtre. La ligne revient cochée, car [la liste conserve les coches](scopes.md#dependency-injection) même quand une ligne disparaît.
 
 ::: code-group
 

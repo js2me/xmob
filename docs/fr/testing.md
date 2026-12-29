@@ -38,13 +38,13 @@ test('updates the same model and stops the subscription on destroy', () => {
 });
 ```
 
-`row.update({ file: 'b.ts' })` remplace toutes les props en une opération. Il conserve l’objet de props et supprime `prefix`, absent de l’appel. Le journal affiche donc `open b.ts` et jamais `open src/b.ts`. La dernière ligne `close b.ts` confirme que `destroy()` a arrêté l’abonnement.
+Vérifiez toute la séquence. `update` remplace toutes les props en une seule opération et conserve l’objet qui les contient. Le test détectera un nouveau fichier associé à l’ancien préfixe ou un abonnement encore actif après la fermeture du modèle.
 
 Si le modèle a besoin de services, passez `providers` ou un `injector` parent en troisième argument de `createModel`.
 
 ## Vérifier qu’un rendu abandonné ne lance aucune opération {#test-preparation-and-activation}
 
-Par défaut, `createModel` appelle `onMount` immédiatement. Avec `{ deferred: true }`, testez les deux chemins d’un moteur de rendu personnalisé. S’il abandonne le modèle, il appelle `destroy()` avant l’activation. S’il valide la vue, il appelle `injector.activate()` puis `destroy()` au démontage. Seul le second modèle doit appeler `start` et `stop`.
+Avec `deferred: true`, testez le cas d’un rendu abandonné. Ni `onMount` ni sa fonction de nettoyage ne doivent s’exécuter pour un modèle abandonné. Pour un modèle monté, chacun doit s’exécuter une seule fois. Par défaut, `createModel` appelle `onMount` immédiatement.
 
 ```ts
 import { createModel } from '@xmob/core/model';

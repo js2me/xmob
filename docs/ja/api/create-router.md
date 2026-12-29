@@ -2,7 +2,7 @@
 
 `@xmob/routing` の `createRouter(options?)` は `Router` を返します。ルートを登録し、`start()` の完了を待ってから開きます。[依存性の注入](create-injector.md)を使う場合は `inject.get(ROUTER)` でルートインジェクターごとに 1 つのルーターを取得できます。
 
-この例はメモリ上で `/users/42` を開きます。ブラウザーのアドレスバーは変わりません。
+テストではメモリ内の履歴を使うとブラウザーの URL が変わりません。
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';

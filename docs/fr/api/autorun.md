@@ -2,7 +2,7 @@
 
 `autorun(view, options?)` exécute `view` une fois puis surveille ce qu’elle a lu. Chaque exécution remplace la liste des dépendances.
 
-La première exécution affiche `Offline` sans lire `user.name`. Changer le nom n’a aucun effet tant que `user.online` ne passe pas à `true`. Ensuite, une modification de l’un ou l’autre champ peut relancer la fonction.
+Une branche inactive ne crée aucun abonnement. Un changement de nom ne compte que lorsque l’utilisateur est en ligne.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,7 +25,7 @@ Le rappel reçoit un `IReactionContext` avec deux méthodes.
 - `onCleanup(fn)` exécute `fn` avant le prochain appel à `view` et à l’arrêt de l’abonnement. Si vous enregistrez plusieurs rappels, xmob les exécute de façon synchrone dans l’ordre inverse sans suivre leurs lectures.
 - Avec `dispose()`, `view` peut s’arrêter elle-même dès la première exécution.
 
-Pour arrêter de l’extérieur, appelez le `IReactionDisposer` renvoyé par `autorun` (`stop` ci-dessus). Si votre environnement accepte `Symbol.dispose`, vous pouvez écrire `using stop = autorun(...)`. Détruire un [injecteur](create-injector.md) arrête normalement les abonnements créés dans son contexte.
+Pour vous désabonner plus tôt, appelez le `IReactionDisposer` renvoyé par `autorun`. Si votre environnement accepte `Symbol.dispose`, vous pouvez écrire `using stop = autorun(...)`. Par défaut, la destruction de l’[injecteur](create-injector.md) arrête ses abonnements.
 
 ## Options
 
@@ -56,6 +56,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-`onCleanup` mémorise la salle de chaque exécution. Le passage à `Docs` fait d’abord quitter `Lobby`. L’appel à `stop()` fait quitter `Docs`.
+Conservez le nom de la salle au moment d’y entrer. Lire `room.get()` au moment du nettoyage risquerait de vous faire quitter la salle que vous venez de choisir.
 
 Utilisez [`reaction`](reaction.md) pour comparer une valeur avant d’exécuter un effet et [`when`](when.md) pour arrêter dès que la condition est satisfaite.

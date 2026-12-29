@@ -2,8 +2,6 @@
 
 Utilisez `new Reaction(name, invalidate, onError?)` si votre moteur de rendu doit planifier ses mises à jour. Appelez `track` pendant le rendu. Quand une dépendance change, xmob appelle `invalidate` et le moteur choisit quand relire les valeurs. Pour des mises à jour automatiques, utilisez [`reaction`](reaction.md) ou [`autorun`](autorun.md).
 
-Le premier rendu affiche `Draft`. La modification du libellé met une microtâche en file d’attente. Celle-ci rappelle `render` et affiche `Saved`.
-
 ```ts
 import { observable, Reaction } from '@xmob/core';
 

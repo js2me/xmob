@@ -18,7 +18,7 @@ export function NextFile() {
 }
 ```
 
-`NextFile` reads the length of the list and its first item during render. The plugin tracks both reads. Click the button to remove `index.ts`. Its label changes to `test.ts`. Click again and the disabled button reads **All done**.
+Track reads during render so React can update the label and disabled state even when no props change. Reads in the click handler alone won’t subscribe the button.
 
 The store lives at module level. Two copies of this button share the same list in the browser. On the server, [create a store per request](ssr.md#per-request-state) for data that belongs to a particular user.
 

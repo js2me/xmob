@@ -1,6 +1,6 @@
 # observable
 
-`observable(value)` permet à xmob de suivre les changements d’un objet ou d’une collection. Pour une valeur primitive, la fonction renvoie une boîte. Dans cette commande, `autorun` lit `price` et `quantity`. Modifier l’un ou l’autre actualise le total.
+`observable(value)` permet à xmob de suivre les changements d’un objet ou d’une collection. Pour une valeur primitive, la fonction renvoie une boîte.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -44,7 +44,7 @@ La valeur reste telle quelle et xmob suit son remplacement. C’est utile pour u
 
 ### observable.shallow
 
-xmob suit le conteneur et laisse ses éléments intacts. Ici, il peut suivre la longueur de `table.rows`. La ligne dans le tableau et la ligne sélectionnée désignent toutes deux l’objet d’origine.
+Ce mode convient à une table où la sélection repose sur l’identité des lignes. La liste reste observable même si les lignes sont des objets ordinaires.
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

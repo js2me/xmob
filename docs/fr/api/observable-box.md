@@ -1,6 +1,6 @@
 # observable.box
 
-`observable.box` conserve une valeur que vous lisez avec `get()` et remplacez avec `set()`. Ici, l’identifiant sélectionné est indéfini au départ. Sélectionner deux fois `42` ne déclenche qu’une mise à jour.
+`observable.box` conserve une valeur que vous lisez avec `get()` et remplacez avec `set()`.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -24,8 +24,6 @@ Appeler `get()` dans une réaction l’abonne à la boîte. `set(next)` renvoie 
 Par défaut, xmob rend les objets simples et les collections imbriquées observables lors de la création de la boîte ou de l’acceptation d’une nouvelle valeur. Passez `deep: false` pour conserver la référence d’origine.
 
 Lors de l’appel à `set(next)`, `equals(previous, next)` reçoit la valeur stockée et la valeur d’origine passée à `set`. La comparaison utilise `Object.is` par défaut. Si elle renvoie `true`, xmob évite de convertir la nouvelle valeur et ses enfants. MobX convertit la nouvelle valeur avant la comparaison.
-
-Ici, `comparer.shallow` trouve le même `name` dans les deux objets. `get()` renvoie donc toujours `original`.
 
 ```ts
 import { comparer, observable } from '@xmob/core';

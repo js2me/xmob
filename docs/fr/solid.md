@@ -13,7 +13,7 @@ export function FileCount() {
 }
 ```
 
-Solid exécute le corps de `FileCount` une fois par instance du composant. Chaque bouton a son propre tableau. À l’ajout d’un fichier, l’expression JSX `files.length` est réévaluée.
+Solid exécute le corps du composant une fois par montage. Chaque bouton peut donc y conserver son propre tableau et ne mettre à jour que l’expression JSX qui en dépend.
 
 Si vous déplacez la lecture dans `const total = files.length` avant le return, le bouton continuera d’afficher 1. Définissez plutôt `const total = () => files.length` et appelez `total()` dans le JSX pour lire la longueur actuelle.
 
@@ -40,7 +40,7 @@ export function FileSearch() {
 }
 ```
 
-Saisissez `model` dans le filtre et cliquez sur **Add model**. Le fichier apparaît car `createMemo` suit à la fois `query()` et le tableau xmob. Faites les calculs qui lisent des signaux Solid dans un contexte réactif de Solid. Une réaction xmob seule ne s’abonne pas à ces signaux.
+Faites les calculs qui lisent des signaux Solid dans un contexte réactif de Solid. Une réaction xmob seule ne s’abonne pas à ces signaux.
 
 ## Conserver ou recréer un modèle {#component-lifetime}
 

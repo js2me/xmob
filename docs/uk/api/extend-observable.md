@@ -2,8 +2,6 @@
 
 `extendObservable(target, props, annotations?, options?)` додає поля й методи до наявного об’єкта та повертає його з типом TypeScript `T & P`, де `P` описує `props`.
 
-Тут `profile` і `user` посилаються на той самий об’єкт. Спостережуваним стає лише нове поле `name`.
-
 ```ts
 import { extendObservable, isObservableProp } from '@xmob/core';
 

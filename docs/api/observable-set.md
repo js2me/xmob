@@ -1,6 +1,6 @@
 # observable.set
 
-`observable.set<T>(initial?, options?)` creates an `ObservableSet<T>`. Start with any iterable (`IObservableSetInitialValues<T>`) or leave it empty. An item can appear only once. Adding `'a'` a second time leaves the selection unchanged.
+`observable.set<T>(initial?, options?)` creates an `ObservableSet<T>`. Start with any iterable (`IObservableSetInitialValues<T>`) or leave it empty.
 
 ```ts
 import { autorun, observable } from '@xmob/core';

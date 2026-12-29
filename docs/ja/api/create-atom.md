@@ -2,8 +2,6 @@
 
 `createAtom(name, onObserved?, onUnobserved?)` は外部の値と xmob を結ぶ `IAtom` を返します。値はアプリ側で保持します。アトムはその値を誰が読み取ったかを記録し、変更を知らせます。
 
-この例の `width` は通常の変数です。`readWidth()` が読み取りを記録し、`size.reportChanged()` が `autorun` に新しい幅を読み取るよう知らせます。
-
 ```ts
 import { autorun, createAtom } from '@xmob/core';
 

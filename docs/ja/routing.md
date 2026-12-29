@@ -6,7 +6,7 @@
 npm install @xmob/core @xmob/routing
 ```
 
-ルーターだけでクエリ文字列をそのまま読み取れます。最初の例ではさらに [Zod](https://zod.dev/) で `page` を数値に変換し、タブ名を検証します。この検証が必要なら Zod を別途インストールしてください。
+URL パラメーターを検証、変換する場合は [Zod](https://zod.dev/) を別途インストールします。ルートと生の文字列の読み取りだけなら不要です。
 
 ```sh
 npm install 'zod@^4.1.1'
@@ -49,10 +49,10 @@ stop();
 router.destroy();
 ```
 
-- `open` は履歴に項目を追加します。この例の `update` は `page` だけを `3` に変更します。ユーザー ID、`files` タブ、ハッシュ、履歴の状態は残ります。変更前の履歴も残すには `replace: false` を、以前のフィルターを引き継がない場合は `mergeQuery: false` を指定します。
+- `open` は履歴に項目を追加します。`update` は指定しなかったパラメーター、フィルター、フラグメント、状態を維持して現在の項目を置き換えます。「戻る」で前のフィルターを復元するには `replace: false`、以前のフィルターを破棄するには `mergeQuery: false` を指定します。
 - `createUrl` は移動せずに URL を作ります。結果を `history.createHref(url)` に渡すとハッシュ履歴でも使えるリンクになります。すでに URL がある場合は `router.navigate({ url, query, hash, state, replace })` で移動します。
 - `back()`、`forward()`、`go(delta)` はルーターと履歴の両方で使えます。結果を await してください。移動が反映されると `true`、拒否、キャンセル、別の移動による置き換えの場合は `false` です。エラーが起きると Promise が拒否されます。
-- グループ内のルートや子孫が 1 つでも開いている間、グループも開いたままです。`home` をインデックスに指定したため `pages.open()` でホームに移動します。指定がなければ `index: true` を探し、次に開ける最初のサブグループを探します。移動先がなければ `canNavigate` は `false` です。
+- グループ内のルートや子孫が 1 つでも開いている間、グループも開いたままです。指定がなければ `index: true` を探し、次に開ける最初のサブグループを探します。移動先がなければ `canNavigate` は `false` です。
 
 ## URL とネストしたルートの照合 {#matching-and-nested-paths}
 
@@ -60,7 +60,7 @@ router.destroy();
 
 表示するページは `isOpened` で選び、メニューの該当箇所は `isPathMatched` で強調します。一致したパスは `path`、デコード済みパラメーターは `params` で確認します。ツリー内の位置は `parent`、`children`、`hasOpenedChildren` で分かります。非アクティブなパスのパラメーターは `null` です。
 
-移動せずに完全一致を調べるには `matchPath(path?)` を使います。次の例では `meta` でタイトルも設定し、ID を数値に変換します。
+移動せずに完全一致を調べるには `matchPath(path?)` を使います。
 
 ```ts
 import { createRouter } from '@xmob/routing';
@@ -110,19 +110,19 @@ await router.start();
 console.log(account.isOpening, account.isOpened, account.isClosing);
 ```
 
-`/account` を開く前にルーターがセッションを確認します。`401` が返ると `/login` に移動します。リダイレクトは既定で現在の履歴項目を置き換えます。リダイレクトがループすると移動の Promise が拒否されます。
+リダイレクトは既定で現在の履歴項目を置き換えます。リダイレクトがループすると移動の Promise が拒否されます。
 
 ルーターはまず子から親へ `beforeClose` を呼び、次に開くか更新するルートで親から子へ `beforeOpen` を呼びます。同じ階層では登録順です。どのガードでも `false` を返せば移動全体を取り消せます。
 
 ガードには移動先の候補と `AbortSignal` が渡されます。ユーザーが別の移動を始めると、ガードがキャンセルを無視しても新しい移動が優先されます。「戻る」「進む」では確認中にアドレスバーが変わることがあります。確認に失敗すればルーターが元の履歴項目に戻します。
 
-URL とルートの状態は同時に更新されます。`afterOpen` に渡る新しいシグナルは `afterUpdate` が呼ばれても有効です。ルートを離れるとき、ルーターはシグナルを中断し、`afterOpen` が返した終了処理を実行して `afterClose` を呼びます。例ではシグナルでイベントストリームを閉じます。この段階でフックがエラーを返すと呼び出し側に伝わりますが、移動はすでに完了しています。
+URL とルートの状態は同時に更新されます。`afterOpen` に渡る新しいシグナルは `afterUpdate` が呼ばれても有効です。ルートを離れるとき、ルーターはシグナルを中断し、`afterOpen` が返した終了処理を実行して `afterClose` を呼びます。この段階でフックがエラーを返すと呼び出し側に伝わりますが、移動はすでに完了しています。
 
 あるルートだけを制御するには、リアクティブな判定関数 `checkOpened` を指定します。ほかの一致したルートは開いたままです。
 
 ## フィルターを URL に保存する {#work-with-query-parameters}
 
-`router.query` で変換前のパラメーターを取得できます。フィルターだけなら `createQueryParams` と履歴を組み合わせます。この例は `tag` の値を 2 つ追加し、フラグメント `#items` を残してページを切り替えます。
+`router.query` で変換前のパラメーターを取得できます。フィルターだけなら `createQueryParams` と履歴を組み合わせます。
 
 ```ts
 import { createMemoryHistory, createQueryParams } from '@xmob/routing';
@@ -145,7 +145,7 @@ history.destroy();
 
 ### Zod でフィルターを解析・検証する {#validate-query-parameters-with-zod}
 
-URL の `page=2` は文字列 `"2"` として読み取られます。Zod スキーマで数値 `2` に変換できます。上の例のように各フィールドのスキーマをまとめて `query` に渡します。日付の組など複数のフィールドを一緒に検証する場合は Zod オブジェクトを使います。TypeScript がルートの状態、ガード、書き込みで使う変換後の型を推論します。フィールドのスキーマは `query.param` でも使えます。
+独立したフィールドには Zod スキーマのマップを `query` に渡します。開始日と終了日など複数のフィールドをまとめて検証する場合は Zod オブジェクトを使います。TypeScript はルートの状態、ガード、書き込みに使う型を推論します。フィールドのスキーマは `query.param` でも使えます。
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';
@@ -185,7 +185,7 @@ history.destroy();
 
 ## ダイアログ用の仮想ルート {#virtual-routes}
 
-専用のパスがないダイアログでも「戻る」で閉じたいことがあります。ここでは `filters` が `?dialog=filters` に従い、`preview` は ID だけをメモリに保持します。独自の `open` と `close` は明示的に呼んだときに動きます。URL が別の操作で変わった場合、ダイアログは履歴に書き込まずに追従します。
+専用のパスがないダイアログでも「戻る」で閉じたいことがあります。独自の `open` と `close` は明示的に呼んだときに動きます。URL が別の操作で変わった場合、ダイアログは履歴に書き込まずに追従します。
 
 `checkOpened` の中では引数の `route.query` を読みます。移動後のフィルターが入っているので、未保存の編集があれば `beforeClose` で「戻る」を拒否し、ダイアログと URL を一致させられます。ほかの場所では `router.query` が現在の URL を示します。`checkOpened` は同期関数とし、内部で状態を変えないでください。
 
@@ -242,7 +242,7 @@ router.destroy();
 history.destroy();
 ```
 
-`dirty` が true の間は `blockHistoryWhile` が移動前に確認を求めます。`retry()` を呼ぶ前にブロックを解除しないと、また止められます。ブロック中にタブを閉じると、ブラウザー標準の警告も有効になります。
+`retry()` を呼ぶ前にブロックを解除しないと、また止められます。ブロック中にタブを閉じると、ブラウザー標準の警告も有効になります。
 
 `history.block` は移動を捕捉し、ブロックを解除する関数を返します。`blockHistoryWhile` には解除用の `AbortSignal` も渡せます。ブロック状態の表示には `isBlocked`、`blockersCount`、`lastBlockedTx` を読みます。完了した移動を記録するには `history.listen` で `action` と `location` を読み取ります。
 
@@ -250,7 +250,7 @@ history.destroy();
 
 ## サーバーリクエストごとにルーターを作る {#request-scoped-routing-and-di}
 
-同じルートのモデルは `ROUTER` トークンで同じルーターを取得できます。サーバーではリクエストごとに新しい[インジェクター](di.md)を用意してファクトリーを登録します。履歴の初期値はリクエストの URL です。ルーターはインジェクターが解放します。この例では履歴を別に作ったので、履歴も明示的に解放します。
+同じルートのモデルは `ROUTER` トークンでルーターを共有します。サーバーではリクエストごとに[インジェクター](di.md)を作り、受け取った URL で履歴を初期化します。ルーターはインジェクターが解放します。自分で渡した履歴は別途解放してください。
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -280,7 +280,7 @@ export async function resolvePage(url: string) {
 
 ## ルートを開いたらプロジェクトやパネルを読み込む {#load-data-or-connect-a-module}
 
-次の[クエリ](queries.md)は開いているプロジェクトの ID を読みます。プロジェクトを切り替えるとキーが変わります。ページを離れると関数は `null` を返し、購読が解除されます。キャンセルとキャッシュはクエリクライアントが処理します。
+遅れて届いた応答が別のプロジェクトのデータを上書きしないように、[クエリキー](queries.md)にプロジェクト ID を含めます。ルートを閉じたら `null` を返して購読を解除します。
 
 ```ts
 import { createRouter } from '@xmob/routing';

@@ -2,7 +2,7 @@
 
 [`computed`](computed.md)、[`reaction`](reaction.md)、[`observable.box`](observable-box.md) の `equals` に比較関数を渡すと、どの変更で更新するかを決められます。
 
-このリアクションは商品と在庫の有無を監視します。式は毎回新しい配列を返しますが、`comparer.shallow` はその 2 つの要素を比較します。在庫が `1` 個から `2` 個に増えてもエフェクトは実行されません。`0` 個になると在庫の有無が変わり、エフェクトが実行されます。
+在庫の有無だけを表示するなら、補充が表示に影響するのは在庫切れのときだけです。`comparer.shallow` を使うと、配列が新しくても商品と在庫の有無が同じなら更新を省けます。
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

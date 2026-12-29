@@ -1,6 +1,6 @@
 # API クライアントの生成 {#generating-an-api-client}
 
-`@xmob/queries-api` は OpenAPI または Swagger ファイルから、操作ごとに TypeScript 関数を生成します。ここでは `getUser` を生成し、まず 1 回呼んで HTTP レスポンスを確認します。次に[結果をキャッシュして更新する](queries.md)モデルで使います。
+`@xmob/queries-api` は OpenAPI または Swagger の操作ごとに TypeScript 関数を生成します。単発のリクエストでは直接呼び出し、複数のコンポーネントで結果を使う場合は[キャッシュします](queries.md)。
 
 ## ファイルからクライアントを生成する {#install-and-generate}
 
@@ -39,7 +39,7 @@ pnpm exec xmob generate --help
 
 ## ユーザーを取得して名前を変更する {#use-the-generated-endpoints}
 
-サンプルではパスにユーザー ID を含めるので `getUser({ id: 1 })` と呼びます。新しい名前は `body` に入れます。URL パラメーターは `query`、ヘッダーは `headers`、`signal` などの Fetch オプションは `requestParams` に渡します。`https://api.example.com` は実際のサーバー URL に置き換えてください。
+パスパラメーターはトップレベルで渡します。本文には `body`、クエリ文字列には `query`、ヘッダーには `headers`、`signal` などの Fetch オプションには `requestParams` を使います。`https://api.example.com` をサーバーの URL に置き換えてください。
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -72,7 +72,7 @@ try {
 
 ## モデルでユーザー ID を追跡する {#reactive-reads-and-writes}
 
-`Profile` は `props.id` がそろうのを待ち、ユーザー名だけを公開します。クエリやミューテーションは作成時に HTTP クライアントと最寄りの `QUERY_CLIENT` を記憶し、更新時も同じものを使います。インジェクターの外では `client` か `queryClient` を渡し、必要に応じて `httpClient` も渡します。単独で作ったクエリやミューテーションは使い終わったらそれぞれ `destroy()` を呼びます。
+クエリとミューテーションは、再取得時にも作成時の HTTP クライアントと最も近い `QUERY_CLIENT` を使います。インジェクターの外では `client` または `queryClient` を渡し、必要なら `httpClient` も指定します。使用後は個別に作成した各クエリとミューテーションの `destroy()` を呼びます。
 
 ```ts
 import { getUser, updateUser } from './api';
@@ -98,7 +98,7 @@ export class Profile {
 
 アカウント固有のデータならキーにアカウント ID を含めます。監視可能なフィールドから関数でキーを組み立てることもできます。JSON で表現できる値を使い、認証情報は通信設定に置きます。`requestParams` のうちキーに影響するのは実際に使われるベース URL だけです。
 
-**保存後の更新**　ミューテーションが成功すると `invalidateEndpoints` が実行されます。ここでは `Users` タグの付いたクエリを古いとマークします。`endpoint`、`operationId`、`namespace`、`group`、`tag`、`predicate` で絞り込めます。名前の指定には文字列、配列、正規表現が使えます。`'by-tag'` と `'by-group'` は同じ名前空間の関連する操作を選びます。`true` はグループを先に、次にタグを調べます。
+**保存後の更新**　ミューテーションが成功すると `invalidateEndpoints` が実行されます。`endpoint`、`operationId`、`namespace`、`group`、`tag`、`predicate` で絞り込めます。名前の指定には文字列、配列、正規表現が使えます。`'by-tag'` と `'by-group'` は同じ名前空間の関連する操作を選びます。`true` はグループを先に、次にタグを調べます。
 
 **キャンセル**　読み取りを必要とする側がいなくなるとクライアントがキャンセルします。ミューテーションを破棄すると、実行中のリクエストが中断されます。`requestParams.signal` も渡せます。
 
@@ -106,7 +106,7 @@ SSR ではリクエストごとにインジェクターを作ります。ユー�
 
 ## 「もっと読み込む」ボタンを追加する {#load-more-pages}
 
-`toInfiniteQuery` は [`infiniteQuery`](queries.md#load-pages) を使います。フィルターが同じページはすべて 1 つのキャッシュ項目を共有します。この名簿では `offset` が次のページの開始位置をサーバーに伝えます。
+`toInfiniteQuery` は [`infiniteQuery`](queries.md#load-pages) を使います。フィルターが同じページはすべて 1 つのキャッシュ項目を共有します。
 
 ```ts
 import { getUsers } from './api';
@@ -160,7 +160,7 @@ await generateApi({
 
 ## サーバーなしでリクエストをテストする {#test-endpoints}
 
-`vitest` と `msw` を開発用依存関係に追加します。次のテストは `@xmob/queries-api/testing` を使って 1 回だけ Ada を返します。
+開発用依存関係に `vitest` と `msw` を追加します。`@xmob/queries-api/testing` を使うと実際のサーバーに接続せずにクライアントをテストできます。
 
 ```ts
 import { mockEndpointRequestOnce } from '@xmob/queries-api/testing';

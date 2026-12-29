@@ -2,7 +2,7 @@
 
 Two tabs can show different projects while sharing the same signed-in session. With dependency injection (DI), each tab asks for a project name and a session. An **injector** looks them up. A **provider** tells the injector what to return or how to create it.
 
-Give the app a root injector and each tab a child injector. On the server, start a new root for every request. In this example, the tab gets `project-a` from its own injector and `Session` from the root.
+Register a dependency where its lifetime ends. A tab should be able to close without signing the user out. For [SSR](ssr.md#per-request-state), isolate each request in its own root.
 
 ```ts
 import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
@@ -31,8 +31,6 @@ root.destroy();
 
 ## Where to register a service {#register-providers}
 
-The first log prints `project-a true`. `inject.singleton(Session)` registers the session at the application root. Closing the tab aborts `model.lifetime.signal` and leaves the root session available.
-
 To give each [component model](models.md#choose-a-factory-lifetime) a private service, declare `static providers = [Service]`. xmob registers these providers before the model’s fields and constructor run. The local registration takes priority over a parent’s.
 
 `static providers` accepts the same entries as `createInjector()`. The `providers` option of `component()` and `createModel()` adds entries after the static ones. In a test you can replace just one service this way.
@@ -47,7 +45,7 @@ To give each [component model](models.md#choose-a-factory-lifetime) a private se
 
 ## A separate model for each call {#owned-models}
 
-Use `inject(Product, { id })` for a new instance now. Store `inject.factory(Product)` if you want to create instances later. The factory keeps the page’s injector across `await`. Each product gets its own subscriptions and can read the same page cart.
+Two product cards on a page need independent subscriptions and a shared cart. Call `inject.scoped(Cart)` once on the page. Using it again in each card would give each one a different cart.
 
 ```ts
 import { inject } from '@xmob/core';
@@ -72,7 +70,7 @@ class ProductPage {
 }
 ```
 
-When the page closes, xmob releases its products, their queries and subscriptions. For a shorter lifetime use `using product = this.createProduct({ id })`. To load the class on first use, see [the lazy form example](api/inject.md#lazy).
+The factory remembers the page’s injector, so you can add cards after `await`. Each model has a child injector for its `static providers`. Closing the page releases the cards, their queries and subscriptions. If a card goes away sooner, use [`using` to release it early](api/inject.md#lazy).
 
 ## How inject finds a dependency {#resolve-dependencies}
 
@@ -88,7 +86,7 @@ Import DI and store functions by name from `@xmob/core` so bundlers can drop unu
 
 ### Use a prop to create a service {#register-a-service-from-constructor-inputs}
 
-This panel needs a client for its initial URL. Register a factory in the constructor, then call `inject.get(Client)`. The client keeps that URL until the panel unmounts.
+A client registered once keeps the panel’s initial URL. Changing the prop later won’t reconfigure an existing connection.
 
 ```ts
 import { inject, Injector } from '@xmob/core';
@@ -119,7 +117,7 @@ The current injector also stops [`autorun`, `reaction` and `when`](reactions.md)
 
 ## Replace the clock in a test {#override-a-service-in-a-test}
 
-The code under test needs a function that returns a number. Give that function a typed token, `Clock`. The child injector can return a constant while the rest of the app continues to use `Date.now`.
+Override the clock in a child injector to make time predictable in one test without changing `Date.now` for other tests.
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';

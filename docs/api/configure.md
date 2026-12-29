@@ -23,6 +23,6 @@ try {
 | `'observed'` | A write outside an action changes a value with subscribers.                           |
 | `'always'`   | A write outside an action changes any observable value, even one with no subscribers. |
 
-The write still goes through. Production builds skip the checks. Passing `{}` keeps the current setting, so restore the old value explicitly after a test. The example uses `finally` to restore the default.
+The write still goes through. Production builds skip the checks. Passing `{}` keeps the current setting, so restore the old value explicitly after a test.
 
 Wrap a reusable function with [`action`](action.md) or make a one-off update with [`runInAction`](run-in-action.md). A [`transaction`](transaction.md) on its own still allows warnings.

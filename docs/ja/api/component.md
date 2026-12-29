@@ -18,7 +18,7 @@ export const Button = component(Counter, ({ props, count }) => (
 ));
 ```
 
-[Vite に `xmob()` を設定](/ja/vite.md)して `<Button label="Votes" />` を表示します。2 回押してからラベルを変えても、カウントは 2 のままです。もう 1 つボタンをマウントすると、そちらは 0 から始まります。
+[Vite で `xmob()` を有効にします](/ja/vite.md)。ボタンのラベルが変わってもカウントは保持されます。再マウントするとリセットされます。
 
 ## モデルとビューへのデータの渡し方 {#parameters-and-result}
 

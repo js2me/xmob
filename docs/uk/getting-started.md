@@ -64,8 +64,6 @@ export const CounterButton = component(Counter, (counter) => (
 
 Імпортуйте `CounterButton` і виведіть два `<CounterButton />` поруч. Кілька разів натисніть одну кнопку. Число на ній зросте, а на другій залишиться нуль.
 
-Кожна кнопка отримує власний екземпляр `Counter`. Завдяки виклику `makeAutoObservable(this)` xmob відстежує поле `count`. Кнопка читає його в JSX і змінює в обробнику натискання.
-
 Щоб обидві кнопки показували однакове число, зберігайте його в спільному батьківському компоненті й [отримайте його модель через inject](models.md#inject-a-parent-model). Якщо у вас уже є сховище MobX, перегляньте [інструкції з переходу](migration.md).
 
 <div id="run-the-repository-examples"></div>

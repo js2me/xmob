@@ -12,9 +12,7 @@ import Examples from '../components/Examples.vue'
 
 React 版と Solid 版で [JSX](../examples/file-list.tsx) と[モデル](../examples/review.ts)を共有しています。異なるのはエントリーポイントだけです。
 
-ファイルにチェックを入れると、その行がパスを `ReviewedFiles.paths` に追加します。チェックを外すとパスも削除します。一覧のゲッター `pending` は、この集合にパスが含まれないファイルを返します。未確認のファイルだけを表示するか、全件表示するかは `pendingOnly` で切り替えます。
-
-行のチェックとカウンターが連動するのは、`Review` が `inject.scoped(ReviewedFiles)` を宣言し、一覧と各行で同じサービスを使っているためです。`Remaining` は `inject.get(Review)` で最も近い親の一覧を取得し、未確認の件数を表示します。一覧をもう 1 つマウントすると、そちらには別の集合が用意されます。
+フィルターを有効にしてファイルにチェックを入れ、フィルターを解除してください。行が消えても[一覧がチェック状態を保持する](scopes.md#dependency-injection)ため、再表示された行にはチェックが残っています。
 
 ::: code-group
 

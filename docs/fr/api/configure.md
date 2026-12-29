@@ -23,6 +23,6 @@ try {
 | `'observed'` | Une écriture hors action modifie une valeur qui a des abonnés.             |
 | `'always'`   | Une écriture hors action modifie une valeur observable, même sans abonnés. |
 
-L’écriture a lieu malgré l’avertissement. La version de production omet ces contrôles. Passer `{}` conserve le réglage actuel. Rétablissez donc l’ancienne valeur après un test. Ici, `finally` restaure la valeur par défaut.
+L’écriture a lieu malgré l’avertissement. La version de production omet ces contrôles. Passer `{}` conserve le réglage actuel. Rétablissez donc l’ancienne valeur après un test.
 
 Enveloppez une fonction réutilisable dans [`action`](action.md) ou faites une mise à jour ponctuelle avec [`runInAction`](run-in-action.md). Une simple [`transaction`](transaction.md) n’empêche pas les avertissements.

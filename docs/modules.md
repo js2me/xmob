@@ -4,7 +4,7 @@ When you close a progress panel, its subscriptions should stop, but the app shou
 
 ## A plugin that logs progress {#connect-a-local-plugin}
 
-Start with a plugin in the same file. It prints the number of reviewed files each time that number changes. You can run it without a UI or a separate build.
+Start with a plugin in the same file. You can run it without a UI or a separate build.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,11 +25,11 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-The log shows `0` and `1`. After `log.disconnect()` the count reaches `2` in the app, but the console stays quiet. The plugin created its [subscription](reactions.md) in `mount`, so the connection’s [injector](di.md) stopped it on disconnect. The app still owns `reviewed`.
+The module’s [injector](di.md) owns the [subscription](reactions.md) created during `mount`. Disconnecting stops updates to the log while the app can keep counting.
 
 ## Load a panel only when it opens {#load-a-feature-on-demand}
 
-A `ModuleLoader` can return a module immediately, as the logger does, or return a promise. With `import()` you can keep the panel in a separate file. Export `mount` and, if the panel needs its own services, `providers`.
+A `ModuleLoader` can return a module or a promise. Use `import()` to defer loading a rarely used panel until someone opens it. Export `mount` and any local `providers` from the panel module.
 
 Try the **Modules** tab in the [live examples](examples.md) or run `pnpm dev:modules` locally. You can also read the [progress panel code](examples.md#connect-a-module).
 
@@ -70,7 +70,7 @@ export function shutdown() {
 
 ### Give the panel its own service {#mount-the-module}
 
-Call `await openReview()` to show the project name and `closeReview()` to remove the panel. Open it again and you’ll get a new `Review` with the same `Workspace`.
+Open it again and you’ll get a new `Review` with the same `Workspace`.
 
 ```ts
 // review.ts
@@ -127,8 +127,6 @@ export function mount({ injector }: ModuleContext) {
   return () => root.unmount();
 }
 ```
-
-The cleanup function calls `root.unmount()` when you disconnect this panel. Other modules keep running.
 
 ## Microfrontends
 

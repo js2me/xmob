@@ -12,7 +12,7 @@ export const Inbox = observer(() => (
 ));
 ```
 
-Render two copies of `Inbox` and click either button. Both go from `Unread 2` to `Unread 0` because they share the module’s `unread` box. To give each copy its own state, use [`component`](component.md).
+All copies of `Inbox` share the module-level counter. Use [`component`](component.md) if each inbox should keep its own count.
 
 ## React
 

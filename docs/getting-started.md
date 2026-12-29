@@ -64,8 +64,6 @@ export const CounterButton = component(Counter, (counter) => (
 
 Import `CounterButton` and render `<CounterButton />` twice, side by side. Click one button a few times. Its number goes up and the other stays at zero.
 
-Each button gets its own `Counter`. The call to `makeAutoObservable(this)` lets xmob track `count`. The button reads it in JSX and writes to it in the click handler.
-
 Want both buttons to show the same number? Put the count in a common parent and [inject the parent model](models.md#inject-a-parent-model). If you already have a MobX store, see [Migrating from MobX](migration.md).
 
 <div id="run-the-repository-examples"></div>

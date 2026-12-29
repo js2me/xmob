@@ -20,7 +20,7 @@ stop();
 
 ## Pourquoi la somme change une seule fois {#tracking-and-timing}
 
-La première transaction lit `x` et `y` pour le [`autorun`](autorun.md) qui l’entoure. La seconde modifie les deux coordonnées. La somme passe directement de `0` à `5`.
+[`autorun`](autorun.md) suit les lectures dans une transaction. Calculer la somme dans une action ferait perdre l’abonnement aux coordonnées.
 
 Les transactions imbriquées forment un seul groupe. Les réactions démarrent à la fin de la transaction la plus externe. Dans ce groupe, les [valeurs calculées](computed.md#cache-lifetime) peuvent réutiliser les résultats précédents.
 

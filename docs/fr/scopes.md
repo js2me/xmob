@@ -10,7 +10,7 @@ Déterminez **qui utilise les données** et **quand vous pouvez les réinitialis
 
 ## L’état propre à un composant {#views-and-models}
 
-La liste de fichiers conserve le réglage du filtre dans le champ `pendingOnly` de son modèle `Review`. À chaque montage d’une liste, xmob crée une instance de `Review`. Deux listes sur la même page peuvent donc avoir des filtres différents.
+Deux listes peuvent avoir des filtres différents. Gardez le filtre dans le modèle de la liste si vous souhaitez le réinitialiser à chaque montage.
 
 Cochez `src/router.ts` et cliquez sur **À vérifier uniquement**. La ligne disparaît. Désactivez le filtre et elle revient, toujours cochée. Cliquez sur **Réinitialiser** et la case se décoche.
 
@@ -22,8 +22,6 @@ import Examples from '../components/Examples.vue'
 
 ::: details Comment le bouton du filtre utilise le modèle de la liste
 
-L’appel à `component(Review, view)` crée le composant `FileList`. xmob transmet le modèle de la liste à la fonction `view`. Quand vous cliquez sur le bouton, `review.toggleFilter` modifie `pendingOnly` et la liste affiche les fichiers de `review.visible`.
-
 <<< ../../examples/file-list.tsx
 
 :::
@@ -32,13 +30,7 @@ L’appel à `component(Review, view)` crée le composant `FileList`. xmob trans
 
 Le filtre retire la ligne de l’arbre des composants. Quand vous désactivez le filtre, xmob crée un nouveau modèle `Row` pour cette ligne. Une coche conservée dans l’ancien modèle serait perdue.
 
-La liste reste montée. Vous pourriez conserver les coches dans `Review` et récupérer le modèle de la liste dans chaque ligne avec `inject.get(Review)`. L’exemple utilise un service distinct, `ReviewedFiles`, pour pouvoir déplacer facilement les coches au niveau de la page.
-
-La liste obtient son propre service avec `inject.scoped(ReviewedFiles)`. Chaque ligne retrouve la même instance avec `inject.get(ReviewedFiles)`.
-
-Quand vous cochez un fichier, la ligne ajoute son chemin à `reviewed.paths`. Le filtre masque les fichiers de cet ensemble. Quand la ligne réapparaît, son getter `checked` retrouve le chemin dans le même ensemble et renvoie `true`.
-
-Cliquer sur **Réinitialiser** ou passer de React à Solid et inversement relance l’exemple. La nouvelle liste reçoit un service dont l’ensemble de chemins est vide. Toutes les cases sont donc décochées.
+Si les coches ne concernent qu’une liste, gardez-les dans son modèle. Si plusieurs listes peuvent en avoir besoin, placez-les dans un service distinct. Vous pourrez alors le déplacer vers un parent commun sans modifier les lignes.
 
 ::: details Code des modèles et du service
 
@@ -63,9 +55,9 @@ Pour garder les coches après le démontage de la liste, déplacez l’enregistr
    pendingOnly = false;
 ```
 
-Les lignes continuent à appeler `inject.get(ReviewedFiles)`. La liste demande désormais le service de la page. Si la liste gardait `scoped`, elle obtiendrait une autre instance.
+Le code des lignes reste identique. Garder `scoped` dans la liste masquerait le service de la page pour toutes les lignes.
 
-Au retour dans l’onglet Fichiers, vous retrouvez les coches. Toutes les listes d’un même `Project` les partagent. Chaque liste conserve son propre champ `pendingOnly`, donc son filtre revient à sa valeur initiale à chaque montage.
+Au retour dans l’onglet Fichiers, les cases restent cochées et le filtre est réinitialisé.
 
 <div id="subscriptions"></div>
 <div id="server-rendering-and-client-work"></div>

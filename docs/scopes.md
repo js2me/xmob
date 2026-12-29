@@ -10,7 +10,7 @@ Decide **who needs the data** and **when it can reset**. If several components u
 
 ## State for one component {#views-and-models}
 
-The file list keeps its filter setting in the `pendingOnly` field of its model, `Review`. Each time a list mounts, xmob creates a new `Review` instance. That’s why two lists on the same page can have different filters.
+Two file lists can have different filters. Keep the filter on the list model if it should reset when the list is removed.
 
 Check `src/router.ts` and click **Pending only**. The row disappears. Turn the filter off and the row comes back checked. Click **Reset** and the checkmark disappears.
 
@@ -22,8 +22,6 @@ import Examples from './components/Examples.vue'
 
 ::: details How the filter button uses the list model
 
-The call to `component(Review, view)` creates the `FileList` component. xmob passes the list model to `view`. Clicking the button calls `review.toggleFilter()` to change `pendingOnly`. That field determines which files the `review.visible` getter returns.
-
 <<< ../examples/file-list.tsx
 
 :::
@@ -32,13 +30,7 @@ The call to `component(Review, view)` creates the `FileList` component. xmob pas
 
 Filtering removes the row from the component tree. When you turn the filter off, xmob creates a new `Row` model. A checkmark stored on the old `Row` would be lost.
 
-The list stays mounted. You could keep the checkmarks on `Review` and call `inject.get(Review)` in each row to get the list model. This example uses a separate service, `ReviewedFiles`, so you can easily move the checkmarks up to the page.
-
-The list calls `inject.scoped(ReviewedFiles)` to get its own service. Every row calls `inject.get(ReviewedFiles)` to find the list’s instance.
-
-When you check a file, the row adds its path to `reviewed.paths`. The filter hides files in that set. When the row comes back, its `checked` getter finds the path in the same set and returns `true`.
-
-Clicking **Reset** or switching between React and Solid restarts the example. The new list gets a service with an empty set of paths, so all the files are unchecked.
+Keep checkmarks on the list model if they belong only to this list. If several lists might need them, give the marks a service of their own. You can then move that service to a common parent without changing the rows.
 
 ::: details The list model, row model and service
 
@@ -63,9 +55,9 @@ To keep the checkmarks after the list unmounts, move the registration for `Revie
    pendingOnly = false;
 ```
 
-The rows can keep calling `inject.get(ReviewedFiles)`. Now the list also looks up the page’s service. Calling `scoped` in the list would give it a separate instance.
+Leave the rows alone. If the list still used `scoped`, its service would hide the page’s service from every row.
 
-Now when you return to Files, the checkmarks are still there. All lists under the same `Project` share them. Each list still owns `pendingOnly`, so its filter resets when the list mounts again.
+When you return to Files, the checkmarks remain and the filter resets.
 
 <div id="subscriptions"></div>
 <div id="server-rendering-and-client-work"></div>

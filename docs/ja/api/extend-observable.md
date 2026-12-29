@@ -2,8 +2,6 @@
 
 `extendObservable(target, props, annotations?, options?)` は既存のオブジェクトにフィールドとメソッドを追加し、同じオブジェクトを返します。TypeScript での戻り値の型は `T & P` で、`P` は `props` の型です。
 
-この例では `profile` と `user` が同じオブジェクトを指します。監視対象になるのは新しいフィールド `name` だけです。
-
 ```ts
 import { extendObservable, isObservableProp } from '@xmob/core';
 

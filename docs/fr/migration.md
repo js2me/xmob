@@ -112,7 +112,7 @@ Une [valeur calculée](computed.md) garde son résultat en cache tant qu’elle 
 
 Si vous remplacez `mobx-view-model` par les modèles de composants de xmob, commencez par un seul composant. Sinon, [passez aux changements d’imports](#finish-the-migration).
 
-React et Solid utilisent tous deux `component(Model, view, options?)` depuis `@xmob/core`. Définissez le composant en dehors de la fonction de rendu. Le constructeur du modèle reçoit les props. Le modèle peut appeler `inject` dans un initialiseur de champ ou dans le constructeur. Ici, `Avatar` construit l’URL de l’image. Le JSX a seulement besoin de lire `avatar.url`.
+React et Solid utilisent tous deux `component(Model, view, options?)` depuis `@xmob/core`. Définissez le composant en dehors de la fonction de rendu. Le constructeur du modèle reçoit les props. Le modèle peut appeler `inject` dans un initialiseur de champ ou dans le constructeur.
 
 Lors de la mise à jour de xmob, remplacez les recherches `inject(Token)` par `inject.get(Token)` ou `inject.optional(Token)`. Remplacez `inject(DestroyRef)` par `inject.get(Injector)`. Mettez à jour le cœur, l’adaptateur et le plugin Vite ensemble.
 

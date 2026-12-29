@@ -1,6 +1,6 @@
 # observable.set
 
-`observable.set<T>(initial?, options?)` は `ObservableSet<T>` を作ります。任意のイテラブル（`IObservableSetInitialValues<T>`）を渡すか、空で始められます。同じ値は 1 つしか入らないので、`'a'` をもう一度追加しても選択は変わりません。
+`observable.set<T>(initial?, options?)` は `ObservableSet<T>` を作ります。任意のイテラブル（`IObservableSetInitialValues<T>`）を渡すか、空で始められます。
 
 ```ts
 import { autorun, observable } from '@xmob/core';

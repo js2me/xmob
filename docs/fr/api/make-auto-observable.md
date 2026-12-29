@@ -2,8 +2,6 @@
 
 `makeAutoObservable(target, overrides?, options?)` active le suivi sur un objet existant et renvoie ce même objet. Appelez la fonction une fois les champs initialisés.
 
-Dans ce panier, xmob suit `items`, en déduit `count` et lie `add` au panier. Avec `client: false`, xmob laisse l’objet `AbortController` intact.
-
 ```ts
 import { makeAutoObservable } from '@xmob/core';
 

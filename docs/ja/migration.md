@@ -112,7 +112,7 @@ xmob は [MobX API の一部](api.md)を実装しています。まず MobX の�
 
 `mobx-view-model` を xmob のコンポーネントモデルに置き換えるなら、まず 1 つだけ移行します。それ以外の場合は[インポートの変更](#finish-the-migration)に進めます。
 
-React と Solid はどちらも `@xmob/core` の `component(Model, view, options?)` を使います。コンポーネントはレンダー関数の外で定義します。モデルのコンストラクターは props を受け取ります。`inject` はフィールドの初期化時やコンストラクターで呼べます。ここでは `Avatar` が画像 URL を組み立てるので、JSX は `avatar.url` を読むだけです。
+React と Solid はどちらも `@xmob/core` の `component(Model, view, options?)` を使います。コンポーネントはレンダー関数の外で定義します。モデルのコンストラクターは props を受け取ります。`inject` はフィールドの初期化時やコンストラクターで呼べます。
 
 xmob を更新する際は、既存の検索用の `inject(Token)` を `inject.get(Token)` または `inject.optional(Token)` に変更します。`inject(DestroyRef)` は `inject.get(Injector)` に変更します。コア、アダプター、Vite プラグインを一緒に更新してください。
 

@@ -2,8 +2,6 @@
 
 Use `new Reaction(name, invalidate, onError?)` when a renderer needs to schedule its own updates. Call `track` while rendering. When a dependency changes, xmob calls `invalidate` and your renderer decides when to read again. For automatic updates, use [`reaction`](reaction.md) or [`autorun`](autorun.md).
 
-Here the first render prints `Draft`. Changing the label queues a microtask. That task calls `render` again and prints `Saved`.
-
 ```ts
 import { observable, Reaction } from '@xmob/core';
 

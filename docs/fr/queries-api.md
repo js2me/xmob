@@ -1,6 +1,6 @@
 # Générer un client API {#generating-an-api-client}
 
-À partir d’un fichier OpenAPI ou Swagger, `@xmob/queries-api` génère une fonction TypeScript par opération. Nous allons générer `getUser`, l’appeler une première fois pour lire la réponse HTTP, puis l’utiliser dans un modèle qui [met le résultat en cache et l’actualise](queries.md).
+`@xmob/queries-api` génère une fonction TypeScript par opération OpenAPI ou Swagger. Appelez-la directement pour une requête ponctuelle ou [mettez le résultat en cache](queries.md) si plusieurs composants en ont besoin.
 
 ## Générer un client à partir d’un fichier {#install-and-generate}
 
@@ -39,7 +39,7 @@ pnpm exec xmob generate --help
 
 ## Charger un utilisateur et modifier son nom {#use-the-generated-endpoints}
 
-Dans le schéma, l’identifiant de l’utilisateur fait partie du chemin. Appelez donc `getUser({ id: 1 })`. Placez le nouveau nom dans `body`, les paramètres d’URL dans `query`, les en-têtes dans `headers` et les options de Fetch comme `signal` dans `requestParams`. Remplacez `https://api.example.com` par l’URL de votre serveur.
+Passez les paramètres de chemin au premier niveau. Utilisez `body` pour le corps, `query` pour les paramètres d’URL, `headers` pour les en-têtes et `requestParams` pour les options de Fetch comme `signal`. Remplacez `https://api.example.com` par l’URL de votre serveur.
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -72,7 +72,7 @@ Sans fournisseur `HTTP_CLIENT`, un appel direct utilise le `fetch` de la platefo
 
 ## Suivre l’identifiant de l’utilisateur dans un modèle {#reactive-reads-and-writes}
 
-`Profile` attend `props.id` et expose uniquement le nom de l’utilisateur. À sa création, chaque requête ou mutation mémorise le client HTTP et le `QUERY_CLIENT` le plus proche. Les actualisations réutilisent ces clients. Hors d’un injecteur, fournissez `client` ou `queryClient` et, si nécessaire, `httpClient`. Appelez `destroy()` sur chaque requête ou mutation autonome après utilisation.
+Les requêtes et les mutations conservent le client HTTP et le `QUERY_CLIENT` le plus proche au moment de leur création, même lors des actualisations. Hors injecteur, fournissez `client` ou `queryClient` et éventuellement `httpClient`. À la fin, appelez `destroy()` sur chaque requête ou mutation autonome.
 
 ```ts
 import { getUser, updateUser } from './api';
@@ -98,7 +98,7 @@ export class Profile {
 
 Pour des données propres à un compte, incluez son identifiant. Une fonction peut composer la clé à partir de champs observables. Utilisez des valeurs compatibles JSON et gardez les secrets dans les réglages de transport. Dans `requestParams`, seule l’URL de base effective influe sur la clé.
 
-**Après un enregistrement.** Une mutation réussie exécute `invalidateEndpoints`. Ici, les requêtes portant le tag `Users` sont marquées comme périmées. Filtrez par `endpoint`, `operationId`, `namespace`, `group`, `tag` ou `predicate`. Pour les noms, utilisez une chaîne, un tableau ou une expression régulière. `'by-tag'` et `'by-group'` sélectionnent les opérations associées dans le même espace de noms. `true` essaie le groupe puis les tags.
+**Après un enregistrement.** Une mutation réussie exécute `invalidateEndpoints`. Filtrez par `endpoint`, `operationId`, `namespace`, `group`, `tag` ou `predicate`. Pour les noms, utilisez une chaîne, un tableau ou une expression régulière. `'by-tag'` et `'by-group'` sélectionnent les opérations associées dans le même espace de noms. `true` essaie le groupe puis les tags.
 
 **Annulation.** Le client annule les lectures devenues inutiles. Détruire une mutation interrompt ses requêtes en cours. Vous pouvez aussi fournir `requestParams.signal`.
 
@@ -106,7 +106,7 @@ Pour le SSR, créez un injecteur par requête. Dans cet injecteur, appelez `clie
 
 ## Ajouter un bouton « Charger la suite » {#load-more-pages}
 
-`toInfiniteQuery` s’appuie sur [`infiniteQuery`](queries.md#load-pages). Les pages ayant les mêmes filtres partagent une entrée du cache. Dans cet annuaire, `offset` indique au serveur où commence la page suivante.
+`toInfiniteQuery` s’appuie sur [`infiniteQuery`](queries.md#load-pages). Les pages ayant les mêmes filtres partagent une entrée du cache.
 
 ```ts
 import { getUsers } from './api';
@@ -160,7 +160,7 @@ Si vous migrez depuis `mobx-tanstack-query-api`, importez la configuration depui
 
 ## Tester une requête sans serveur {#test-endpoints}
 
-Installez `vitest` et `msw` comme dépendances de développement. Le test suivant utilise `@xmob/queries-api/testing` pour renvoyer Ada pour une seule requête.
+Installez `vitest` et `msw` comme dépendances de développement. Utilisez `@xmob/queries-api/testing` pour tester le client sans contacter de serveur réel.
 
 ```ts
 import { mockEndpointRequestOnce } from '@xmob/queries-api/testing';

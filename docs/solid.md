@@ -13,7 +13,7 @@ export function FileCount() {
 }
 ```
 
-Solid runs the body of `FileCount` once per component instance. Each button gets its own array. The JSX expression `files.length` runs again when you add a file.
+Solid runs the component body once per mount. Each button can keep its own array there and update just the JSX expression that depends on it.
 
 If you move the read to `const total = files.length` above the return statement, the label will stay at one. Use `const total = () => files.length` and call `total()` inside JSX to read the current length.
 
@@ -40,7 +40,7 @@ export function FileSearch() {
 }
 ```
 
-Type `model` in the filter and click **Add model**. The new file appears because `createMemo` tracks both `query()` and the xmob array. Keep calculations that read Solid signals inside a Solid computation. An xmob reaction on its own won’t subscribe to those signals.
+Keep calculations that read Solid signals inside a Solid computation. An xmob reaction on its own won’t subscribe to those signals.
 
 ## Keep or recreate a model {#component-lifetime}
 

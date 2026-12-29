@@ -112,7 +112,7 @@ A [computed value](computed.md) caches its result while it has subscribers and d
 
 If you’re replacing `mobx-view-model` with xmob’s component models, start with one component. Otherwise you can [skip to the import changes](#finish-the-migration).
 
-Both React and Solid use `component(Model, view, options?)` from `@xmob/core`. Define the component outside the render function. Its constructor receives the props. The model can call `inject` in a field initializer or the constructor. Here `Avatar` builds the image URL, so the JSX only needs to read `avatar.url`.
+Both React and Solid use `component(Model, view, options?)` from `@xmob/core`. Define the component outside the render function. Its constructor receives the props. The model can call `inject` in a field initializer or the constructor.
 
 When upgrading xmob, replace existing `inject(Token)` lookups with `inject.get(Token)` or `inject.optional(Token)`. Replace `inject(DestroyRef)` with `inject.get(Injector)`. Upgrade the core, renderer and Vite plugin together.
 

@@ -1,6 +1,6 @@
 # observable
 
-`observable(value)` を使うとオブジェクトやコレクションの変更を追跡できます。プリミティブ値を渡すとボックスが返ります。次の注文では `autorun` が `price` と `quantity` を読むので、どちらを変更しても合計が更新されます。
+`observable(value)` を使うとオブジェクトやコレクションの変更を追跡できます。プリミティブ値を渡すとボックスが返ります。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -44,7 +44,7 @@ stop();
 
 ### observable.shallow
 
-コンテナーを追跡し、中の項目は変換しません。例では `table.rows` の長さを追跡できます。配列内の行と選択中の行はどちらも元のオブジェクトを参照します。
+選択中の行を参照で識別する表に適しています。各行は元のオブジェクトのまま、一覧の変更を追跡できます。
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

@@ -12,7 +12,7 @@ export const Inbox = observer(() => (
 ));
 ```
 
-`Inbox` を 2 つ表示して、どちらかのボタンを押してみてください。モジュールのボックス `unread` を共有しているので、両方の表示が `Unread 2` から `Unread 0` に変わります。個別に状態を持たせるには [`component`](component.md) を使います。
+モジュールで定義したカウンターはすべての `Inbox` で共有されます。受信箱ごとに分けるには [`component`](component.md) を使います。
 
 ## React
 

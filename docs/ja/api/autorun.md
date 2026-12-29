@@ -2,7 +2,7 @@
 
 `autorun(view, options?)` は `view` を一度実行し、読み取った値を監視します。依存関係は実行のたびに新しくなります。
 
-初回は `Offline` を出力し、`user.name` は読みません。`user.online` が `true` になるまで名前を変更しても何も起きません。その後はどちらのフィールドが変わっても再実行されます。
+実行されなかった分岐では購読が発生しません。ユーザー名の変更が影響するのはオンラインのときだけです。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,7 +25,7 @@ stop();
 - `onCleanup(fn)` は `view` の次の呼び出し前と購読解除時に `fn` を実行します。複数登録した場合は逆順に同期実行し、内部の読み取りを追跡しません。
 - `dispose()` を使えば `view` は初回から自分で停止できます。
 
-外部から止めるには `autorun` が返す `IReactionDisposer`（上の例の `stop`）を呼びます。`Symbol.dispose` に対応した環境なら `using stop = autorun(...)` と書けます。通常、[インジェクター](create-injector.md)を破棄すると、そのコンテキスト内で作った購読も解除されます。
+途中で購読を止めるには `autorun` が返す `IReactionDisposer` を呼び出します。`Symbol.dispose` に対応した環境なら `using stop = autorun(...)` と書けます。通常、[インジェクター](create-injector.md)を破棄すると購読も解除されます。
 
 ## オプション {#options}
 
@@ -56,6 +56,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-`onCleanup` はその回に入った部屋を覚えています。`Docs` に移る前に `Lobby` から退出し、`stop()` を呼ぶと `Docs` から退出します。
+入室時の部屋名を保存しておきます。後片付けのときに `room.get()` を読むと、新しく選んだ部屋から退出してしまうおそれがあります。
 
 値を比較してからエフェクトを実行するなら [`reaction`](reaction.md)、条件が一度成立したら止めるなら [`when`](when.md) を使います。

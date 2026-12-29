@@ -2,7 +2,7 @@
 
 `createModel(Model, initialProps, options?)` from `@xmob/core/model` lets you run a model in a test or supply your own renderer.
 
-Here `deferred: true` delays the first `autorun`. By the time the model starts, `Draft` has already changed to `Review`. The log shows `Review` and then `Published`.
+Use `deferred: true` to test what happens when props change before the first render commits.
 
 ```ts
 import { autorun } from '@xmob/core';

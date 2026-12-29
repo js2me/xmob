@@ -2,7 +2,7 @@
 
 La fonction `createModel(Model, initialProps, options?)` de `@xmob/core/model` permet d’exécuter un modèle dans un test ou d’utiliser votre propre moteur de rendu.
 
-Ici, `deferred: true` retarde la première exécution de `autorun`. À l’activation du modèle, `Draft` est déjà passé à `Review`. La console affiche donc `Review`, puis `Published`.
+Avec `deferred: true`, testez ce que verra un abonné si les props changent avant le montage.
 
 ```ts
 import { autorun } from '@xmob/core';

@@ -1,6 +1,6 @@
 # Actions et code asynchrone {#actions-and-async-work}
 
-Pour actualiser ce compteur, on fixe d’abord le total à quatre, puis on marque les quatre fichiers comme vérifiés. Regroupez ces deux écritures dans une [action](api/action.md) pour que l’affichage passe directement de 0 sur 0 à 4 sur 4.
+Si le total et le nombre de fichiers vérifiés changent séparément, le compteur risque d’afficher une progression erronée. Regroupez les changements liés dans une [action](api/action.md).
 
 ## Ce que voit une réaction {#batch-writes}
 
@@ -20,7 +20,7 @@ runInAction(() => {
 stop();
 ```
 
-`autorun` affiche `0 0` puis `4 4`. Dans `finish`, `review.total` vaut déjà `4`. La réaction attend la fin de l’appel externe à `runInAction`. Si le code lève une exception en cours de route, les écritures déjà faites sont conservées.
+Chaque écriture est visible immédiatement dans l’action. Les réactions attendent la fin de l’action la plus externe. Une exception n’annule pas les écritures précédentes.
 
 Dans une action, plusieurs lectures d’une [valeur calculée](computed.md#when-the-cache-is-shared) peuvent réutiliser le même résultat. Si une entrée change, la lecture suivante en tient compte immédiatement.
 
@@ -36,7 +36,7 @@ Dans une action, plusieurs lectures d’une [valeur calculée](computed.md#when-
 
 ## Ce qui change après await {#update-after-an-await}
 
-Une fonction asynchrone renvoie une promesse dès qu’elle atteint `await`. L’action en cours s’arrête là. Dans `loadFiles`, on peut afficher `loading` tout de suite, puis mettre à jour ensemble la liste des fichiers et le statut `ready` à la réception de la réponse.
+Au premier `await`, la fonction asynchrone renvoie une promesse et l’action se termine. Ouvrez une nouvelle action après l’attente pour éviter d’annoncer un chargement réussi tout en affichant l’ancienne liste.
 
 ```ts
 import { observable, runInAction } from '@xmob/core';

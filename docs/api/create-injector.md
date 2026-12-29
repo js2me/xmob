@@ -2,8 +2,6 @@
 
 `createInjector(providers?, parent?)` returns an `Injector`. Omit `parent` to create an independent root. An injector creates each service on first use and keeps it until you destroy the injector.
 
-The tab below asks for `Session` first, but the root registered it. Closing the tab leaves the session alive. Closing the root ends the session.
-
 ```ts
 import { createInjector, Injector, inject } from '@xmob/core';
 

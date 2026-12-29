@@ -1,6 +1,6 @@
 # createModule
 
-Use `createModule(parent?)` from `@xmob/core/modules` to load a plugin on demand and close it later. Pass the application’s [injector](create-injector.md) as `parent` to share services. Here the review panel logs `Opened` when it mounts and `Closed` when you disconnect it.
+Use `createModule(parent?)` from `@xmob/core/modules` to load a plugin on demand and close it later. Pass the application’s [injector](create-injector.md) as `parent` to share services.
 
 ```ts
 import { createModule } from '@xmob/core/modules';

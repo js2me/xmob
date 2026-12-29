@@ -1,6 +1,6 @@
 # observable.box
 
-`observable.box` は値を 1 つ保持します。`get()` で読み、`set()` で置き換えます。例では選択中の ID は最初は未定義で、`42` を 2 回選択しても更新は 1 回だけです。
+`observable.box` は値を 1 つ保持します。`get()` で読み、`set()` で置き換えます。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -24,8 +24,6 @@ stop();
 既定では、xmob はボックスの作成時や新しい値を受け入れるときに、プレーンオブジェクトやネストしたコレクションを監視可能にします。元の参照を保持するには `deep: false` を指定します。
 
 `set(next)` を呼ぶと、`equals(previous, next)` は保存済みの値と `set` に渡した元の値を受け取ります。既定の比較関数は `Object.is` です。比較の結果が `true` なら、xmob は新しい値とその子要素の変換を省きます。MobX は比較の前に新しい値を変換します。
-
-ここでは `comparer.shallow` が両方のオブジェクトの `name` を同じと判定するため、`get()` は引き続き `original` を返します。
 
 ```ts
 import { comparer, observable } from '@xmob/core';

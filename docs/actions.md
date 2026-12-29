@@ -1,6 +1,6 @@
 # Actions and async code {#actions-and-async-work}
 
-Updating a progress counter takes two writes here. First set the total to four, then mark all four files as done. Wrap both writes in an [action](api/action.md) so the UI can go straight from 0 of 0 to 4 of 4.
+A progress counter can briefly show the wrong fraction if the total changes before the number of completed files. Group related writes in an [action](api/action.md) so the UI receives a consistent result.
 
 ## What a reaction sees {#batch-writes}
 
@@ -20,7 +20,7 @@ runInAction(() => {
 stop();
 ```
 
-`autorun` prints `0 0` and then `4 4`. Inside `finish`, `review.total` is already `4`. The reaction waits until the outer `runInAction` returns. If the code throws halfway through, any writes it made still stand.
+Code inside the action sees each write immediately. Reactions wait for the outermost action to finish. An exception won’t roll back earlier writes.
 
 You can read a [computed value](computed.md#when-the-cache-is-shared) several times within the action and reuse the result. Change one of its inputs and the next read picks up the change immediately.
 
@@ -36,7 +36,7 @@ You can read a [computed value](computed.md#when-the-cache-is-shared) several ti
 
 ## What changes after await {#update-after-an-await}
 
-An async function returns a promise as soon as it reaches `await`. That ends the current action. In `loadFiles` we can show `loading` straight away, then update the file list and `ready` status together when the response arrives.
+An async function returns a promise at the first `await`, ending the action. Start a new action after the wait so the UI never shows a successful load with the previous file list.
 
 ```ts
 import { observable, runInAction } from '@xmob/core';

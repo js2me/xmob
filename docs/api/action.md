@@ -2,7 +2,7 @@
 
 `action(fn)` wraps a function you can call repeatedly. Each call groups its writes and keeps its reads out of the caller’s dependencies.
 
-In this example `move(2)` changes both ends of a range. The subscriber sees `0 5` and then `2 7`. It never sees the halfway point `2 5`.
+Group both ends of a range in one action so subscribers never see a range with only one end moved.
 
 ```ts
 import { action, autorun, observable } from '@xmob/core';
@@ -31,7 +31,7 @@ The first `await` ends the synchronous part of the call. Group later writes with
 
 ## action.bound
 
-By default, `this` depends on how you call the method. Choose `action.bound` or its named export `actionBound` if you need to pass the method around. Below, `increment()` still updates `counter` even when called on its own.
+By default, `this` depends on how you call the method. Choose `action.bound` or its named export `actionBound` if you need to pass the method around.
 
 ```ts
 import { action, makeObservable, observable } from '@xmob/core';

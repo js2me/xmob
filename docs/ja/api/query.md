@@ -2,8 +2,6 @@
 
 `@xmob/queries` の `query(source)` はリアクティブな `Query<TData, TError>` を返します。2 つのコンポーネントで同じクライアントとキーを使うと、1 つのキャッシュエントリを共有します。リクエストが進行中なら、両方がその結果を待てます。
 
-ここでは `enabled: false` を指定して、プロジェクト `42` を読み込むタイミングを自分で決めています。`refetch()` がリクエストを開始し、結果を `project.data` に保存します。
-
 ```ts
 import { createQueryClient, query } from '@xmob/queries';
 

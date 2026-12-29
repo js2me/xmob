@@ -12,7 +12,7 @@ export const Inbox = observer(() => (
 ));
 ```
 
-Affichez deux instances de `Inbox` et cliquez sur l’un des boutons. Les deux passent de `Unread 2` à `Unread 0`, car ils partagent la boîte `unread` du module. Pour donner à chaque instance son propre état, utilisez [`component`](component.md).
+Le compteur défini au niveau du module est partagé entre toutes les instances de `Inbox`. Utilisez [`component`](component.md) pour donner un compteur à chaque boîte de réception.
 
 ## React
 

@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` は監視可能なオブジェクト、コレクション、ボックス、計算値、アトムを判別します。
 
-フィールドとその現在値は区別して考えます。`isObservable(order.price)` が調べるのは数値の `4` です。価格のフィールドが追跡対象かを調べるには、`isObservableProp` にオブジェクトとフィールド名を渡します。
+数値だけでは価格フィールドが監視対象かどうかはわかりません。フィールドを持つオブジェクトで確認してください。
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -23,8 +23,8 @@ console.log(isComputedProp(order, 'cents')); // true
 
 ## 値を読み取らずにプロパティを調べる {#properties}
 
-- `isObservableProp(target, key)` は値を保持するフィールド `price` と計算用ゲッター `cents` の両方で `true` を返します。
-- `isComputedProp(target, key)` が `true` を返すのは計算用ゲッター `cents` だけです。
+- `isObservableProp(target, key)` は監視対象のフィールドと計算ゲッターを判別します。
+- `isComputedProp(target, key)` は計算ゲッターだけを判別します。
 
 オブジェクトと `PropertyKey` を渡します。どちらの関数もプロパティがなければ `false` を返し、ゲッターは呼び出しません。フィールドのアトムを取得するには [`getAtom(target, key)`](create-atom.md#getatom) を使います。
 

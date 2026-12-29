@@ -1,6 +1,6 @@
 # createModule
 
-`@xmob/core/modules` の `createModule(parent?)` を使うと、必要なときにプラグインを読み込み、後で終了できます。サービスを共有するには `parent` にアプリの[インジェクター](create-injector.md)を渡します。この例のレビューパネルはマウント時に `Opened`、切断時に `Closed` を出力します。
+`@xmob/core/modules` の `createModule(parent?)` を使うと、必要なときにプラグインを読み込み、後で終了できます。サービスを共有するには `parent` にアプリの[インジェクター](create-injector.md)を渡します。
 
 ```ts
 import { createModule } from '@xmob/core/modules';

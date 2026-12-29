@@ -2,8 +2,6 @@
 
 `reaction(expression, effect, options?)` は `expression` の結果を監視します。結果が変わると xmob はアクションの中で `effect` を実行します。
 
-ログの出力を決めるのは `doc.id` だけです。タイトルだけ変えても出力はありません。文書 `2` に切り替えると両方の ID と最新のタイトルが出力されます。
-
 ```ts
 import { observable, reaction } from '@xmob/core';
 
@@ -35,7 +33,7 @@ stop();
 
 ## ユーザーオブジェクトを置き換えても名前を追跡する {#select-individual-fields}
 
-`() => state.user` が追跡するのはユーザーオブジェクトの置き換えです。名前の編集に反応するには `first` と `last` を読みます。毎回新しい配列を作るので、`comparer.shallow` で姓名を比較します。別の Ada Lovelace オブジェクトに置き換えてもログは出ません。
+`state.user` だけを追跡すると、同じオブジェクト内の編集を検知できません。姓と名を選んで `comparer.shallow` で比較すれば、同じ氏名のオブジェクトへの置き換えではエフェクトが実行されません。
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

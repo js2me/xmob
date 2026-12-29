@@ -2,7 +2,7 @@
 
 `createRouter(options?)` from `@xmob/routing` returns a `Router`. Register your routes, then wait for `start()` before opening one. With [dependency injection](create-injector.md), `inject.get(ROUTER)` gives you one router per root.
 
-This example opens `/users/42` in memory. It leaves the browser address bar alone.
+Use in-memory history in tests to keep the browser URL intact.
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';

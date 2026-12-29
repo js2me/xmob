@@ -18,7 +18,7 @@ export function NextFile() {
 }
 ```
 
-Au rendu, `NextFile` lit la longueur de la liste et son premier élément. Le plugin suit ces deux lectures. Cliquez pour retirer `index.ts`. Le bouton affiche alors `test.ts`. Un deuxième clic le désactive et affiche **All done**.
+Lisez les données pendant le rendu pour que React actualise le libellé et l’état du bouton même si les props restent identiques. Les lectures effectuées uniquement au clic ne créent pas d’abonnement.
 
 Le store est défini au niveau du module. Dans le navigateur, deux boutons partagent donc la même liste. Sur le serveur, [créez un store par requête](ssr.md#per-request-state) pour les données propres à chaque utilisateur.
 

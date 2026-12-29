@@ -2,7 +2,7 @@
 
 `flow(generator)` transforme un générateur synchrone en une fonction qui renvoie une `CancellablePromise<T>`. Chaque étape s’exécute dans sa propre [action](action.md), y compris la reprise après `yield`.
 
-Ici, `load` marque la page comme occupée avant d’attendre. À la réception du titre, l’action suivante l’enregistre et désactive `busy`. La promesse se résout avec le nombre de caractères du titre.
+Réinitialisez l’indicateur de chargement dans `finally` pour qu’il disparaisse aussi en cas d’erreur ou d’annulation.
 
 ```ts
 import { flow, observable } from '@xmob/core';

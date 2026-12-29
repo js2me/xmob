@@ -2,7 +2,7 @@
 
 `mutation(fn, options?)` from `@xmob/queries` returns a `Mutation<TData, TVariables, TError>`. Each call to `mutate(variables)` starts a write and returns its own promise.
 
-Here `save.mutate('Docs')` saves a title. Once the write succeeds, `onSuccess` puts the returned item in the cache so readers can see the new title right away.
+If the server returns the saved record, update the cache directly to avoid a second request. If it returns only a confirmation, [invalidate the affected queries](create-query-client.md).
 
 ```ts
 import { createQueryClient, mutation } from '@xmob/queries';

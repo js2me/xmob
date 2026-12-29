@@ -6,7 +6,7 @@ Ouvrez `/users/42?tab=files&page=2` dans un nouvel onglet. L’application doit 
 npm install @xmob/core @xmob/routing
 ```
 
-Le routeur suffit pour lire les paramètres bruts de l’URL. Le premier exemple utilise aussi [Zod](https://zod.dev/) pour convertir `page` en nombre et vérifier le nom de l’onglet. Installez Zod séparément si vous voulez cette validation.
+Installez [Zod](https://zod.dev/) séparément pour valider ou convertir les paramètres d’URL. Les routes et les paramètres bruts fonctionnent sans cette dépendance.
 
 ```sh
 npm install 'zod@^4.1.1'
@@ -49,10 +49,10 @@ stop();
 router.destroy();
 ```
 
-- `open` ajoute une entrée à l’historique. Ici, `update` modifie seulement `page` pour lui donner la valeur `3`. L’identifiant, l’onglet `files`, le fragment et l’état de l’historique sont conservés. Pour garder aussi l’entrée précédente, passez `replace: false`. Pour abandonner les anciens filtres, utilisez `mergeQuery: false`.
+- `open` ajoute une entrée à l’historique. `update` remplace l’entrée courante et conserve les autres paramètres, filtres, fragment et état. Passez `replace: false` pour restaurer les filtres précédents avec le bouton Retour. Utilisez `mergeQuery: false` pour effacer les anciens filtres.
 - `createUrl` construit une URL sans l’ouvrir. Passez le résultat à `history.createHref(url)` pour obtenir un lien compatible avec l’historique par fragment. Pour aller à une URL connue, utilisez `router.navigate({ url, query, hash, state, replace })`.
 - `back()`, `forward()` et `go(delta)` existent sur le routeur et sur son historique. Attendez leur résultat. Vous recevez `true` quand la navigation prend effet et `false` si elle est refusée, annulée ou remplacée par une autre. Une erreur rejette la promesse.
-- Un groupe reste ouvert tant qu’un membre ou un descendant est ouvert. `pages.open()` mène à l’accueil car nous avons choisi `home` comme index. Sans index explicite, le routeur cherche `index: true` puis le premier sous-groupe accessible. Sans destination, `canNavigate` vaut `false`.
+- Un groupe reste ouvert tant qu’un membre ou un descendant est ouvert. Sans index explicite, le routeur cherche `index: true` puis le premier sous-groupe accessible. Sans destination, `canNavigate` vaut `false`.
 
 ## Comment une URL correspond aux routes imbriquées {#matching-and-nested-paths}
 
@@ -60,7 +60,7 @@ Le routeur ouvre toutes les routes qui correspondent au chemin entier ainsi que 
 
 Sélectionnez la page avec `isOpened` et mettez en évidence la rubrique du menu avec `isPathMatched`. Consultez `path` et les `params` décodés pour la correspondance, ou `parent`, `children` et `hasOpenedChildren` pour la position dans l’arbre. Les paramètres d’un chemin inactif valent `null`.
 
-Pour vérifier une correspondance exacte sans naviguer, utilisez `matchPath(path?)`. L’exemple suivant ajoute aussi un titre via `meta` et convertit l’identifiant en nombre.
+Pour vérifier une correspondance exacte sans naviguer, utilisez `matchPath(path?)`.
 
 ```ts
 import { createRouter } from '@xmob/routing';
@@ -110,19 +110,19 @@ await router.start();
 console.log(account.isOpening, account.isOpened, account.isClosing);
 ```
 
-Avant d’ouvrir `/account`, le routeur vérifie la session. Un code `401` renvoie l’utilisateur vers `/login`. Par défaut, une redirection remplace l’entrée courante de l’historique. Une boucle de redirections rejette la promesse de navigation.
+Par défaut, une redirection remplace l’entrée courante de l’historique. Une boucle de redirections rejette la promesse de navigation.
 
 Le routeur appelle `beforeClose` des enfants vers les parents, puis `beforeOpen` des parents vers les enfants pour les routes à ouvrir ou à actualiser. À égalité, il suit l’ordre d’enregistrement. Chaque garde peut annuler toute la navigation en renvoyant `false`.
 
 La garde reçoit la destination proposée et un `AbortSignal`. Si l’utilisateur relance une navigation, la dernière l’emporte même si la garde ignore l’annulation. Les boutons Précédent et Suivant peuvent changer l’adresse pendant la vérification. Si elle échoue, le routeur rétablit l’entrée précédente.
 
-L’URL et l’état de la route changent ensemble. `afterOpen` reçoit un nouveau signal qui reste actif au fil des appels à `afterUpdate`. À la sortie, le routeur déclenche l’annulation, exécute le nettoyage renvoyé par `afterOpen` et appelle `afterClose`. Ici, le signal ferme le flux d’événements. Une erreur dans ces fonctions parvient à l’appelant une fois la navigation déjà effective.
+L’URL et l’état de la route changent ensemble. `afterOpen` reçoit un nouveau signal qui reste actif au fil des appels à `afterUpdate`. À la sortie, le routeur déclenche l’annulation, exécute le nettoyage renvoyé par `afterOpen` et appelle `afterClose`. Une erreur dans ces fonctions parvient à l’appelant une fois la navigation déjà effective.
 
 Pour contrôler une seule route, donnez-lui un prédicat réactif `checkOpened`. Les autres routes correspondantes restent ouvertes.
 
 ## Garder les filtres dans l’URL {#work-with-query-parameters}
 
-`router.query` fournit les paramètres bruts. Si seuls les filtres vous intéressent, associez `createQueryParams` à un historique. Cet exemple ajoute deux valeurs de `tag` et change de page sans perdre le fragment `#items`.
+`router.query` fournit les paramètres bruts. Si seuls les filtres vous intéressent, associez `createQueryParams` à un historique.
 
 ```ts
 import { createMemoryHistory, createQueryParams } from '@xmob/routing';
@@ -145,7 +145,7 @@ history.destroy();
 
 ### Analyser et valider les filtres avec Zod {#validate-query-parameters-with-zod}
 
-Dans l’URL, `page=2` fournit la chaîne `"2"`. Un schéma Zod la convertit en nombre `2`. Passez à `query` une table de schémas par champ comme ci-dessus. Pour vérifier plusieurs champs ensemble, par exemple deux dates, utilisez un objet Zod. TypeScript déduit les types obtenus pour l’état de la route, les gardes et les écritures. Vous pouvez réutiliser un schéma de champ dans `query.param`.
+Passez à `query` une table de schémas Zod pour les champs indépendants. Utilisez un objet Zod si une règle lie plusieurs champs, comme les bornes d’une période. TypeScript déduit les types pour l’état de la route, les gardes et les écritures. Un schéma de champ est réutilisable dans `query.param`.
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';
@@ -185,7 +185,7 @@ history.destroy();
 
 ## Routes virtuelles pour les boîtes de dialogue {#virtual-routes}
 
-Une boîte de dialogue peut avoir besoin du bouton Précédent sans posséder son propre chemin. Ici, `filters` suit `?dialog=filters` et `preview` garde simplement un identifiant en mémoire. Les gestionnaires personnalisés `open` et `close` s’exécutent quand vous les appelez. Si l’URL change autrement, la boîte suit le changement sans réécrire l’historique.
+Une boîte de dialogue peut avoir besoin du bouton Précédent sans posséder son propre chemin. Les gestionnaires personnalisés `open` et `close` s’exécutent quand vous les appelez. Si l’URL change autrement, la boîte suit le changement sans réécrire l’historique.
 
 Dans `checkOpened`, lisez `route.query` sur l’argument. Ces filtres correspondent à la destination proposée. Si des modifications restent à enregistrer, `beforeClose` peut ainsi refuser le retour et garder la boîte et l’URL en accord. Ailleurs, `router.query` reflète toujours l’URL courante. Gardez `checkOpened` synchrone et évitez d’y modifier l’état.
 
@@ -242,7 +242,7 @@ router.destroy();
 history.destroy();
 ```
 
-Tant que `dirty` est vrai, `blockHistoryWhile` demande confirmation avant de quitter la page. Levez le blocage avant d’appeler `retry()` pour ne pas être bloqué à nouveau. Un blocage actif permet aussi au navigateur d’avertir l’utilisateur à la fermeture de l’onglet.
+Levez le blocage avant d’appeler `retry()` pour ne pas être bloqué à nouveau. Un blocage actif permet aussi au navigateur d’avertir l’utilisateur à la fermeture de l’onglet.
 
 `history.block` intercepte les navigations et renvoie une fonction pour lever le blocage. `blockHistoryWhile` accepte aussi un `AbortSignal` pour le nettoyage. Pour afficher l’état du blocage, lisez `isBlocked`, `blockersCount` ou `lastBlockedTx`. Pour journaliser les navigations terminées, utilisez `history.listen` et lisez `action` et `location`.
 
@@ -250,7 +250,7 @@ Le routeur détruit l’historique qu’il a créé. Si vous le lui avez fourni,
 
 ## Un routeur par requête serveur {#request-scoped-routing-and-di}
 
-Le jeton `ROUTER` donne aux modèles d’une même racine accès à un seul routeur. Sur le serveur, enregistrez une fabrique dans un nouvel [injecteur](di.md) pour chaque requête. Initialisez l’historique avec l’URL reçue. L’injecteur libère le routeur. Comme l’exemple crée l’historique à part, il le libère aussi explicitement.
+Le jeton `ROUTER` donne accès à un routeur par racine. Côté serveur, créez un [injecteur](di.md) par requête et initialisez l’historique avec son URL. L’injecteur libère le routeur. Si vous fournissez votre propre historique, libérez-le séparément.
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -280,7 +280,7 @@ Pour le [SSR](ssr.md), attendez la fin du rendu avant de détruire la racine. D�
 
 ## Charger un projet ou un panneau à l’ouverture d’une route {#load-data-or-connect-a-module}
 
-La [requête](queries.md) ci-dessous lit l’identifiant du projet ouvert. Changer de projet change la clé. Quand l’utilisateur quitte la page, la fonction renvoie `null` et l’abonnement s’arrête. Le client de requêtes gère l’annulation et le cache.
+Incluez l’identifiant du projet dans la [clé de requête](queries.md) pour éviter qu’une réponse tardive écrase les données d’un autre projet. Renvoyez `null` à la fermeture de la route pour vous désabonner.
 
 ```ts
 import { createRouter } from '@xmob/routing';

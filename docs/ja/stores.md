@@ -23,8 +23,6 @@ review.files.push('test.ts');
 stop();
 ```
 
-`autorun` は最初に `Ada 0 1` を出力します。続く 3 行ではそれぞれ読み取った値のどれかが変わるので、`Ada 1 1`、`Lin 1 1`、`Lin 1 2` の順に出力されます。`stop()` の後は何も出力されません。
-
 `observable` が返したオブジェクトを使ってください。元のオブジェクトへの参照から書き込むと、xmob は変更を追跡できません。既定では、ネストしたプレーンオブジェクト、配列、Map、Set も監視対象になります。
 
 `review.done` には直接代入できます。数値だけを扱う場合は `const count = observable.box(0)` で[ボックス](api/observable-box.md)を作ります。`count.get()` で読み取り、`count.set(1)` で変更します。
@@ -42,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## メソッドとゲッターを持つストア {#give-a-class-behavior}
 
-ファイルに確認済みの印を付け、残りのファイルを一覧にしてみます。1 つのクラスにデータ、メソッド `mark`、ゲッター `remaining` をまとめ、[`makeAutoObservable(this)`](api/make-auto-observable.md) でインスタンスの変更を追跡できるようにします。
+確認済みの印を保存し、残りのファイルはゲッターで求めます。[`makeAutoObservable`](api/make-auto-observable.md) を使うと変更のたびに別の一覧を更新する手間が省けます。
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -70,7 +68,7 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-`files` と `reviewed` は監視対象、`remaining` は計算値、`mark` は自動アクションになります。`autoBind` を指定すると、`mark('index.ts')` のように呼び出しても `this` が保たれます。アロー関数のフィールドも `this` を保持します。同期ジェネレーターメソッドは flow になります。
+メソッドをコールバックとして渡す場合は `autoBind` で `this` を維持します。フィールドのアロー関数でも `this` を維持できます。[メソッド、ゲッター、ジェネレーターのアノテーションの推論](api/make-auto-observable.md#inference)も参照してください。
 
 フィールドを初期化してから `makeAutoObservable` を呼びます。xmob は列挙されないシンボルプロパティを追加するため、`Object.preventExtensions`、`Object.seal`、`Object.freeze` より先に呼んでください。別のクラスのインスタンスはそのまま保持されるので、そのクラス内で追跡を設定できます。
 

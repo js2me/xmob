@@ -17,7 +17,7 @@ console.log(removed, paths.length);
 paths.clear();
 ```
 
-`remove` supprime le premier élément correspondant et indique si la recherche a abouti. Ici, `replace` remplace le dernier chemin, `renamed.ts`, par `new.ts`. Les méthodes `replace` et `clear` renvoient les éléments retirés.
+`remove` supprime le premier élément correspondant et indique si la recherche a abouti. Les méthodes `replace` et `clear` renvoient les éléments retirés.
 
 xmob suit le tableau entier. Une réaction qui lit `paths[0]` peut se relancer quand un autre indice change. Un appel tel que `splice` regroupe les écritures. La réaction ne voit que le tableau final.
 
@@ -39,7 +39,7 @@ selected.replace(['b', 'c']);
 stop();
 ```
 
-La première lecture de `files.get('a')` renvoie `undefined` et abonne la réaction à cette clé. L’ajout de `b` n’affiche rien. L’ajout de `a` affiche `2`, puis la modification de son champ `lines` affiche `3`.
+Une ligne peut s’abonner à son fichier par identifiant avant même le chargement de la liste. Modifier un autre fichier ne déclenchera pas cet abonnement.
 
 | Lecture                                   | Ce qui déclenche la mise à jour                                 |
 | ----------------------------------------- | --------------------------------------------------------------- |
@@ -49,7 +49,7 @@ La première lecture de `files.get('a')` renvoie `undefined` et abonne la réact
 | `map.values()`, `map.entries()`, parcours | Modification ou déplacement d’une entrée                        |
 | `set.has(id)`, `set.size`, parcours       | Ajout ou retrait d’éléments                                     |
 
-Pour actualiser uniquement les clés fournies, utilisez `map.merge(entries)`. Si les données représentent toute la Map, appelez `map.replace(entries)`. Les clés absentes disparaissent et l’ordre suit celui des données reçues. Un changement d’ordre seul ne déclenche ni les abonnés à `get(id)` ni ceux à `has(id)`. Remplacer la valeur d’une clé existante affecte `get(id)`, tandis que `has(id)` reste vrai.
+Pour actualiser uniquement les clés fournies, utilisez `map.merge(entries)`. Si les données représentent toute la Map, appelez `map.replace(entries)`. Les clés absentes disparaissent et l’ordre suit celui des données reçues.
 
 Un Set peut envelopper un objet simple lors de l’ajout. Une recherche avec la référence d’origine risque alors d’échouer. Stockez les identifiants ou passez `{ deep: false }` pour conserver les objets d’origine.
 
@@ -66,7 +66,7 @@ remove(filters, 'owner');
 stop();
 ```
 
-Cet `autorun` lit à la fois `keys(filters)` et `filters.owner`. Ajouter `state` modifie la liste des clés. Une réaction qui lirait seulement `filters.owner` ignorerait cet ajout. Pour suivre uniquement la présence de `owner`, lisez `'owner' in filters`. Passer de `'Ada'` à `'Lin'` laisse ce test vrai.
+Lisez `filters.owner` pour suivre la valeur et `'owner' in filters` pour suivre la présence du champ. Pour détecter aussi l’ajout d’autres filtres, utilisez `keys(filters)`.
 
 [`keys`, `values` et `entries`](api/collection-helpers.md) renvoient des tableaux. `get` lit une valeur et `has` vérifie la présence d’une clé. `set` écrit un champ, en modifie plusieurs à la fois ou ajoute une valeur à un Set. `remove` supprime un champ, une entrée de Map ou un élément de Set. Dans un tableau, il retire l’élément à l’indice donné et décale les suivants.
 
@@ -83,6 +83,6 @@ console.log(copy.paths.size); // 1
 console.log(JSON.stringify({ paths: [...copy.paths] }));
 ```
 
-Après l’ajout de `index.ts` au Set d’origine, l’instantané ne contient toujours qu’un chemin. [`toJS`](api/to-js.md) extrait le contenu des boîtes et des valeurs calculées. Il copie les tableaux, Map et Set observables et les propriétés propres énumérables à clé textuelle des objets observables. Il garde les clés des Map et les objets non observables par référence et préserve les cycles entre objets observables.
+[`toJS`](api/to-js.md) extrait le contenu des boîtes et des valeurs calculées. Il copie les tableaux, Map et Set observables et les propriétés propres énumérables à clé textuelle des objets observables. Il garde les clés des Map et les objets non observables par référence et préserve les cycles entre objets observables.
 
-Pour produire du JSON, choisissez les champs utiles, éliminez les cycles et convertissez les Map et les Set dans un format accepté par le destinataire. Ici, `paths` devient un tableau. Ajoutez explicitement les résultats des getters nécessaires. La sortie omet les méthodes du prototype et les accesseurs non énumérables.
+Pour produire du JSON, choisissez les champs utiles, éliminez les cycles et convertissez les Map et les Set dans un format accepté par le destinataire. Ajoutez explicitement les résultats des getters nécessaires. La sortie omet les méthodes du prototype et les accesseurs non énumérables.

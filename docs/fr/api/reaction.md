@@ -2,8 +2,6 @@
 
 `reaction(expression, effect, options?)` suit le résultat de `expression`. Quand il change, xmob exécute `effect` dans une action.
 
-Ici, seul `doc.id` déclenche l’affichage. Modifier le titre seul ne produit aucune sortie. Passer au document `2` affiche les deux identifiants et le dernier titre.
-
 ```ts
 import { observable, reaction } from '@xmob/core';
 
@@ -35,7 +33,7 @@ Une fois le propriétaire actif, la première lecture a lieu à la fin du groupe
 
 ## Suivre le nom même si l’objet utilisateur change {#select-individual-fields}
 
-`() => state.user` suit le remplacement de l’objet utilisateur. Pour réagir aux modifications du nom, lisez `first` et `last`. Comme chaque lecture crée un nouveau tableau, `comparer.shallow` compare le prénom et le nom. Remplacer l’utilisateur par une autre Ada Lovelace n’affiche rien.
+Suivre uniquement `state.user` ne détecte pas les modifications de ses champs. Sélectionnez le prénom et le nom puis comparez-les avec `comparer.shallow` pour ignorer un remplacement à nom identique.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

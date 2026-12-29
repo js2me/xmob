@@ -1,6 +1,6 @@
 # observable.box
 
-`observable.box` holds a single value you read with `get()` and replace with `set()`. For example, the selected ID starts out undefined. Selecting `42` twice produces just one update.
+`observable.box` holds a single value you read with `get()` and replace with `set()`.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -24,8 +24,6 @@ A call to `get()` inside a reaction subscribes it to the box. `set(next)` return
 By default, xmob converts plain objects and nested collections when creating a box or accepting a new value. To keep the original reference, pass `deep: false`.
 
 On `set(next)`, `equals(previous, next)` receives the stored value and the original input. The default comparison is `Object.is`. If the comparison returns `true`, xmob skips conversion of the new value and its children. MobX converts the new value before comparing it.
-
-Here `comparer.shallow` finds the same `name` on both objects, so `get()` still returns `original`.
 
 ```ts
 import { comparer, observable } from '@xmob/core';

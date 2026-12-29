@@ -4,7 +4,7 @@
 
 ## 進捗をログに出すプラグイン {#connect-a-local-plugin}
 
-まずは同じファイルにプラグインを書きます。確認済みの件数が変わるたびに、その数を出力します。画面や別のビルドがなくても試せます。
+まずは同じファイルにプラグインを書きます。画面や別のビルドがなくても試せます。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,11 +25,11 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-ログには `0` と `1` が出ます。`log.disconnect()` の後でアプリの件数が `2` になっても、ログには出ません。プラグインが `mount` で[購読](reactions.md)を作ったので、切断時に接続の[インジェクター](di.md)が解除しました。`reviewed` は引き続きアプリが保持しています。
+`mount` 中に作った[購読](reactions.md)はモジュールの[インジェクター](di.md)が管理します。接続を解除するとログの更新が止まり、アプリ側の集計は続きます。
 
 ## パネルを開くときだけ読み込む {#load-a-feature-on-demand}
 
-`ModuleLoader` はログの例のようにモジュールをすぐに返すことも、Promise を返すこともできます。`import()` を使えばパネルを別ファイルに置けます。`mount` をエクスポートし、専用のサービスが必要なら `providers` もエクスポートします。
+`ModuleLoader` はモジュールまたはプロミスを返せます。使用頻度の低いパネルは `import()` で初めて開くときまで読み込みを遅らせます。パネルのモジュールから `mount` と必要に応じてローカルの `providers` をエクスポートします。
 
 [実例](examples.md)の **モジュール** タブを試すか、ローカルで `pnpm dev:modules` を実行します。[進捗パネルのコード](examples.md#connect-a-module)も確認できます。
 
@@ -70,7 +70,7 @@ export function shutdown() {
 
 ### パネル専用のサービスを用意する {#mount-the-module}
 
-`await openReview()` でプロジェクト名を表示し、`closeReview()` でパネルを取り除きます。開き直すと `Review` は新しくなり、`Workspace` は同じままです。
+開き直すと `Review` は新しくなり、`Workspace` は同じままです。
 
 ```ts
 // review.ts
@@ -127,8 +127,6 @@ export function mount({ injector }: ModuleContext) {
   return () => root.unmount();
 }
 ```
-
-パネルを切り離すと終了処理が `root.unmount()` を呼びます。ほかのモジュールは動き続けます。
 
 ## マイクロフロントエンド {#microfrontends}
 

@@ -1,6 +1,6 @@
 # Generating an API client
 
-Given an OpenAPI or Swagger file, `@xmob/queries-api` generates a TypeScript function for each operation. We’ll generate `getUser`, call it once to read an HTTP response, then use it in a model that [caches and refreshes the result](queries.md).
+`@xmob/queries-api` generates a TypeScript function for each operation in an OpenAPI or Swagger file. Use it directly for a single request or [cache the result](queries.md) when several components need it.
 
 ## Generate a client from a file {#install-and-generate}
 
@@ -39,7 +39,7 @@ pnpm exec xmob generate --help
 
 ## Load and rename a user {#use-the-generated-endpoints}
 
-The sample schema puts the user ID in the path, so you call `getUser({ id: 1 })`. The new name goes in `body`. Use `query` for URL parameters, `headers` for header parameters and `requestParams` for Fetch options such as `signal`. Replace `https://api.example.com` with your server URL.
+Pass path parameters at the top level. Use `body` for the payload, `query` for URL parameters, `headers` for headers and `requestParams` for Fetch options such as `signal`. Replace `https://api.example.com` with your server URL.
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -72,7 +72,7 @@ Without an `HTTP_CLIENT` provider, a direct call uses the platform’s `fetch`. 
 
 ## Follow the user ID in a model {#reactive-reads-and-writes}
 
-`Profile` waits for `props.id` and exposes just the user’s name. When you create a query or mutation, it remembers the HTTP client and the closest `QUERY_CLIENT`. A later refresh uses those same clients. Outside an injector, supply `client` or `queryClient` and optionally `httpClient`. Call `destroy()` on each standalone query or mutation when you finish.
+Queries and mutations keep the HTTP client and nearest `QUERY_CLIENT` they had at creation time, even on later refreshes. Outside an injector, pass `client` or `queryClient` and optionally `httpClient`. Call `destroy()` on each standalone query and mutation when you finish.
 
 ```ts
 import { getUser, updateUser } from './api';
@@ -98,7 +98,7 @@ export class Profile {
 
 For account-specific data, include the account ID. A function can build the key from observable fields. Use JSON-compatible values. Keep credentials in transport settings. Of the `requestParams` options, only the effective base URL affects the key.
 
-**After a save.** A successful mutation runs `invalidateEndpoints`. Here it marks queries tagged `Users` stale. You can filter by `endpoint`, `operationId`, `namespace`, `group`, `tag` or `predicate`. Match names with a string, array or regular expression. `'by-tag'` and `'by-group'` select related operations in the same namespace. `true` tries the group first, then tags.
+**After a save.** A successful mutation runs `invalidateEndpoints`. You can filter by `endpoint`, `operationId`, `namespace`, `group`, `tag` or `predicate`. Match names with a string, array or regular expression. `'by-tag'` and `'by-group'` select related operations in the same namespace. `true` tries the group first, then tags.
 
 **Cancellation.** The client cancels reads when no one needs them. Destroying a mutation aborts its active requests. You can also supply `requestParams.signal`.
 
@@ -106,7 +106,7 @@ For SSR, give each request its own injector. To supply a complete user record, c
 
 ## Add a “Load more” button {#load-more-pages}
 
-`toInfiniteQuery` builds on [`infiniteQuery`](queries.md#load-pages). All pages with the same filters share a cache entry. In this directory, `offset` tells the server where the next page starts.
+`toInfiniteQuery` builds on [`infiniteQuery`](queries.md#load-pages). All pages with the same filters share a cache entry.
 
 ```ts
 import { getUsers } from './api';
@@ -160,7 +160,7 @@ Migrating from `mobx-tanstack-query-api`? Import the config from `@xmob/queries-
 
 ## Test a request without a server {#test-endpoints}
 
-Install `vitest` and `msw` as development dependencies. The following test uses `@xmob/queries-api/testing` to return Ada for a single request.
+Install `vitest` and `msw` as development dependencies. Use `@xmob/queries-api/testing` to test the client without contacting a real server.
 
 ```ts
 import { mockEndpointRequestOnce } from '@xmob/queries-api/testing';

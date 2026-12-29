@@ -17,7 +17,7 @@ console.log(removed, paths.length);
 paths.clear();
 ```
 
-`remove` deletes the first matching item and tells you whether it found one. Here `replace` takes out the last remaining path, `renamed.ts`, and puts `new.ts` in its place. Both `replace` and `clear` return the items they removed.
+`remove` deletes the first matching item and tells you whether it found one. Both `replace` and `clear` return the items they removed.
 
 xmob tracks the array as a whole. Reading `paths[0]` can make a reaction run again when another index changes. A call such as `splice` groups its writes so the reaction only sees the finished array.
 
@@ -39,7 +39,7 @@ selected.replace(['b', 'c']);
 stop();
 ```
 
-The first read of `files.get('a')` returns `undefined` and subscribes to that key. Adding `b` has no effect on the log. Adding `a` prints `2`, then changing its `lines` field prints `3`.
+A row can subscribe to its file by ID even before the list loads. Later edits to other files won’t trigger that subscription.
 
 | What the code reads                        | What triggers an update                      |
 | ------------------------------------------ | -------------------------------------------- |
@@ -49,7 +49,7 @@ The first read of `files.get('a')` returns `undefined` and subscribes to that ke
 | `map.values()`, `map.entries()`, iteration | An entry changes or moves                    |
 | `set.has(id)`, `set.size`, iteration       | Items enter or leave the set                 |
 
-Use `map.merge(entries)` to update just the supplied keys. Use `map.replace(entries)` when the input describes the whole map. It drops missing keys and adopts the new order. A change in key order won’t trigger subscribers to `get(id)` or `has(id)`. Replacing the value at an existing key affects `get(id)`, while `has(id)` stays true.
+Use `map.merge(entries)` to update just the supplied keys. Use `map.replace(entries)` when the input describes the whole map. It drops missing keys and adopts the new order.
 
 A set can wrap a plain object when you add it. If you later look it up by the original reference, you may not find it. Store IDs instead, or pass `{ deep: false }` to keep the original objects.
 
@@ -66,7 +66,7 @@ remove(filters, 'owner');
 stop();
 ```
 
-This `autorun` reads both `keys(filters)` and `filters.owner`. Adding `state` changes the key list. A reaction that read only `filters.owner` would ignore that addition. To track just whether `owner` exists, read `'owner' in filters`. Changing `'Ada'` to `'Lin'` leaves that check true.
+Read `filters.owner` to track a value, `'owner' in filters` to track its presence, or `keys(filters)` to track which filters are available. Only the last one depends on unrelated keys.
 
 [`keys`, `values` and `entries`](api/collection-helpers.md) give you arrays. `get` reads a value and `has` checks for a key. `set` can write one field, update several together or add a value to a set. `remove` deletes a field, a map entry or a set member. On arrays it closes the gap after removing an item by index.
 
@@ -83,6 +83,6 @@ console.log(copy.paths.size); // 1
 console.log(JSON.stringify({ paths: [...copy.paths] }));
 ```
 
-The snapshot still has one path after we add `index.ts` to the original set. [`toJS`](api/to-js.md) unwraps boxes and computed values, copies observable arrays, maps and sets, and copies an observable object’s own enumerable string keys. It keeps map keys and non-observable objects by reference and preserves cycles between observable objects.
+[`toJS`](api/to-js.md) unwraps boxes and computed values, copies observable arrays, maps and sets, and copies an observable object’s own enumerable string keys. It keeps map keys and non-observable objects by reference and preserves cycles between observable objects.
 
-For JSON, choose the fields you need, break cycles and convert maps and sets to a format the receiver understands. Here we turn `paths` into an array. Include getter results explicitly if you need them. Prototype methods and non-enumerable accessors won’t appear in the output.
+For JSON, choose the fields you need, break cycles and convert maps and sets to a format the receiver understands. Include getter results explicitly if you need them. Prototype methods and non-enumerable accessors won’t appear in the output.

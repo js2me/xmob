@@ -2,8 +2,6 @@
 
 `makeAutoObservable(target, overrides?, options?)` sets up tracking on an existing object and returns that same object. Call it once the fields are initialized.
 
-In this cart xmob tracks `items`, derives `count` and binds `add` to the cart. The `client: false` entry leaves the `AbortController` alone.
-
 ```ts
 import { makeAutoObservable } from '@xmob/core';
 

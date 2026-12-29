@@ -2,7 +2,7 @@
 
 `@xmob/core/model` の `createModel(Model, initialProps, options?)` を使うと、テストでモデルを実行したり、独自のレンダラーと組み合わせたりできます。
 
-ここでは `deferred: true` によって `autorun` の初回実行を遅らせています。モデルを有効にする時点では `Draft` がすでに `Review` に変わっているので、ログには `Review`、`Published` の順に出力されます。
+`deferred: true` を使うと、マウント前に props が変わった場合に購読者が受け取る値をテストできます。
 
 ```ts
 import { autorun } from '@xmob/core';

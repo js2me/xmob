@@ -2,8 +2,6 @@
 
 `extendObservable(target, props, annotations?, options?)` ajoute des champs et des méthodes à un objet existant. La fonction renvoie cet objet avec le type TypeScript `T & P`, où `P` décrit `props`.
 
-Ici, `profile` et `user` désignent le même objet. Seul le nouveau champ `name` devient observable.
-
 ```ts
 import { extendObservable, isObservableProp } from '@xmob/core';
 

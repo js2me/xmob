@@ -2,8 +2,6 @@
 
 `createAtom(name, onObserved?, onUnobserved?)` повертає `IAtom`, який пов’язує зовнішнє значення з xmob. Значення зберігає ваш код. Атом відстежує, які функції читають це значення, і сповіщає їх про зміни.
 
-У прикладі `width` — звичайна змінна. `readWidth()` реєструє читання, а `size.reportChanged()` сповіщає `autorun`, що час прочитати нову ширину.
-
 ```ts
 import { autorun, createAtom } from '@xmob/core';
 

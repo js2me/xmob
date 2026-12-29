@@ -18,7 +18,7 @@ export const Button = component(Counter, ({ props, count }) => (
 ));
 ```
 
-Configurez [`xmob()` dans Vite](/fr/vite.md) et affichez `<Button label="Votes" />`. Cliquez deux fois, puis changez le libellé. Le compteur reste à deux. Montez un deuxième bouton et son compteur démarre à zéro.
+Activez [`xmob()` dans Vite](/fr/vite.md). Changer le libellé du bouton conserve le compteur. Un nouveau montage le remet à zéro.
 
 ## Comment le modèle et la vue reçoivent les données {#parameters-and-result}
 

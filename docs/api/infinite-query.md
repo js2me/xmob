@@ -2,8 +2,6 @@
 
 `infiniteQuery(source)` from `@xmob/queries` returns an `InfiniteQuery<TPage, TPageParam, TError>`. All pages and their cursors share one cache key.
 
-This list loads two names at a time. The first page contains Ada and Lin. The next starts at offset `2` and contains just Sam, so the loader stops.
-
 ```ts
 import { createQueryClient, infiniteQuery } from '@xmob/queries';
 
@@ -31,7 +29,7 @@ try {
 
 Pass `InfiniteQueryOptions` or a function that reads observable inputs and returns options or `null`. Start with the [options for `query`](query.md#source-and-options) and give paginated data its own key. Put filters in the key. Pass the cursor separately as `pageParam`.
 
-- `initialPageParam` is the first cursor. Here it’s `0`.
+- `initialPageParam` is the first cursor.
 - `fn({ key, signal, pageParam, direction })` loads one page. `direction` tells you whether the request goes `'forward'` or `'backward'`.
 - Return the next cursor from `getNextPageParam(last, pages, lastParam, pageParams)`. For backward navigation, `getPreviousPageParam` receives the first page and its cursor in place of the last. Return `null` or `undefined` when there are no more pages in that direction.
 - `maxPages` accepts a non-negative integer. At the limit, adding a page drops one from the opposite end. Omit the limit or set it to zero to keep all pages.

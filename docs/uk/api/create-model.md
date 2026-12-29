@@ -2,7 +2,7 @@
 
 Функція `createModel(Model, initialProps, options?)` з `@xmob/core/model` дає змогу запустити модель у тесті або під’єднати власний засіб рендерингу.
 
-Тут `deferred: true` відкладає перший запуск `autorun`. До активації моделі `Draft` уже змінилося на `Review`. Тож у консолі спочатку з’явиться `Review`, а потім `Published`.
+З `deferred: true` можна перевірити, що побачить підписник, якщо пропси змінилися ще до монтування.
 
 ```ts
 import { autorun } from '@xmob/core';

@@ -23,8 +23,6 @@ review.files.push('test.ts');
 stop();
 ```
 
-`autorun` first prints `Ada 0 1`. Each of the next three lines changes something it read, so it prints `Ada 1 1`, `Lin 1 1` and finally `Lin 1 2`. After `stop()` it prints nothing more.
-
 Use the object that `observable` returns. Writing through a reference to the original object bypasses tracking. By default xmob also wraps nested plain objects, arrays, maps and sets.
 
 You can assign to `review.done` directly. For a number that lives on its own, create a [box](api/observable-box.md) with `const count = observable.box(0)`. Read it with `count.get()` and change it with `count.set(1)`.
@@ -42,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## A store with methods and getters {#give-a-class-behavior}
 
-Suppose you want to mark files as reviewed and list the ones left to check. A class can hold the data, the `mark` method and the `remaining` getter. [`makeAutoObservable(this)`](api/make-auto-observable.md) sets up tracking on that instance.
+Keep the reviewed files in one place and derive the remaining list with a getter. [`makeAutoObservable`](api/make-auto-observable.md) saves you from updating a second list after every edit.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -70,7 +68,7 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-`files` and `reviewed` are observable. `remaining` is a computed value. `mark` is an auto action, and `autoBind` lets you call it as `mark('index.ts')` without losing `this`. An arrow function field would keep `this` too. Synchronous generator methods become flows.
+Use `autoBind` when passing a method as a callback so it keeps `this`. An arrow function field also keeps `this`. See [how xmob infers annotations](api/make-auto-observable.md#inference) for methods, getters and generators.
 
 Initialize fields before calling `makeAutoObservable`. Call it before `Object.preventExtensions`, `Object.seal` or `Object.freeze` because xmob adds a non-enumerable symbol property. A nested instance of another class stays intact and can set up its own tracking.
 

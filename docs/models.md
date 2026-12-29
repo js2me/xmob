@@ -34,11 +34,10 @@ Render `<Note title="Review" />` twice. Type in the first editor and the second 
 
 - Read `editor.props.title` in JSX, a getter or an `autorun` callback to see later changes. A string copied in the constructor keeps its original value.
 - Props are shallow. xmob tracks replacing a prop. For changes inside a nested object to trigger an update, the object itself must be observable.
-- The parent supplies `title`. The editor owns `draft`, so typing updates a model field.
 
 ## Access a parent model with inject.get {#inject-a-parent-model}
 
-Which selection should a **Clear selection** button clear when the page has two panels? Each `Panel` registers its own model under the `Selection` class. With [`xmob()` enabled in Vite](vite.md#tracking-jsx), the nested `Clear` function can call `inject.get(Selection)` to get the closest panel’s model.
+When two panels have a **Clear selection** button, each button should affect only its own panel. With [`xmob()` enabled in Vite](vite.md#tracking-jsx), a child can look up the closest panel without passing its model through every intermediate component.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -65,13 +64,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-`Clear` uses the panel’s injector, including its providers and tokens. Hiding the button leaves the selection intact. Get the model while rendering, read its fields in JSX and use the same object in the click handler.
+Hiding the button leaves the selection intact. Get the model during render so the click handler can use it later, outside the injection context.
 
 If the child needs its own state or cleanup, give it a `component` of its own. In the child model you can write `selection = inject.get(Selection)` directly in a field initializer. In the [file review example](examples.md#file-review), the counter reads its parent model and each row uses the list’s service.
 
 ## Should components share a factory? {#choose-a-factory-lifetime}
 
-An avatar URL depends on the account ID and the image size. The `Images` class builds the URL. An `ImagesFactory` creates an `Images` instance for a given size. The model always asks for the factory with `inject.get(ImagesFactory)`. Where you register it decides whether two avatars get the same factory.
+Avatars can have different sizes even when they share a factory. Choose where to register the factory based on whether it holds state specific to one avatar.
 
 ```ts
 // images.ts
@@ -89,7 +88,7 @@ export class Images {
 
 ### A factory for each avatar {#one-factory-per-mount}
 
-Put `ImagesFactory` in `Avatar.providers`. Each `Photo` gets an injector with that registration before any model field runs. The first call to `inject.get(ImagesFactory)` creates the factory.
+Use a local provider if each avatar should have its own cache or configuration. The provider is available before model fields initialize.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -125,13 +124,13 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 A child can use `inject.get(ImagesFactory)` to build images of any size. To reuse the avatar’s current size, get `const avatar = inject.get(Avatar)` and read `avatar.images` in JSX.
 
-Changing `id` changes the URL. Changing `compact` makes the next read create a new `Images` instance. Until then, reads inside an action or while the [getter has subscribers](computed.md#when-the-cache-is-shared) reuse the cached instance. To keep it between independent reads, [`@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) also keeps its input subscriptions active.
+Separate size from account ID so switching accounts can reuse the same image settings. The getter [caches the result](computed.md#when-the-cache-is-shared) during an action or while it has subscribers. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) extends that cache across independent reads and keeps the input subscriptions alive too.
 
-The injector manages the factory. It can outlive several `Images` objects. React may call `create()` during hydration and again when it subscribes to the getter. Have `create()` return objects that need no explicit cleanup. Start requests [where you can cancel them](reactions.md#restart-work-when-inputs-change).
+React can evaluate a getter more than once during hydration. Keep resources that require cleanup out of the getter. Start requests [where you can cancel them](reactions.md#restart-work-when-inputs-change).
 
 ### A shared factory {#one-factory-per-root}
 
-Remove `static providers` from `Avatar` and add `@Injectable({ providedIn: 'root' })` to the factory. The fields, getters and JSX stay the same.
+A stateless factory can serve the entire app. Remove `static providers` from `Avatar` so the local registration won’t hide the shared one.
 
 ```ts
 import { Injectable } from '@xmob/core';

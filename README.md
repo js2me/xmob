@@ -43,7 +43,7 @@ Mutate observable state in place. Assign fields, edit nested objects, push to ar
 
 ## A model per component
 
-Use `component` when a view needs its own instance. Keep dependencies in the model. The view receives a ready instance and returns JSX.
+Use `component` when each panel needs its own progress counter. A child can [reach the nearest panel](docs/models.md#inject-a-parent-model) without passing the model through intermediate components.
 
 ```tsx
 import { component, inject, makeAutoObservable } from '@xmob/core';
@@ -74,7 +74,7 @@ export const Panel = component(Review, (review) => (
 ));
 ```
 
-Each `<Panel title="Files" />` gets its own model. Props update in place. A nested function such as `Next` can [inject the nearest model](docs/models.md#inject-a-parent-model) directly. Unmounting releases the scope and its subscriptions.
+Changing a panel’s title preserves its progress. Unmounting the panel releases its model and subscriptions.
 
 ### Creating and sharing models
 
@@ -93,7 +93,7 @@ class ProductPage {
 }
 ```
 
-Each call starts with a [fresh form](examples/models/product-form.ts). The page owns the model. Here `using` releases it as soon as the dialog settles. Parallel calls share the import.
+Two dialogs opened together share one download and get [independent drafts](examples/models/product-form.ts). Keep `return await` so `using` releases the form only after the dialog closes.
 
 Use `inject.scoped(Cart)` for a cart shared by a page and its children. Children call `inject.get(Cart)` or `inject.optional(Cart)` to read it. `inject.singleton(Session)` shares a session across an application root. Create a separate root per SSR request. See [how a list shares a service with its rows](examples/review.ts).
 
@@ -146,8 +146,6 @@ export const Badge = component(Status, () => (
   </output>
 ));
 ```
-
-`Subcomp` reads the `Status` instance owned by the closest `Badge`. Reading the label and timer in JSX keeps them reactive in React and Solid.
 
 Use the optional `onMount()` method for custom clients, browser APIs and calls whose return value you need. It can return a cleanup function. Use [`autorun` with `onCleanup`](docs/reactions.md#restart-work-when-inputs-change) for work that should restart when props change.
 

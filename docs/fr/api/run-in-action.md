@@ -2,8 +2,6 @@
 
 `runInAction<T>(fn: () => T): T` appelle `fn` immédiatement et une seule fois dans une [action](action.md). Le résultat est celui de `fn`.
 
-Ici, le titre arrive après `await`. Quand la page passe à `ready`, le nouveau titre est déjà en place. L’appelant reçoit sa longueur.
-
 ```ts
 import { autorun, observable, runInAction } from '@xmob/core';
 

@@ -4,7 +4,7 @@ Quand on ferme le panneau de suivi, ses abonnements doivent s’arrêter et l’
 
 ## Un plugin qui affiche la progression dans la console {#connect-a-local-plugin}
 
-Commençons par un plugin dans le même fichier. Il affiche le nombre de fichiers vérifiés à chaque changement. Vous pouvez l’exécuter sans interface ni compilation séparée.
+Commençons par un plugin dans le même fichier. Vous pouvez l’exécuter sans interface ni compilation séparée.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,11 +25,11 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-La console affiche `0` et `1`. Après `log.disconnect()`, le compteur de l’application atteint `2` sans nouvel affichage. Le plugin a créé son [abonnement](reactions.md) dans `mount`. À la déconnexion, [l’injecteur](di.md) de la connexion a donc arrêté cet abonnement. L’application garde `reviewed`.
+L’[injecteur](di.md) du module gère l’[abonnement](reactions.md) créé pendant `mount`. Déconnecter le module arrête la journalisation et laisse l’application continuer à compter les fichiers.
 
 ## Charger un panneau à l’ouverture {#load-a-feature-on-demand}
 
-Un `ModuleLoader` peut renvoyer immédiatement un module comme dans l’exemple précédent, ou une promesse. Avec `import()`, gardez le panneau dans un fichier séparé. Exportez `mount` ainsi que `providers` si le panneau a besoin de ses propres services.
+Un `ModuleLoader` peut renvoyer un module ou une promesse. Avec `import()`, différez le chargement d’un panneau peu utilisé jusqu’à sa première ouverture. Exportez `mount` et les éventuels `providers` locaux du module.
 
 Essayez l’onglet **Modules** des [exemples interactifs](examples.md) ou lancez `pnpm dev:modules` en local. Vous pouvez aussi consulter le [code du panneau de suivi](examples.md#connect-a-module).
 
@@ -70,7 +70,7 @@ export function shutdown() {
 
 ### Donner au panneau son propre service {#mount-the-module}
 
-Appelez `await openReview()` pour afficher le nom du projet et `closeReview()` pour retirer le panneau. À la réouverture, vous obtenez une nouvelle instance de `Review` avec le même `Workspace`.
+À la réouverture, vous obtenez une nouvelle instance de `Review` avec le même `Workspace`.
 
 ```ts
 // review.ts
@@ -127,8 +127,6 @@ export function mount({ injector }: ModuleContext) {
   return () => root.unmount();
 }
 ```
-
-À la déconnexion du panneau, la fonction de nettoyage appelle `root.unmount()`. Les autres modules continuent de fonctionner.
 
 ## Micro-frontends {#microfrontends}
 

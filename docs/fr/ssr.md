@@ -72,7 +72,7 @@ export const PeopleOnline = component(Presence, (model) => (
 ));
 ```
 
-Au démontage du composant, xmob commence par déclencher le signal d’annulation. L’écouteur d’événement est alors retiré. xmob appelle ensuite la fonction renvoyée pour fermer la connexion.
+Au démontage, le signal est annulé avant le nettoyage. Passez-le à `addEventListener` pour que l’écouteur ne reçoive plus d’événements pendant la fermeture de la connexion.
 
 Une méthode `onMount` asynchrone peut aussi renvoyer une fonction de nettoyage. Si le composant a été démonté pendant l’attente, xmob l’exécute tout de suite. Vérifiez `signal.aborted` avant d’utiliser un résultat tardif.
 

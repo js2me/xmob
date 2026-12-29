@@ -18,7 +18,7 @@ export const Button = component(Counter, ({ props, count }) => (
 ));
 ```
 
-Configure [`xmob()` in Vite](/vite.md) and render `<Button label="Votes" />`. Click twice, then change the label. The count stays at two. Mount a second button and its count starts at zero.
+With [`xmob()` enabled in Vite](/vite.md), changing a button’s label preserves its count. Remounting the button resets it.
 
 ## How the model and view receive data {#parameters-and-result}
 

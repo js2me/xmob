@@ -2,7 +2,7 @@
 
 `@xmob/queries` の `mutation(fn, options?)` は `Mutation<TData, TVariables, TError>` を返します。`mutate(variables)` を呼ぶたびに書き込みが始まり、呼び出しごとに別の Promise が返されます。
 
-この例では `save.mutate('Docs')` でタイトルを保存します。書き込みが成功すると `onSuccess` が返された項目をキャッシュに入れるので、読み取り側ですぐに新しいタイトルを確認できます。
+サーバーから保存済みのデータが返る場合は、再取得を省いてキャッシュを直接更新できます。成功の通知だけが返る場合は、[関連するクエリを無効化](create-query-client.md)します。
 
 ```ts
 import { createQueryClient, mutation } from '@xmob/queries';

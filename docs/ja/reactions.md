@@ -23,7 +23,7 @@ review.count++; // count is no longer read
 stop();
 ```
 
-[`autorun`](api/autorun.md) は既定ですぐに実行されます。`compact` が true の間は `count` を読み、`title` は読みません。`compact` が false になると `title` を読むようになり、`count` を増やしても何も出力されなくなります。`untracked` で囲めば `debug` を購読せずに出力できます。
+[`autorun`](api/autorun.md) は既定ですぐに実行され、直近に通った分岐だけを追跡します。更新のきっかけにしたくないデバッグ情報は `untracked` で読みます。
 
 追跡するのは同期的な読み取りだけです。`await` の後、タイマー内、明示的なアクション内での読み取りは依存関係に加わりません。更新をまとめている間に作った購読は、その処理が終わると始まります。
 
@@ -44,7 +44,7 @@ review.file = 'test.ts';
 stop();
 ```
 
-この [`reaction`](api/reaction.md) が監視するのは `review.file` です。`user` だけを変えても何も出ません。`file` を変更すると、エフェクトは前のファイル、新しいファイル、現在のユーザー `Lin` を出力します。
+[`reaction`](api/reaction.md) を使うと、ユーザーが切り替わるたびにログを増やさずに、誰がファイルを開いたかを記録できます。
 
 依存関係を収集するのは最初の関数だけです。2 番目の関数はアクションとして実行され、既定では最初の変更を待ちます。`fireImmediately: true` なら開始時にも実行され、そのときの前の値は `undefined` です。
 
@@ -61,13 +61,13 @@ connected.set(true);
 await ready;
 ```
 
-ここでは `connected` が true になると `ready` が解決されます。待機中に `ready.cancel()` を呼ぶと `WHEN_CANCELLED`、シグナルで中断すると `WHEN_ABORTED`、時間切れなら `WHEN_TIMEOUT` で Promise が拒否されます。
+待機中に `ready.cancel()` を呼ぶと `WHEN_CANCELLED`、シグナルで中断すると `WHEN_ABORTED`、時間切れなら `WHEN_TIMEOUT` で Promise が拒否されます。
 
 コールバックを使うなら [`when(predicate, effect)`](api/when.md) でエフェクトを一度だけ実行できます。戻り値は待機をやめるための関数です。
 
 ## ファイルを切り替えたらリクエストを取り消す {#restart-work-when-inputs-change}
 
-`autorun` が追跡できるように、リクエストの前に `props.id` を読み取ります。実行ごとに専用の `AbortController` を作ります。別のファイルが選ばれると `onCleanup` が前のリクエストを中断します。プレビューを閉じれば最後のリクエストも中断されます。
+`autorun` が追跡できるように `props.id` は同期的に読みます。ファイルを切り替えたりプレビューを閉じたりするときに古いリクエストをキャンセルします。前の応答が届いている場合に備えて、書き込み前にもシグナルを確認します。
 
 ```tsx
 import { autorun, component, makeAutoObservable } from '@xmob/core';
@@ -102,7 +102,7 @@ class Preview {
 export const FilePreview = component(Preview, (model) => <pre>{model.text}</pre>);
 ```
 
-1 回の実行につき複数の終了処理を登録できます。xmob は登録と逆の順に呼び出し、その中で読んだフィールドは追跡しません。`reaction` のエフェクトは第 3 引数から `onCleanup` を受け取ります。この例では選択中の URL が変わらない限りソケットを開いたままにします。
+1 回の実行につき複数の終了処理を登録できます。xmob は登録と逆の順に呼び出し、その中で読んだフィールドは追跡しません。`reaction` のエフェクトは第 3 引数から `onCleanup` を受け取ります。
 
 ```ts
 import { observable, reaction } from '@xmob/core';

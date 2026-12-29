@@ -1,6 +1,6 @@
 # createModule
 
-Utilisez `createModule(parent?)` de `@xmob/core/modules` pour charger un plugin à la demande, puis le fermer. Passez l’[injecteur](create-injector.md) de l’application comme `parent` pour partager des services. Ici, le panneau de revue affiche `Opened` dans la console au montage, puis `Closed` à la déconnexion.
+Utilisez `createModule(parent?)` de `@xmob/core/modules` pour charger un plugin à la demande, puis le fermer. Passez l’[injecteur](create-injector.md) de l’application comme `parent` pour partager des services.
 
 ```ts
 import { createModule } from '@xmob/core/modules';

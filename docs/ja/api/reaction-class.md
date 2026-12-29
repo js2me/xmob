@@ -2,8 +2,6 @@
 
 レンダラー側で更新のタイミングを決めるには `new Reaction(name, invalidate, onError?)` を使います。レンダリング中に `track` を呼びます。依存先が変わると xmob が `invalidate` を呼び、いつ値を読み直すかはレンダラーが決めます。自動更新には [`reaction`](reaction.md) または [`autorun`](autorun.md) を使います。
 
-最初のレンダリングで `Draft` が出力されます。ラベルを変更するとマイクロタスクがキューに入り、そこで再び `render` が呼ばれて `Saved` が出力されます。
-
 ```ts
 import { observable, Reaction } from '@xmob/core';
 

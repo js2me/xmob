@@ -1,6 +1,6 @@
 # observable.set
 
-`observable.set<T>(initial?, options?)` створює `ObservableSet<T>`. Можна передати будь-яку ітеровану послідовність (`IObservableSetInitialValues<T>`) або почати з порожньої множини. Елемент може трапитися лише раз. Повторне додавання `'a'` не змінює вибору.
+`observable.set<T>(initial?, options?)` створює `ObservableSet<T>`. Можна передати будь-яку ітеровану послідовність (`IObservableSetInitialValues<T>`) або почати з порожньої множини.
 
 ```ts
 import { autorun, observable } from '@xmob/core';

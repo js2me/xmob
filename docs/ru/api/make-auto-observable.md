@@ -2,8 +2,6 @@
 
 `makeAutoObservable(target, overrides?, options?)` настраивает отслеживание на месте и возвращает тот же объект. Вызывайте функцию после инициализации полей.
 
-В примере xmob следит за `items`, вычисляет `count` и привязывает `add` к корзине. Благодаря `client: false` поле с `AbortController` остаётся обычным.
-
 ```ts
 import { makeAutoObservable } from '@xmob/core';
 

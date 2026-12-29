@@ -23,8 +23,6 @@ review.files.push('test.ts');
 stop();
 ```
 
-`autorun` affiche d’abord `Ada 0 1`. Chacune des trois lignes suivantes modifie une donnée qu’il a lue. Il affiche donc `Ada 1 1`, puis `Lin 1 1` et enfin `Lin 1 2`. Après `stop()`, il n’affiche plus rien.
-
 Utilisez l’objet renvoyé par `observable`. xmob ne voit pas les écritures effectuées sur l’objet d’origine. Par défaut, il rend aussi observables les objets simples, tableaux, Map et Set imbriqués.
 
 Vous pouvez affecter une valeur directement à `review.done`. Pour un nombre isolé, créez une [boîte](api/observable-box.md) avec `const count = observable.box(0)`. Lisez sa valeur avec `count.get()` et modifiez-la avec `count.set(1)`.
@@ -42,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## Un store avec des méthodes et des getters {#give-a-class-behavior}
 
-Pour marquer les fichiers vérifiés et lister ceux qui restent, regroupez les données, la méthode `mark` et le getter `remaining` dans une classe. [`makeAutoObservable(this)`](api/make-auto-observable.md) active le suivi pour cette instance.
+Conservez les marques de vérification et déduisez les fichiers restants avec un getter. [`makeAutoObservable`](api/make-auto-observable.md) vous évite de tenir une deuxième liste à jour.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -70,7 +68,7 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-`files` et `reviewed` sont observables. `remaining` est une valeur calculée et `mark` une action automatique. Grâce à `autoBind`, vous pouvez appeler `mark('index.ts')` sans perdre `this`. Un champ défini par une fonction fléchée conserverait aussi `this`. Les méthodes génératrices synchrones deviennent des flows.
+Activez `autoBind` si vous passez une méthode en rappel pour qu’elle conserve `this`. Une fonction fléchée dans un champ conserve aussi `this`. Voir [le choix des annotations pour les méthodes, getters et générateurs](api/make-auto-observable.md#inference).
 
 Initialisez les champs avant d’appeler `makeAutoObservable`. Faites cet appel avant `Object.preventExtensions`, `Object.seal` ou `Object.freeze`, car xmob ajoute une propriété non énumérable dont la clé est un symbole. Une instance imbriquée d’une autre classe reste intacte et peut configurer son propre suivi.
 

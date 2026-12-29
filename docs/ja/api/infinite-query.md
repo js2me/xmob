@@ -2,8 +2,6 @@
 
 `@xmob/queries` の `infiniteQuery(source)` は `InfiniteQuery<TPage, TPageParam, TError>` を返します。全ページと各ページのカーソルを 1 つのキャッシュキーで管理します。
 
-この一覧では名前を一度に 2 件ずつ読み込みます。最初のページは Ada と Lin です。オフセット `2` から始まる次のページには Sam しかいないので、そこで読み込みを終えます。
-
 ```ts
 import { createQueryClient, infiniteQuery } from '@xmob/queries';
 
@@ -31,7 +29,7 @@ try {
 
 `InfiniteQueryOptions` または監視対象の入力を読んでオプションか `null` を返す関数を渡します。[`query` のオプション](query.md#source-and-options)をもとに、ページ分割したデータ専用のキーを用意します。フィルターはキーに含め、カーソルは `pageParam` で別に渡します。
 
-- `initialPageParam` は最初のカーソルです。ここでは `0` です。
+- `initialPageParam` は最初のカーソルです。
 - `fn({ key, signal, pageParam, direction })` は 1 ページ分を読み込みます。`direction` で進む方向が `'forward'` か `'backward'` か分かります。
 - `getNextPageParam(last, pages, lastParam, pageParams)` から次のカーソルを返します。逆方向の `getPreviousPageParam` は最後のページの代わりに最初のページとそのカーソルを受け取ります。その方向にページがなければ `null` または `undefined` を返します。
 - `maxPages` には 0 以上の整数を指定します。上限に達してからページを追加すると、反対側の端の 1 ページが削除されます。すべてのページを残すには上限を省略するか 0 にします。

@@ -2,8 +2,6 @@
 
 `extendObservable(target, props, annotations?, options?)` добавляет поля и методы к существующему объекту. Возвращает тот же объект с типом `T & P`, где `P` описывает `props`.
 
-В примере `profile` и `user` указывают на один объект. Наблюдаемым становится только новое поле `name`.
-
 ```ts
 import { extendObservable, isObservableProp } from '@xmob/core';
 

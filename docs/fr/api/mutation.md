@@ -2,7 +2,7 @@
 
 `mutation(fn, options?)`, dans `@xmob/queries`, renvoie une `Mutation<TData, TVariables, TError>`. Chaque appel à `mutate(variables)` lance une écriture et renvoie sa propre promesse.
 
-Ici, `save.mutate('Docs')` enregistre un titre. Une fois l’écriture réussie, `onSuccess` place l’élément renvoyé dans le cache. Les composants qui utilisent cette entrée affichent aussitôt le nouveau titre.
+Si le serveur renvoie l’enregistrement sauvegardé, mettez le cache à jour sans requête supplémentaire. S’il renvoie une simple confirmation, [invalidez les requêtes concernées](create-query-client.md).
 
 ```ts
 import { createQueryClient, mutation } from '@xmob/queries';

@@ -2,7 +2,7 @@
 
 2 つのタブで別のプロジェクトを表示していても、ログインセッションは共有できます。依存性の注入（DI）を使うと、各タブはプロジェクト名とセッションを要求するだけで済みます。**インジェクター** がそれらを探し、**プロバイダー** が返す値や作り方を指定します。
 
-アプリにルートインジェクターを 1 つ、各タブに子インジェクターを 1 つずつ用意します。サーバーではリクエストごとにルートを作ります。この例でタブは自分のインジェクターから `project-a` を、ルートから `Session` を取得します。
+サービスの登録先は、いつまで使うかで決めます。タブを閉じてもログイン状態は維持したいので、セッションはアプリで共有します。[SSR](ssr.md#per-request-state) ではリクエストごとにルートを分けます。
 
 ```ts
 import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
@@ -31,8 +31,6 @@ root.destroy();
 
 ## サービスの登録先 {#register-providers}
 
-コンソールに `project-a true` と表示されます。`inject.singleton(Session)` はアプリのルートインジェクターにセッションを登録します。タブを閉じると `model.lifetime.signal` が中断を通知し、セッションは引き続きルートで利用できます。
-
 [コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに専用のサービスを用意するには `static providers = [Service]` を宣言します。xmob はフィールドの初期化やコンストラクターの実行前にプロバイダーを登録します。親の登録よりローカルの登録が優先されます。
 
 `static providers` は `createInjector()` と同じ形式の登録を受け取ります。`component()` と `createModel()` の `providers` オプションは静的な登録の後に追加されます。テストで特定のサービスだけを差し替えるのに便利です。
@@ -47,7 +45,7 @@ root.destroy();
 
 ## 呼び出すたびにモデルを作成する {#owned-models}
 
-今すぐインスタンスを作成するには `inject(Product, { id })` を呼びます。後で作成する場合は `inject.factory(Product)` を保存します。ファクトリーはページのインジェクターを記憶し、`await` の後でも使えます。各商品は専用の購読を持ち、ページのカートを共有します。
+商品カードごとに購読を分け、カートはページ全体で共有します。`inject.scoped(Cart)` を各カードで呼ぶと商品が別々のカートに入ってしまうため、ページで一度だけ呼びます。
 
 ```ts
 import { inject } from '@xmob/core';
@@ -72,7 +70,7 @@ class ProductPage {
 }
 ```
 
-ページを閉じると xmob がモデル、リクエスト、購読を解放します。先に解放するには `using product = this.createProduct({ id })` を使います。初回の呼び出しでクラスを読み込む方法は[フォームの例](api/inject.md#lazy)を参照してください。
+ファクトリーはページのインジェクターを保持するため、`await` の後でもカードを追加できます。モデルごとに `static providers` 用の子インジェクターがあります。ページを閉じるとカードも解放され、リクエストと購読が終了します。1 回の操作だけに使うモデルは [`using` で早めに解放](api/inject.md#lazy)できます。
 
 ## inject が依存先を探す手順 {#resolve-dependencies}
 
@@ -88,7 +86,7 @@ DI とストアの関数は `@xmob/core` から名前付きでインポートす
 
 ### prop を使ってサービスを作る {#register-a-service-from-constructor-inputs}
 
-このパネルには初期 URL 用のクライアントが必要です。コンストラクターでファクトリーを登録してから `inject.get(Client)` を呼びます。パネルがアンマウントされるまで、クライアントは最初の URL を使い続けます。
+クライアントはパネルを開いたときの URL を使い続けます。後で props が変わっても接続先は変わりません。
 
 ```ts
 import { inject, Injector } from '@xmob/core';
@@ -119,7 +117,7 @@ URL が変わるたびに新しいクライアントが必要なら、[ファク
 
 ## テストで時計を差し替える {#override-a-service-in-a-test}
 
-テスト対象のコードは数値を返す関数を使います。その関数に型付きトークン `Clock` を割り当てます。子インジェクターでは固定値を返し、アプリのほかの部分では `Date.now` を使い続けられます。
+子インジェクターで時計を差し替えると、他のテストの `Date.now` に影響を与えずに時刻を固定できます。
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';

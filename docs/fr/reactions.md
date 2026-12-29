@@ -23,7 +23,7 @@ review.count++; // count is no longer read
 stop();
 ```
 
-Par défaut, [`autorun`](api/autorun.md) s’exécute immédiatement. Tant que `compact` est vrai, il lit `count` et ignore `title`. Dès que `compact` devient faux, il lit `title` à la place. Incrémenter `count` n’affiche alors plus rien. Avec `untracked`, on peut afficher `debug` sans s’y abonner.
+Par défaut, [`autorun`](api/autorun.md) s’exécute immédiatement et suit uniquement les branches empruntées lors de sa dernière exécution. Utilisez `untracked` pour les données de débogage qui ne doivent pas déclencher de mise à jour.
 
 Seules les lectures synchrones comptent. Celles qui suivent `await`, se font dans un minuteur ou dans une action explicite n’ajoutent aucune dépendance. Un abonnement créé pendant un groupe de mises à jour démarre à la fin du groupe.
 
@@ -44,7 +44,7 @@ review.file = 'test.ts';
 stop();
 ```
 
-Ici, [`reaction`](api/reaction.md) surveille `review.file`. Modifier seulement `user` n’affiche rien. Dès que `file` change, l’effet affiche l’ancien fichier, le nouveau et l’utilisateur actuel, `Lin`.
+Avec [`reaction`](api/reaction.md), vous pouvez consigner qui a ouvert un fichier sans ajouter une entrée à chaque changement d’utilisateur.
 
 Seule la première fonction collecte les dépendances. La seconde s’exécute comme une action et attend par défaut le premier changement. Avec `fireImmediately: true`, elle s’exécute aussi au démarrage et reçoit `undefined` comme valeur précédente.
 
@@ -61,13 +61,13 @@ connected.set(true);
 await ready;
 ```
 
-Ici, `ready` se résout dès que `connected` devient vrai. Pendant l’attente, la promesse est rejetée avec `WHEN_CANCELLED` si vous appelez `ready.cancel()`, `WHEN_ABORTED` si le signal d’annulation se déclenche ou `WHEN_TIMEOUT` si le délai expire.
+Pendant l’attente, la promesse est rejetée avec `WHEN_CANCELLED` si vous appelez `ready.cancel()`, `WHEN_ABORTED` si le signal d’annulation se déclenche ou `WHEN_TIMEOUT` si le délai expire.
 
 Si vous préférez un rappel, [`when(predicate, effect)`](api/when.md) exécute l’effet une seule fois et renvoie une fonction pour arrêter l’attente.
 
 ## Annuler la requête au changement de fichier {#restart-work-when-inputs-change}
 
-Lisez `props.id` avant de lancer la requête pour que `autorun` puisse le suivre. Chaque exécution a son propre `AbortController`. Quand l’utilisateur sélectionne un autre fichier, `onCleanup` interrompt la requête précédente. Fermer l’aperçu interrompt la dernière requête.
+Lisez `props.id` de façon synchrone pour que `autorun` le suive. Annulez la requête précédente quand le fichier change ou que l’aperçu se ferme. Vérifiez aussi le signal avant l’écriture au cas où la réponse serait déjà arrivée.
 
 ```tsx
 import { autorun, component, makeAutoObservable } from '@xmob/core';
@@ -102,7 +102,7 @@ class Preview {
 export const FilePreview = component(Preview, (model) => <pre>{model.text}</pre>);
 ```
 
-Vous pouvez enregistrer plusieurs fonctions de nettoyage par exécution. xmob les appelle dans l’ordre inverse et ignore les champs qu’elles lisent. L’effet de `reaction` reçoit `onCleanup` dans son troisième argument. Ici, la connexion reste ouverte tant que l’URL sélectionnée ne change pas.
+Vous pouvez enregistrer plusieurs fonctions de nettoyage par exécution. xmob les appelle dans l’ordre inverse et ignore les champs qu’elles lisent. L’effet de `reaction` reçoit `onCleanup` dans son troisième argument.
 
 ```ts
 import { observable, reaction } from '@xmob/core';

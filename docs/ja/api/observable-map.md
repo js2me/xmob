@@ -2,7 +2,7 @@
 
 `observable.map<K, V>(initial?, options?)` は `ObservableMap<K, V>` を作ります。空で始めるか、文字列キーを持つオブジェクトやキーと値のペアのイテラブル（`IObservableMapInitialValues<K, V>`）を渡します。
 
-ここでは `stock.get('tea')` がまだ存在しないキーを購読します。`coffee` を追加しても何も出力されません。`tea` を追加すると `3`、削除すると `undefined` が出力されます。
+キーが存在する前から購読できます。商品カードは他の商品の更新に反応せず、自分のデータの到着を待てます。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -33,4 +33,4 @@ stop();
 - 部分更新には `merge(input)` を使います。指定したキーを追加または更新し、それ以外は残します。
 - 一覧全体を渡す場合は `replace(input)` を使います。`input` にないキーは削除され、反復順も入力と同じになります。
 
-どちらも `observable.map` と同じ入力を受け付け、書き込みをまとめて同じ Map を返します。例では `replace` で順序だけが変わるので `get('tea')` と `has('tea')` の購読者は動きません。値の集合だけが必要なら [`observable.set`](observable-set.md) を参照してください。
+どちらも `observable.map` と同じ入力を受け付け、書き込みをまとめて同じ Map を返します。値の集合だけが必要なら [`observable.set`](observable-set.md) を参照してください。

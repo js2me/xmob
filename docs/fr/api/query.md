@@ -2,8 +2,6 @@
 
 `query(source)`, dans `@xmob/queries`, renvoie une instance réactive de `Query<TData, TError>`. Deux composants qui utilisent le même client et la même clé partagent une entrée du cache. Si une requête est en cours, les deux peuvent attendre sa réponse.
 
-Ici, `enabled: false` vous laisse choisir quand charger le projet `42`. L’appel à `refetch()` lance la requête et place le résultat dans `project.data`.
-
 ```ts
 import { createQueryClient, query } from '@xmob/queries';
 

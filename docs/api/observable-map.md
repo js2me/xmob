@@ -2,7 +2,7 @@
 
 `observable.map<K, V>(initial?, options?)` creates an `ObservableMap<K, V>`. Start empty or pass an object with string keys or an iterable of key-value pairs (`IObservableMapInitialValues<K, V>`).
 
-Here `stock.get('tea')` subscribes to a key before it exists. Adding coffee does nothing to that subscription. Adding tea prints `3`, and deleting it prints `undefined`.
+You can subscribe to a key before it exists. That lets a card wait for its own data without reacting to updates for other products.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -33,4 +33,4 @@ stop();
 - Use `merge(input)` for a partial update. It adds new keys and updates the ones you supply. Other keys stay in place.
 - Use `replace(input)` for a full list. It removes keys missing from `input` and adopts its iteration order.
 
-Both methods accept the same inputs as `observable.map`, group their writes and return the same map. In the example, `replace` only changes the order, so `get('tea')` and `has('tea')` subscribers stay idle. If all you need is a set of values, see [`observable.set`](observable-set.md).
+Both methods accept the same inputs as `observable.map`, group their writes and return the same map. If all you need is a set of values, see [`observable.set`](observable-set.md).

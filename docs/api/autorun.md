@@ -2,7 +2,7 @@
 
 `autorun(view, options?)` runs `view` once, then watches what it read. Each run replaces the previous set of dependencies.
 
-Here the first run prints `Offline` and skips `user.name`. Changing the name has no effect until `user.online` becomes `true`. From then on, changing either field can rerun the function.
+An inactive branch creates no subscriptions. A name change matters only while the user is online.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,7 +25,7 @@ The callback receives an `IReactionContext` with two methods.
 - `onCleanup(fn)` runs `fn` before the next call to `view` and when you stop the subscription. If you register several callbacks, xmob runs them synchronously in reverse order without tracking their reads.
 - `dispose()` lets `view` stop itself, even on the first run.
 
-To stop from outside, call the `IReactionDisposer` returned by `autorun` (`stop` above). With `Symbol.dispose` support, you can write `using stop = autorun(...)`. An [injector](create-injector.md) normally stops subscriptions created in its context when you destroy it.
+The returned `IReactionDisposer` lets you stop early. With `Symbol.dispose` support you can write `using stop = autorun(...)`. An [injector](create-injector.md) automatically stops its subscriptions when destroyed.
 
 ## Options
 
@@ -56,6 +56,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-`onCleanup` remembers the room from that run. Switching to `Docs` leaves `Lobby` first. Calling `stop()` leaves `Docs`.
+Capture the room name when you join. Reading `room.get()` inside cleanup could disconnect you from the room you just selected.
 
 Use [`reaction`](reaction.md) when you want to compare a selected value before running an effect. Use [`when`](when.md) to stop after the first match.

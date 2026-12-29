@@ -1,11 +1,13 @@
 # inject
 
+À la fermeture de la page, xmob libère les [modèles qu’elle a créés](/fr/di.md#owned-models), leurs abonnements et leurs requêtes.
+
 ## Comment appeler inject {#models}
 
 | Appel                                         | Résultat                                                  |
 | --------------------------------------------- | --------------------------------------------------------- |
 | `inject(Cart)`                                | Un nouveau panier à chaque appel                          |
-| `inject(Product, { id })`                     | Un nouveau produit avec les arguments du constructeur     |
+| `inject(Product, { id })`                     | Un modèle distinct même pour le même produit              |
 | `inject.singleton(Session)`                   | Une session par injecteur racine de l’application         |
 | `inject.scoped(Cart)`                         | Un panier par injecteur courant                           |
 | `inject.factory(Product)`                     | Une fabrique synchrone de produits                        |
@@ -13,31 +15,29 @@
 | `inject.get(token, options?)`                 | La valeur enregistrée la plus proche                      |
 | `inject.optional(token, options?)`            | La valeur la plus proche ou `null` si le jeton est absent |
 
-`inject(Class, ...args)` renvoie directement l’instance. Chaque instance possède un injecteur enfant avec ses propres `static providers`, abonnements et requêtes. Fermer le parent libère tous les modèles encore actifs. Utilisez `using` pour en libérer un plus tôt. Aucune classe de base n’est nécessaire. xmob ajoute une propriété non énumérable `Symbol.dispose` à l’instance, qui doit donc être extensible.
-
-`scoped` et `singleton` utilisent le fournisseur déjà enregistré dans l’injecteur choisi ou y enregistrent une classe sans argument obligatoire. Avec `inject.get(Cart)`, le modèle enfant partage le panier de la page. Avec `inject.scoped(Cart)`, il obtient son propre panier. En SSR, créez une racine par requête.
-
 ## Charger un formulaire vierge à la demande {#lazy}
 
-Conservez la fabrique dans un champ ou dans le constructeur. `factory` et `lazy` mémorisent l’injecteur. Vous pouvez les appeler dans un gestionnaire d’événement ou après `await`. TypeScript déduit les arguments et le type de retour du constructeur.
+Le code du formulaire se charge à la première ouverture. Deux boîtes de dialogue ouvertes en même temps partagent ce chargement et chacune démarre avec un brouillon vide.
 
 <<< ../../../examples/models/product-page.ts
 
-Le premier appel charge l’export par défaut. Pour un export nommé, utilisez `inject.lazy(() => import('./product-form').then(m => m.ProductForm))`. Les appels simultanés partagent le chargement. Chacun reçoit un formulaire vierge distinct. Vous pouvez réessayer après un échec. Si le propriétaire se ferme pendant l’import, les appels échouent avec `AbortError` et aucun modèle n’est créé.
+Gardez `return await`. Avec `return form.open()`, la fonction quitterait le bloc `using` et libérerait le formulaire avant la fermeture de la boîte de dialogue.
 
-Gardez `return await` dans le bloc contenant `using` pour conserver le formulaire jusqu’à la fermeture de la boîte de dialogue. Son fournisseur reçoit le modèle et son signal d’annulation.
+En cas d’échec du chargement, l’appel suivant réessaie. Si la page se ferme pendant le chargement, les appels en attente échouent avec `AbortError` et le formulaire ne s’ouvre pas.
+
+Pour un export nommé, utilisez `inject.lazy(() => import('./product-form').then(m => m.ProductForm))`.
+
+::: details Code du formulaire et de la boîte de dialogue
 
 <<< ../../../examples/models/product-form.ts
 
 <<< ../../../examples/models/dialog.ts
 
+:::
+
 ## Rechercher un fournisseur {#lookup}
 
-`inject.get(token, options?)` cherche le fournisseur le plus proche à partir de l’[injecteur courant](create-injector.md). Importez cette fonction depuis `@xmob/core` ou `@xmob/core/di`.
-
-`inject.optional` accepte `self` et `skipSelf`. La méthode propage les erreurs du fournisseur et préserve une valeur `undefined` enregistrée.
-
-Dans cet exemple, la page redéfinit la langue de l’application. `inject.get(Locale)` renvoie `fr`, la langue de la page. Avec `skipSelf: true`, la recherche ignore la page et trouve `en` à la racine.
+Une page peut changer de langue pour un aperçu. Utilisez `skipSelf` pour retrouver la langue qui s’appliquerait sans ce réglage local.
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';
@@ -63,7 +63,7 @@ Un `Token<T>` peut être une classe, un jeton typé ou un symbole partagé. Par 
 | `self`     | Limite la recherche à l’injecteur de départ.                                            |
 | `skipSelf` | Commence par le parent. Si `self` est aussi activé, la recherche se limite à ce parent. |
 
-Même avec `optional: true`, il faut un injecteur actif. Sans lui, vous obtenez [xmob 8](/fr/errors/8.md). Un fournisseur obligatoire manquant déclenche [xmob 11](/fr/errors/11.md) et un cycle entre fournisseurs déclenche [xmob 10](/fr/errors/10.md).
+`inject.optional` accepte aussi `self` et `skipSelf`. En l’absence de fournisseur, vous obtenez `null` au lieu de l’[erreur xmob 11](/fr/errors/11.md). Une valeur `undefined` enregistrée reste inchangée. Les erreurs du fournisseur, l’absence de contexte ([xmob 8](/fr/errors/8.md)) et les dépendances circulaires ([xmob 10](/fr/errors/10.md)) lèvent toujours une exception.
 
 ## InjectionToken et Injectable {#injectiontoken-and-injectable}
 
@@ -73,6 +73,13 @@ Même avec `optional: true`, il faut un injecteur actif. Sans lui, vous obtenez 
 
 ## Quand appeler inject ? {#injection-context}
 
-`getCurrentInjector()` renvoie l’`Injector` actif ou `undefined`. Utilisez `runInInjectionContext(injector, fn)` ou `injector.run(fn)` pour exécuter `fn` avec cet injecteur. Les deux appels renvoient le résultat de `fn` et rétablissent l’injecteur précédent à la fin de l’appel synchrone.
+Importez `inject` depuis `@xmob/core` ou `@xmob/core/di`.
 
-Dans un [composant JSX imbriqué](/fr/models.md#inject-a-parent-model), utilisez `inject.get`. Créez les instances dans le modèle ou appelez la fabrique depuis un gestionnaire d’événement. Pour une recherche ultérieure, appelez `injector.get(token)` tant que l’injecteur est actif.
+L’[injecteur courant](create-injector.md) est accessible le temps de l’appel synchrone. Pour créer des modèles au clic ou après `await`, conservez la fabrique obtenue avec `inject.factory` ou `inject.lazy` dans un champ ou dans le constructeur. TypeScript déduit les types des arguments et du résultat à partir de la classe. Pour une recherche ultérieure, conservez l’injecteur et appelez `injector.get(token)` tant qu’il est actif.
+
+Dans une [vue JSX imbriquée](/fr/models.md#inject-a-parent-model), récupérez les dépendances pendant le rendu. En TypeScript, `injector.run(fn)` et `runInInjectionContext(injector, fn)` rétablissent le contexte précédent au retour de `fn`. Hors contexte, `getCurrentInjector()` renvoie `undefined`.
+
+## Contraintes sur les classes {#class-requirements}
+
+- Une classe ordinaire suffit pour `inject(Class, ...args)`. L’instance doit être extensible pour que xmob puisse ajouter une propriété non énumérable `Symbol.dispose`. Chaque instance a ses propres [fournisseurs et abonnements](/fr/di.md#owned-models).
+- `scoped` et `singleton` exigent une classe sans argument obligatoire. Un fournisseur enregistré dans l’injecteur choisi a priorité. Pour le [SSR](/fr/ssr.md#per-request-state), créez une racine par requête.

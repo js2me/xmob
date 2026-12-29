@@ -8,7 +8,7 @@ npm install @xmob/core @xmob/queries
 
 ## Load and archive a project {#load-a-project}
 
-The card below reads a project with `query` and sends a `PATCH` with `mutation`. In a [component model](models.md), both look up the client through the nearest injector. By default the root creates one on first use. To share a cache across component trees, give them the same [parent injector](models.md#component-options). The [Vite plugin](vite.md) tracks JSX reads in both React and Solid.
+In a [component model](models.md), `query` and `mutation` use the nearest client. The root supplies one by default. To share cached data across component trees, give them the same [parent injector](models.md#component-options). In both React and Solid, enable the [Vite plugin](vite.md) to track JSX reads.
 
 ```tsx
 import { component } from '@xmob/core';
@@ -70,7 +70,7 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 ));
 ```
 
-Render `<ProjectCard id={42} />` and click **Archive**. Suppose you open project 43 before the server replies. The card now reads `['project', 43]`, but `onSuccess` uses the ID passed to `mutate`. It updates project 42 and asks the project list to refresh.
+A save may finish after the user has opened a different project. Use the ID passed to `mutate` in `onSuccess`. Reading the current prop there could overwrite another project’s cache entry.
 
 Use an array of JSON values as the key. Include anything that changes which data you get, such as the account, project ID and filters. The order of fields in an object doesn’t matter. Keep credentials out of keys.
 
@@ -78,7 +78,7 @@ Use an array of JSON values as the key. Include anything that changes which data
 
 - For a fixed key, pass options as an object. When the key depends on props, pass a function. Return `null` until you have all the inputs, or set `enabled: false` to pause loading for a key you already know.
 - Pass `signal` to `fetch`. The client can cancel the request when the last subscriber leaves. If a cancelled request finishes late, its response won’t overwrite the new data.
-- `staleTime` is how long a result counts as fresh. In the example it’s 30 seconds. The default is `0`. `gcTime` is how long an unused entry stays in the cache, by default five minutes. Both options take milliseconds.
+- `staleTime` sets how long data stays fresh (default `0` ms). `gcTime` sets how long to keep an entry without subscribers (default `300000` ms).
 - Use `isLoading` for the initial loading screen and `isFetching` for a refresh indicator that also covers background requests. `refetch()` asks for new data and `invalidate()` marks the current entry stale.
 - Replace cached data with `setData(next)` or `setData(previous => next)`. Store unsaved edits in [observable fields](stores.md).
 
@@ -128,7 +128,7 @@ If your server has an OpenAPI spec, you can [generate the client](queries-api.md
 
 ## Run queries without an injector {#use-an-explicit-client}
 
-Pass `client` directly to `query` and `mutation`. An explicit client takes priority even inside a model. This example runs without a server. Adding Lin invalidates the users list, so the next log includes both names.
+Pass `client` directly to `query` and `mutation`. An explicit client takes priority even inside a model. This example runs without a server.
 
 ```ts
 import { createQueryClient, mutation, query } from '@xmob/queries';
