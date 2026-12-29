@@ -216,7 +216,15 @@ Vite configuration and test setup before making changes.
    For Solid use xmob({ compat: ['mobx', 'mobx-solid'] }).
    For React use xmob({ compat: ['mobx', 'mobx-react-lite'] }).
 
-4. Keep existing imports and MobX packages initially.
+4. Replace MobX observe calls with reaction before testing compat.
+   For example, change
+   observe(store, 'id', change => load(change.newValue))
+   to reaction(() => store.id, id => load(id)).
+   Dispose of the reaction at the same point. Use
+   { fireImmediately: true } only if the original listener ran
+   on subscription. Adapt and test handlers that rely on every
+   mutation, since reaction sees only the final value after an action.
+   Keep the other imports and MobX packages in place for now.
    Run the existing tests and verify application behavior.
 
 5. In Solid with xmob() tracking enabled, replace deprecated
