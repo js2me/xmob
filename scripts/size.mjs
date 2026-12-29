@@ -122,6 +122,7 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   if (
     included.some(
       (path) =>
+        path.includes('/dist/cli/') ||
         /\/(cli|generate|testing|zod)\.js$/.test(path) ||
         (pkg !== api && path.includes('packages/queries-api/')),
     ) ||

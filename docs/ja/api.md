@@ -120,6 +120,19 @@ Vite のプラグインに [`xmob(options?)`](vite.md#options) を追加しま�
 
 ## @xmob/core/cli
 
-`xmob generate --help` で利用可能な[ジェネレーター](queries-api.md#install-and-generate)を一覧表示します。追加するには説明とモジュールのパスを `commands.generate` に登録し、そのモジュールから非同期ハンドラー `run({ cwd, args })` をエクスポートします。
+`@xmob/core` をインストールすると `xmob` コマンドが使えます。ファイルを作成するディレクトリで実行してください。
+
+```sh
+pnpm exec xmob generate component UserCard
+pnpm exec xmob generate model Session
+pnpm exec xmob generate --help
+```
+
+- `component UserCard` は `user-card/index.tsx` に [React または Solid のコンポーネント](models.md)を、`user-card/model/vm.ts` に `UserCardVM` クラスを作成します。props は `vm.ts` の `UserCardProps` 型に追加します。
+- `model Session` は `session/model.ts` に単独で使える `Session` クラスを作成します。依存関係は [`@inject.model()`](api/inject.md#model) で設定できます。
+
+どちらのコマンドも PascalCase と kebab-case の名前に対応し、既存のファイルを保持します。OpenAPI からクライアントを生成するには [`xmob generate api`](queries-api.md#install-and-generate) を使います。
+
+ジェネレーターを追加するには説明とモジュールのパスを `commands.generate` に登録し、そのモジュールから非同期ハンドラー `run({ cwd, args })` をエクスポートします。
 
 Node 用のエントリーポイントは `runCli`、`commands`、`CommandRegistry`、`CommandHandler`、`CommandContext` をエクスポートします。

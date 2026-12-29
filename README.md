@@ -43,6 +43,8 @@ export function CounterButton() {
 
 Mutate observable state in place. Assign fields, edit nested objects, push to arrays and use `Map.set` or `Set.add`. Methods on an auto-observable store batch their writes. Use `runInAction` to group updates after an `await`.
 
+The [CLI](packages/core/README.md#command-line) comes with `@xmob/core`. Run `pnpm exec xmob generate component UserCard` to create a React or Solid component with its own view model. For a standalone class, run `pnpm exec xmob generate model Session`.
+
 ## A model per component
 
 Each mounted `Panel` has its own `Review` instance. A child can [access the nearest instance](docs/models.md#inject-a-parent-model) without passing it through intermediate components.
@@ -256,6 +258,7 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 
 ## Development
 
+- [CLI sources](packages/cli/src) live in a private workspace package. Building core compiles them into `packages/core/dist/cli`. The `xmob` binary ships with core.
 - `pnpm test:extension` runs the packaged DevTools and side panel in Chromium. Install the browser once with `pnpm --filter @xmob/chrome-extension exec playwright install chromium`.
 - `pnpm test:mobx` builds the core, runs the [shared reactivity tests](docs/testing.md#compare-reactivity-with-mobx) on xmob, MobX 6 and MobX 7, and compares 100 generated graphs.
 - `pnpm compare:mobx` reports [known differences](scripts/mobx/differences.mjs) separately, including getter counts and missing updates.

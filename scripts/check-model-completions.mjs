@@ -5,6 +5,8 @@ import ts from 'typescript';
 // Use the declarations that an editor sees in the installed consumer.
 const file = resolve('model-completions.ts');
 const source = `import { component, inject } from '@xmob/core';
+@inject.model()
+class Session {}
 @inject.model({})
 class AppModel {}
 const App = component(AppModel, () => 'ready');`;
