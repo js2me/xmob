@@ -188,3 +188,14 @@ test('comparers see only successive successful results within one subscription',
     [3, 4],
   ]);
 });
+
+test('a cycle through two standalone getters releases both after a caught error', () => {
+  const condition = observable.box(true);
+  const left: IComputedValue<number> = computed(() => (condition.get() ? right.get() : 1));
+  const right: IComputedValue<number> = computed(() => left.get() + 1);
+  expect(() => right.get()).toThrow();
+  condition.set(false);
+  expect(right.get()).toBe(2);
+  const view = record(() => right.get());
+  expect(view.values).toEqual([2]);
+});

@@ -9,8 +9,9 @@ export type IObservableSetInitialValues<T> = Iterable<T>;
 // Derive iterator signatures from the consumer’s lib, including TypeScript 5.5.
 export class ObservableMap<K, V> extends Map<K, V> {
   #fields = administration(this);
-  #all: KeyedAtom = (this.#fields.root = new Atom());
-  #keysAtom: KeyedAtom = new Atom();
+  #all: KeyedAtom = new Atom();
+  // Map hooks follow enumeration and size, independently of individual keys.
+  #keysAtom: KeyedAtom = (this.#fields.root = new Atom());
 
   #options?: CreateObservableOptions;
 
@@ -63,10 +64,12 @@ export class ObservableMap<K, V> extends Map<K, V> {
     return super.keys();
   }
   override entries(): ReturnType<Map<K, V>['entries']> {
+    this.#keysAtom[AtomKey.Read]();
     this.#all[AtomKey.Read]();
     return super.entries();
   }
   override values(): ReturnType<Map<K, V>['values']> {
+    this.#keysAtom[AtomKey.Read]();
     this.#all[AtomKey.Read]();
     return super.values();
   }
@@ -74,6 +77,7 @@ export class ObservableMap<K, V> extends Map<K, V> {
     return this.entries();
   }
   override forEach(fn: (value: V, key: K, map: Map<K, V>) => void, context?: unknown) {
+    this.#keysAtom[AtomKey.Read]();
     this.#all[AtomKey.Read]();
     super.forEach(fn, context);
   }
@@ -105,18 +109,18 @@ export class ObservableMap<K, V> extends Map<K, V> {
         // individual get/has readers about a change in iteration order alone.
         const order = super.keys();
         let moved: boolean | undefined;
-        for (const [key, value] of next) {
+        for (let [key, value] of next) {
           this.set(key, value);
           if ((moved ||= order.next().value !== key)) {
-            const stored = super.get(key)!;
+            // Reinsert the enhanced value, preserving its identity.
+            value = super.get(key)!;
             super.delete(key);
-            super.set(key, stored);
+            super.set(key, value);
           }
         }
-        if (moved) {
-          this.#all.reportChanged();
-          this.#keysAtom.reportChanged();
-        }
+        // All iterators also read the key order. Moving a key alone does not
+        // change the value seen by get(key), even in a pending render.
+        if (moved) this.#keysAtom.reportChanged();
       });
     return this;
   }
@@ -209,7 +213,7 @@ const mutators = new Set([
   'fill',
 ]);
 
-const readers = new Set(['map', 'filter', 'find', 'forEach', 'reduce']);
+const readers = new Set(['forEach', 'reduce', 'map', 'filter', 'find', 'findLastIndex']);
 
 export function array<T = any>(
   initial: readonly T[] = [],
@@ -226,6 +230,7 @@ export function array<T = any>(
       return Reflect.defineProperty(target, key, descriptor);
     },
     get(target, key, receiver) {
+      if (key === fieldsKey) return (target as any)[key];
       if (key === 'clear') return () => result.splice(0);
       if (key === 'replace') return (values: T[]) => result.splice(0, data.length, ...values);
       if (key === 'remove')
@@ -236,7 +241,12 @@ export function array<T = any>(
       const value = Reflect.get(target, key, receiver);
       // Report one read for the collection. Element callbacks see the proxy.
       // Borrowed and replaced methods retain their original receiver semantics.
-      if (plain && readers.has(key as string) && value === (Array.prototype as any)[key])
+      if (
+        typeof value === 'function' &&
+        plain &&
+        readers.has(key as string) &&
+        value === (Array.prototype as any)[key]
+      )
         return (wrappers[key as string] ??= function (
           this: T[],
           callback: Function,
@@ -261,11 +271,11 @@ export function array<T = any>(
         });
       if (mutators.has(key as string))
         return (...args: any[]) => runInAction(() => value.apply(receiver, args));
-      if (key !== fieldsKey) atom[AtomKey.Read]();
+      atom[AtomKey.Read]();
       return value;
     },
     set(target, key, value) {
-      if (Object.hasOwn(target, key) && Object.is((target as any)[key], value)) return true;
+      if (Object.hasOwn(target, key) && value === (target as any)[key]) return true;
       if (!Reflect.set(target, key, enhance(value, options))) return false;
       atom.reportChanged();
       return true;

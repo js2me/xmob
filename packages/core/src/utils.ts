@@ -61,8 +61,8 @@ export function toJS<T>(value: T): T {
   const seen = new Map();
   function copy(item: any): any {
     if (!isObservable(item)) return item;
-    if (isAtom(item) && 'get' in item) return copy((item.get as () => unknown)());
-    if (seen.has(item)) return seen.get(item);
+    if (isAtom(item) && item.get) return copy(item.get());
+    if (seen.get(item)) return seen.get(item);
     const result: any =
       item instanceof Set
         ? new Set()

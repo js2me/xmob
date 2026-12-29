@@ -2,7 +2,10 @@ import {
   action,
   comparer,
   computed,
+  flow,
+  isAction,
   isComputedProp,
+  isFlow,
   isObservableProp,
   makeAutoObservable,
   makeObservable,
@@ -242,3 +245,51 @@ test('in-place conversion needs an extensible target', () => {
   expect(() => makeAutoObservable(create())).toThrow();
   expect(() => makeObservable(create(), { count: observable })).toThrow();
 });
+
+test('reference and shallow fields preserve callbacks as supplied', () => {
+  const fn = () => 1;
+  const row = observable({ fn, list: [fn] }, { fn: observable.ref, list: observable.shallow });
+  expect(row.fn).toBe(fn);
+  expect(row.list[0]).toBe(fn);
+  const view = record(() => row.fn());
+  row.fn = () => 2;
+  expect(isAction(row.fn)).toBe(false);
+  expect(view.values).toEqual([1, 2]);
+});
+
+test('autoBind binds inferred methods but leaves explicit actions with their caller', () => {
+  class Row {
+    id = 1;
+    read() {
+      return this.id;
+    }
+    explicit() {
+      return this.id;
+    }
+    constructor() {
+      makeAutoObservable(this, { explicit: action }, { autoBind: true });
+    }
+  }
+  const row = new Row();
+  const other = { id: 2 };
+  expect(row.read.call(other)).toBe(1);
+  expect(row.explicit.call(other)).toBe(2);
+});
+
+test.each(['record', 'store'])(
+  'inferring methods in a %s preserves actions and flows',
+  (kind) => {
+    const save = action(() => 1);
+    const load = flow(function* () {
+      return 2;
+    });
+    const source = { save, load };
+    const model = kind === 'record' ? observable(source) : makeAutoObservable(source);
+    expect(model.save).toBe(save);
+    expect(model.load).toBe(load);
+    expect(isAction(model.save)).toBe(true);
+    expect(isFlow(model.load)).toBe(true);
+    expect(isAction(model.load)).toBe(false);
+    expect(isFlow(model.save)).toBe(false);
+  },
+);

@@ -32,6 +32,7 @@ For a standalone calculation, pass `IComputedValueOptions<T>` after `read`.
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `equals`    | Compares `previous` and `next` with `Object.is` by default. Returning `true` keeps the old result and skips notifications. See [`comparer`](comparer.md). |
 | `set`       | `set(value)` changes the inputs inside an [action](action.md). Without it the result is read-only.                                                        |
+| `context`   | The `this` value for the standalone getter and setter. Arrow functions keep their lexical `this`.                                                         |
 | `keepAlive` | Set to `true` to keep the cached result and input subscriptions after the last reader leaves. Defaults to `false`.                                        |
 | `name`      | An optional label for the calculation.                                                                                                                    |
 

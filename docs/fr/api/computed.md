@@ -32,6 +32,7 @@ Pour un calcul autonome, passez `IComputedValueOptions<T>` après `read`.
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `equals`    | Compare `previous` et `next` avec `Object.is` par défaut. Si la fonction renvoie `true`, xmob garde le résultat précédent sans avertir les abonnés. Voir [`comparer`](comparer.md). |
 | `set`       | `set(value)` modifie les données du calcul dans une [action](action.md). Sans setter, le résultat est en lecture seule.                                                             |
+| `context`   | Valeur de `this` pour le getter et le setter d’un calcul autonome. Les fonctions fléchées conservent leur `this` lexical.                                                           |
 | `keepAlive` | Avec `true`, xmob conserve le résultat en cache et les abonnements aux données du calcul même après le départ du dernier abonné. La valeur par défaut est `false`.                  |
 | `name`      | Nom facultatif du calcul.                                                                                                                                                           |
 

@@ -48,6 +48,18 @@ test('a structural box retains the accepted reference on an equivalent assignmen
   expect(view.values).toEqual([{ ids: [1] }, { ids: [1, 2] }]);
 });
 
+test('a custom comparer can publish a write of the same observable reference', () => {
+  const equals = vi.fn(() => false);
+  const box = observable.box({ id: 1 }, { equals });
+  const current = box.get();
+  const view = record(() => box.get().id);
+  box.set(current);
+  expect(equals).toHaveBeenCalledOnce();
+  expect(equals).toHaveBeenCalledWith(current, current);
+  expect(box.get()).toBe(current);
+  expect(view.values).toEqual([1, 1]);
+});
+
 test('a deep box enhances each replacement and stops listening to the previous object', () => {
   const box = observable.box({ name: 'Ada' });
   const view = record(() => box.get().name);
@@ -325,4 +337,40 @@ test('a missing field stays reactive when a read is forwarded with a different r
   delete state.name;
   state.name = 'Lin';
   expect(view.values).toEqual([undefined, 'Ada', undefined, 'Lin']);
+});
+
+test('a deep box keeps the previous subscription until a new id is accepted', () => {
+  const box = observable.box({ id: 1, n: 1 }, { equals: (a, b) => a.id === b.id });
+  const view = record(() => box.get().n);
+  const previous = box.get();
+  box.set({ id: 1, n: 100 });
+  expect(box.get()).toBe(previous);
+  previous.n++;
+  const plain = { id: 2, n: 3 };
+  box.set(plain);
+  expect(isObservable(box.get())).toBe(true);
+  expect(box.get()).not.toBe(plain);
+  previous.n++;
+  box.get().n++;
+  expect(view.values).toEqual([1, 2, 3, 4]);
+});
+
+test('a box with a throwing comparer keeps its last accepted value and subscription', () => {
+  const box = observable.box(
+    { id: 1 },
+    {
+      equals(previous, next) {
+        if (!next.id) throw Error('invalid');
+        return previous.id === next.id;
+      },
+    },
+  );
+  const initial = box.get();
+  const view = record(() => box.get().id);
+  expect(() => box.set({ id: 0 })).toThrow('invalid');
+  expect(box.get()).toBe(initial);
+  initial.id++;
+  box.set({ id: 3 });
+  initial.id++;
+  expect(view.values).toEqual([1, 2, 3]);
 });

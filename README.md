@@ -230,14 +230,15 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 ## Development
 
 - `pnpm test:extension` runs the packaged DevTools and side panel in Chromium. Install the browser once with `pnpm --filter @xmob/chrome-extension exec playwright install chromium`.
-- `pnpm test:mobx` runs the [shared reactivity tests](docs/testing.md#compare-reactivity-with-mobx) on MobX 6 and 7. `pnpm check` runs them on xmob.
+- `pnpm test:mobx` builds the core, runs the [shared reactivity tests](docs/testing.md#compare-reactivity-with-mobx) on xmob, MobX 6 and MobX 7, and compares 100 generated graphs.
+- `pnpm compare:mobx` reports [known differences](scripts/mobx/differences.mjs) separately, including getter counts and missing updates.
 - `pnpm examples:build` runs the API example and builds the React, Solid and module examples.
 - `pnpm test:compatibility 18 6` installs packed archives outside the workspace, checks types, builds both views with React 18, Solid and Vite 6, and hydrates the React example under Strict Mode. CI also checks React 19 with Vite 7 and 8.
 - Run `pnpm exec changeset` for a package change. See [release and Pages setup](.changeset/README.md).
 
 ## Performance
 
-In [measurements on Node.js and Chrome](docs/testing.md#example-results), xmob took less time than MobX 6 and 7 on all 15 update workloads. These include recomputing 100 product prices and reading 1,000 boxes in one `autorun`. Store creation was close to MobX 7 in both environments.
+The [Node.js and Chrome results](docs/testing.md#example-results) cover standalone and cached `computed` reads, subscriptions and collection edits. The cost depends on the access pattern. Repeated reads in a different order and shifting items in arrays can take longer in xmob than in MobX.
 
 Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node.js. Set `CHROME_BIN` to a Chrome executable to run the same workloads in a browser. The [benchmark guide](docs/testing.md#compare-runtime-performance) explains the measurements and their limits.
 
@@ -247,18 +248,18 @@ Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 66 `@xmob/core` exports including DI, before UI binding     |         17,935 |      6,656 |
-| `makeAutoObservable` and `autorun`                              |         10,728 |      4,278 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         12,465 |      4,879 |
+| All 66 `@xmob/core` exports including DI, before UI binding     |         18,050 |      6,652 |
+| `makeAutoObservable` and `autorun`                              |         10,846 |      4,304 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         12,584 |      4,902 |
 | DI exports alone                                                |          2,720 |      1,256 |
-| Scoped model including DI                                       |          6,360 |      2,696 |
-| React runtime with tracking, model and child DI                 |          9,965 |      4,023 |
-| Solid runtime with tracking, model and child DI                 |          8,927 |      3,602 |
-| React class model with `makeAutoObservable` and `inject`        |         15,129 |      5,791 |
-| Solid class model with `makeAutoObservable` and `inject`        |         14,169 |      5,388 |
-| React class model including fetch and timers                    |         15,565 |      5,966 |
-| Solid class model including fetch and timers                    |         14,605 |      5,560 |
-| React class model with fetch, timers and child DI               |         16,046 |      6,131 |
-| Solid class model with fetch, timers and child DI               |         15,005 |      5,707 |
+| Scoped model including DI                                       |          6,360 |      2,691 |
+| React runtime with tracking, model and child DI                 |          9,955 |      4,011 |
+| Solid runtime with tracking, model and child DI                 |          8,917 |      3,598 |
+| React class model with `makeAutoObservable` and `inject`        |         15,247 |      5,804 |
+| Solid class model with `makeAutoObservable` and `inject`        |         14,287 |      5,403 |
+| React class model including fetch and timers                    |         15,682 |      5,976 |
+| Solid class model including fetch and timers                    |         14,722 |      5,576 |
+| React class model with fetch, timers and child DI               |         16,163 |      6,144 |
+| Solid class model with fetch, timers and child DI               |         15,122 |      5,722 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

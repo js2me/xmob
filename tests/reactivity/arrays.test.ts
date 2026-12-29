@@ -1,3 +1,5 @@
+/// <reference lib="es2023.array" />
+
 import { computed, isObservable, observable, runInAction } from '@xmob/core';
 import { expect, test, vi } from 'vitest';
 import { record } from './record';
@@ -174,4 +176,92 @@ test('array callbacks track changes to the collection and the visited observable
   removed.n++;
   items[1].n++;
   expect(view.values).toEqual([[2], [2, 2], [2, 3], [2, 4]]);
+});
+
+test('array indices use strict equality for signed zero and NaN', () => {
+  const rows = observable.array([0]);
+  const view = record(() => rows[0]);
+  rows[0] = -0;
+  rows[0] = NaN;
+  rows[0] = NaN;
+  expect(view.values).toEqual([0, NaN, NaN]);
+});
+
+test('front edits and replacement enhance inserted rows and release the removed rows', () => {
+  const rows = observable.array([{ n: 1 }, { n: 2 }]);
+  const first = computed(() => rows[0]?.n);
+  const view = record(() => first.get());
+  const removed = rows.shift()!;
+  removed.n++;
+  const plain = { n: 3 };
+  expect(rows.unshift(plain)).toBe(2);
+  expect(rows[0]).not.toBe(plain);
+  expect(isObservable(rows[0])).toBe(true);
+  rows[0].n++;
+  expect(rows.replace([{ n: 5 }])).toEqual([{ n: 4 }, { n: 2 }]);
+  rows[0].n++;
+  rows.clear();
+  rows.pop();
+  rows.shift();
+  expect(view.values).toEqual([1, 2, 3, 4, 5, 6, undefined]);
+});
+
+test('short-circuiting methods drop fields after an earlier match appears', () => {
+  const rows = observable.array([{ ok: false }, { ok: true }, { ok: false }]);
+  const read = vi.fn(() =>
+    rows.findIndex((row, i, all) => all === rows && all[i] === row && row.ok),
+  );
+  const selected = computed(read);
+  const view = record(() => selected.get());
+  rows[2].ok = true;
+  rows[0].ok = true;
+  rows[1].ok = false;
+  expect(read).toHaveBeenCalledTimes(2);
+  rows[0].ok = false;
+  expect(view.values).toEqual([1, 0, 2]);
+});
+
+test('reverse traversal passes the proxy to every callback and tracks mutations', () => {
+  const rows = observable.array([1, 2, 3]);
+  const view = record(() => [
+    rows.reduceRight(
+      (sum, item, i, all) => (all === rows && all[i] === item ? sum * 10 + item : -1),
+      0,
+    ),
+    rows.findLast((n, _i, all) => all === rows && n % 2 === 1),
+    rows.findLastIndex((n, _i, all) => all === rows && n % 2 === 1),
+  ]);
+  rows.pop();
+  rows.reverse();
+  expect(view.values).toEqual([
+    [321, 3, 2],
+    [21, 1, 0],
+    [12, 1, 1],
+  ]);
+});
+
+test('findLastIndex tracks only the visited suffix and respects the callback receiver', () => {
+  const rows = observable.array([{ n: 1 }, { n: 2 }, { n: 3 }]);
+  const read = vi.fn(() => rows.findLastIndex((row) => row.n > 1));
+  const last = computed(read);
+  const view = record(() => last.get());
+  rows[0].n = 4;
+  rows[1].n = 5;
+  expect(read).toHaveBeenCalledOnce();
+  rows[2].n = 0;
+  rows[1].n = 0;
+  rows[0].n = 0;
+  rows.push({ n: 6 });
+  rows[0].n = 2;
+  expect(view.values).toEqual([2, 1, 0, -1, 3]);
+  expect(read).toHaveBeenCalledTimes(5);
+
+  const context = { n: 2 };
+  const match = rows.findLastIndex(function (this: typeof context, row, index, array) {
+    expect(this).toBe(context);
+    expect(array).toBe(rows);
+    expect(array[index]).toBe(row);
+    return row.n === this.n;
+  }, context);
+  expect(match).toBe(0);
 });

@@ -176,3 +176,28 @@ test('switching a group of readers between equal branches releases only the old 
   }
   expect(events).toEqual(['a', 'b']);
 });
+
+test('a replaced row is not evaluated after it has left a computed list', () => {
+  const ids = observable.array(['a', 'b']);
+  const slots = new Map<string, { get(): number }>();
+  const reads: string[] = [];
+  for (const id of ['a', 'b', 'c']) {
+    slots.set(
+      id,
+      computed(() => {
+        reads.push(id);
+        const index = ids.indexOf(id);
+        if (index < 0) throw Error('read a removed row');
+        return index;
+      }),
+    );
+  }
+  const layout = computed(() => ids.map((id) => id + slots.get(id)!.get()));
+  const view = record(() => layout.get());
+  ids.replace(['b', 'c']);
+  expect(view.values).toEqual([
+    ['a0', 'b1'],
+    ['b0', 'c1'],
+  ]);
+  expect(reads).toEqual(['a', 'b', 'b', 'c']);
+});

@@ -266,3 +266,26 @@ test('a thrown transaction publishes completed writes and leaves later derivatio
   n.set(4);
   expect(view.values).toEqual([1, 9, 16]);
 });
+
+test('a direct write still drops the old branch after an indirect invalidation', () => {
+  const compact = observable.box(false);
+  const enabled = observable.box(true);
+  const data = observable.box(1);
+  const read = vi.fn(() => data.get());
+  const details = computed(read);
+  const label = computed(() => {
+    if (compact.get()) return enabled.get() ? details.get() : null;
+    return details.get() + Number(enabled.get());
+  });
+  const view = record(() => label.get());
+  compact.set(true);
+  runInAction(() => {
+    data.set(2);
+    enabled.set(false);
+  });
+  data.set(3);
+  expect(read).toHaveBeenCalledOnce();
+  enabled.set(true);
+  expect(view.values).toEqual([2, 1, null, 3]);
+  expect(read).toHaveBeenCalledTimes(2);
+});

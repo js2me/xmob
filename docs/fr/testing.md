@@ -106,9 +106,11 @@ Les deux versions conservent les erreurs de votre code et les messages `WHEN_ABO
 Un `autorun` peut afficher le bon total même si le getter s’est exécuté deux fois. Les [tests de réactivité](../tests/reactivity/computed.test.ts) comptent les appels aux getters et enregistrent chaque `autorun` séparément pour repérer ce travail en trop. Les [tests du cache des mises à jour groupées](../tests/reactivity/computed-batch.test.ts) vérifient aussi l’identité des objets renvoyés avant et après une écriture ainsi que dans des actions imbriquées.
 
 - Exécutez `pnpm build && pnpm exec vitest run tests/reactivity` pour tester xmob.
-- Lancez `pnpm test:mobx` pour refaire les vérifications dans des projets Vitest distincts avec les versions fixées de MobX 6 et 7. [L’adaptateur MobX 7](../scripts/mobx/mobx7.mjs) gère les exports renommés. Les deux versions figurent dans les dépendances de développement du dépôt.
+- La commande `pnpm test:mobx` compile le cœur et exécute les mêmes tests dans trois projets Vitest distincts pour xmob, MobX 6 et MobX 7. [L’adaptateur MobX 7](../scripts/mobx/mobx7.mjs) gère les exports renommés.
 
-La CI exécute les deux commandes. Placez les tests qui nécessitent des fonctions propres à xmob hors de `tests/reactivity`.
+Cette commande compare aussi les valeurs, le nombre d’appels des getters et l’historique des exécutions de `autorun` sur 100 [graphes de dépendances générés](../scripts/mobx/graphs.mjs). La moitié des graphes ne lit que des boîtes. Les autres lisent aussi des champs d’objets, des éléments de tableaux et des valeurs de Map, et vérifient l’appartenance à un Set. Pour en tester davantage, exécutez `node scripts/mobx/graphs.mjs 5000` après la compilation. La commande `pnpm compare:mobx` affiche séparément les [différences connues](../scripts/mobx/differences.mjs) entre les bibliothèques.
+
+La CI exécute `pnpm check` et `pnpm test:mobx`. Placez les tests qui nécessitent des fonctions propres à xmob hors de `tests/reactivity`.
 
 ## Mesurer le coût d’une mise à jour {#compare-runtime-performance}
 
@@ -125,7 +127,7 @@ Le [script de mesure](../scripts/mobx/bench.mjs) compile les mêmes imports avec
 
 Les durées incluent le travail synchrone déclenché par la mise à jour. Modifier une clé de Map exécute son abonné. Le test groupé écrit 20 fois dans une boîte et exécute son abonné une seule fois. Le test des fichiers ajoute ou retire un chemin d’un Set observable et filtre 100 noms de fichiers.
 
-Dans les trois derniers tests, le code parcourt la liste en boucle et modifie une entrée à la fois. Un getter `computed` additionne les 100 prix après chaque changement. Dans les deux autres tests, un seul `autorun` additionne les valeurs de 100 ou 1 000 boîtes indépendantes à chaque exécution.
+Les mesures couvrent aussi la lecture directe de `computed` avec et sans `keepAlive`, la lecture répétée des dépendances, leur changement d’ordre et les opérations sur les tableaux. Dans le test des prix, un getter additionne les 100 prix après chaque changement. Dans deux autres tests, un seul `autorun` additionne 100 ou 1 000 boîtes indépendantes à chaque exécution.
 
 Pourquoi l’ordre de lecture compte-t-il ? Chaque réaction garde une liste de sources et de versions. Si elle les relit dans le même ordre, xmob réutilise les abonnements et met à jour seulement les versions qui ont changé. La somme parcourt toujours chaque élément. La liste consomme de la mémoire pour chaque dépendance et un autre ordre de lecture peut réduire le gain de temps.
 
@@ -137,28 +139,34 @@ Comparez les résultats d’une même exécution sur une machine au repos. Si le
 
 Nous avons comparé la compilation locale de xmob (protocole de graphe 4), MobX 6.16.1 et MobX 7.1.7 sous Linux sur un Intel Core i9-10900. Node.js 24.15.0 et Chrome 158.0.8127.107 sans interface utilisent tous deux V8. Chaque cellule donne le temps médian en nanosecondes pour une opération, réactions synchrones comprises.
 
-| Opération                                  | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
-| ------------------------------------------ | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
-| Créer un store et lire un champ            |     1,711 |       1,816 |       1,726 |       1,165 |         1,305 |         1,140 |
-| Incrémenter sans abonné                    |       169 |         261 |         207 |         121 |           213 |           159 |
-| Incrémenter avec un `autorun`              |       349 |         573 |         425 |         272 |           420 |           330 |
-| Incrémenter avec `computed` et `autorun`   |       522 |         955 |         689 |         437 |           646 |           553 |
-| Incrémenter avec 100 abonnés               |    11,734 |      25,548 |      16,919 |       9,679 |        19,432 |        15,653 |
-| Grouper 20 écritures dans une boîte        |       265 |         918 |         449 |         246 |           854 |           320 |
-| Modifier 1 clé de Map sur 100              |       262 |         481 |         353 |         251 |           408 |           309 |
-| Recalculer la somme de 100 valeurs         |       921 |       2,168 |       1,813 |         676 |         1,670 |         1,484 |
-| Basculer un chemin et filtrer 100 fichiers |     1,563 |       2,363 |       2,006 |       1,289 |         1,648 |         1,550 |
-| Appliquer map à 100 éléments               |     1,118 |       2,059 |       1,700 |         954 |         1,599 |         1,444 |
-| Filtrer 100 éléments                       |     1,607 |       2,668 |       2,358 |       1,356 |         2,203 |         2,045 |
-| Trouver le dernier élément sur 100         |     1,452 |       2,419 |       2,084 |       1,170 |         1,941 |         1,828 |
-| Exécuter `forEach` sur 100 éléments        |     1,495 |       2,394 |       2,108 |       1,270 |         2,051 |         1,913 |
-| Modifier un prix et sommer 100 prix        |     8,727 |      11,281 |      10,880 |       6,549 |         8,990 |         8,566 |
-| Lire 100 boîtes dans un `autorun`          |     1,578 |       3,058 |       2,925 |       1,569 |         2,741 |         2,580 |
-| Lire 1 000 boîtes dans un `autorun`        |    19,569 |      26,818 |      27,360 |      15,033 |        24,221 |        23,290 |
+| Opération                                                      | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
+| -------------------------------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
+| Créer un store et lire un champ                                |     1,731 |       1,854 |       1,687 |       1,200 |         1,308 |         1,136 |
+| Incrémenter sans abonné                                        |       171 |         268 |         217 |         116 |           215 |           154 |
+| Incrémenter avec un `autorun`                                  |       355 |         579 |         441 |         267 |           405 |           333 |
+| Incrémenter avec `computed` et `autorun`                       |       533 |         973 |         693 |         435 |           651 |           566 |
+| Incrémenter avec 100 abonnés                                   |    12,052 |      25,953 |      17,551 |       9,472 |        19,609 |        14,782 |
+| Grouper 20 écritures dans une boîte                            |       265 |         939 |         451 |         237 |           855 |           320 |
+| Modifier 1 clé de Map sur 100                                  |       265 |         484 |         351 |         250 |           403 |           301 |
+| Recalculer la somme de 100 valeurs                             |       907 |       2,136 |       1,805 |         684 |         1,631 |         1,476 |
+| Basculer un chemin et filtrer 100 fichiers                     |     1,599 |       2,301 |       2,070 |       1,258 |         1,620 |         1,539 |
+| Appliquer map à 100 éléments                                   |     1,106 |       2,062 |       1,752 |         984 |         1,612 |         1,444 |
+| Filtrer 100 éléments                                           |     1,603 |       2,766 |       2,341 |       1,352 |         2,175 |         2,097 |
+| Trouver le dernier élément sur 100                             |     1,422 |       2,456 |       2,121 |       1,181 |         1,939 |         1,816 |
+| Exécuter `forEach` sur 100 éléments                            |     1,502 |       2,495 |       2,134 |       1,280 |         2,029 |         1,889 |
+| Modifier un prix et sommer 100 prix                            |     8,011 |      11,577 |      11,290 |       6,522 |         9,150 |         8,593 |
+| Lire 100 boîtes dans un `autorun`                              |     1,567 |       3,094 |       2,920 |       1,542 |         2,778 |         2,552 |
+| Lire 1 000 boîtes dans un `autorun`                            |    18,161 |      28,127 |      27,145 |      15,189 |        24,984 |        23,287 |
+| Lire un `computed` sans abonné                                 |        23 |          76 |          55 |          21 |            70 |            53 |
+| Lire la somme de 100 boîtes sans abonné                        |       503 |       2,931 |       1,794 |         466 |         3,128 |         1,513 |
+| Lire un `computed` avec `keepAlive`                            |         6 |          14 |           8 |           6 |            12 |             9 |
+| Inverser l’ordre de lecture de 100 boîtes                      |     4,601 |       3,201 |       3,008 |       4,503 |         2,880 |         2,672 |
+| Relire la même boîte après chacune des 100 lectures            |     8,851 |       3,921 |       3,783 |       8,845 |         3,439 |         3,243 |
+| Remplacer les 100 éléments d’un tableau                        |    32,468 |       3,759 |       2,061 |      23,353 |         3,261 |         1,750 |
+| Exécuter `push` puis `shift` sur 100 éléments                  |    38,629 |       1,765 |       1,065 |      30,425 |         1,192 |           807 |
+| Modifier un élément et lancer `findLastIndex` sur 100 éléments |     1,954 |       2,458 |       2,108 |       1,672 |         1,921 |         1,781 |
 
-Lors de cette exécution, xmob a terminé les 15 scénarios de mise à jour plus vite que les deux versions de MobX. Par rapport à MobX 7, additionner 100 prix a pris environ 20 % de temps en moins dans Node.js et 24 % de moins dans Chrome. Lire 1 000 boîtes dans un seul `autorun` a pris environ 28 % de temps en moins dans Node.js et 35 % de moins dans Chrome.
-
-Pour la création du store, xmob a pris 15 ns de moins que MobX 7 dans Node.js et 25 ns de plus dans Chrome. Un si petit écart peut s’inverser à l’exécution suivante.
+Dans les deux environnements, xmob a lu la somme de 100 boîtes sans abonné plus vite que les deux versions de MobX. Inverser l’ordre des lectures ou relire plusieurs fois la même boîte a pris plus de temps avec xmob. MobX a pris le plus d’avance lors des modifications de tableaux, surtout pour `push` suivi de `shift`.
 
 ## Vérifier vos modifications en local {#check-the-repository}
 

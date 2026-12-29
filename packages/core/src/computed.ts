@@ -1,3 +1,4 @@
+import { accessors } from './observable.js';
 import { AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
 import {
   Atom,
@@ -16,6 +17,7 @@ import { administration, lookup } from './metadata.js';
 
 export interface IComputedValueOptions<T> {
   name?: string;
+  context?: unknown;
   equals?: IEqualsComparer<T>;
   set?: (value: T) => void;
   keepAlive?: boolean;
@@ -36,14 +38,23 @@ export class Derived<T> extends Atom {
   constructor(read: () => T, options: IComputedValueOptions<T> = {}) {
     super();
     let tracker: Reaction;
+    let reading: boolean | undefined;
+    const evaluate = () => {
+      reading = true;
+      try {
+        return read.call(options.context);
+      } finally {
+        reading = false;
+      }
+    };
+
     // An empty cache has no status. A failed read caches the thrown value
     // (ready = false) until its dependencies change.
-    let value: T;
+    let value: T | undefined;
     let ready: boolean | undefined;
 
     this[AtomKey.Release] = () => {
-      value = undefined as T;
-      ready = undefined;
+      value = ready = undefined;
       tracker.detach();
     };
 
@@ -51,7 +62,7 @@ export class Derived<T> extends Atom {
       // Temporary links can invalidate the result, but must not pin an
       // external source if React discards the render before subscribing.
       if (!tracker) {
-        tracker = new Reaction(options.name ?? '', () => {});
+        tracker = new Reaction(options.name ?? '', evaluate);
         tracker[ReactionKey.Output] = this;
       }
       if (ready == null) state[GraphKey.Batch]!.add(this);
@@ -62,8 +73,8 @@ export class Derived<T> extends Atom {
 
       if (ready == null || ((tracker.stale || observe) && tracker.changed(observe))) {
         try {
-          const next = tracker.track(read) as T;
-          if (ready && equals(value, next, options.equals)) return value;
+          const next = tracker.track(evaluate) as T;
+          if (ready && equals(value as T, next, options.equals)) return value;
           ready = true;
           value = next;
         } catch (cause) {
@@ -77,19 +88,20 @@ export class Derived<T> extends Atom {
       return ready ? value : {};
     };
 
-    // A standalone read owns a short batch so nested getters can reuse
-    // their results without subscribing between independent calls.
     this.get = () => {
-      if (!state[GraphKey.Batch]) return transaction(this.get);
-      // Only a getter that is still on the stack can be circular.
-      if (tracker?.[ReactionKey.Tracking]) fail(3);
-      if (!this.reportObserved()) this[AtomKey.Refresh]!();
+      if (reading) fail(3);
+      if (!state[GraphKey.Batch]) {
+        // A standalone getter needs a batch for its nested reads, but no
+        // dependency links of its own unless the result stays cached.
+        if (ready == null || tracker.stale)
+          return transaction(ready == null && !options.keepAlive ? evaluate : this.get);
+      } else if (!this.reportObserved()) this[AtomKey.Refresh]!();
       if (!ready) throw value;
-      return value;
+      return value as T;
     };
     this.set = (next) => {
       if (!options.set) fail(4);
-      runInAction(() => options.set!(next));
+      runInAction(() => options.set!.call(options.context, next));
     };
   }
 }
@@ -107,9 +119,7 @@ function decorator(options?: IComputedValueOptions<any>) {
     context.addInitializer(function (this: any) {
       administration(this).set(key, new Derived(get.bind(this), options));
     });
-    return function (this: any) {
-      return (administration(this).get(key) as Derived<any>).get();
-    };
+    return accessors(key).get;
   }
   apply.options = options;
   return apply;

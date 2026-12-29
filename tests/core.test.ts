@@ -37,6 +37,37 @@ import {
   when,
 } from '@xmob/core';
 
+test('assigning a box its own value skips repeated observable checks', () => {
+  const inspect = vi.fn(Reflect.getOwnPropertyDescriptor);
+  const row = new Proxy(observable({ id: 1 }), { getOwnPropertyDescriptor: inspect });
+  const box = observable.box(row);
+  inspect.mockClear();
+  box.set(box.get());
+  expect(inspect).not.toHaveBeenCalled();
+  expect(box.get()).toBe(row);
+});
+
+test('a deep box compares the original input and converts only accepted writes', () => {
+  const visit = vi.fn(Reflect.ownKeys);
+  const rejected = { id: 1, rows: [new Proxy<{ n: number }>({ n: 2 }, { ownKeys: visit })] };
+  const accepted = { id: 2, rows: [{ n: 3 }] };
+  const equals = vi.fn(
+    (previous: typeof accepted, next: typeof accepted) => previous.id === next.id,
+  );
+  const box = observable.box({ id: 1, rows: [{ n: 1 }] }, { equals });
+  const previous = box.get();
+  box.set(rejected);
+  expect(visit).not.toHaveBeenCalled();
+  expect(equals.mock.calls[0][1]).toBe(rejected);
+  expect(box.get()).toBe(previous);
+  box.set(accepted);
+  expect(equals).toHaveBeenCalledTimes(2);
+  expect(equals.mock.calls[1][0]).toBe(previous);
+  expect(equals.mock.calls[1][1]).toBe(accepted);
+  expect(box.get()).not.toBe(accepted);
+  expect(isObservable(box.get().rows[0])).toBe(true);
+});
+
 test('makeAutoObservable handles class getters, bound methods, exclusions and dynamic dependencies', () => {
   class Model {
     visible = true;
@@ -425,6 +456,28 @@ test('speculative reads of a missing map key only subscribe at commit and are re
   expect(isObservableProp(rows, 'row')).toBe(false);
 });
 
+test('reordering a map before commit invalidates iteration but preserves an individual value', () => {
+  const rows = observable.map({ a: 1, b: 2 });
+  const lookup = new Reaction('lookup', vi.fn());
+  const iteration = new Reaction('iteration', vi.fn());
+  const values: Array<() => boolean> = [];
+  const order: Array<() => boolean> = [];
+  try {
+    lookup.capture = values;
+    iteration.capture = order;
+    expect(lookup.track(() => rows.get('a'))).toBe(1);
+    expect(iteration.track(() => [...rows.values()])).toEqual([1, 2]);
+    rows.replace({ b: 2, a: 1 });
+    lookup.capture = iteration.capture = undefined;
+    expect(lookup.track(() => values.map((replay) => replay()))).toEqual([false]);
+    expect(iteration.track(() => order.map((replay) => replay()))).toContain(true);
+    expect([...rows.values()]).toEqual([2, 1]);
+  } finally {
+    lookup.dispose();
+    iteration.dispose();
+  }
+});
+
 test('toJS copies cyclic collections without copying map keys or filling array holes', () => {
   const key = {};
   const rows = observable.map<object, unknown>();
@@ -554,6 +607,7 @@ test('observable array methods keep holes and respect borrowed and overridden im
 test('a custom array index getter receives the observable proxy, even with saved methods', () => {
   const rows = observable.array([1, 2]);
   const reduce = rows.reduce<number>;
+  const last = rows.findLastIndex;
   Object.defineProperty(rows, '1', {
     get() {
       expect(this).toBe(rows);
@@ -561,5 +615,22 @@ test('a custom array index getter receives the observable proxy, even with saved
     },
   });
   expect(reduce.call(rows, (sum, n) => sum + n, 0)).toBe(3);
+  expect(last.call(rows, (n) => n === 2)).toBe(1);
   expect(rows.map(Number)).toEqual([1, 2]);
+});
+
+test('findLastIndex preserves borrowed calls, overrides, holes and callback validation', () => {
+  const rows = observable.array<number>();
+  const last = rows.findLastIndex;
+  expect(last).toBe(rows.findLastIndex);
+  expect(() => rows.findLastIndex(null as any)).toThrow(TypeError);
+  rows[2] = 3;
+  expect(rows.findLastIndex((value) => value === undefined)).toBe(1);
+  const plain = [0, 4];
+  expect(last.call(plain, (n, i, array) => array === plain && n === 4 && i === 1)).toBe(1);
+  const override = vi.fn(() => 7);
+  Object.defineProperty(rows, 'findLastIndex', { value: override });
+  expect(rows.findLastIndex(Number)).toBe(7);
+  expect(override).toHaveBeenCalledOnce();
+  expect(last.call(rows, (n) => n === 3)).toBe(2);
 });

@@ -17,12 +17,11 @@ export const administration = (target: any): Fields =>
 const listen =
   (event: AtomKey.Observed | AtomKey.Unobserved) =>
   (target: object, key: PropertyKey | Lambda, fn?: Lambda): Lambda => {
-    const atom = getAtom(target, fn && key) as Atom;
-    const handlers = (atom[event] ??= new Set());
-    const handler = fn ?? (key as Lambda);
-    handlers.add(handler);
+    const handlers = ((getAtom(target, fn && key) as Atom)[event] ??= new Set()).add(
+      (fn ??= key as Lambda),
+    );
     return () => {
-      handlers.delete(handler);
+      handlers.delete(fn!);
     };
   };
 

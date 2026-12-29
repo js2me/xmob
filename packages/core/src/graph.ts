@@ -34,7 +34,7 @@ export const runInAction = <T>(fn: () => T): T =>
   transaction(() => {
     state[GraphKey.Actions]++;
     try {
-      return untracked(fn);
+      return withObserver(fn);
     } finally {
       state[GraphKey.Actions]--;
     }
@@ -85,7 +85,7 @@ export function equals<T>(a: T, b: T, compare?: IEqualsComparer<T>) {
 }
 
 // Cross-bundle inspection cannot rely on instanceof.
-export const isAtom = (value: unknown): value is Atom =>
+export const isAtom = (value: unknown): value is Atom & { get?: () => unknown } =>
   !!value && Object.hasOwn(value, atomKind);
 
 export class Reaction implements IReactionPublic {
@@ -148,7 +148,7 @@ export class Reaction implements IReactionPublic {
       if (!this.#onError) throw error;
       untracked(() => this.#onError!(error, this));
     } finally {
-      this[ReactionKey.Tracking] = state[GraphKey.LastWrite] = undefined;
+      state[GraphKey.LastWrite] = this[ReactionKey.Tracking] = undefined;
       this.#sweep(this.disposed);
     }
   }
@@ -157,11 +157,11 @@ export class Reaction implements IReactionPublic {
     state[GraphKey.LastRead] = undefined;
     let matched = this[ReactionKey.Matched];
     this[ReactionKey.Matched] = 0;
-    if (matched === this.sources.size && !clear && this[ReactionKey.Inputs]) return;
+    if (!clear && matched === this[ReactionKey.Inputs]?.length) return;
 
     // After a miss, reads store -(version + 1), including any repeated
     // reads of the prefix. Keep their latest versions and drop unused inputs.
-    for (const [atom, version] of this.sources) {
+    this.sources.forEach((version, atom) => {
       if (clear || (--matched < 0 && version >= 0)) {
         this.sources.delete(atom);
         atom.observers.delete(this);
@@ -171,7 +171,7 @@ export class Reaction implements IReactionPublic {
         // Attach after tracking so a first read and write cannot schedule itself.
         atom.observers.add(this);
       }
-    }
+    });
     this[ReactionKey.Inputs] = [...this.sources];
   }
 
@@ -271,8 +271,10 @@ export class Atom implements IAtom {
   // Propagate dirtiness immediately. Values are checked lazily when a consumer reads.
   notify() {
     for (const r of this.observers) {
+      // A direct write can follow an indirect invalidation in the same batch.
+      // It makes the next read necessary even if a computed input stays equal.
+      if (!this[AtomKey.Refresh]) r[ReactionKey.Dirty] = !r[ReactionKey.Tracking];
       if (r.stale) continue;
-      r[ReactionKey.Dirty] = !this[AtomKey.Refresh] && !r[ReactionKey.Tracking];
       r.stale = true;
       if (r[ReactionKey.Output]) r[ReactionKey.Output].notify();
       else state[GraphKey.Queue].push(r);
@@ -289,8 +291,8 @@ export class Atom implements IAtom {
       )
         console.warn('Use action');
     }
-    state[GraphKey.LastRead] = undefined;
     this.version++;
+    state[GraphKey.LastRead] = undefined;
     // Repeated writes can reuse the first notification until a reader
     // checks the version again, including a read in the middle of a batch.
     if (this !== state[GraphKey.LastWrite] && this.observers.size) {
@@ -312,8 +314,7 @@ function refresh(atom: Atom, observe?: boolean) {
   return atom.version;
 }
 
-function finish() {
-  const queue = state[GraphKey.Queue];
+function finish(queue = state[GraphKey.Queue]) {
   let rounds = 100;
   let rethrow: Lambda | undefined;
   // Drain every cleanup, retaining the first failure even if it is undefined.
@@ -338,7 +339,7 @@ function finish() {
     }
     for (const atom of pending) {
       pending.delete(atom);
-      if (!atom.observers.size && atom[AtomKey.Live]) {
+      if (atom[AtomKey.Live] && !atom.observers.size) {
         atom[AtomKey.Live] = false;
         atom[AtomKey.Unobserved]?.forEach(attempt);
       }

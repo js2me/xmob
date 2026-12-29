@@ -1,10 +1,10 @@
+import { Wrapper, wrappers } from './action.js';
 import { DEV, state } from './shared.js';
 import { runInAction } from './graph.js';
 import type { CancellablePromise } from './effects.js';
 
 type GeneratorFn = (...args: any[]) => Generator;
-const flows = new WeakSet<Function>();
-export const isFlow = (fn: unknown) => flows.has(fn as Function);
+export const isFlow = (fn: unknown) => wrappers.get(fn as Function) === Wrapper.Flow;
 
 export class FlowCancellationError extends Error {
   constructor() {
@@ -72,7 +72,7 @@ export function flow(fn: GeneratorFn): any {
     );
   }
   if (DEV) state.devtools?.methods.set(execute, 'flow');
-  flows.add(execute);
+  wrappers.set(execute, Wrapper.Flow);
   return execute;
 }
 

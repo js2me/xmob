@@ -168,3 +168,44 @@ test('unobserved reads inside an action see writes without starting external sub
   view.stop();
   expect(hook).toHaveBeenCalledTimes(6);
 });
+
+test('map observation hooks count enumeration and size readers independently of lookups', () => {
+  const data = observable.map({ a: 1 });
+  const events: string[] = [];
+  onBecomeObserved(data, () => events.push('+'));
+  onBecomeUnobserved(data, () => events.push('-'));
+  const one = record(() => data.get('a'));
+  expect(events).toEqual([]);
+  const size = record(() => data.size);
+  const keys = record(() => [...data.keys()]);
+  size.stop();
+  expect(events).toEqual(['+']);
+  keys.stop();
+  record(() => [...data.values()]).stop();
+  record(() => [...data]).stop();
+  one.stop();
+  expect(events).toEqual(['+', '-', '+', '-', '+', '-']);
+});
+
+test('forEach observes map values while size readers only follow the keys', () => {
+  const data = observable.map({ a: 1 });
+  const events: string[] = [];
+  onBecomeObserved(data, () => events.push('+'));
+  onBecomeUnobserved(data, () => events.push('-'));
+  const sum = record(() => {
+    let result = 0;
+    data.forEach((value) => {
+      result += value;
+    });
+    return result;
+  });
+  const size = record(() => data.size);
+  data.set('a', 2);
+  data.set('b', 3);
+  expect(sum.values).toEqual([1, 2, 5]);
+  expect(size.values).toEqual([1, 2]);
+  size.stop();
+  expect(events).toEqual(['+']);
+  sum.stop();
+  expect(events).toEqual(['+', '-']);
+});

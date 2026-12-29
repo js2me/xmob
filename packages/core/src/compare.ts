@@ -8,20 +8,23 @@ function equal(a: any, b: any, depth: number, seen = new Map()): boolean {
   for (const Type of [Map, Set, Date, RegExp]) {
     if (a instanceof Type !== b instanceof Type) return false;
   }
-  if (seen.has(a)) return seen.get(a) === b;
+  if (seen.get(a)) return seen.get(a) === b;
   seen.set(a, b);
   try {
     if (a instanceof RegExp) return String(a) === String(b);
     if (a instanceof Date) return +a === +b;
     if (a instanceof Set) return equal([...a], [...b], depth, seen);
 
+    // A map exposes insertion order. Check each next key by identity before
+    // comparing the corresponding values at the requested depth.
     const map = a instanceof Map;
+    const order = map && b.keys();
     const keys = map ? [...a.keys()] : Object.keys(a);
     return (
       keys.length === (map ? b.size : Object.keys(b).length) &&
       keys.every(
         (k) =>
-          (map ? b.has(k) : Object.hasOwn(b, k)) &&
+          (map ? compareDefault(order.next().value, k) : Object.hasOwn(b, k)) &&
           equal(map ? a.get(k) : a[k], map ? b.get(k) : b[k], depth - 1, seen),
       )
     );

@@ -58,16 +58,8 @@ function apply(
           if (target !== source) Object.defineProperty(target, key, desc);
           continue;
         }
-        const { value, get, set, enumerable } = desc;
-        if (get) {
-          install(
-            target,
-            key,
-            new Derived(get.bind(target), { ...ann.options, set: set?.bind(target) }),
-            false,
-            fields,
-          );
-        } else if (
+        let { value, get, set, enumerable } = desc;
+        if (
           typeof value === 'function' &&
           (ann === true ||
             ann === action ||
@@ -75,16 +67,14 @@ function apply(
             ann === actionBound ||
             ann === flowBound)
         ) {
-          const method =
-            options?.autoBind || ann === actionBound || ann === flowBound
-              ? value.bind(target)
-              : value;
+          if (ann === true ? options?.autoBind : ann === actionBound || ann === flowBound)
+            value = value.bind(target);
           const generator =
             ann === true
               ? value.constructor.name === 'GeneratorFunction'
               : ann === flow || ann === flowBound;
           Object.defineProperty(target, key, {
-            value: generator ? flow(method) : wrapAction(method, ann === true),
+            value: generator ? flow(value) : wrapAction(value, ann === true),
             writable: true,
             configurable: true,
           });
@@ -92,8 +82,10 @@ function apply(
           install(
             target,
             key,
-            box(value, ann.config ?? options) as Box<any>,
-            enumerable,
+            get
+              ? new Derived(get, { ...ann.options, set, context: target })
+              : (box(value, ann.config ?? options) as Box<any>),
+            !get && enumerable,
             fields,
           );
       }

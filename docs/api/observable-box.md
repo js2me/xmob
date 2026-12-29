@@ -21,7 +21,9 @@ A call to `get()` inside a reaction subscribes it to the box. `set(next)` return
 
 ## Options
 
-By default, xmob converts nested plain objects and collections when you create the box or call `set`. To keep a reference to the original, pass `deep: false`. xmob calls `equals(previous, next)` before conversion, using `Object.is` by default.
+By default, xmob converts plain objects and nested collections when creating a box or accepting a new value. To keep the original reference, pass `deep: false`.
+
+On `set(next)`, `equals(previous, next)` receives the stored value and the original input. The default comparison is `Object.is`. If the comparison returns `true`, xmob skips conversion of the new value and its children. MobX converts the new value before comparing it.
 
 Here `comparer.shallow` finds the same `name` on both objects, so `get()` still returns `original`.
 

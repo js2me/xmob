@@ -21,7 +21,9 @@ Appeler `get()` dans une réaction l’abonne à la boîte. `set(next)` renvoie 
 
 ## Options
 
-Par défaut, xmob convertit les objets simples et les collections imbriqués à la création de la boîte ou à l’appel de `set`. Passez `deep: false` pour conserver la référence d’origine. xmob appelle `equals(previous, next)` avant la conversion, avec `Object.is` par défaut.
+Par défaut, xmob rend les objets simples et les collections imbriquées observables lors de la création de la boîte ou de l’acceptation d’une nouvelle valeur. Passez `deep: false` pour conserver la référence d’origine.
+
+Lors de l’appel à `set(next)`, `equals(previous, next)` reçoit la valeur stockée et la valeur d’origine passée à `set`. La comparaison utilise `Object.is` par défaut. Si elle renvoie `true`, xmob évite de convertir la nouvelle valeur et ses enfants. MobX convertit la nouvelle valeur avant la comparaison.
 
 Ici, `comparer.shallow` trouve le même `name` dans les deux objets. `get()` renvoie donc toujours `original`.
 

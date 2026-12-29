@@ -106,9 +106,11 @@ Both builds preserve errors from your code and the messages `WHEN_ABORTED`, `WHE
 An `autorun` can print the correct total even if the getter ran twice. The [reactivity tests](../tests/reactivity/computed.test.ts) count getter calls and record each `autorun` separately to catch that extra work. The [batch cache tests](../tests/reactivity/computed-batch.test.ts) also check whether reads return the same object before and after a write and inside nested actions.
 
 - Run `pnpm build && pnpm exec vitest run tests/reactivity` to test xmob.
-- Run `pnpm test:mobx` to repeat the checks in separate Vitest projects for the pinned versions of MobX 6 and 7. The [MobX 7 adapter](../scripts/mobx/mobx7.mjs) handles renamed exports. Both versions are development dependencies of this repository.
+- Run `pnpm test:mobx` to build the core and run the same tests in separate Vitest projects for xmob, MobX 6 and MobX 7. The [MobX 7 adapter](../scripts/mobx/mobx7.mjs) handles renamed exports.
 
-CI runs both commands. Put tests that rely on xmob-only features outside `tests/reactivity`.
+The same command compares values, getter calls and `autorun` histories across 100 [generated dependency graphs](../scripts/mobx/graphs.mjs). Half the graphs use only boxes. The rest also read object fields, array indices, map keys and set membership. To try more graphs, run `node scripts/mobx/graphs.mjs 5000` after the build. Use `pnpm compare:mobx` for a separate [report of known differences](../scripts/mobx/differences.mjs). Its probes show where the runtimes still disagree.
+
+CI runs `pnpm check` and `pnpm test:mobx`. Put tests that rely on xmob-only features outside `tests/reactivity`.
 
 ## Measure the cost of an update {#compare-runtime-performance}
 
@@ -125,7 +127,7 @@ The [runner](../scripts/mobx/bench.mjs) uses esbuild to bundle identical imports
 
 Each time includes the synchronous work an update triggers. Updating one map key runs its subscriber. The batch test writes to one box 20 times and runs its subscriber once. The file test toggles a path in an observable set and filters 100 filenames.
 
-In the last three tests, the code changes one input at a time, cycling through the list. A `computed` getter adds up all 100 prices after each change. In the other two tests, one `autorun` sums 100 or 1,000 independent boxes on every run.
+The benchmarks also cover direct reads of `computed` values with and without `keepAlive`, repeated and reordered dependencies, and array operations. In the price test, a getter sums all 100 prices after one changes. In two other tests, one `autorun` sums 100 or 1,000 independent boxes on every run.
 
 Why does read order matter? Each reaction keeps a list of sources and their versions. If the next run reads them in the same order, xmob reuses the subscriptions and updates only the versions that changed. The sum still visits every item. The list costs memory per dependency, and changing the order can reduce the time saved.
 
@@ -137,28 +139,34 @@ Compare results from the same run on an idle machine. Repeat the run if the numb
 
 We ran the local xmob build (graph protocol 4), MobX 6.16.1 and MobX 7.1.7 on Linux with an Intel Core i9-10900. Node.js 24.15.0 and headless Chrome 158.0.8127.107 both use V8. Each cell gives the median time in nanoseconds for one operation, including synchronous reactions.
 
-| Operation                               | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
-| --------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
-| Create a store and read one field       |     1,711 |       1,816 |       1,726 |       1,165 |         1,305 |         1,140 |
-| Increment without subscribers           |       169 |         261 |         207 |         121 |           213 |           159 |
-| Increment with one `autorun`            |       349 |         573 |         425 |         272 |           420 |           330 |
-| Increment with `computed` and `autorun` |       522 |         955 |         689 |         437 |           646 |           553 |
-| Increment with 100 subscribers          |    11,734 |      25,548 |      16,919 |       9,679 |        19,432 |        15,653 |
-| Batch 20 box writes                     |       265 |         918 |         449 |         246 |           854 |           320 |
-| Update one of 100 map keys              |       262 |         481 |         353 |         251 |           408 |           309 |
-| Recompute the sum of 100 items          |       921 |       2,168 |       1,813 |         676 |         1,670 |         1,484 |
-| Toggle a path and filter 100 files      |     1,563 |       2,363 |       2,006 |       1,289 |         1,648 |         1,550 |
-| Map 100 items                           |     1,118 |       2,059 |       1,700 |         954 |         1,599 |         1,444 |
-| Filter 100 items                        |     1,607 |       2,668 |       2,358 |       1,356 |         2,203 |         2,045 |
-| Find the last item among 100            |     1,452 |       2,419 |       2,084 |       1,170 |         1,941 |         1,828 |
-| Run `forEach` on 100 items              |     1,495 |       2,394 |       2,108 |       1,270 |         2,051 |         1,913 |
-| Change and sum 100 product prices       |     8,727 |      11,281 |      10,880 |       6,549 |         8,990 |         8,566 |
-| Read 100 boxes in one `autorun`         |     1,578 |       3,058 |       2,925 |       1,569 |         2,741 |         2,580 |
-| Read 1,000 boxes in one `autorun`       |    19,569 |      26,818 |      27,360 |      15,033 |        24,221 |        23,290 |
+| Operation                                           | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
+| --------------------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
+| Create a store and read one field                   |     1,731 |       1,854 |       1,687 |       1,200 |         1,308 |         1,136 |
+| Increment without subscribers                       |       171 |         268 |         217 |         116 |           215 |           154 |
+| Increment with one `autorun`                        |       355 |         579 |         441 |         267 |           405 |           333 |
+| Increment with `computed` and `autorun`             |       533 |         973 |         693 |         435 |           651 |           566 |
+| Increment with 100 subscribers                      |    12,052 |      25,953 |      17,551 |       9,472 |        19,609 |        14,782 |
+| Batch 20 box writes                                 |       265 |         939 |         451 |         237 |           855 |           320 |
+| Update one of 100 map keys                          |       265 |         484 |         351 |         250 |           403 |           301 |
+| Recompute the sum of 100 items                      |       907 |       2,136 |       1,805 |         684 |         1,631 |         1,476 |
+| Toggle a path and filter 100 files                  |     1,599 |       2,301 |       2,070 |       1,258 |         1,620 |         1,539 |
+| Map 100 items                                       |     1,106 |       2,062 |       1,752 |         984 |         1,612 |         1,444 |
+| Filter 100 items                                    |     1,603 |       2,766 |       2,341 |       1,352 |         2,175 |         2,097 |
+| Find the last item among 100                        |     1,422 |       2,456 |       2,121 |       1,181 |         1,939 |         1,816 |
+| Run `forEach` on 100 items                          |     1,502 |       2,495 |       2,134 |       1,280 |         2,029 |         1,889 |
+| Change and sum 100 product prices                   |     8,011 |      11,577 |      11,290 |       6,522 |         9,150 |         8,593 |
+| Read 100 boxes in one `autorun`                     |     1,567 |       3,094 |       2,920 |       1,542 |         2,778 |         2,552 |
+| Read 1,000 boxes in one `autorun`                   |    18,161 |      28,127 |      27,145 |      15,189 |        24,984 |        23,287 |
+| Read `computed` without subscribers                 |        23 |          76 |          55 |          21 |            70 |            53 |
+| Read the sum of 100 boxes without subscribers       |       503 |       2,931 |       1,794 |         466 |         3,128 |         1,513 |
+| Read `computed` with `keepAlive`                    |         6 |          14 |           8 |           6 |            12 |             9 |
+| Reverse the order of 100 box reads                  |     4,601 |       3,201 |       3,008 |       4,503 |         2,880 |         2,672 |
+| Read the same box after each of 100 reads           |     8,851 |       3,921 |       3,783 |       8,845 |         3,439 |         3,243 |
+| Replace 100 array items                             |    32,468 |       3,759 |       2,061 |      23,353 |         3,261 |         1,750 |
+| Run `push` and `shift` on 100 items                 |    38,629 |       1,765 |       1,065 |      30,425 |         1,192 |           807 |
+| Change an item and run `findLastIndex` on 100 items |     1,954 |       2,458 |       2,108 |       1,672 |         1,921 |         1,781 |
 
-In this run xmob finished all 15 update cases faster than either MobX version. Against MobX 7, the sum of 100 prices took about 20% less time in Node.js and 24% less in Chrome. Reading 1,000 boxes in one `autorun` took about 28% less time in Node.js and 35% less in Chrome.
-
-For store creation the difference went both ways. Against MobX 7, xmob took 15 ns less in Node.js and 25 ns more in Chrome. A gap that small can reverse on the next run.
+In both runs xmob read an unobserved sum of 100 boxes faster than either MobX version. Reordering reads or repeatedly returning to the same box cost more in xmob. The largest gaps in favor of MobX were in array updates, especially `push` followed by `shift`.
 
 ## Check your changes locally {#check-the-repository}
 

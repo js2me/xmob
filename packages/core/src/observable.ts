@@ -47,7 +47,7 @@ export function enhance<T>(value: T, options?: Options): T {
 // Reuse the same accessors across instances without retaining arbitrary keys.
 const descriptors = /* @__PURE__ */ new Map<PropertyKey, PropertyDescriptor>();
 
-function accessors(key: PropertyKey) {
+export function accessors(key: PropertyKey) {
   return {
     get(this: any) {
       return this[fieldsKey].get(key).get();
@@ -174,12 +174,13 @@ export class Box<T> extends Atom implements IObservableValue<T> {
 
   constructor(value: T, wrap?: typeof enhance, options?: Options) {
     super();
-    if (wrap) value = wrap(value, options);
+    value = wrap ? wrap(value, options) : value;
     this.get = () => {
       this[AtomKey.Read]();
       return value;
     };
     this.set = (next) => {
+      // Compare the original input so rejected writes skip deep conversion.
       if (!equals(value, next, options?.equals)) {
         value = wrap ? wrap(next, options) : next;
         this.reportChanged();

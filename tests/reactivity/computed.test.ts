@@ -218,3 +218,174 @@ test('a getter reading a previously returned box follows the new box even if bot
   expect(view.values).toEqual([0, 2]);
   expect(read).toHaveBeenCalledTimes(3);
 });
+
+test('a getter and setter share their context across tracked and standalone reads', () => {
+  const order = observable({ price: 3, quantity: 2 });
+  const total = computed(
+    function (this: typeof order) {
+      return this.price * this.quantity;
+    },
+    {
+      context: order,
+      set(this: typeof order, next: number) {
+        this.quantity = next / this.price;
+      },
+    },
+  );
+  expect(total.get()).toBe(6);
+  const view = record(() => total.get());
+  total.set(12);
+  order.price = 4;
+  expect(view.values).toEqual([6, 12, 16]);
+  view.stop();
+  total.set(20);
+  expect(order.quantity).toBe(5);
+  expect(total.get()).toBe(20);
+});
+
+test('a standalone read can start a subscriber without leaking its own result', () => {
+  const count = observable.box(0);
+  let view: ReturnType<typeof record<number>> | undefined;
+  let calls = 0;
+  const result = computed((): number => {
+    if (!calls++) view = record(() => result.get());
+    return count.get();
+  });
+  expect(result.get()).toBe(0);
+  expect(calls).toBe(2);
+  count.set(1);
+  expect(view!.values).toEqual([0, 1]);
+  expect(result.get()).toBe(1);
+  expect(calls).toBe(3);
+});
+
+test('reading a cached getter many times sees writes and tracks its final dependency', () => {
+  const count = observable.box(2);
+  const read = vi.fn(() => count.get() * 2);
+  const doubled = computed(read, { keepAlive: true });
+  const repeat = () => Array.from({ length: 10 }, () => doubled.get());
+  expect(repeat()).toEqual(Array(10).fill(4));
+  const view = record(repeat);
+  runInAction(() => {
+    count.set(3);
+    expect(repeat()).toEqual(Array(10).fill(6));
+    count.set(4);
+  });
+  expect(view.values).toEqual([Array(10).fill(4), Array(10).fill(8)]);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+test('a standalone read after disposal never reuses a stale tracked value or error', () => {
+  const input = observable.box(1);
+  const read = vi.fn(() => {
+    if (!input.get()) throw Error('empty');
+    return { id: input.get() };
+  });
+  const item = computed(read);
+  const initial = record(() => item.get());
+  initial.stop();
+  expect(item.get()).not.toBe(initial.values[0]);
+  input.set(0);
+  expect(() => item.get()).toThrow('empty');
+  input.set(2);
+  const direct = item.get();
+  const next = record(() => item.get());
+  expect(next.values).toEqual([{ id: 2 }]);
+  expect(next.values[0]).not.toBe(direct);
+  expect(read).toHaveBeenCalledTimes(5);
+});
+
+test.each(['structural', 'shallow'] as const)(
+  '%s equality publishes a new map when the order of the same entries changes',
+  (kind) => {
+    const rows = observable.map({ a: 1, b: 2 });
+    const snapshot = computed(() => new Map(rows), { equals: comparer[kind] });
+    const view = record(() => [...snapshot.get().keys()]);
+    rows.replace({ b: 2, a: 1 });
+    rows.replace({ b: 2, a: 1 });
+    expect(view.values).toEqual([
+      ['a', 'b'],
+      ['b', 'a'],
+    ]);
+  },
+);
+
+test.each(['structural', 'shallow'] as const)(
+  '%s map comparison preserves NaN keys, missing values and key order',
+  (kind) => {
+    const compare = comparer[kind];
+    const original = new Map([
+      [NaN, undefined],
+      [0, 'zero'],
+    ]);
+    expect(
+      compare(
+        original,
+        new Map([
+          [NaN, undefined],
+          [-0, 'zero'],
+        ]),
+      ),
+    ).toBe(true);
+    expect(
+      compare(
+        original,
+        new Map([
+          [1, undefined],
+          [0, 'zero'],
+        ]),
+      ),
+    ).toBe(false);
+    expect(
+      compare(
+        original,
+        new Map([
+          [0, 'zero'],
+          [NaN, undefined],
+        ]),
+      ),
+    ).toBe(false);
+    expect(
+      compare(
+        original,
+        new Map([
+          [NaN, undefined],
+          [0, 'other'],
+        ]),
+      ),
+    ).toBe(false);
+  },
+);
+
+test('a cached error is rethrown on a direct read and clears on a later write', () => {
+  const id = observable.box(0);
+  const failure = new Error('invalid id');
+  const read = vi.fn(() => {
+    if (!id.get()) throw failure;
+    return id.get();
+  });
+  const current = computed(read, { keepAlive: true });
+  expect(() => current.get()).toThrow(failure);
+  expect(() => current.get()).toThrow(failure);
+  expect(read).toHaveBeenCalledOnce();
+  id.set(1);
+  expect(current.get()).toBe(1);
+  id.set(0);
+  expect(() => current.get()).toThrow(failure);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+test('a cached result read between writes is checked again at the end of the action', () => {
+  const source = observable.box(0);
+  const page = computed(() => source.get() % 3, { keepAlive: true });
+  const view = record(() => page.get());
+  runInAction(() => {
+    source.set(3);
+    expect(page.get()).toBe(0);
+    source.set(4);
+    expect(page.get()).toBe(1);
+    source.set(6);
+  });
+  expect(view.values).toEqual([0, 0]);
+  expect(page.get()).toBe(0);
+});

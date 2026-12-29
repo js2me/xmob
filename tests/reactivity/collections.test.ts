@@ -85,15 +85,16 @@ test.each([
       return values;
     },
   },
-])('map $name observes insertion, replacement and removal in order', ({ read }) => {
+])('map $name observes insertion, replacement, reordering and removal', ({ read }) => {
   const map = observable.map<string, number>();
   const view = record(() => read(map));
   map.merge({ a: 1, b: 2 });
   map.set('b', 2);
   map.set('b', 3);
+  map.replace({ b: 3, a: 1 });
   map.delete('a');
   map.clear();
-  expect(view.values).toEqual([[], [1, 2], [1, 3], [3], []]);
+  expect(view.values).toEqual([[], [1, 2], [1, 3], [3, 1], [3], []]);
 });
 
 test('map.replace leaves unchanged lookups and surviving membership subscriptions alone', () => {

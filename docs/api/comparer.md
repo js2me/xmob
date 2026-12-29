@@ -30,6 +30,6 @@ All four functions implement `IEqualsComparer<T> = (previous: T, next: T) => boo
 
 ## How collections compare {#collection-equality}
 
-Both `shallow` and `structural` compare objects by enumerable string keys, arrays by position and maps by key. For sets, iteration order matters. Dates match by timestamp and regular expressions by their string representation.
+Both `shallow` and `structural` compare objects by enumerable string keys and arrays by position. Iteration order matters for maps and sets. Map keys must match by identity, including in a structural comparison. Dates match by timestamp and regular expressions by their string representation.
 
 Comparing an object with itself after a mutation can’t recover the old values. Return the field you care about or build a fresh snapshot, as in the example above.

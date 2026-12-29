@@ -174,3 +174,33 @@ test('cancelling an unresolved when releases its entire computed chain', async (
   id.set(1);
   expect(release).toHaveBeenCalledOnce();
 });
+
+test('direct reads before a scheduled autorun never leave part of a chain stale', () => {
+  const count = observable.box(1);
+  const twice = computed(() => count.get() * 2);
+  const label = computed(() => String(twice.get()));
+  const pending: Array<() => void> = [];
+  const snapshots: unknown[] = [];
+  const stop = autorun(() => snapshots.push([count.get(), twice.get(), label.get()]), {
+    scheduler: (run) => pending.push(run),
+  });
+  try {
+    runInAction(() => {
+      count.set(2);
+      expect(label.get()).toBe('4');
+    });
+    pending.shift()!();
+    count.set(3);
+    expect(label.get()).toBe('6');
+    count.set(4);
+    expect(twice.get()).toBe(8);
+    expect(pending).toHaveLength(1);
+    pending.shift()!();
+    expect(snapshots).toEqual([
+      [2, 4, '4'],
+      [4, 8, '8'],
+    ]);
+  } finally {
+    stop();
+  }
+});

@@ -194,6 +194,106 @@ export function benchmark({ makeAutoObservable, autorun, observable, computed, r
     );
   }
 
+  function direct(count, keepAlive = false) {
+    const inputs = Array.from({ length: count }, () => observable.box(1));
+    let gets = 0,
+      sum = 0;
+    const result = computed(
+      () => {
+        gets++;
+        if (count === 1) return inputs[0].get();
+        let value = 0;
+        for (const input of inputs) value += input.get();
+        return value;
+      },
+      { keepAlive },
+    );
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) sum += result.get();
+      },
+      verify(n, total) {
+        check(sum, n * count);
+        check(gets, keepAlive ? 1 : total);
+        sum = 0;
+      },
+    };
+  }
+
+  function dependencies(repeat) {
+    const inputs = Array.from({ length: 100 }, (_, i) => observable.box(i + 1));
+    const tick = observable.box(0);
+    let hits = 0,
+      value = 0;
+    const dispose = autorun(() => {
+      const reverse = tick.get() % 2;
+      value = 0;
+      for (let i = 0; i < inputs.length; i++) {
+        if (repeat) value += inputs[i].get() + inputs[0].get();
+        else value += (i + 1) * inputs[reverse ? 99 - i : i].get();
+      }
+      hits++;
+    });
+    const edit = () => tick.set(tick.get() + 1);
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) runInAction(edit);
+      },
+      verify(_, total) {
+        check(hits, total + 1);
+        check(value, repeat ? 5150 : total % 2 ? 171700 : 338350);
+      },
+      dispose,
+    };
+  }
+
+  function queue(replace) {
+    const input = Array.from({ length: 100 }, (_, i) => i);
+    const rows = observable.array(input);
+    let previous = 0,
+      step = 0,
+      hits = 0,
+      first = 0;
+    const dispose = autorun(() => {
+      first = rows[0];
+      hits++;
+    });
+    function edit() {
+      step++;
+      if (replace) {
+        input[0] = step;
+        previous = rows.replace(input)[0];
+      } else {
+        rows.push(99 + step);
+        previous = rows.shift();
+      }
+    }
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) runInAction(edit);
+      },
+      verify(_, total) {
+        check(hits, total + 1);
+        check(first, total);
+        check(previous, total - 1);
+        check(rows.length, 100);
+        check(rows[99], replace ? 99 : 99 + total);
+      },
+      dispose,
+    };
+  }
+
+  function lastIndex() {
+    const rows = observable.array(Array.from({ length: 100 }, (_, i) => i));
+    return collection(
+      () => {
+        rows[0] = rows[0] ? 0 : -1;
+      },
+      () => rows.findLastIndex((n) => n < 0),
+      (total) => -(1 - (total % 2)),
+    );
+  }
+
   const cases = {
     'Create store + read field': create,
     'Increment, no subscribers': () => counter(0),
@@ -234,6 +334,14 @@ export function benchmark({ makeAutoObservable, autorun, observable, computed, r
     'Change + sum 100 product prices': prices,
     'One autorun reads 100 boxes': () => boxes(100),
     'One autorun reads 1000 boxes': () => boxes(1000),
+    'Read unobserved computed': () => direct(1),
+    'Read unobserved sum of 100 boxes': () => direct(100),
+    'Read keepAlive computed': () => direct(1, true),
+    'Reverse order of 100 box reads': () => dependencies(false),
+    'Repeat a box between 100 reads': () => dependencies(true),
+    'Replace 100 array items': () => queue(true),
+    'Push and shift at length 100': () => queue(false),
+    'Change + findLastIndex of 100': lastIndex,
   };
 
   const results = {};

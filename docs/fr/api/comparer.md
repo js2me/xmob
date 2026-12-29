@@ -30,6 +30,6 @@ Les quatre fonctions respectent la signature `IEqualsComparer<T> = (previous: T,
 
 ## Comparaison des collections {#collection-equality}
 
-`shallow` et `structural` comparent les propriétés énumérables des objets par leurs clés de type chaîne, les tableaux par position et les Map par clé. Pour les Set, l’ordre de parcours compte. Les dates sont comparées par horodatage et les expressions régulières par leur représentation textuelle.
+`shallow` et `structural` comparent les objets par leurs clés de type chaîne énumérables et les tableaux par position. L’ordre de parcours compte pour les Map et les Set. Si une clé de Map est un objet, sa référence doit être identique même pour une comparaison structurelle. Les dates se comparent par horodatage et les expressions régulières par leur représentation textuelle.
 
 Comparer un objet à lui-même après l’avoir modifié ne permet pas de retrouver ses anciennes valeurs. Renvoyez le champ qui vous intéresse ou créez une nouvelle copie à chaque exécution, comme dans l’exemple.
