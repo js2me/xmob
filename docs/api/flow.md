@@ -2,7 +2,7 @@
 
 `flow(generator)` turns a synchronous generator into a function that returns a `CancellablePromise<T>`. Each step runs in its own [action](action.md), including the code that resumes after `yield`.
 
-Reset loading indicators in `finally` so failed and cancelled requests also clear them.
+Put synchronous cleanup in `finally` so it also runs on failure or cancellation.
 
 ```ts
 import { flow, observable } from '@xmob/core';

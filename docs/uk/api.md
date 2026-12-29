@@ -41,7 +41,7 @@ description: Знайдіть функцію xmob за пакетом, пере�
 
 ### Як перевірити, що відстежує xmob {#inspect-a-value}
 
-Після `const order = observable({ price: 4 })` виклик [`isObservable(order)`](api/is-observable.md) поверне `true`. Якщо передати `order.price`, перевірятиметься число `4`, тому результат — `false`. Для перевірки самої властивості викличте [`isObservableProp(order, 'price')`](api/is-observable.md#properties).
+[`isObservable(value)`](api/is-observable.md) перевіряє саме значення. За примітивом не можна визначити, чи відстежується поле, з якого його прочитали. Для перевірки поля використовуйте [`isObservableProp(object, key)`](api/is-observable.md#properties).
 
 | Що перевірити                         | Функції                                                                                                            |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -62,9 +62,10 @@ description: Знайдіть функцію xmob за пакетом, пере�
 
 ### Впровадження залежностей {#dependency-injection}
 
-- Створюйте [моделі та спільні сервіси](api/inject.md#models) через `inject`, `inject.factory`, `inject.scoped` і `inject.singleton`. Завантажуйте клас на вимогу через [`inject.lazy`](api/inject.md#lazy).
+- [`inject(Class, ...args)`](api/inject.md#models) створює новий екземпляр під час кожного виклику. Для одного екземпляра на інжектор використовуйте `inject.scoped`, на кореневий інжектор — `inject.singleton`.
+- `inject.factory` зберігає поточний інжектор для подальших викликів. [`inject.lazy`](api/inject.md#lazy) також відкладає завантаження класу до першого виклику фабрики.
 - Реєструйте сервіси через [`createInjector` та `Injector`](api/create-injector.md). За допомогою [`inject.get(Injector)`](api/create-injector.md#lifetime) отримуйте сигнал скасування й реєструйте функції очищення.
-- Запитуйте сервіс через [`inject.get`](api/inject.md). Використовуйте [`InjectionToken` та `Injectable`](api/inject.md#injectiontoken-and-injectable) для іменування залежності або реєстрації класу сервісу.
+- [`inject.get`](api/inject.md) повертає значення найближчого провайдера. Якщо провайдера немає, `inject.optional` поверне `null`. Для створення токена та реєстрації класу є [`InjectionToken` і `Injectable`](api/inject.md#injectiontoken-and-injectable).
 - Отримайте поточний інжектор або виконайте функцію з іншим через [`getCurrentInjector` та `runInInjectionContext`](api/inject.md#injection-context). Ті самі функції доступні з `@xmob/core/di`.
 
 ### Типи TypeScript {#typescript-types}

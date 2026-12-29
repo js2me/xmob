@@ -31,9 +31,9 @@ stop();
 
 Once the owner is active, the first read runs at the end of the current batch. `delay` and `scheduler` affect only later reads.
 
-## Watch the name even if the user object changes {#select-individual-fields}
+## Track individual fields {#select-individual-fields}
 
-Tracking `state.user` alone misses edits to fields on the same object. Select the name fields and compare them with `comparer.shallow` so replacing the user with an identical name won’t trigger the effect.
+`() => state.user` tracks replacement of the object. To track changes to its fields, read them in the expression. When returning an array of fields, use `comparer.shallow` to compare its elements.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

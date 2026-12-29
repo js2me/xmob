@@ -8,11 +8,11 @@ import Examples from '../components/Examples.vue'
 
 <Examples />
 
-## Fonctionnement de la liste de fichiers {#file-review}
+## JSX commun à React et Solid {#file-review}
 
 Les versions React et Solid partagent le même [JSX](../examples/file-list.tsx) et les mêmes [modèles](../examples/review.ts). Seul le point d’entrée change.
 
-Cochez un fichier avec le filtre actif, puis désactivez le filtre. La ligne revient cochée, car [la liste conserve les coches](scopes.md#dependency-injection) même quand une ligne disparaît.
+Les instances de `Row` reçoivent [la même instance de `ReviewedFiles`](scopes.md#dependency-injection) du modèle parent `Review`. Le filtrage peut démonter `Row` sans réinitialiser le service.
 
 ::: code-group
 
@@ -28,15 +28,15 @@ Cochez un fichier avec le filtre actif, puis désactivez le filtre. La ligne rev
 
 :::
 
-Pour modifier l’exemple, lancez `pnpm dev:react` ou `pnpm dev:solid`. La section [Modèles de composants](models.md) explique comment une ligne reçoit ses nouvelles props et retrouve son parent.
+Lancez `pnpm dev:react` ou `pnpm dev:solid` en local. Le guide des [modèles de composants](models.md) explique la mise à jour des props et l’accès au modèle parent.
 
 <div id="connect-a-microfrontend"></div>
 
-## Un panneau avec son propre compteur {#connect-a-module}
+## État du module après reconnexion {#connect-a-module}
 
-Dans l’onglet **Modules**, cliquez une fois sur **Vérifier le fichier suivant**, puis cochez **Connecter le panneau de suivi**. L’application a déjà compté un fichier. Le panneau démarre à zéro.
+Dans l’onglet **Modules**, cliquez une fois sur **Vérifier le fichier suivant**, puis cochez **Connecter le panneau de suivi**.
 
-Vérifiez deux autres fichiers. L’application en affiche trois, le panneau deux. Déconnectez le panneau, puis reconnectez-le. L’application reste à trois et le panneau repart de zéro. Il compte seulement les fichiers vérifiés depuis sa connexion.
+Cliquez deux fois de plus sur **Vérifier le fichier suivant**, puis déconnectez et reconnectez le module. La valeur partagée reste à 3. La nouvelle instance de `Progress` repart de 0.
 
 ::: code-group
 
@@ -50,4 +50,4 @@ Vérifiez deux autres fichiers. L’application en affiche trois, le panneau deu
 
 :::
 
-Lancez `pnpm dev:modules` pour modifier [l’application](../examples/modules/main.ts) ou [le panneau](../examples/modules/progress.ts) en local. La section [Chargement et déchargement des modules](modules.md) montre comment annuler un chargement en cours et libérer les ressources à la fermeture du panneau.
+Lancez `pnpm dev:modules` pour tester [l’application](../examples/modules/main.ts) et [le module](../examples/modules/progress.ts) en local. Consultez le [guide des modules](modules.md) pour l’annulation et le nettoyage.

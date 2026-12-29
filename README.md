@@ -43,7 +43,7 @@ Mutate observable state in place. Assign fields, edit nested objects, push to ar
 
 ## A model per component
 
-Use `component` when each panel needs its own progress counter. A child can [reach the nearest panel](docs/models.md#inject-a-parent-model) without passing the model through intermediate components.
+Each mounted `Panel` has its own `Review` instance. A child can [access the nearest instance](docs/models.md#inject-a-parent-model) without passing it through intermediate components.
 
 ```tsx
 import { component, inject, makeAutoObservable } from '@xmob/core';
@@ -74,7 +74,7 @@ export const Panel = component(Review, (review) => (
 ));
 ```
 
-Changing a panel’s title preserves its progress. Unmounting the panel releases its model and subscriptions.
+Updating props preserves the model and its state. Unmounting the component releases the model and its subscriptions.
 
 ### Creating and sharing models
 
@@ -93,9 +93,9 @@ class ProductPage {
 }
 ```
 
-Two dialogs opened together share one download and get [independent drafts](examples/models/product-form.ts). Keep `return await` so `using` releases the form only after the dialog closes.
+Concurrent calls share the import and return independent [`ProductForm` instances](examples/models/product-form.ts). Keep `return await` so `using` disposes of the instance only after `form.open()` settles.
 
-Use `inject.scoped(Cart)` for a cart shared by a page and its children. Children call `inject.get(Cart)` or `inject.optional(Cart)` to read it. `inject.singleton(Session)` shares a session across an application root. Create a separate root per SSR request. See [how a list shares a service with its rows](examples/review.ts).
+`inject.scoped(Cart)` creates one `Cart` per injector. Descendants can [access the same instance](examples/review.ts) with `inject.get(Cart)` or use `inject.optional(Cart)` to get `null` if no provider exists. `inject.singleton(Session)` creates one `Session` per root injector. Use a separate root for each SSR request.
 
 When upgrading, change service lookups from `inject(Token)` to `inject.get(Token)` and replace `inject(DestroyRef)` with `inject.get(Injector)`. Upgrade the core, renderer and Vite plugin together.
 
@@ -162,9 +162,9 @@ pnpm dev:react
 
 | Run                | Example                                                                        |
 | ------------------ | ------------------------------------------------------------------------------ |
-| `pnpm dev:react`   | [File review mounted in React](examples/react/main.tsx)                        |
-| `pnpm dev:solid`   | [File review mounted in Solid](examples/solid/main.tsx)                        |
-| `pnpm dev:modules` | [Connect and disconnect a lazy panel](examples/modules/main.ts)                |
+| `pnpm dev:react`   | [Mount `FileList` in React](examples/react/main.tsx)                           |
+| `pnpm dev:solid`   | [Mount `FileList` in Solid](examples/solid/main.tsx)                           |
+| `pnpm dev:modules` | [Connect and disconnect a lazy module](examples/modules/main.ts)               |
 | `pnpm example:api` | [Generate a typed API client and run it offline](examples/queries-api/main.ts) |
 
 The React and Solid examples share [the same JSX](examples/file-list.tsx) and [the same models](examples/review.ts).
@@ -179,7 +179,7 @@ Keep translations under `docs/<lang>/` with the same paths and heading IDs as th
 
 Edit menu and search labels in [docs/locales.ts](docs/locales.ts), tooltips and screen reader labels in [docs/controls.ts](docs/controls.ts), and the text inside each demo in [examples/locale.ts](examples/locale.ts).
 
-The [examples page](docs/examples.md) includes the React and Solid demos and a lazy progress panel, each with its source code. Run the command again after changing an example to refresh its embedded build.
+The [examples page](docs/examples.md) includes the React, Solid and lazy module demos with their source code. Run the command again after changing an example to refresh its embedded build.
 
 `pnpm docs:build` checks the TypeScript snippets and builds the site in `docs/.vitepress/dist`. Preview it with `pnpm docs:serve`. Successful [CI builds on main](https://github.com/js2me/xmob/actions/workflows/main.yml?query=branch%3Amain) keep a downloadable `xmob-docs` artifact for seven days. Serve the extracted files under `/xmob/`.
 

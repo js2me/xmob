@@ -2,7 +2,7 @@
 
 `observable.map<K, V>(initial?, options?)` は `ObservableMap<K, V>` を作ります。空で始めるか、文字列キーを持つオブジェクトやキーと値のペアのイテラブル（`IObservableMapInitialValues<K, V>`）を渡します。
 
-キーが存在する前から購読できます。商品カードは他の商品の更新に反応せず、自分のデータの到着を待てます。
+キーが存在する前から購読できます。他のキーを変更してもこの購読には影響しません。
 
 ```ts
 import { autorun, observable } from '@xmob/core';

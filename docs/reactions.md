@@ -1,6 +1,6 @@
 # Reactions
 
-When the user selects a file, a reaction can load its preview. If they switch files before the request finishes, [`onCleanup`](#restart-work-when-inputs-change) can cancel it. For a value like the number of selected files, use [`computed`](computed.md).
+Use reactions for side effects and [`computed`](computed.md) for derived values. Register [`onCleanup`](#restart-work-when-inputs-change) to cancel pending work before the next run or when the subscription stops.
 
 ## What autorun tracks on each run {#track-synchronous-reads-with-autorun}
 
@@ -44,7 +44,7 @@ review.file = 'test.ts';
 stop();
 ```
 
-With [`reaction`](api/reaction.md) you can log who opened a file without adding a log entry every time the user changes.
+Reading `review.user` only in the effect prevents changes to that field from triggering [`reaction`](api/reaction.md).
 
 Only the first function collects dependencies. The second runs as an action. By default it waits for a change. With `fireImmediately: true` it also runs at startup with `undefined` for the previous value.
 
@@ -65,9 +65,9 @@ A pending promise rejects with `WHEN_CANCELLED` if you call `ready.cancel()`, `W
 
 If you prefer a callback, [`when(predicate, effect)`](api/when.md) runs the effect once and returns a function that lets you stop waiting.
 
-## Cancel a request when the file changes {#restart-work-when-inputs-change}
+## Cancelling a request when inputs change {#restart-work-when-inputs-change}
 
-Read `props.id` synchronously so `autorun` can track it. Cancel the previous request when switching files or closing the preview. Also check the signal before writing a result, in case the previous request had already completed.
+Read `props.id` synchronously so `autorun` can track it. Cancel the request on a change or unmount. Check the signal before writing the result in case the request already finished.
 
 ```tsx
 import { autorun, component, makeAutoObservable } from '@xmob/core';

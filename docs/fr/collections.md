@@ -1,6 +1,6 @@
 # Collections et instantanés {#collections-and-snapshots}
 
-Dans une liste de fichiers, un [tableau](api/observable-array.md) fixe l’ordre d’affichage, une [Map](api/observable-map.md) retrouve un fichier par son identifiant et un [Set](api/observable-set.md) conserve les identifiants sélectionnés. Un objet simple convient aux filtres nommés comme `owner`. Ces quatre structures peuvent être modifiées sur place.
+Utilisez un [tableau](api/observable-array.md) pour l’accès par indice, une [Map](api/observable-map.md) pour la recherche par clé et un [Set](api/observable-set.md) pour les valeurs uniques. Un objet simple convient aux champs nommés. Ces quatre structures se modifient sur place.
 
 ## Modifier un tableau sur place {#arrays}
 
@@ -39,7 +39,7 @@ selected.replace(['b', 'c']);
 stop();
 ```
 
-Une ligne peut s’abonner à son fichier par identifiant avant même le chargement de la liste. Modifier un autre fichier ne déclenchera pas cet abonnement.
+`map.get(id)` permet de s’abonner à une clé avant sa création. Les modifications des autres clés ne déclenchent pas cet abonnement.
 
 | Lecture                                   | Ce qui déclenche la mise à jour                                 |
 | ----------------------------------------- | --------------------------------------------------------------- |
@@ -66,7 +66,7 @@ remove(filters, 'owner');
 stop();
 ```
 
-Lisez `filters.owner` pour suivre la valeur et `'owner' in filters` pour suivre la présence du champ. Pour détecter aussi l’ajout d’autres filtres, utilisez `keys(filters)`.
+`filters.owner` suit la valeur, `'owner' in filters` la présence de la clé et `keys(filters)` l’ensemble des clés. Seule la dernière expression réagit à l’ajout d’une autre clé.
 
 [`keys`, `values` et `entries`](api/collection-helpers.md) renvoient des tableaux. `get` lit une valeur et `has` vérifie la présence d’une clé. `set` écrit un champ, en modifie plusieurs à la fois ou ajoute une valeur à un Set. `remove` supprime un champ, une entrée de Map ou un élément de Set. Dans un tableau, il retire l’élément à l’indice donné et décale les suivants.
 

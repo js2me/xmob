@@ -22,4 +22,4 @@ profile.name = 'Lin';
 
 ## Если поле уже есть {#updating-an-existing-key}
 
-Чтобы изменить имя, запишите его прямо в `profile.name`. Если снова добавить наблюдаемое поле через `extendObservable`, возникнет ошибка [xmob 6](/ru/errors/6.md). Для подписки на ключ ещё до его появления подойдёт [`observable.object`](observable.md#observable-object) или [`observable.map`](observable-map.md).
+Существующие поля вроде `profile.name` обновляйте прямым присваиванием. Повторное добавление наблюдаемого поля через `extendObservable` вызовет ошибку [xmob 6](/ru/errors/6.md). Для подписки на ключ ещё до его появления подойдёт [`observable.object`](observable.md#observable-object) или [`observable.map`](observable-map.md).

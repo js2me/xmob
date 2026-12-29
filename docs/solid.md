@@ -2,7 +2,7 @@
 
 For Solid 1.9, [install](getting-started.md#solid) `@xmob/core`, `@xmob/solid` and `@xmob/vite-plugin`. Keep `vite-plugin-solid` in your Vite config. The xmob plugin sets up tracking before the JSX modules run.
 
-## Where to read the file count {#keep-reads-inside-reactive-expressions}
+## Reading observable values in JSX {#keep-reads-inside-reactive-expressions}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -13,9 +13,9 @@ export function FileCount() {
 }
 ```
 
-Solid runs the component body once per mount. Each button can keep its own array there and update just the JSX expression that depends on it.
+Solid runs the component body once per mount. Each `FileCount` instance gets its own array. Only the JSX expressions that read it need to update.
 
-If you move the read to `const total = files.length` above the return statement, the label will stay at one. Use `const total = () => files.length` and call `total()` inside JSX to read the current length.
+`const total = files.length` in the component body captures the initial value. Read `files.length` in JSX or call an accessor such as `const total = () => files.length` there.
 
 `obs` is deprecated and remains available for `mobx-solid` compatibility. With `xmob()`, read observables directly in JSX or use [`createMemo`](#combine-solid-signals-with-xmob) to cache a derived value. Without the plugin, call `enableObservableTracking()` from `@xmob/solid` before creating reactive computations.
 
@@ -73,4 +73,4 @@ export function attachPage(container: HTMLElement, project: string) {
 
 Call `renderPage` on the server. In the browser, call `attachPage` on the container that holds that HTML. Save the function it returns and call it when removing the root. [Model subscriptions](ssr.md) start after the client mounts the component.
 
-[Try the file list](examples.md) or open its [Solid entry point](../examples/solid/main.tsx).
+[Live example](examples.md) · [Solid entry point](../examples/solid/main.tsx)

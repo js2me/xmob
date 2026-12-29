@@ -33,7 +33,7 @@ try {
 ## Définir des routes et des groupes {#routes}
 
 - `route(path, options?)` renvoie une `Route`. `InputParams` décrit les paramètres acceptés par `open` et `createUrl`. `PathParams` décrit les chaînes extraites de l’URL. Utilisez [`extend` pour les chemins imbriqués](/fr/routing.md#matching-and-nested-paths).
-- Utilisez `virtual(options?)` pour créer une [`VirtualRoute`](/fr/routing.md#virtual-routes) pour un panneau ou une boîte de dialogue.
+- `virtual(options?)` crée une [`VirtualRoute`](/fr/routing.md#virtual-routes) sans chemin propre.
 - `group(routes, options?)` crée un `RouteGroup`. Pour choisir la route à ouvrir par défaut, passez `{ index: route }`.
 
 ## Naviguer et vérifier le résultat {#navigation}

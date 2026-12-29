@@ -37,7 +37,7 @@ pnpm exec xmob generate api --config services/users/api.config.ts
 pnpm exec xmob generate --help
 ```
 
-## Load and rename a user {#use-the-generated-endpoints}
+## Calling generated functions {#use-the-generated-endpoints}
 
 Pass path parameters at the top level. Use `body` for the payload, `query` for URL parameters, `headers` for headers and `requestParams` for Fetch options such as `signal`. Replace `https://api.example.com` with your server URL.
 
@@ -66,11 +66,13 @@ try {
 }
 ```
 
-Both `getUser(params)` and `getUser.request(params)` return a promise for an `HttpResponse`. Read `data` for the user, `status` and `headers` for HTTP details, or `originalResponse` for the Fetch response. An unsuccessful status rejects the promise with an `HttpResponse` carrying `error`. In a catch block, `isHttpBadResponse(error, 404)` distinguishes a missing user from a network or validation failure.
+`getUser(params)` and `getUser.request(params)` both return a promise for an `HttpResponse`. Read `data` for the response body, `status` and `headers` for HTTP metadata, and `originalResponse` for the original Fetch response.
+
+An unsuccessful HTTP status rejects the promise with an `HttpResponse` containing `error`. In `catch`, `isHttpBadResponse(error, 404)` distinguishes HTTP 404 from network and validation errors.
 
 Without an `HTTP_CLIENT` provider, a direct call uses the platform’s `fetch`. Configure `HttpClient` to share `baseUrl`, `baseApiParams` or a custom `fetch`. An async `interceptor(params)` can return updated request options. A `baseUrl` on the request overrides both the client’s URL and the server URL in the schema.
 
-## Follow the user ID in a model {#reactive-reads-and-writes}
+## Reactive parameters and mutations {#reactive-reads-and-writes}
 
 Queries and mutations keep the HTTP client and nearest `QUERY_CLIENT` they had at creation time, even on later refreshes. Outside an injector, pass `client` or `queryClient` and optionally `httpClient`. Call `destroy()` on each standalone query and mutation when you finish.
 
@@ -96,15 +98,15 @@ export class Profile {
 
 **Sharing a cache entry.** Each `transform` function normally has its own cache entry. To share an entry across equivalent transforms, give them the same `uniqKey`, such as `'name'`. That also makes the key predictable for SSR.
 
-For account-specific data, include the account ID. A function can build the key from observable fields. Use JSON-compatible values. Keep credentials in transport settings. Of the `requestParams` options, only the effective base URL affects the key.
+A function can derive the key from observable fields. Include all inputs that affect the result as JSON-compatible values. Of the `requestParams` options, only the effective base URL affects the key. Keep credentials in HTTP client settings.
 
 **After a save.** A successful mutation runs `invalidateEndpoints`. You can filter by `endpoint`, `operationId`, `namespace`, `group`, `tag` or `predicate`. Match names with a string, array or regular expression. `'by-tag'` and `'by-group'` select related operations in the same namespace. `true` tries the group first, then tags.
 
 **Cancellation.** The client cancels reads when no one needs them. Destroying a mutation aborts its active requests. You can also supply `requestParams.signal`.
 
-For SSR, give each request its own injector. To supply a complete user record, call `client.setQueryData(getUser.toQueryKey({ id: 1 }), user)` inside it. The component reads that entry during rendering and subscribes once it mounts. Use the same base URL and key in the browser. A transformed result like the name above needs its own matching key.
+For SSR, use a separate injector per request. Populate the cache with `client.setQueryData(getUser.toQueryKey({ id: 1 }), user)`. The component reads the entry during rendering and subscribes on mount. Use the same base URL and key in the browser. A transformed result needs its own key.
 
-## Add a “Load more” button {#load-more-pages}
+## Pagination with `toInfiniteQuery` {#load-more-pages}
 
 `toInfiniteQuery` builds on [`infiniteQuery`](queries.md#load-pages). All pages with the same filters share a cache entry.
 

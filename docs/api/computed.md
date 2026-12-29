@@ -2,8 +2,6 @@
 
 `computed(read, options?)` calculates a value when you ask for it and tracks the fields used in the calculation. Its subscribers update when the result changes.
 
-If you only need to show whether an item is sold out, the difference between two items and one doesn’t matter.
-
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
 
@@ -44,7 +42,7 @@ For a standalone calculation, pass `IComputedValueOptions<T>` after `read`.
 
 ## Write through a setter {#writable-values}
 
-Keep one source of truth for both units. Whether the user edits hours or minutes, the next calculation will use the same duration.
+A setter writes back to the source. The computed value needs no separate storage.
 
 ```ts
 import { computed, observable } from '@xmob/core';

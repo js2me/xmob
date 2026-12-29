@@ -2,7 +2,7 @@
 
 Pour Solid 1.9, [installez](getting-started.md#solid) `@xmob/core`, `@xmob/solid` et `@xmob/vite-plugin`. Gardez `vite-plugin-solid` dans la configuration Vite. Le plugin xmob active le suivi avant l’exécution des modules JSX.
 
-## Où lire le nombre de fichiers {#keep-reads-inside-reactive-expressions}
+## Lire des valeurs observables dans le JSX {#keep-reads-inside-reactive-expressions}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -13,9 +13,9 @@ export function FileCount() {
 }
 ```
 
-Solid exécute le corps du composant une fois par montage. Chaque bouton peut donc y conserver son propre tableau et ne mettre à jour que l’expression JSX qui en dépend.
+Solid exécute le corps du composant une fois par montage. Chaque instance de `FileCount` a son propre tableau. Seules les expressions JSX qui le lisent sont actualisées quand il change.
 
-Si vous déplacez la lecture dans `const total = files.length` avant le return, le bouton continuera d’afficher 1. Définissez plutôt `const total = () => files.length` et appelez `total()` dans le JSX pour lire la longueur actuelle.
+Dans le corps du composant, `const total = files.length` conserve la valeur initiale. Lisez `files.length` dans le JSX directement ou via une fonction comme `const total = () => files.length`.
 
 La fonction `obs` est obsolète. Elle reste disponible pour assurer la compatibilité avec `mobx-solid`. Avec `xmob()`, lisez les champs observables directement dans le JSX ou utilisez [`createMemo`](#combine-solid-signals-with-xmob) pour mettre un résultat en cache. Sans le plugin, appelez `enableObservableTracking()` depuis `@xmob/solid` avant de créer les calculs réactifs.
 
@@ -73,4 +73,4 @@ export function attachPage(container: HTMLElement, project: string) {
 
 Appelez `renderPage` sur le serveur. Dans le navigateur, appelez `attachPage` sur le conteneur de ce HTML. Gardez la fonction renvoyée et appelez-la quand vous retirez la racine. Les [abonnements du modèle](ssr.md) démarrent après le montage du composant côté client.
 
-[Essayez la liste de fichiers](examples.md) ou ouvrez son [point d’entrée Solid](../examples/solid/main.tsx).
+[Exemple interactif](examples.md) · [Point d’entrée Solid](../examples/solid/main.tsx)

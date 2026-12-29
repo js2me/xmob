@@ -1,8 +1,8 @@
 # Injection de dépendances {#dependency-injection}
 
-Deux onglets peuvent afficher des projets différents tout en partageant la même session. Avec l’injection de dépendances (DI), chacun demande un nom de projet et une session. Un **injecteur** les recherche. Un **fournisseur** indique quelle valeur renvoyer ou comment la créer.
+L’**injecteur** recherche les dépendances par jeton. Un **fournisseur** définit une valeur ou indique comment la créer. Un injecteur enfant hérite des fournisseurs de son parent et peut les redéfinir localement.
 
-Choisissez où enregistrer un service selon sa durée de vie. Fermer un onglet doit laisser la session ouverte. En [SSR](ssr.md#per-request-state), créez une racine par requête.
+L’injecteur où la classe est enregistrée gère la durée de vie de l’instance. Après `tab.destroy()`, l’instance de `Session` reste disponible à la racine. En [SSR](ssr.md#per-request-state), créez une racine par requête.
 
 ```ts
 import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
@@ -45,7 +45,7 @@ Pour donner à chaque [modèle de composant](models.md#choose-a-factory-lifetime
 
 ## Un modèle distinct par appel {#owned-models}
 
-Les fiches produit ont chacune leurs abonnements et partagent un panier. Appelez `inject.scoped(Cart)` sur la page. Répéter cet appel dans chaque fiche répartirait les achats entre plusieurs paniers.
+Chaque instance de `Product` a ses propres abonnements. Dans `Product`, utilisez `inject.get(Cart)` pour partager l’instance de `Cart` de `ProductPage`. Avec `inject.scoped(Cart)`, chaque instance de `Product` aurait son propre `Cart`.
 
 ```ts
 import { inject } from '@xmob/core';
@@ -70,7 +70,7 @@ class ProductPage {
 }
 ```
 
-La fabrique conserve l’injecteur de la page, ce qui permet d’ajouter des fiches après `await`. Chaque modèle a un injecteur enfant pour ses `static providers`. Fermer la page libère les fiches, leurs requêtes et leurs abonnements. Si le modèle ne sert que le temps d’une opération, [utilisez `using`](api/inject.md#lazy).
+La fabrique conserve l’injecteur de `ProductPage` et fonctionne après `await`. Chaque instance de `Product` reçoit un injecteur enfant pour ses `static providers`. La destruction du parent libère les modèles, leurs requêtes et leurs abonnements. Utilisez [`using`](api/inject.md#lazy) pour libérer une instance plus tôt.
 
 ## Comment inject trouve une dépendance {#resolve-dependencies}
 
@@ -86,7 +86,7 @@ Importez les fonctions d’injection et de store par leur nom depuis `@xmob/core
 
 ### Créer un service à partir d’une prop {#register-a-service-from-constructor-inputs}
 
-Le client conserve l’URL utilisée à l’ouverture du panneau. Modifier la prop par la suite ne reconfigure pas la connexion existante.
+L’injecteur met en cache la première instance de `Client`. Modifier `props.url` ne relance pas la fabrique du fournisseur.
 
 ```ts
 import { inject, Injector } from '@xmob/core';
@@ -115,9 +115,9 @@ L’appel à `destroy()` déclenche l’annulation de `Injector.signal`. Toute r
 
 L’injecteur courant arrête aussi [`autorun`, `reaction` et `when`](reactions.md). Leurs fonctions de rappel peuvent appeler `inject.get(token)` de façon synchrone à chaque exécution. Pour choisir l’injecteur, utilisez `injector.run(() => autorun(...))`. Avec `{ manualCleanup: true }`, appelez vous-même la fonction d’arrêt. Si l’abonnement peut survivre à l’injecteur, récupérez les dépendances dès le départ.
 
-## Remplacer l’horloge dans un test {#override-a-service-in-a-test}
+## Remplacer un fournisseur dans un test {#override-a-service-in-a-test}
 
-Remplacez l’horloge dans un injecteur enfant pour fixer l’heure dans un seul test sans modifier `Date.now` pour les autres.
+Redéfinissez `Clock` dans un injecteur enfant pour isoler le test sans modifier `Date.now` globalement.
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';

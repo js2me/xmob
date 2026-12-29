@@ -1,10 +1,10 @@
 # モジュールの読み込みと切り離し {#modular-architecture}
 
-進捗パネルを閉じたら、パネルの購読は止めても、アプリではファイルを数え続けたいところです。`createModule()` を使うとパネル専用のサービスと購読をまとめて 1 回の呼び出しで切り離せます。同じ API をバックグラウンド処理、プラグイン、[マイクロフロントエンド](#microfrontends)にも使えます。
+`createModule()` はプラグイン、バックグラウンドタスク、[マイクロフロントエンド](#microfrontends)の接続を管理します。接続ごとに専用のインジェクターがあり、切断時にそのサービスと購読が解放されます。
 
-## 進捗をログに出すプラグイン {#connect-a-local-plugin}
+## ローカルプラグインの接続 {#connect-a-local-plugin}
 
-まずは同じファイルにプラグインを書きます。画面や別のビルドがなくても試せます。
+ローカルプラグインは UI や個別のビルドなしで動作します。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,17 +25,17 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-`mount` 中に作った[購読](reactions.md)はモジュールの[インジェクター](di.md)が管理します。接続を解除するとログの更新が止まり、アプリ側の集計は続きます。
+`mount` で作成した[購読](reactions.md)はモジュールの[インジェクター](di.md)が管理します。切断すると購読は解除され、モジュール外で定義した `reviewed` の値は残ります。
 
-## パネルを開くときだけ読み込む {#load-a-feature-on-demand}
+## モジュールの遅延読み込み {#load-a-feature-on-demand}
 
-`ModuleLoader` はモジュールまたはプロミスを返せます。使用頻度の低いパネルは `import()` で初めて開くときまで読み込みを遅らせます。パネルのモジュールから `mount` と必要に応じてローカルの `providers` をエクスポートします。
+`ModuleLoader` はモジュールまたは Promise を返します。`import()` を使うと `connect` の呼び出し時に読み込みが始まります。モジュールから `mount` と、必要に応じてローカルの `providers` をエクスポートします。
 
-[実例](examples.md)の **モジュール** タブを試すか、ローカルで `pnpm dev:modules` を実行します。[進捗パネルのコード](examples.md#connect-a-module)も確認できます。
+[実例](examples.md)の **モジュール** タブと[モジュールのコード](examples.md#connect-a-module)を確認できます。ローカルで試すには `pnpm dev:modules` を実行します。
 
-### アプリからパネルを開閉する {#connect-from-the-host}
+### ホストアプリからの接続 {#connect-from-the-host}
 
-アプリはルートインジェクターに `Workspace` を一度だけ登録します。アプリとパネルがどちらも `workspace.ts` からクラスをインポートするので、同じキーで現在のワークスペースを取得できます。
+ルートインジェクターの `Workspace` を共有するには、アプリとモジュールで同じコンストラクターをトークンとして使います。同じビルド内なら、同じファイルからクラスをインポートします。
 
 ```ts
 // workspace.ts
@@ -68,9 +68,9 @@ export function shutdown() {
 
 <div id="mount-the-remote"></div>
 
-### パネル専用のサービスを用意する {#mount-the-module}
+### モジュール内のプロバイダー {#mount-the-module}
 
-開き直すと `Review` は新しくなり、`Workspace` は同じままです。
+再接続時には新しい `Review` が作られ、ルートインジェクターの `Workspace` は再利用されます。
 
 ```ts
 // review.ts
@@ -92,9 +92,9 @@ export function mount({ onDestroy }: ModuleContext) {
 }
 ```
 
-ルートに合わせてパネルを開くには [`afterOpen`](routing.md#load-data-or-connect-a-module) で接続します。モジュールでは[アプリのクエリキャッシュを再利用する](queries.md#choose-the-cache-lifetime)か、専用のクライアントを登録できます。
+接続をルートのライフサイクルに合わせるには、[`afterOpen`](routing.md#load-data-or-connect-a-module) でモジュールを接続し、`connection.disconnect` を返します。モジュールは[アプリのクエリキャッシュを再利用](queries.md#choose-the-cache-lifetime)することも、専用のクライアントを登録することもできます。
 
-## 読み込み中にパネルを閉じた場合 {#readiness-and-cancellation}
+## 接続の完了とキャンセル {#readiness-and-cancellation}
 
 `connect(id, load, providers?)` はすぐに `ModuleConnection` を返します。読み込みの完了前でも切断できます。同じ ID でもう一度接続すると、読み込み中または接続済みのオブジェクトが返ります。新しいバージョンを読み込むには先に古い接続を切ります。
 
@@ -106,7 +106,7 @@ export function mount({ onDestroy }: ModuleContext) {
 
 接続を 1 つ閉じるには `disconnect(id)` または `connection.disconnect()` を使います。`modules.destroy()` は親インジェクターを残してすべての接続を閉じます。親を破棄した場合もその接続が閉じます。
 
-## React でパネルを描画する {#attach-a-component}
+## React コンポーネントのマウント {#attach-a-component}
 
 `review.ts` を `review.tsx` に変更し、中身を次のコードに置き換えます。ホストページには `<div id="review"></div>` を追加します。[`component`](models.md) にモジュールのインジェクターを渡すことで、`Panel` がアプリの `Workspace` を取得できます。
 
@@ -130,11 +130,11 @@ export function mount({ injector }: ModuleContext) {
 
 ## マイクロフロントエンド {#microfrontends}
 
-別途デプロイしたパネルも `connect` で接続し、`mount` をエクスポートします。アプリは Module Federation のランタイムや独自のレジストリからパネルを読み込めます。URL の選択、キャッシュの対象、再試行の処理はアプリが担当します。
+個別にデプロイしたモジュールも `mount` をエクスポートし、`connect` で接続します。ホストは Module Federation や独自のレジストリを利用でき、URL、キャッシュ、再試行を管理します。
 
 ### 別々のビルド間でサービスを共有する {#independent-bundles}
 
-各ビルドがそれぞれ `Workspace` クラスを含んでいると、2 つのコンストラクターは別の[注入トークン](di.md#resolve-dependencies)になります。`new InjectionToken('name')` を 2 回呼んでもキーは異なります。バージョンを含む文字列と値の型をそろえ、両ビルドで同じ共有トークンを宣言してください。
+各ビルドが個別に `Workspace` クラスを含む場合、コンストラクターは別々の[注入トークン](di.md#resolve-dependencies)になります。`new InjectionToken('name')` の呼び出しも毎回異なるトークンを作ります。両方のビルドで `InjectionToken.shared` に同じバージョン付き文字列と値の型を指定します。
 
 ```ts
 import { InjectionToken } from '@xmob/core';
@@ -143,13 +143,13 @@ export const SharedWorkspace = InjectionToken.shared<{ name: string }>('review/v
 export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
 ```
 
-`connect` の第 3 引数で、アプリの既存のワークスペースとパネルを描画する DOM 要素を渡します。
+`connect` の第 3 引数に既存の `Workspace` インスタンスとマウント先の DOM 要素のプロバイダーを渡します。
 
-- `{ provide: SharedWorkspace, useExisting: Workspace }` を登録します。パネルでは `workspace = inject.get(SharedWorkspace)` で読み取ります。
+- `{ provide: SharedWorkspace, useExisting: Workspace }` を指定すると、`inject.get(SharedWorkspace)` は同じインスタンスを返します。
 - `{ provide: Target, useValue: container }` を登録します。`mount` の中で `createRoot(inject.get(Target))` を呼びます。
 
 可能ならコア、各フレームワーク、アダプターはそれぞれ 1 つのコピーを共有します。同じ JavaScript レルム内で互換性のある xmob 同士は、バージョン付きのシンボルを使って追跡と現在の同期的な注入コンテキストを共有します。ルートインジェクターはそれぞれ独立しています。別のウィンドウ、ワーカー、互換性のないバージョンとの間ではメッセージやデータのスナップショットをやり取りします。
 
 現在のコアは依存グラフのプロトコル第 4 版を使います。フィールドのメタデータを各インスタンスに保存し、読み取りのたびに依存関係のマップを再利用します。古いプロトコルはリアクションのキューと注入コンテキストが別です。監視対象やインジェクターを共有する場合は[両方をまとめてビルドし直し、デプロイしてください](migration.md#upgrading-independent-bundles)。
 
-[結合テスト](../tests/microfrontends.test.ts)では [React アプリ](../tests/fixtures/host.tsx)と [Solid パネル](../tests/fixtures/remote.tsx)を別々にビルドします。どちらかで共有カウンターを増やし、パネルを接続し直してみてください。共有カウンターの値は残り、パネル専用のカウンターは 0 から始まります。
+[結合テスト](../tests/microfrontends.test.ts)では [React アプリ](../tests/fixtures/host.tsx)と [Solid モジュール](../tests/fixtures/remote.tsx)を別々にビルドします。再接続するとモジュール内の状態は初期化され、共有状態は維持されます。

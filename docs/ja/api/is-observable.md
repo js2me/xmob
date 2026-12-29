@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` は監視可能なオブジェクト、コレクション、ボックス、計算値、アトムを判別します。
 
-数値だけでは価格フィールドが監視対象かどうかはわかりません。フィールドを持つオブジェクトで確認してください。
+プリミティブ値からは、元のフィールドが監視対象かどうかを判定できません。`isObservableProp` にオブジェクトとキーを渡します。
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';

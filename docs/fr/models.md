@@ -1,8 +1,8 @@
 # Modèles de composants {#component-models}
 
-Dans une application de notes, plusieurs éditeurs peuvent être ouverts en même temps. Chacun a son propre brouillon, mais tous peuvent lire le même profil. Gardez le brouillon dans un modèle de composant. Pour le profil commun, vous pouvez [lire un store directement dans le JSX](react.md). React et Solid utilisent le [plugin Vite](vite.md) pour charger leurs adaptateurs.
+Conservez l’état local dans le modèle du composant. Plusieurs composants peuvent [lire un store partagé directement dans le JSX](react.md). Le [plugin Vite](vite.md) charge l’adaptateur React ou Solid.
 
-## Un brouillon par éditeur {#one-instance-per-mount}
+## Une instance par montage {#one-instance-per-mount}
 
 Définissez `component(Model, view, options?)` une seule fois au niveau du module. Le constructeur du modèle détermine les props acceptées par le composant. La fonction qui produit le JSX reçoit l’instance du modèle.
 
@@ -30,14 +30,14 @@ export const Note = component(Editor, (editor) => (
 ));
 ```
 
-Affichez deux fois `<Note title="Review" />`. Saisissez du texte dans le premier éditeur. Le second reste vide. Si le parent modifie le titre du premier éditeur, le libellé change et le brouillon reste intact.
+Chaque `Note` monté a sa propre instance d’`Editor`. Une mise à jour des props conserve l’instance et les valeurs de ses champs.
 
 - Pour voir les modifications ultérieures, lisez `editor.props.title` dans le JSX, un getter ou la fonction passée à `autorun`. Une chaîne copiée dans le constructeur garde sa valeur initiale.
 - xmob suit les props au premier niveau. Il détecte le remplacement d’une prop. Pour qu’une modification à l’intérieur d’un objet imbriqué déclenche une mise à jour, cet objet doit lui-même être observable.
 
 ## Accéder au modèle parent avec inject.get {#inject-a-parent-model}
 
-Si la page contient deux panneaux, chaque bouton **Effacer la sélection** doit agir uniquement sur son panneau. Avec [`xmob()` dans Vite](vite.md#tracking-jsx), le bouton peut retrouver le panneau le plus proche sans passer le modèle à chaque composant intermédiaire.
+Avec [`xmob()` dans Vite](vite.md#tracking-jsx), `inject.get(Selection)` dans `Clear` renvoie le modèle du `Panel` le plus proche. Les composants intermédiaires n’ont pas besoin de props supplémentaires.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -64,13 +64,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-Masquer le bouton conserve la sélection. Récupérez le modèle pendant le rendu pour pouvoir l’utiliser au clic, une fois sorti du contexte d’injection.
+Le démontage de `Clear` conserve l’instance de `Selection`. Récupérez le modèle pendant le rendu, car les gestionnaires d’événements s’exécutent hors du contexte d’injection.
 
-Si l’enfant a besoin de son propre état ou d’un nettoyage, définissez-le avec `component`. Dans son modèle, vous pouvez écrire `selection = inject.get(Selection)` directement à l’initialisation d’un champ. Dans [l’exemple de revue des fichiers](examples.md#file-review), le compteur lit le modèle parent et chaque ligne utilise le service de la liste.
+Si un enfant a besoin de son propre état ou de ses propres abonnements, définissez-le avec `component`. Son modèle peut [résoudre ses dépendances à l’initialisation des champs](examples.md#file-review).
 
-## Faut-il partager la fabrique entre composants ? {#choose-a-factory-lifetime}
+## Durée de vie d’une fabrique {#choose-a-factory-lifetime}
 
-Deux avatars peuvent avoir des tailles différentes avec la même fabrique. Le choix du lieu d’enregistrement dépend des données propres à chaque avatar que la fabrique doit conserver.
+Une même fabrique peut recevoir des arguments différents à chaque appel. Créez des instances distinctes pour isoler les caches ou la configuration.
 
 ```ts
 // images.ts
@@ -86,9 +86,9 @@ export class Images {
 }
 ```
 
-### Une fabrique par avatar {#one-factory-per-mount}
+### Une fabrique par composant {#one-factory-per-mount}
 
-Choisissez un fournisseur local si chaque avatar doit avoir sa propre configuration ou son propre cache. Il est disponible dès l’initialisation des champs du modèle.
+Un fournisseur déclaré dans `Avatar.providers` rend l’instance locale d’`ImagesFactory` disponible avant l’initialisation des champs du modèle.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -122,9 +122,9 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Un enfant peut utiliser `inject.get(ImagesFactory)` pour créer des images de toute taille. Pour réutiliser la taille actuelle de l’avatar, écrivez `const avatar = inject.get(Avatar)` et lisez `avatar.images` dans le JSX.
+Un enfant peut récupérer la fabrique avec `inject.get(ImagesFactory)` ou réutiliser le résultat du parent avec `inject.get(Avatar).images`.
 
-Séparez la taille de l’identifiant du compte pour réutiliser les réglages lors d’un changement de compte. Le getter [met le résultat en cache](computed.md#when-the-cache-is-shared) pendant une action ou tant qu’il a des abonnés. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) conserve le résultat et les abonnements aux données sources entre deux lectures indépendantes.
+Une modification de `props.id` n’invalide pas le [cache du getter](computed.md#when-the-cache-is-shared) `images`. Seule la prop `compact` intervient. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) conserve le résultat et les abonnements entre deux lectures indépendantes.
 
 React peut évaluer un getter plusieurs fois lors de l’hydratation. Évitez d’y créer des objets à libérer explicitement. Lancez les requêtes [là où vous pouvez les annuler](reactions.md#restart-work-when-inputs-change).
 

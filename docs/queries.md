@@ -1,12 +1,12 @@
 # Queries and mutations
 
-A project name might appear in the page header and in a card. If both ask for the same project at once, `@xmob/queries` can send one request and give both components the result. They need the same query key and the same `QueryClient`. Each client has its own cache.
+In `@xmob/queries`, queries with the same key and `QueryClient` share one cache entry and any request in progress. Each client has its own cache.
 
 ```sh
 npm install @xmob/core @xmob/queries
 ```
 
-## Load and archive a project {#load-a-project}
+## Queries and mutations in a component model {#load-a-project}
 
 In a [component model](models.md), `query` and `mutation` use the nearest client. The root supplies one by default. To share cached data across component trees, give them the same [parent injector](models.md#component-options). In both React and Solid, enable the [Vite plugin](vite.md) to track JSX reads.
 
@@ -70,9 +70,9 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 ));
 ```
 
-A save may finish after the user has opened a different project. Use the ID passed to `mutate` in `onSuccess`. Reading the current prop there could overwrite another project’s cache entry.
+Build the cache key in `onSuccess` using the `id` passed to `mutate`. By the time the response arrives, `props.id` may point to a different entry.
 
-Use an array of JSON values as the key. Include anything that changes which data you get, such as the account, project ID and filters. The order of fields in an object doesn’t matter. Keep credentials out of keys.
+Use an array of JSON values as the key. Include every input that affects the result. Object field order doesn’t matter. Keep credentials out of keys.
 
 ## Loading and refreshing data {#control-loading}
 

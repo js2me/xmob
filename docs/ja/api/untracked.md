@@ -2,8 +2,6 @@
 
 `untracked<T>(fn: () => T): T` は同期的に `fn` を呼び、その結果を返します。呼び出し元は `fn` が読んだ値を購読しません。
 
-次のリビジョンまでにファイル名が何回変わっても、ログに名前を記録するのはリビジョンごとに 1 回だけにします。
-
 ```ts
 import { autorun, observable, untracked } from '@xmob/core';
 

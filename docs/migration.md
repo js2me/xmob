@@ -140,7 +140,7 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Render `<Photo id={account.id} />` and switch accounts. The URL changes and the model stays in place. If a service needs a prop at construction time, [inject a factory](models.md#choose-a-factory-lifetime) and call it from a computed getter. The [account switch test](../tests/solid-di.test.ts) shows how `autorun` cancels the previous request and ignores a late response.
+Changing `props.id` preserves the `Avatar` instance. If a service constructor needs that prop, [inject a factory](models.md#choose-a-factory-lifetime) and call it from a computed getter. The [`autorun` test](../tests/solid-di.test.ts) covers request cancellation and late responses.
 
 | What your code does today                         | How to do it in xmob                                                          |
 | ------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -160,7 +160,7 @@ xmob updates the same props object in place. Read `this.props.id` in a getter, a
 - **Solid.** The current Solid owner also owns the model’s injector. JSX children are evaluated lazily, so they can look up the parent model. To create a fresh model when an ID changes, use a keyed boundary in Solid or `key` in React.
 - **Shared services.** Both adapters release models on unmount. Hot reload can create new ones. For a service that belongs to the app or a server request, create the injector outside the component. Pass it as `injector` and destroy it when the app or request finishes.
 
-For a working example, compare the [file list JSX](../examples/file-list.tsx) with [its models](../examples/review.ts). [Where to keep state](scopes.md) explains why each list gets its own service.
+See [`FileList`](../examples/file-list.tsx) and [its models](../examples/review.ts) for an example of a [service shared with descendants](scopes.md).
 
 ## Switch to direct xmob imports {#finish-the-migration}
 

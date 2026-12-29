@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` recognizes observable objects, collections, boxes, computed values and atoms.
 
-A number can’t tell you whether the field it came from is observable. Check the property on its owner.
+A primitive value carries no information about its source. To inspect a field, pass the object and key to `isObservableProp`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';

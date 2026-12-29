@@ -2,8 +2,6 @@
 
 `untracked<T>(fn: () => T): T` exécute `fn` de façon synchrone et renvoie son résultat sans abonner l’appelant aux valeurs lues par `fn`.
 
-Consignez le nom du fichier une seule fois par version, même si le fichier change plusieurs fois de nom entre deux versions.
-
 ```ts
 import { autorun, observable, untracked } from '@xmob/core';
 

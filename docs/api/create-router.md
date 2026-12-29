@@ -33,7 +33,7 @@ try {
 ## Define routes and groups {#routes}
 
 - `route(path, options?)` returns a `Route`. `InputParams` describes what `open` and `createUrl` accept. `PathParams` describes the strings parsed from the URL. Use [`extend` for nested paths](/routing.md#matching-and-nested-paths).
-- Use `virtual(options?)` to create a [`VirtualRoute`](/routing.md#virtual-routes) for a panel or dialog.
+- `virtual(options?)` creates a [`VirtualRoute`](/routing.md#virtual-routes) without a path of its own.
 - `group(routes, options?)` creates a `RouteGroup`. To choose which route opens by default, pass `{ index: route }`.
 
 ## Navigate and check the result {#navigation}

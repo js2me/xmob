@@ -1,8 +1,8 @@
 # コンポーネントのモデル {#component-models}
 
-メモアプリでは複数のエディターを同時に開けます。下書きはエディターごとに必要ですが、ユーザープロフィールは共通です。下書きはコンポーネントのモデルに持たせ、プロフィールは [JSX でストアから直接読み取れます](react.md)。React と Solid はどちらも [Vite プラグイン](vite.md)でアダプターを読み込みます。
+ローカルな状態はコンポーネントのモデルに保持します。複数のコンポーネントが [JSX から共通のストアを直接参照](react.md)できます。[Vite プラグイン](vite.md)が React または Solid のアダプターを読み込みます。
 
-## エディターごとに下書きを持たせる {#one-instance-per-mount}
+## マウントごとに 1 インスタンス {#one-instance-per-mount}
 
 `component(Model, view, options?)` はモジュールのトップレベルで一度だけ定義します。モデルのコンストラクターでコンポーネントが受け取る props が決まります。JSX を返す関数にはモデルのインスタンスが渡ります。
 
@@ -30,14 +30,14 @@ export const Note = component(Editor, (editor) => (
 ));
 ```
 
-`<Note title="Review" />` を 2 つ表示し、最初のエディターに入力してみてください。もう一方は空のままです。親が最初のエディターのタイトルを変更すると、ラベルが変わっても下書きは残ります。
+`Note` をマウントするたびに専用の `Editor` インスタンスが作られます。props を更新してもインスタンスとフィールドの値は維持されます。
 
 - 以降の変更を反映するには JSX、ゲッター、`autorun` のコールバック内で `editor.props.title` を読み取ります。コンストラクターでコピーした文字列は初期値のままです。
 - props の追跡は 1 階層だけです。xmob は prop の置き換えを検知します。ネストしたオブジェクトの内部の変更で更新するには、そのオブジェクト自体を監視可能にします。
 
 ## inject.get で親のモデルを取得する {#inject-a-parent-model}
 
-パネルが 2 つあっても、選択解除ボタンは自分のパネルだけに作用する必要があります。[Vite で `xmob()` を有効にすると](vite.md#tracking-jsx)、中間のコンポーネントにモデルを渡さずに最も近いパネルを参照できます。
+[Vite で `xmob()` を有効にすると](vite.md#tracking-jsx)、`Clear` 内の `inject.get(Selection)` は最も近い `Panel` のモデルを返します。途中のコンポーネントに props で渡す必要はありません。
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -64,13 +64,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-ボタンを非表示にしても選択は残ります。クリック時には注入コンテキストがないため、レンダリング中にモデルを取得しておきます。
+`Clear` をアンマウントしても `Selection` は残ります。イベントハンドラーの実行時には注入コンテキストがないため、レンダリング中にモデルを取得します。
 
-子に専用の状態や終了処理が必要なら、子も `component` で定義します。子のモデルではフィールドの初期化時に `selection = inject.get(Selection)` と書けます。[ファイル確認の例](examples.md#file-review)では、カウンターは親モデルを読み取り、各行は一覧のサービスを使っています。
+子に独自の状態や購読が必要なら `component` で定義します。子のモデルでは[フィールドの初期化時に依存関係を解決](examples.md#file-review)できます。
 
-## ファクトリーを共有するかどうか {#choose-a-factory-lifetime}
+## ファクトリーのライフサイクル {#choose-a-factory-lifetime}
 
-ファクトリーを共有しても、アバターごとにサイズを変えられます。登録先は、ファクトリーが個々のアバターの状態を保持するかどうかで決めます。
+同じファクトリーでも呼び出しごとに異なる引数を渡せます。キャッシュや設定を分けたい場合は、ファクトリーのインスタンスを分けます。
 
 ```ts
 // images.ts
@@ -86,9 +86,9 @@ export class Images {
 }
 ```
 
-### アバターごとにファクトリーを作る {#one-factory-per-mount}
+### コンポーネントごとのファクトリー {#one-factory-per-mount}
 
-アバターごとに設定やキャッシュを分ける場合はローカルプロバイダーを使います。モデルのフィールドを初期化するときから利用できます。
+`Avatar.providers` に登録したローカルな `ImagesFactory` は、モデルのフィールドが初期化される前から利用できます。
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -122,9 +122,9 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-子は `inject.get(ImagesFactory)` で任意のサイズの画像を作れます。アバターと同じサイズを使うには `const avatar = inject.get(Avatar)` でモデルを取得し、JSX で `avatar.images` を読みます。
+子は `inject.get(ImagesFactory)` でファクトリーを取得するか、`inject.get(Avatar).images` で親の結果を再利用できます。
 
-画像サイズとアカウント ID を分けると、アカウントを切り替えても画像の設定を再利用できます。ゲッターはアクションの実行中や購読者がいる間、[結果をキャッシュ](computed.md#when-the-cache-is-shared)します。[`keepAlive`](computed.md#keep-a-result-between-independent-reads) を使うと、独立した読み取りの間も結果と入力の購読を保持します。
+`images` が参照する props は `compact` だけなので、`props.id` を変更しても[ゲッターのキャッシュ](computed.md#when-the-cache-is-shared)は有効です。[`keepAlive`](computed.md#keep-a-result-between-independent-reads) は独立した読み取りの間も結果と購読を保持します。
 
 ハイドレーション時に React がゲッターを何度も呼ぶことがあります。明示的に解放する必要があるオブジェクトはゲッター内で作らず、リクエストは[キャンセルできる場所](reactions.md#restart-work-when-inputs-change)で開始します。
 

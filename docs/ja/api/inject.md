@@ -1,33 +1,33 @@
 # inject
 
-ページを閉じると、xmob は[そのページで作成したモデル](/ja/di.md#owned-models)とその購読やリクエストを解放します。
+[`inject` で作成したモデル](/ja/di.md#owned-models)は現在のインジェクターが管理します。インジェクターを破棄すると、各インスタンスとその購読やリクエストも解放されます。
 
 ## inject の呼び出し方 {#models}
 
-| 呼び出し                                      | 戻り値                                              |
-| --------------------------------------------- | --------------------------------------------------- |
-| `inject(Cart)`                                | 毎回新しいカート                                    |
-| `inject(Product, { id })`                     | 同じ `id` でも別の商品モデル                        |
-| `inject.singleton(Session)`                   | アプリのルートインジェクターごとに 1 つのセッション |
-| `inject.scoped(Cart)`                         | 現在のインジェクターごとに 1 つのカート             |
-| `inject.factory(Product)`                     | 商品を作成する同期ファクトリー                      |
-| `inject.lazy(() => import('./product-form'))` | フォームを作成する非同期ファクトリー                |
-| `inject.get(token, options?)`                 | 最も近い登録済みの値                                |
-| `inject.optional(token, options?)`            | 最も近い値。トークンが見つからなければ `null`       |
+| 呼び出し                                      | 戻り値                                                      |
+| --------------------------------------------- | ----------------------------------------------------------- |
+| `inject(Cart)`                                | 呼び出すたびに新しい `Cart` モデルのインスタンス            |
+| `inject(Product, { id })`                     | 同じ `id` でも新しい `Product` インスタンス                 |
+| `inject.singleton(Session)`                   | ルートインジェクターごとに 1 つの `Session` インスタンス    |
+| `inject.scoped(Cart)`                         | 現在のインジェクター内で共有する 1 つの `Cart` インスタンス |
+| `inject.factory(Product)`                     | 新しい `Product` インスタンスを作る同期ファクトリー         |
+| `inject.lazy(() => import('./product-form'))` | 新しい `ProductForm` インスタンスを作る非同期ファクトリー   |
+| `inject.get(token, options?)`                 | `token` に対応する最も近いプロバイダーの値                  |
+| `inject.optional(token, options?)`            | `get` と同じ値。プロバイダーがなければ `null`               |
 
-## 必要なときに新しいフォームを読み込む {#lazy}
+## モデルの遅延読み込み {#lazy}
 
-初めてダイアログを開くときにフォームのコードを読み込みます。2 つ同時に開いても読み込みは 1 回で、それぞれ空の下書きから始められます。
+ファクトリーの初回呼び出しでモジュールを読み込みます。同時に呼び出しても読み込みは 1 回で、呼び出しごとに別の `ProductForm` インスタンスを返します。
 
 <<< ../../../examples/models/product-page.ts
 
-ここでは `return await` が必要です。`return form.open()` と書くと、ダイアログが閉じる前に関数が `using` ブロックを抜け、フォームが破棄されます。
+`return await` により、`form.open()` が完了した時点で `using` がインスタンスを解放します。`await` を省くと、プロミスを返した時点で解放されます。
 
-読み込みに失敗した場合は、次の呼び出しで再試行します。読み込み中にページを閉じると、待機中の呼び出しは `AbortError` で失敗し、フォームは開きません。
+インポートが失敗すると、次の呼び出しで再試行します。読み込み中にインジェクターを破棄すると、待機中の呼び出しは `AbortError` で失敗し、コンストラクターは実行されません。
 
 名前付きエクスポートには `inject.lazy(() => import('./product-form').then(m => m.ProductForm))` を使います。
 
-::: details フォームとダイアログのコード
+::: details `ProductForm` と `showDialog` のコード
 
 <<< ../../../examples/models/product-form.ts
 
@@ -37,7 +37,7 @@
 
 ## プロバイダーの検索 {#lookup}
 
-プレビュー用にページの言語を変更したとき、設定を上書きする前の言語を調べるには `skipSelf` を使います。
+ローカルのプロバイダーが親のプロバイダーより優先されます。`skipSelf` を指定すると親インジェクターから検索します。
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';

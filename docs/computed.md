@@ -1,8 +1,8 @@
 # Computed values
 
-To decide when to show “No files”, check `files.length === 0`. A separate flag would need updating every time the list changed. A [computed value](api/computed.md) tracks the fields it reads and runs the calculation on demand.
+A [computed value](api/computed.md) tracks the observable fields it reads and recalculates on demand. Use it when you can derive a value from existing state.
 
-## Why two removals produce one update {#derive-a-value}
+## When subscribers get notified {#derive-a-value}
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
@@ -16,7 +16,7 @@ files.pop(); // true
 stop();
 ```
 
-Subscribers only need an update when the list switches between empty and nonempty. In a class, [`makeAutoObservable`](stores.md#give-a-class-behavior) gives getters this behavior automatically.
+If the result stays the same, subscribers skip the update even when an input changes. [`makeAutoObservable`](stores.md#give-a-class-behavior) applies this behavior to class getters.
 
 ## When reads share a cached result {#when-the-cache-is-shared}
 
@@ -80,7 +80,7 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-`filter` creates a new array every time. Add a PNG file and the list of TypeScript files still has exactly the same names in the same order. `comparer.shallow` lets subscribers skip that update.
+`filter` always returns a new array. With `comparer.shallow`, subscribers skip the update if the elements and their order stay the same.
 
 | Comparer              | What counts as equal            |
 | --------------------- | ------------------------------- |

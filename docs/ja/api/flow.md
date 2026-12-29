@@ -2,7 +2,7 @@
 
 `flow(generator)` は同期ジェネレーターを `CancellablePromise<T>` を返す関数に変換します。`yield` の後で再開するコードも含め、各ステップは別の[アクション](action.md)で実行されます。
 
-失敗やキャンセルでも読み込み表示が消えるように、`finally` でリセットします。
+同期的な後処理を `finally` に書くと、失敗時やキャンセル時にも実行されます。
 
 ```ts
 import { flow, observable } from '@xmob/core';

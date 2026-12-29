@@ -1,8 +1,8 @@
 # Valeurs calculées {#computed-values}
 
-Pour savoir quand afficher « Aucun fichier », testez `files.length === 0`. Un indicateur séparé demanderait une mise à jour à chaque changement de la liste. Une [valeur calculée](api/computed.md) suit les champs qu’elle lit et effectue le calcul à la demande.
+Une [valeur calculée](api/computed.md) suit les champs observables qu’elle lit et se recalcule à la demande. Utilisez-la pour dériver une valeur de l’état existant.
 
-## Pourquoi deux suppressions ne déclenchent qu’une mise à jour {#derive-a-value}
+## Quand les abonnés reçoivent une notification {#derive-a-value}
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
@@ -16,7 +16,7 @@ files.pop(); // true
 stop();
 ```
 
-Les abonnés ont besoin d’une mise à jour uniquement quand la liste se vide ou retrouve son premier fichier. Dans une classe, [`makeAutoObservable`](stores.md#give-a-class-behavior) applique ce comportement aux getters.
+Si les entrées changent mais que le résultat reste identique, les abonnés ne reçoivent aucune notification. [`makeAutoObservable`](stores.md#give-a-class-behavior) applique ce comportement aux getters de classe.
 
 ## Quand plusieurs lectures partagent le résultat en cache {#when-the-cache-is-shared}
 
@@ -80,7 +80,7 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-`filter` crée un nouveau tableau à chaque appel. Après l’ajout d’un fichier PNG, la liste des fichiers TypeScript contient les mêmes noms dans le même ordre. Avec `comparer.shallow`, les abonnés peuvent ignorer cette mise à jour.
+`filter` renvoie toujours un nouveau tableau. Avec `comparer.shallow`, les abonnés ignorent la mise à jour si les éléments et leur ordre restent identiques.
 
 | Fonction de comparaison | Critère d’égalité                                         |
 | ----------------------- | --------------------------------------------------------- |

@@ -2,7 +2,7 @@
 
 `autorun(view, options?)` runs `view` once, then watches what it read. Each run replaces the previous set of dependencies.
 
-An inactive branch creates no subscriptions. A name change matters only while the user is online.
+A skipped branch adds no dependencies. Changes to `user.name` can trigger a rerun only if the last run read that field.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -40,7 +40,7 @@ By default, `autorun` runs synchronously at the end of the current batch. In a m
 | `onError(error)` | Handles synchronous errors. Without a handler, xmob stops the subscription and rethrows the error.                        |
 | `manualCleanup`  | Set to `true` to stop the subscription yourself when the injector goes away. Deferred activation and `signal` still work. |
 
-## Leave the old room before joining the next {#cleanup-example}
+## Cleanup between runs {#cleanup-example}
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -56,6 +56,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-Capture the room name when you join. Reading `room.get()` inside cleanup could disconnect you from the room you just selected.
+Capture the value for each run. Reading `room.get()` inside `onCleanup` would already return the new value.
 
 Use [`reaction`](reaction.md) when you want to compare a selected value before running an effect. Use [`when`](when.md) to stop after the first match.

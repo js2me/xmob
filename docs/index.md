@@ -20,12 +20,12 @@ hero:
 
 features:
   - title: Track changes in a store
-    details: Keep the files and their review status in one class. A getter lists the files that still need review.
+    details: Store observable state in fields and derive values with getters.
     link: /stores
   - title: One component for React and Solid
     details: Write the model and JSX once. The Vite plugin picks the React or Solid adapter for your app.
     link: /models
   - title: Where to keep state
-    details: Why does a checkmark survive filtering? See how to keep it when you switch tabs, too.
+    details: Choose a scope for shared state based on which components can unmount without resetting it.
     link: /scopes
 ---

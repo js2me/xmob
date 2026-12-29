@@ -1,6 +1,6 @@
 # Réactions {#reactions}
 
-Une réaction peut charger l’aperçu du fichier sélectionné. Si l’utilisateur change de fichier avant la fin de la requête, [`onCleanup`](#restart-work-when-inputs-change) permet de l’annuler. Pour obtenir une valeur comme le nombre de fichiers sélectionnés, utilisez [`computed`](computed.md).
+Utilisez les réactions pour les effets de bord et [`computed`](computed.md) pour les valeurs dérivées. Enregistrez [`onCleanup`](#restart-work-when-inputs-change) pour annuler une requête en cours avant l’exécution suivante ou à la fin de l’abonnement.
 
 ## Ce qu’autorun suit à chaque exécution {#track-synchronous-reads-with-autorun}
 
@@ -44,7 +44,7 @@ review.file = 'test.ts';
 stop();
 ```
 
-Avec [`reaction`](api/reaction.md), vous pouvez consigner qui a ouvert un fichier sans ajouter une entrée à chaque changement d’utilisateur.
+Si seul l’effet lit `review.user`, modifier ce champ ne déclenche pas [`reaction`](api/reaction.md).
 
 Seule la première fonction collecte les dépendances. La seconde s’exécute comme une action et attend par défaut le premier changement. Avec `fireImmediately: true`, elle s’exécute aussi au démarrage et reçoit `undefined` comme valeur précédente.
 
@@ -65,9 +65,9 @@ Pendant l’attente, la promesse est rejetée avec `WHEN_CANCELLED` si vous appe
 
 Si vous préférez un rappel, [`when(predicate, effect)`](api/when.md) exécute l’effet une seule fois et renvoie une fonction pour arrêter l’attente.
 
-## Annuler la requête au changement de fichier {#restart-work-when-inputs-change}
+## Annuler une requête quand les paramètres changent {#restart-work-when-inputs-change}
 
-Lisez `props.id` de façon synchrone pour que `autorun` le suive. Annulez la requête précédente quand le fichier change ou que l’aperçu se ferme. Vérifiez aussi le signal avant l’écriture au cas où la réponse serait déjà arrivée.
+Lisez `props.id` de manière synchrone pour que `autorun` puisse le suivre. Annulez la requête si `id` change ou au démontage. Vérifiez le signal avant d’écrire le résultat au cas où la requête serait déjà terminée.
 
 ```tsx
 import { autorun, component, makeAutoObservable } from '@xmob/core';

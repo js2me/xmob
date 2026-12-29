@@ -8,11 +8,11 @@ import Examples from './components/Examples.vue'
 
 <Examples />
 
-## How the file list works {#file-review}
+## Shared JSX for React and Solid {#file-review}
 
 React and Solid both use this [JSX](../examples/file-list.tsx) and these [models](../examples/review.ts). Only the entry point changes.
 
-Check a file while the filter is on, then turn the filter off. The row comes back checked because the [list keeps the checkmarks](scopes.md#dependency-injection) even when individual rows disappear.
+Each `Row` gets [the same `ReviewedFiles` instance](scopes.md#dependency-injection) from its parent `Review`. Filtering can unmount `Row` without resetting the service.
 
 ::: code-group
 
@@ -28,15 +28,15 @@ Check a file while the filter is on, then turn the filter off. The row comes bac
 
 :::
 
-To edit the example, run `pnpm dev:react` or `pnpm dev:solid`. [Component models](models.md) explains how a row receives new props and finds its parent.
+Run `pnpm dev:react` or `pnpm dev:solid` to try this locally. See [component models](models.md) for prop updates and access to parent models.
 
 <div id="connect-a-microfrontend"></div>
 
-## A panel with its own counter {#connect-a-module}
+## Module state after reconnection {#connect-a-module}
 
-On the **Modules** tab, click **Review next file** once. Check **Connect progress panel**. The app has counted one file, but the panel starts at zero.
+On the **Modules** tab, click **Review next file** once. Check **Connect progress panel**.
 
-Review two more files. The app now shows three and the panel shows two. Disconnect the panel and connect it again. The app still shows three. The new panel counts only files reviewed since it connected.
+Click **Review next file** twice more, then disconnect and reconnect the module. The shared value stays at 3. The new `Progress` instance starts at 0.
 
 ::: code-group
 
@@ -50,4 +50,4 @@ Review two more files. The app now shows three and the panel shows two. Disconne
 
 :::
 
-Run `pnpm dev:modules` to change the [app](../examples/modules/main.ts) or the [panel](../examples/modules/progress.ts) locally. [Loading and unloading modules](modules.md) shows how to cancel a pending load and free resources when a panel closes.
+Run `pnpm dev:modules` to try the [host](../examples/modules/main.ts) and [module](../examples/modules/progress.ts) locally. See [loading and unloading modules](modules.md) for cancellation and cleanup.

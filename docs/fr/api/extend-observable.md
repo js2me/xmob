@@ -22,4 +22,4 @@ profile.name = 'Lin';
 
 ## Si le champ existe déjà {#updating-an-existing-key}
 
-Pour renommer cet utilisateur, affectez la nouvelle valeur directement à `profile.name`. Un nouvel appel à `extendObservable` sur une clé déjà observable déclenche l’erreur [xmob 6](/fr/errors/6.md). Pour vous abonner avant la création de la clé, utilisez [`observable.object`](observable.md#observable-object) ou [`observable.map`](observable-map.md).
+Modifiez les champs existants comme `profile.name` par affectation directe. Passer une clé déjà observable à `extendObservable` déclenche [xmob 6](/fr/errors/6.md). Pour vous abonner avant la création de la clé, utilisez [`observable.object`](observable.md#observable-object) ou [`observable.map`](observable-map.md).

@@ -18,7 +18,7 @@ export const Button = component(Counter, ({ props, count }) => (
 ));
 ```
 
-With [`xmob()` enabled in Vite](/vite.md), changing a button’s label preserves its count. Remounting the button resets it.
+With [`xmob()` configured in Vite](/vite.md), updating props preserves the model instance. Remounting creates a new one.
 
 ## How the model and view receive data {#parameters-and-result}
 

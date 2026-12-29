@@ -40,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## Хранилище с методами и геттерами {#give-a-class-behavior}
 
-Достаточно хранить отметки о проверке. Список оставшихся файлов можно вычислять в геттере. С [`makeAutoObservable`](api/make-auto-observable.md) его не придётся обновлять вручную после каждой правки.
+[`makeAutoObservable`](api/make-auto-observable.md) превращает геттеры в вычисляемые значения. Результат не нужно хранить в отдельном поле и обновлять вручную.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -74,7 +74,7 @@ console.log(review.remaining); // ['test.ts']
 
 ## Какие изменения отслеживать {#choose-what-to-observe}
 
-В очереди нас интересуют изменения состава массива и замена контроллера запроса. В [`makeObservable`](api/make-observable.md) можно перечислить нужные поля и для каждого задать правило. Если почти все настройки по умолчанию подходят, достаточно передать исключения в `makeAutoObservable`.
+В [`makeObservable`](api/make-observable.md) укажите, какие поля отслеживать и на какую глубину. Если подходят почти все настройки по умолчанию, передайте в `makeAutoObservable` только исключения.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -112,7 +112,7 @@ class Queue {
 
 Для глубокого преобразования нужны данные без циклических ссылок. Если такие ссылки есть или вы храните клиент сторонней библиотеки, укажите `observable.ref`.
 
-Если ключи вводит пользователь, подойдёт [наблюдаемый объект или Map](collections.md). Чтобы добавить известное поле существующему экземпляру, вызовите [`extendObservable(target, { enabled: true })`](api/extend-observable.md). Функция вернёт тот же `target`. Попытка повторно объявить наблюдаемое поле вызовет [ошибку xmob 6](errors/6.md).
+Для динамических ключей подойдёт [наблюдаемый объект или Map](collections.md). [`extendObservable`](api/extend-observable.md) добавляет поля в существующий объект и возвращает его. Повторное добавление наблюдаемого поля вызовет [ошибку xmob 6](errors/6.md).
 
 ## Стандартные декораторы {#standard-decorators}
 

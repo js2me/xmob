@@ -44,7 +44,7 @@ Keep the value exactly as supplied and track when the field gets a different one
 
 ### observable.shallow
 
-Use this for a table where a selected row must keep its original identity. The list stays observable even when the rows are plain objects.
+xmob tracks the collection and keeps the original item references. Mutating a plain item won’t notify subscribers.
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

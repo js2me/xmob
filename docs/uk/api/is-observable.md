@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` розпізнає спостережувані об’єкти й колекції, контейнери box, обчислювані значення та атоми.
 
-За самим числом неможливо визначити, чи відстежує xmob поле ціни. Перевіряйте поле об’єкта, у якому його оголошено.
+За примітивним значенням неможливо визначити, чи відстежується поле. Передайте в `isObservableProp` об’єкт і ключ.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';

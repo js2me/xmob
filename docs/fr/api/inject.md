@@ -1,33 +1,33 @@
 # inject
 
-À la fermeture de la page, xmob libère les [modèles qu’elle a créés](/fr/di.md#owned-models), leurs abonnements et leurs requêtes.
+L’injecteur courant gère les [modèles créés avec `inject`](/fr/di.md#owned-models). Sa destruction libère ces instances, leurs abonnements et leurs requêtes.
 
 ## Comment appeler inject {#models}
 
-| Appel                                         | Résultat                                                  |
-| --------------------------------------------- | --------------------------------------------------------- |
-| `inject(Cart)`                                | Un nouveau panier à chaque appel                          |
-| `inject(Product, { id })`                     | Un modèle distinct même pour le même produit              |
-| `inject.singleton(Session)`                   | Une session par injecteur racine de l’application         |
-| `inject.scoped(Cart)`                         | Un panier par injecteur courant                           |
-| `inject.factory(Product)`                     | Une fabrique synchrone de produits                        |
-| `inject.lazy(() => import('./product-form'))` | Une fabrique asynchrone de formulaires                    |
-| `inject.get(token, options?)`                 | La valeur enregistrée la plus proche                      |
-| `inject.optional(token, options?)`            | La valeur la plus proche ou `null` si le jeton est absent |
+| Appel                                         | Résultat                                                        |
+| --------------------------------------------- | --------------------------------------------------------------- |
+| `inject(Cart)`                                | Une nouvelle instance du modèle `Cart` à chaque appel           |
+| `inject(Product, { id })`                     | Une nouvelle instance de `Product` même à `id` identique        |
+| `inject.singleton(Session)`                   | Une instance de `Session` par injecteur racine                  |
+| `inject.scoped(Cart)`                         | Une instance de `Cart` propre à l’injecteur courant             |
+| `inject.factory(Product)`                     | Une fabrique synchrone d’instances de `Product`                 |
+| `inject.lazy(() => import('./product-form'))` | Une fabrique asynchrone d’instances de `ProductForm`            |
+| `inject.get(token, options?)`                 | La valeur du fournisseur le plus proche pour `token`            |
+| `inject.optional(token, options?)`            | La valeur de `get` ou `null` si aucun fournisseur ne correspond |
 
-## Charger un formulaire vierge à la demande {#lazy}
+## Chargement différé d’un modèle {#lazy}
 
-Le code du formulaire se charge à la première ouverture. Deux boîtes de dialogue ouvertes en même temps partagent ce chargement et chacune démarre avec un brouillon vide.
+Le premier appel de la fabrique charge le module. Les appels simultanés partagent le chargement et chacun reçoit sa propre instance de `ProductForm`.
 
 <<< ../../../examples/models/product-page.ts
 
-Gardez `return await`. Avec `return form.open()`, la fonction quitterait le bloc `using` et libérerait le formulaire avant la fermeture de la boîte de dialogue.
+Avec `return await`, `using` libère l’instance à la fin de `form.open()`. Sans `await`, le nettoyage aurait lieu dès le retour de la promesse.
 
-En cas d’échec du chargement, l’appel suivant réessaie. Si la page se ferme pendant le chargement, les appels en attente échouent avec `AbortError` et le formulaire ne s’ouvre pas.
+Après un échec de l’import, l’appel suivant réessaie. Si l’injecteur est détruit pendant le chargement, les appels en attente échouent avec `AbortError` et le constructeur ne s’exécute pas.
 
 Pour un export nommé, utilisez `inject.lazy(() => import('./product-form').then(m => m.ProductForm))`.
 
-::: details Code du formulaire et de la boîte de dialogue
+::: details Code de `ProductForm` et `showDialog`
 
 <<< ../../../examples/models/product-form.ts
 
@@ -37,7 +37,7 @@ Pour un export nommé, utilisez `inject.lazy(() => import('./product-form').then
 
 ## Rechercher un fournisseur {#lookup}
 
-Une page peut changer de langue pour un aperçu. Utilisez `skipSelf` pour retrouver la langue qui s’appliquerait sans ce réglage local.
+Un fournisseur local est prioritaire sur celui du parent. Avec `skipSelf`, la recherche commence dans l’injecteur parent.
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';

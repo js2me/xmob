@@ -18,9 +18,9 @@ transaction(() => {
 stop();
 ```
 
-## 合計が 1 回だけ更新される理由 {#tracking-and-timing}
+## 読み取りの追跡とリアクションの実行タイミング {#tracking-and-timing}
 
-[`autorun`](autorun.md) はトランザクション内の読み取りも追跡します。合計の計算をアクションで囲むと座標の購読が失われます。
+外側の [`autorun`](autorun.md) は `transaction` 内の読み取りを追跡します。`action` 内の読み取りは依存関係に含まれません。
 
 ネストしたトランザクションは 1 つにまとまります。リアクションが動くのは最も外側の処理が終わってからです。処理中の[計算値](computed.md#cache-lifetime)は以前の結果を再利用できます。
 

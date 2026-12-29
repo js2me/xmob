@@ -2,7 +2,7 @@
 
 For React 18 or 19, [install](getting-started.md#react) `@xmob/core` and `@xmob/react` in your app and add `@xmob/vite-plugin` to Vite. You write imports from `@xmob/core`. The plugin adds the React adapter imports when it builds your JSX.
 
-## A button that shows the next file {#read-a-store-during-render}
+## Tracking reads during render {#read-a-store-during-render}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -18,13 +18,13 @@ export function NextFile() {
 }
 ```
 
-Track reads during render so React can update the label and disabled state even when no props change. Reads in the click handler alone won’t subscribe the button.
+React can rerender a component when observable values read during render change, even if props stay the same. Reads in an event handler alone don’t create a subscription.
 
-The store lives at module level. Two copies of this button share the same list in the browser. On the server, [create a store per request](ssr.md#per-request-state) for data that belongs to a particular user.
+All instances of `NextFile` share the module-level store in the browser. For SSR, [create a separate store per request](ssr.md#per-request-state).
 
-## When should a draft reset? {#keep-local-state}
+## Model lifetime and the React key {#keep-local-state}
 
-A store created directly in a React function starts over on every render. To keep a draft while the editor rerenders, define a [component model](models.md) outside the function.
+Creating a store in the function body gives you a new instance on every render. Define a [component model](models.md) at module level to preserve local state across renders.
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -46,9 +46,9 @@ export function Review({ file }: { file: string }) {
 }
 ```
 
-With `key={file}`, opening a different file mounts a new editor with an empty draft. Remove `key` to keep the text when `file` changes. React updates the model’s existing props object before the browser paints. A remount or Fast Refresh can still replace the model.
+Changing `key` remounts `Editor` with a new `Draft`. If only props change, React updates the existing props object before paint. Fast Refresh can also replace the model.
 
-A child such as a character counter can get the current editor with [`inject.get(Draft)`](models.md#inject-a-parent-model). Read `draft.text.get()` in its JSX and React will update the counter as you type.
+A child can access the nearest `Draft` with [`inject.get(Draft)`](models.md#inject-a-parent-model). Reading `draft.text.get()` in JSX subscribes that child to changes.
 
 ## When to wrap a function in observer {#explicit-tracking}
 
@@ -67,4 +67,4 @@ The plugin recognizes ordinary synchronous JSX components, including ones wrappe
 
 React can start a render, discard it and try again. The model constructor may run on each attempt. Its subscriptions start only after React commits the render. Keep browser work in [`onMount` or constructor calls managed by the plugin](ssr.md#choose-when-code-runs).
 
-[Try the file list](examples.md) or read its [React entry point](../examples/react/main.tsx).
+[Live example](examples.md) · [React entry point](../examples/react/main.tsx)

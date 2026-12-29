@@ -44,7 +44,7 @@ La valeur reste telle quelle et xmob suit son remplacement. C’est utile pour u
 
 ### observable.shallow
 
-Ce mode convient à une table où la sélection repose sur l’identité des lignes. La liste reste observable même si les lignes sont des objets ordinaires.
+xmob suit la collection et conserve les références d’origine des éléments. Modifier un champ d’un objet ordinaire de la collection ne prévient pas les abonnés.
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

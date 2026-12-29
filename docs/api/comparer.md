@@ -2,7 +2,7 @@
 
 Pass a comparison function as `equals` to [`computed`](computed.md), [`reaction`](reaction.md) or [`observable.box`](observable-box.md) to decide which changes matter.
 
-If the UI shows availability, a restock only matters when the item was sold out. Use `comparer.shallow` to compare the product and its availability even when each read returns a new array.
+Use `comparer.shallow` when each read returns a new array. A new reference alone won’t trigger the effect if the elements are unchanged.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

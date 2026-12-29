@@ -2,7 +2,7 @@
 
 `autorun(view, options?)` は `view` を一度実行し、読み取った値を監視します。依存関係は実行のたびに新しくなります。
 
-実行されなかった分岐では購読が発生しません。ユーザー名の変更が影響するのはオンラインのときだけです。
+実行されない分岐には依存関係が生じません。`user.name` の変更で再実行されるのは、前回そのフィールドを読み取った場合だけです。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -40,7 +40,7 @@ stop();
 | `onError(error)` | 同期エラーを処理します。指定しなければ xmob は購読を止めてエラーを再送出します。              |
 | `manualCleanup`  | `true` ならインジェクター破棄時の購読解除は自分で行います。遅延有効化と `signal` は有効です。 |
 
-## 次の部屋に入る前に前の部屋を出る {#cleanup-example}
+## 再実行前のクリーンアップ {#cleanup-example}
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -56,6 +56,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-入室時の部屋名を保存しておきます。後片付けのときに `room.get()` を読むと、新しく選んだ部屋から退出してしまうおそれがあります。
+実行ごとにその時点の値を保存します。`onCleanup` の実行時には `room.get()` がすでに新しい値を返すことがあります。
 
 値を比較してからエフェクトを実行するなら [`reaction`](reaction.md)、条件が一度成立したら止めるなら [`when`](when.md) を使います。

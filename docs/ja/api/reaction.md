@@ -31,9 +31,9 @@ stop();
 
 所有者が有効になると、現在の一括更新の終了時に初回の読み取りが行われます。`delay` と `scheduler` が影響するのは 2 回目以降です。
 
-## ユーザーオブジェクトを置き換えても名前を追跡する {#select-individual-fields}
+## 個別フィールドの追跡 {#select-individual-fields}
 
-`state.user` だけを追跡すると、同じオブジェクト内の編集を検知できません。姓と名を選んで `comparer.shallow` で比較すれば、同じ氏名のオブジェクトへの置き換えではエフェクトが実行されません。
+`() => state.user` はオブジェクトの置き換えを追跡します。各フィールドの変更も追跡するには、式の中でそのフィールドを読みます。配列で返す場合は `comparer.shallow` で要素を比較します。
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

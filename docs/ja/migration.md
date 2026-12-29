@@ -140,7 +140,7 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-`<Photo id={account.id} />` を表示してアカウントを切り替えます。URL が変わってもモデルはそのままです。作成時に prop が必要なサービスでは[ファクトリーを注入し](models.md#choose-a-factory-lifetime)、計算用ゲッターから呼びます。[アカウント切り替えのテスト](../tests/solid-di.test.ts)では、`autorun` が前のリクエストを中断し、遅れて届いた応答を無視する様子を確認できます。
+`props.id` を変更しても `Avatar` のインスタンスは維持されます。サービスのコンストラクターにこの prop が必要なら、[ファクトリーを注入](models.md#choose-a-factory-lifetime)して計算ゲッターから呼びます。[`autorun` のテスト](../tests/solid-di.test.ts)ではリクエストのキャンセルと遅れて届く応答の処理を確認できます。
 
 | これまでの処理                                 | xmob での書き方                                                                               |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -160,7 +160,7 @@ xmob は同じ props オブジェクトを直接更新します。最新の ID �
 - **Solid**　現在の Solid の所有者がモデルのインジェクターも所有します。JSX の子要素は遅延評価されるので、親モデルを取得できます。ID の変更時にモデルを作り直すには Solid のキー付き境界、React では `key` を使います。
 - **共有サービス**　両アダプターともアンマウント時にモデルを解放します。ホットリロードで新しいモデルが作られる場合もあります。アプリやサーバーリクエストに属するサービスは、コンポーネントの外でインジェクターを作り、`injector` として渡します。アプリやリクエストの終了時に破棄します。
 
-実例は[ファイル一覧の JSX](../examples/file-list.tsx) と[モデル](../examples/review.ts)を見比べてください。一覧ごとにサービスを用意する理由は[状態をどこに持たせるか](scopes.md)で説明します。
+[`FileList`](../examples/file-list.tsx) と[そのモデル](../examples/review.ts)は[子孫とサービスを共有する](scopes.md)例です。
 
 ## xmob から直接インポートする {#finish-the-migration}
 

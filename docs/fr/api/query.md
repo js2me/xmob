@@ -24,16 +24,16 @@ try {
 
 ## Configurer une requête {#source-and-options}
 
-Passez directement `QueryOptions<TData>` ou une fonction qui renvoie ces options. xmob suit les valeurs observables lues par la fonction et actualise les options quand elles changent. Si vous attendez une donnée comme l’identifiant du projet, renvoyez `null` pour vous désabonner de l’ancienne clé.
+Passez `QueryOptions<TData>` ou une fonction qui renvoie ces options. xmob suit les lectures observables dans la fonction et actualise les options quand les entrées changent. Si un argument requis manque, renvoyez `null` pour vous désabonner de la clé précédente.
 
-| Option                | Comportement                                                                                                                                                                     |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key`                 | Tableau obligatoire de [valeurs JSON](create-query-client.md#hashquerykey). Incluez l’identifiant du projet, les filtres et tout autre paramètre qui modifie les données reçues. |
-| `fn({ key, signal })` | Renvoie les données ou une promesse. Transmettez `signal` à votre client HTTP pour qu’il puisse annuler la requête.                                                              |
-| `client`              | Utilise par défaut `QUERY_CLIENT` de l’injecteur. Hors injection de dépendances, passez explicitement un [client](create-query-client.md).                                       |
-| `enabled`             | Vaut `true` par défaut. Choisissez `false` pour suivre le cache sans chargement automatique.                                                                                     |
-| `staleTime`           | Durée en millisecondes pendant laquelle les données sont considérées comme à jour. Le client utilise `0` par défaut.                                                             |
-| `gcTime`              | Durée de conservation d’une entrée après le départ du dernier abonné. La valeur par défaut est de cinq minutes (`300000` ms).                                                    |
+| Option                | Comportement                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `key`                 | Un tableau obligatoire de [valeurs JSON](create-query-client.md#hashquerykey). Incluez tous les paramètres dont dépend le résultat.        |
+| `fn({ key, signal })` | Renvoie les données ou une promesse. Transmettez `signal` à votre client HTTP pour qu’il puisse annuler la requête.                        |
+| `client`              | Utilise par défaut `QUERY_CLIENT` de l’injecteur. Hors injection de dépendances, passez explicitement un [client](create-query-client.md). |
+| `enabled`             | Vaut `true` par défaut. Choisissez `false` pour suivre le cache sans chargement automatique.                                               |
+| `staleTime`           | Durée en millisecondes pendant laquelle les données sont considérées comme à jour. Le client utilise `0` par défaut.                       |
+| `gcTime`              | Durée de conservation d’une entrée après le départ du dernier abonné. La valeur par défaut est de cinq minutes (`300000` ms).              |
 
 ## Lire et actualiser le résultat {#query-result}
 

@@ -1,17 +1,17 @@
 # Rendu côté serveur et hydratation {#server-rendering-and-hydration}
 
-Le HTML envoyé par le serveur peut déjà afficher `Ready · 0s` dans un badge d’état. Dans le navigateur, React ou Solid reprend ce texte, rattache le composant au HTML existant et lance le minuteur. C’est l’hydratation. Le serveur peut donc afficher le badge avant même d’ouvrir une connexion.
+Pendant l’hydratation, React ou Solid rattache le composant au HTML rendu par le serveur. Utilisez les mêmes données initiales sur le serveur et dans le navigateur pour obtenir le même rendu.
 
 ## Que peut-on exécuter sur le serveur ? {#choose-when-code-runs}
 
 | Tâche                                                                                              | Où écrire le code                                                                                   |
 | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Initialiser l’état ou calculer un libellé                                                          | Champ, constructeur ou getter utilisable sur le serveur                                             |
+| Initialiser l’état ou calculer une valeur dérivée                                                  | Champ, constructeur ou getter utilisable sur le serveur                                             |
 | Lancer une requête ou un minuteur au montage                                                       | Avec `xmob()`, une instruction autonome `fetch`, `setTimeout` ou `setInterval` dans le constructeur |
 | Démarrer un client personnalisé, écouter un événement DOM ou conserver l’identifiant d’un minuteur | Méthode `onMount(signal)` du modèle                                                                 |
 | Relancer une requête au changement d’une prop                                                      | [`autorun` avec nettoyage](reactions.md#restart-work-when-inputs-change)                            |
 
-## Comment le badge lance le minuteur et la requête {#automatic-requests-and-timers}
+## Démarrage différé des requêtes et des minuteries {#automatic-requests-and-timers}
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -44,7 +44,7 @@ export const Badge = component(Status, (status) => (
 ));
 ```
 
-Le constructeur s’exécute sur le serveur. Le [plugin Vite](vite.md#constructor-calls) reporte toute la chaîne de `fetch` et l’appel à `setInterval` jusqu’au montage dans le navigateur. Si vous retirez le badge, xmob arrête le minuteur et annule la requête encore en cours.
+Le constructeur s’exécute aussi sur le serveur. Le [plugin Vite](vite.md#constructor-calls) reporte toute la chaîne `fetch` et l’appel à `setInterval` au montage dans le navigateur. Le démontage arrête la minuterie et annule la requête encore en cours.
 
 Si vous passez votre propre signal à `fetch`, xmob le combine avec celui de l’injecteur via `AbortSignal.any`. Chacun peut annuler la requête. Vos fonctions `.catch()` et `.finally()` s’exécutent quand même. Après toute autre opération asynchrone, vérifiez si la requête a été annulée avant de modifier l’état.
 
@@ -80,7 +80,7 @@ Définissez `onMount` sur le modèle du composant lui-même. La méthode peut ut
 
 ## Isoler les requêtes {#per-request-state}
 
-Deux personnes peuvent demander des projets différents en même temps. Créez un injecteur racine par requête pour éviter d’afficher le nom du projet de l’une dans l’en-tête de l’autre. Le serveur et le navigateur peuvent appeler `createPage` avec le nom du projet fourni par le chargeur de la route.
+Créez un injecteur racine par requête SSR. Ainsi, les requêtes simultanées ont chacune leurs propres valeurs de fournisseurs, instances de services et abonnements.
 
 ```tsx
 // page.tsx
@@ -131,7 +131,7 @@ export function attachPage(container: HTMLElement, project: string) {
 }
 ```
 
-Transmettez le même nom de projet à `renderPage` et à `attachPage` par le mécanisme habituel de votre framework. En streaming, le bloc `finally` de l’exemple `renderToString` s’exécuterait trop tôt. Gardez l’injecteur jusqu’à la dernière tentative de Suspense et détruisez-le quand la réponse se termine ou s’interrompt. [Solid utilise deux autres points d’entrée](solid.md#hydrate-server-html).
+Passez les mêmes données initiales à `renderPage` et `attachPage`. En streaming, gardez l’injecteur jusqu’à la dernière tentative de Suspense. Appelez `destroy()` à la fin de la réponse ou en cas d’annulation. [Solid utilise d’autres fonctions de rendu et d’hydratation](solid.md#hydrate-server-html).
 
 ## Et si le framework effectue deux rendus ? {#render-retries}
 

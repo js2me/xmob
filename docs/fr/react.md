@@ -2,7 +2,7 @@
 
 Pour React 18 ou 19, [installez](getting-started.md#react) `@xmob/core` et `@xmob/react` dans l’application et ajoutez `@xmob/vite-plugin` à Vite. Dans votre code, importez depuis `@xmob/core`. Le plugin ajoute les imports de l’adaptateur React à la compilation du JSX.
 
-## Un bouton qui affiche le fichier suivant {#read-a-store-during-render}
+## Suivre les lectures pendant le rendu {#read-a-store-during-render}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -18,13 +18,13 @@ export function NextFile() {
 }
 ```
 
-Lisez les données pendant le rendu pour que React actualise le libellé et l’état du bouton même si les props restent identiques. Les lectures effectuées uniquement au clic ne créent pas d’abonnement.
+Une valeur observable lue pendant le rendu peut déclencher un nouveau rendu même si les props restent identiques. Une lecture dans un gestionnaire d’événement ne crée pas d’abonnement.
 
-Le store est défini au niveau du module. Dans le navigateur, deux boutons partagent donc la même liste. Sur le serveur, [créez un store par requête](ssr.md#per-request-state) pour les données propres à chaque utilisateur.
+Dans le navigateur, toutes les instances de `NextFile` partagent le store défini au niveau du module. En SSR, [créez un store par requête](ssr.md#per-request-state).
 
-## Quand effacer le brouillon ? {#keep-local-state}
+## Durée de vie du modèle et clé du composant {#keep-local-state}
 
-Un store créé directement dans la fonction React repart de zéro à chaque rendu. Pour conserver le brouillon entre les rendus de l’éditeur, définissez un [modèle de composant](models.md) en dehors de la fonction.
+Un store créé dans le corps du composant est recréé à chaque rendu. Définissez un [modèle de composant](models.md) au niveau du module pour conserver l’état local entre les rendus.
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -46,9 +46,9 @@ export function Review({ file }: { file: string }) {
 }
 ```
 
-Avec `key={file}`, ouvrir un autre fichier monte un nouvel éditeur avec un brouillon vide. Retirez `key` pour garder le texte quand `file` change. React met à jour l’objet de props existant du modèle avant l’affichage dans le navigateur. Un remontage ou Fast Refresh peut toutefois remplacer le modèle.
+Une modification de `key` remonte `Editor` avec une nouvelle instance de `Draft`. Si seules les props changent, React met à jour l’objet de props existant avant l’affichage. Fast Refresh peut aussi remplacer le modèle.
 
-Un enfant comme un compteur de caractères peut récupérer l’éditeur courant avec [`inject.get(Draft)`](models.md#inject-a-parent-model). Lisez `draft.text.get()` dans son JSX et React actualisera le compteur pendant la saisie.
+Un enfant peut obtenir l’instance de `Draft` la plus proche avec [`inject.get(Draft)`](models.md#inject-a-parent-model). La lecture de `draft.text.get()` dans le JSX abonne cet enfant aux changements.
 
 ## Quand envelopper une fonction dans observer {#explicit-tracking}
 
@@ -67,4 +67,4 @@ Le plugin reconnaît les composants JSX synchrones classiques, y compris ceux en
 
 React peut commencer un rendu, l’abandonner et recommencer. Le constructeur du modèle peut s’exécuter à chaque tentative. Ses abonnements démarrent seulement quand React valide le rendu. Réservez les opérations propres au navigateur à [`onMount` ou aux appels du constructeur gérés par le plugin](ssr.md#choose-when-code-runs).
 
-[Essayez la liste de fichiers](examples.md) ou consultez son [point d’entrée React](../examples/react/main.tsx).
+[Exemple interactif](examples.md) · [Point d’entrée React](../examples/react/main.tsx)

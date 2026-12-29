@@ -1,12 +1,12 @@
 # Requêtes et mutations {#queries-and-mutations}
 
-Le nom d’un projet peut figurer dans l’en-tête et sur une carte. Si les deux composants demandent ce projet en même temps, `@xmob/queries` peut envoyer une seule requête et leur donner le résultat. Ils doivent utiliser la même clé de requête et le même `QueryClient`. Chaque client a son propre cache.
+Avec `@xmob/queries`, les requêtes qui ont la même clé et le même `QueryClient` partagent une entrée de cache et la requête en cours. Chaque client a son propre cache.
 
 ```sh
 npm install @xmob/core @xmob/queries
 ```
 
-## Charger et archiver un projet {#load-a-project}
+## Requêtes et mutations dans un modèle de composant {#load-a-project}
 
 Dans un [modèle de composant](models.md), `query` et `mutation` utilisent le client le plus proche. Par défaut, la racine en fournit un. Pour partager le cache entre plusieurs arbres de composants, donnez-leur le même [injecteur parent](models.md#component-options). Activez le [plugin Vite](vite.md) pour suivre les lectures dans le JSX.
 
@@ -70,9 +70,9 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 ));
 ```
 
-L’utilisateur peut changer de projet avant la fin de l’enregistrement. Dans `onSuccess`, utilisez l’identifiant transmis à `mutate`. Lire la prop actuelle risquerait d’écraser les données d’un autre projet dans le cache.
+Dans `onSuccess`, construisez la clé de cache avec l’`id` passé à `mutate`. À l’arrivée de la réponse, `props.id` peut déjà désigner une autre entrée.
 
-Utilisez un tableau de valeurs JSON comme clé. Incluez tout ce qui détermine les données reçues, par exemple le compte, l’identifiant du projet et les filtres. L’ordre des champs d’un objet est sans importance. Gardez les secrets d’authentification hors des clés.
+La clé est un tableau de valeurs JSON. Incluez tous les paramètres dont dépend le résultat. L’ordre des champs d’un objet est sans importance. N’incluez aucun secret d’authentification.
 
 ## Chargement et actualisation des données {#control-loading}
 

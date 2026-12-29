@@ -2,7 +2,7 @@
 
 `autorun(view, options?)` exécute `view` une fois puis surveille ce qu’elle a lu. Chaque exécution remplace la liste des dépendances.
 
-Une branche inactive ne crée aucun abonnement. Un changement de nom ne compte que lorsque l’utilisateur est en ligne.
+Une branche ignorée ne crée pas de dépendance. Modifier `user.name` ne relance la réaction que si elle a lu ce champ lors de sa dernière exécution.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -40,7 +40,7 @@ Par défaut, `autorun` s’exécute de façon synchrone à la fin du groupe de m
 | `onError(error)` | Traite les erreurs synchrones. Sans gestionnaire, xmob arrête l’abonnement et relance l’exception.                    |
 | `manualCleanup`  | Avec `true`, vous gérez l’arrêt à la destruction de l’injecteur. L’activation différée et `signal` restent effectifs. |
 
-## Quitter une salle avant d’entrer dans la suivante {#cleanup-example}
+## Nettoyage avant la prochaine exécution {#cleanup-example}
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -56,6 +56,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-Conservez le nom de la salle au moment d’y entrer. Lire `room.get()` au moment du nettoyage risquerait de vous faire quitter la salle que vous venez de choisir.
+Conservez la valeur de chaque exécution. Au moment du nettoyage, `room.get()` peut déjà renvoyer la nouvelle valeur.
 
 Utilisez [`reaction`](reaction.md) pour comparer une valeur avant d’exécuter un effet et [`when`](when.md) pour arrêter dès que la condition est satisfaite.

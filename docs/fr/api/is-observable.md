@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` reconnaît les objets et collections observables, les boîtes, les valeurs calculées et les atomes.
 
-Le nombre seul ne dit pas si le champ du prix est observable. Vérifiez la propriété sur l’objet qui la contient.
+Une valeur primitive ne permet pas de savoir si sa propriété est observable. Passez l’objet et la clé à `isObservableProp`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';

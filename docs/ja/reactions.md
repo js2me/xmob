@@ -1,6 +1,6 @@
 # リアクション {#reactions}
 
-ファイルが選ばれたら、リアクションでプレビューを読み込めます。完了前に別のファイルが選ばれたら [`onCleanup`](#restart-work-when-inputs-change) でリクエストを取り消せます。選択したファイルの数など、値を求めるだけなら [`computed`](computed.md) を使います。
+副作用にはリアクションを、派生値には [`computed`](computed.md) を使います。[`onCleanup`](#restart-work-when-inputs-change) を登録すると、次の実行前や購読の終了時に処理中のリクエストをキャンセルできます。
 
 ## autorun が実行ごとに追跡するもの {#track-synchronous-reads-with-autorun}
 
@@ -44,7 +44,7 @@ review.file = 'test.ts';
 stop();
 ```
 
-[`reaction`](api/reaction.md) を使うと、ユーザーが切り替わるたびにログを増やさずに、誰がファイルを開いたかを記録できます。
+`review.user` をエフェクト内でしか読まない場合、このフィールドの変更では [`reaction`](api/reaction.md) は実行されません。
 
 依存関係を収集するのは最初の関数だけです。2 番目の関数はアクションとして実行され、既定では最初の変更を待ちます。`fireImmediately: true` なら開始時にも実行され、そのときの前の値は `undefined` です。
 
@@ -65,9 +65,9 @@ await ready;
 
 コールバックを使うなら [`when(predicate, effect)`](api/when.md) でエフェクトを一度だけ実行できます。戻り値は待機をやめるための関数です。
 
-## ファイルを切り替えたらリクエストを取り消す {#restart-work-when-inputs-change}
+## パラメーターの変更時にリクエストをキャンセルする {#restart-work-when-inputs-change}
 
-`autorun` が追跡できるように `props.id` は同期的に読みます。ファイルを切り替えたりプレビューを閉じたりするときに古いリクエストをキャンセルします。前の応答が届いている場合に備えて、書き込み前にもシグナルを確認します。
+`autorun` が依存関係を追跡できるように `props.id` を同期的に読み取ります。`id` の変更時やアンマウント時にリクエストをキャンセルします。すでに完了している場合に備えて、結果を書き込む前にシグナルを確認します。
 
 ```tsx
 import { autorun, component, makeAutoObservable } from '@xmob/core';

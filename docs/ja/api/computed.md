@@ -2,8 +2,6 @@
 
 `computed(read, options?)` は値を読み取るときに計算を行い、その中で使ったフィールドを追跡します。計算結果が変わると購読者に通知します。
 
-売り切れかどうかを表示するだけなら、在庫が 2 個から 1 個になっても表示は変わりません。
-
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
 
@@ -44,7 +42,7 @@ stop();
 
 ## セッター経由で書き込む {#writable-values}
 
-時間と分のどちらから編集しても、単位を 1 つに統一して保存すれば 2 つのフィールドを同期する必要がありません。
+セッターで元のデータを更新します。計算結果を別のフィールドに保存する必要はありません。
 
 ```ts
 import { computed, observable } from '@xmob/core';

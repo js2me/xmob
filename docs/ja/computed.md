@@ -1,8 +1,8 @@
 # 計算値 {#computed-values}
 
-「ファイルがありません」と表示するかどうかは `files.length === 0` で判断できます。別のフラグに保存すると一覧が変わるたびに更新が必要です。[計算値](api/computed.md)は読み取ったフィールドを追跡し、必要なときに計算します。
+[計算値](api/computed.md)は読み取った監視対象のフィールドを追跡し、必要に応じて再計算されます。既存の状態から値を導ける場合に使います。
 
-## 2 回削除しても更新は 1 回だけになる理由 {#derive-a-value}
+## 購読者に通知するタイミング {#derive-a-value}
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
@@ -16,7 +16,7 @@ files.pop(); // true
 stop();
 ```
 
-一覧が空になったときと最初のファイルが追加されたときだけ購読者に通知すれば十分です。クラスでは [`makeAutoObservable`](stores.md#give-a-class-behavior) がゲッターにこの動作を設定します。
+入力が変わっても結果が同じなら購読者に通知は届きません。[`makeAutoObservable`](stores.md#give-a-class-behavior) はこの動作をクラスのゲッターに適用します。
 
 ## キャッシュした結果を再利用できるとき {#when-the-cache-is-shared}
 
@@ -80,7 +80,7 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-`filter` は毎回新しい配列を作ります。PNG ファイルを追加しても、TypeScript ファイルの名前と順序は同じです。`comparer.shallow` を使うと購読者はこの更新を省けます。
+`filter` は常に新しい配列を返します。`comparer.shallow` を使うと、要素とその順序が同じなら購読者に通知は届きません。
 
 | 比較関数              | 等しいと判定する条件             |
 | --------------------- | -------------------------------- |

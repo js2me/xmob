@@ -4,7 +4,7 @@ Vous pouvez tester la réaction d’un modèle aux nouvelles props ou l’arrêt
 
 Si vous pouvez reproduire le problème dans le navigateur, ouvrez [xmob dans Chrome DevTools](devtools.md). Sélectionnez le modèle monté, épinglez le champ et répétez les étapes qui le modifient.
 
-## Vérifier qu’une ligne ferme le fichier précédent {#test-a-model-without-a-renderer}
+## Tester la mise à jour des props et le nettoyage sans rendu {#test-a-model-without-a-renderer}
 
 ```ts
 import { createModel } from '@xmob/core/model';
@@ -38,7 +38,7 @@ test('updates the same model and stops the subscription on destroy', () => {
 });
 ```
 
-Vérifiez toute la séquence. `update` remplace toutes les props en une seule opération et conserve l’objet qui les contient. Le test détectera un nouveau fichier associé à l’ancien préfixe ou un abonnement encore actif après la fermeture du modèle.
+`update` remplace toutes les props en une seule opération et conserve l’objet de props. Vérifiez que les clés omises disparaissent avant la prochaine exécution de l’effet et que `destroy()` met fin au dernier abonnement.
 
 Si le modèle a besoin de services, passez `providers` ou un `injector` parent en troisième argument de `createModel`.
 
@@ -125,11 +125,11 @@ La première commande s’exécute dans Node.js. La seconde lance Chrome sans in
 
 Le [script de mesure](../scripts/mobx/bench.mjs) compile chaque bibliothèque avec esbuild en mode production. Pour comparer deux instances de `Map` de contenu identique, il utilise `comparer.structural` dans MobX 6 et `compareStructural` dans xmob et MobX 7. Il teste les six ordres possibles pour les trois bibliothèques dans un nouveau processus par mesure. Après au moins 120 ms de préchauffage par cas, il chronomètre sept séries et prend leur médiane. Le tableau donne la médiane de ces six médianes en nanosecondes par opération. Plus elle est basse, plus l’exécution est rapide.
 
-Les durées incluent le travail synchrone déclenché par la mise à jour. Modifier une clé de Map exécute son abonné. Le test groupé écrit 20 fois dans une boîte et exécute son abonné une seule fois. Le test des fichiers ajoute ou retire un chemin d’un Set observable et filtre 100 noms de fichiers.
+Les durées incluent le travail synchrone des abonnés. La modification d’une clé de `Map` déclenche son abonné. Un lot de 20 écritures dans une même boîte ne le déclenche qu’une fois. Le test de filtrage modifie un `Set` observable et vérifie si chacune des 100 chaînes y figure.
 
 Le test de parcours d’une Map met à jour une clé existante, puis un `computed` additionne les 100 valeurs. Pour `findIndex`, `findLast`, `findLastIndex`, `some` et `every`, le prédicat examine les 100 éléments. L’élément qui permet de conclure se trouve à la fin du parcours ou est absent.
 
-Les mesures couvrent aussi la lecture directe de `computed` avec et sans `keepAlive`, la lecture répétée des dépendances, leur changement d’ordre et les opérations sur les tableaux. Dans le test des prix, un getter additionne les 100 prix après chaque changement. Dans deux autres tests, un seul `autorun` additionne 100 ou 1 000 boîtes indépendantes à chaque exécution.
+Les mesures portent aussi sur les lectures directes de `computed` avec et sans `keepAlive`, les dépendances répétées ou réordonnées et les opérations sur les tableaux. Un getter additionne les valeurs de `price` de 100 objets après la modification d’un seul champ. Deux autres tests utilisent un seul `autorun` pour additionner 100 ou 1 000 boîtes indépendantes à chaque exécution.
 
 Pourquoi l’ordre de lecture compte-t-il ? Chaque réaction garde une liste de sources et de versions. Si elle les relit dans le même ordre, xmob réutilise les abonnements et met à jour seulement les versions qui ont changé. La somme parcourt toujours chaque élément. La liste consomme de la mémoire pour chaque dépendance et un autre ordre de lecture peut réduire le gain de temps.
 
@@ -151,12 +151,12 @@ Nous avons comparé la compilation locale de xmob (protocole de graphe 4), MobX 
 | Grouper 20 écritures dans une boîte                             |       227 |       1,126 |         486 |         237 |         1,109 |           365 |
 | Modifier 1 clé de Map sur 100                                   |       230 |         707 |         383 |         237 |           609 |           385 |
 | Recalculer la somme de 100 valeurs                              |       991 |       2,543 |       1,864 |         912 |         2,541 |         1,943 |
-| Basculer un chemin et filtrer 100 fichiers                      |     1,871 |       2,773 |       2,335 |       1,411 |         2,111 |         1,833 |
+| Modifier un `Set` et filtrer 100 chaînes                        |     1,871 |       2,773 |       2,335 |       1,411 |         2,111 |         1,833 |
 | Appliquer map à 100 éléments                                    |     1,189 |       2,346 |       2,058 |       1,048 |         2,259 |         1,713 |
 | Filtrer 100 éléments                                            |     1,734 |       3,308 |       2,521 |       1,427 |         2,645 |         2,374 |
 | Trouver le 100ᵉ élément avec `find`                             |     1,487 |       2,711 |       2,294 |       1,230 |         2,415 |         2,106 |
 | Exécuter `forEach` sur 100 éléments                             |     1,529 |       3,114 |       2,344 |       1,384 |         2,395 |         2,160 |
-| Modifier un prix et sommer 100 prix                             |     9,055 |      14,136 |      11,160 |       6,770 |        13,550 |         9,944 |
+| Modifier un champ et additionner `price` sur 100 objets         |     9,055 |      14,136 |      11,160 |       6,770 |        13,550 |         9,944 |
 | Lire 100 boîtes dans un `autorun`                               |     1,547 |       4,758 |       3,162 |       1,634 |         4,276 |         2,866 |
 | Lire 1 000 boîtes dans un `autorun`                             |    19,280 |      39,995 |      29,444 |      16,081 |        35,146 |        25,688 |
 | Lire un `computed` sans abonné                                  |        28 |         100 |          61 |          19 |           100 |            52 |

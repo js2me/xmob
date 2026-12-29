@@ -22,4 +22,4 @@ profile.name = 'Lin';
 
 ## フィールドがすでにある場合 {#updating-an-existing-key}
 
-このユーザーの名前を変更するには `profile.name` に直接代入します。すでに監視対象のキーで再び `extendObservable` を呼ぶと [xmob 6](/ja/errors/6.md) が発生します。キーができる前に購読するには [`observable.object`](observable.md#observable-object) または [`observable.map`](observable-map.md) を使います。
+`profile.name` などの既存のフィールドには直接代入します。すでに監視対象のキーを `extendObservable` に渡すと [xmob 6](/ja/errors/6.md) が発生します。キーの作成前から購読するには [`observable.object`](observable.md#observable-object) または [`observable.map`](observable-map.md) を使います。

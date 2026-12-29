@@ -2,8 +2,6 @@
 
 `untracked<T>(fn: () => T): T` runs `fn` synchronously and returns its result without subscribing the caller to what `fn` reads.
 
-Log the current filename once per revision, even if someone renames the file several times between revisions.
-
 ```ts
 import { autorun, observable, untracked } from '@xmob/core';
 

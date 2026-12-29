@@ -41,7 +41,7 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 
 ### xmob の追跡対象を確認する {#inspect-a-value}
 
-`const order = observable({ price: 4 })` の後、[`isObservable(order)`](api/is-observable.md) は `true` を返します。`order.price` を渡すと数値 `4` を調べるので結果は `false` です。プロパティ自体を検査するには [`isObservableProp(order, 'price')`](api/is-observable.md#properties) を呼びます。
+[`isObservable(value)`](api/is-observable.md) は値そのものを調べます。プリミティブ値からは読み取り元のフィールドが監視対象かどうかを判断できません。フィールドの検査には [`isObservableProp(object, key)`](api/is-observable.md#properties) を使います。
 
 | 検査対象                     | 関数                                                                                                               |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -62,9 +62,10 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 
 ### 依存性の注入 {#dependency-injection}
 
-- `inject`、`inject.factory`、`inject.scoped`、`inject.singleton` で[モデルと共有サービス](api/inject.md#models)を作成します。必要なときにクラスを読み込むには [`inject.lazy`](api/inject.md#lazy) を使います。
+- [`inject(Class, ...args)`](api/inject.md#models) は呼び出すたびに新しいインスタンスを作ります。インジェクターごとに共有するには `inject.scoped`、ルートごとに共有するには `inject.singleton` を使います。
+- `inject.factory` は後で呼び出すために現在のインジェクターを保持します。[`inject.lazy`](api/inject.md#lazy) はさらに、最初の呼び出しまでクラスの読み込みを延期します。
 - [`createInjector` と `Injector`](api/create-injector.md) でサービスを登録します。[`inject.get(Injector)`](api/create-injector.md#lifetime) で中断シグナルを取得し、終了処理を登録できます。
-- [`inject.get`](api/inject.md) でサービスを取得します。[`InjectionToken` と `Injectable`](api/inject.md#injectiontoken-and-injectable) を使うと、依存先に名前を付けたり、サービスクラスを登録したりできます。
+- [`inject.get`](api/inject.md) は最も近いプロバイダーの値を返します。プロバイダーが見つからないときは `inject.optional` が `null` を返します。トークンの定義やクラスの登録には [`InjectionToken` と `Injectable`](api/inject.md#injectiontoken-and-injectable) を使います。
 - [`getCurrentInjector` と `runInInjectionContext`](api/inject.md#injection-context) で現在のインジェクターを取得したり、別のインジェクターで関数を実行したりできます。`@xmob/core/di` からも同じ関数をインポートできます。
 
 ### TypeScript の型 {#typescript-types}

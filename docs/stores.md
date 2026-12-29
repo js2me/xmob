@@ -40,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## A store with methods and getters {#give-a-class-behavior}
 
-Keep the reviewed files in one place and derive the remaining list with a getter. [`makeAutoObservable`](api/make-auto-observable.md) saves you from updating a second list after every edit.
+[`makeAutoObservable`](api/make-auto-observable.md) turns getters into computed values. This lets you derive data without keeping a second field in sync.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -74,7 +74,7 @@ Initialize fields before calling `makeAutoObservable`. Call it before `Object.pr
 
 ## Which changes matter? {#choose-what-to-observe}
 
-In this queue we want to track items entering and leaving the array and the replacement of the request controller. [`makeObservable`](api/make-observable.md) lets us list those fields and specify what each one tracks. If most defaults already suit you, pass just the exceptions to `makeAutoObservable`.
+Use [`makeObservable`](api/make-observable.md) to specify which fields to track and how deeply. If most defaults suit you, pass just the exceptions to `makeAutoObservable`.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -112,7 +112,7 @@ class Queue {
 
 Deep conversion expects data without cycles. Use `observable.ref` for a client from another library or for data with circular references.
 
-When keys come from user input, try an [observable object or map](collections.md). To add a known field to an existing instance, call [`extendObservable(target, { enabled: true })`](api/extend-observable.md). It returns `target`. If the key is already observable you’ll get [xmob 6](errors/6.md).
+For dynamic keys, use an [observable object or map](collections.md). [`extendObservable`](api/extend-observable.md) adds known fields to an existing instance and returns it. An already observable key causes [xmob 6](errors/6.md).
 
 ## Standard decorators
 

@@ -1,6 +1,6 @@
 # アクションと非同期処理 {#actions-and-async-work}
 
-ファイルの総数と確認済み件数を別々に更新すると、進捗が一時的にずれて見えることがあります。関連する変更を 1 つの[アクション](api/action.md)にまとめます。
+関連する書き込みを [アクション](api/action.md)にまとめると、リアクションに途中の値が渡りません。
 
 ## リアクションから見える値 {#batch-writes}
 
@@ -36,7 +36,7 @@ stop();
 
 ## await の後で変わること {#update-after-an-await}
 
-最初の `await` で非同期関数がプロミスを返すと、アクションは終了します。古いファイル一覧が表示されたまま読み込み完了にならないように、待機後に新しいアクションを開始します。
+非同期アクションは最初の `await` で終了します。各 `await` の後の書き込みは `runInAction` でまとめます。
 
 ```ts
 import { observable, runInAction } from '@xmob/core';
@@ -62,7 +62,7 @@ export async function loadFiles(load: () => Promise<string[]>) {
 }
 ```
 
-ファイル一覧が props に依存すると、古いリクエストが後から完了することがあります。[props が変わったら前のリクエストを取り消し](reactions.md#restart-work-when-inputs-change)、結果を書き込む直前にもシグナルを確認します。
+先に送ったリクエストが後から完了する場合があります。[props の変更時にキャンセル](reactions.md#restart-work-when-inputs-change)し、結果を書き込む前にシグナルを確認します。
 
 ## flow でリクエストを取り消す {#cancel-a-flow}
 

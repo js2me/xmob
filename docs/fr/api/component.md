@@ -18,7 +18,7 @@ export const Button = component(Counter, ({ props, count }) => (
 ));
 ```
 
-Activez [`xmob()` dans Vite](/fr/vite.md). Changer le libellé du bouton conserve le compteur. Un nouveau montage le remet à zéro.
+Activez [`xmob()` dans Vite](/fr/vite.md). Modifier les props conserve l’instance du modèle. Un nouveau montage crée une nouvelle instance.
 
 ## Comment le modèle et la vue reçoivent les données {#parameters-and-result}
 

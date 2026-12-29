@@ -18,7 +18,7 @@ export const Button = component(Counter, ({ props, count }) => (
 ));
 ```
 
-[Vite で `xmob()` を有効にします](/ja/vite.md)。ボタンのラベルが変わってもカウントは保持されます。再マウントするとリセットされます。
+[Vite で `xmob()` を有効にします](/ja/vite.md)。props の変更ではモデルのインスタンスが維持され、再マウントすると新しいインスタンスが作成されます。
 
 ## モデルとビューへのデータの渡し方 {#parameters-and-result}
 

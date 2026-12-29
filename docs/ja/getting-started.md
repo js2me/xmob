@@ -42,7 +42,7 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
-## カウンターを 2 つ並べてみる {#create-a-counter}
+## コンポーネントのインスタンスごとのモデル {#create-a-counter}
 
 次のコードを `CounterButton.tsx` に保存します。同じファイルを React と Solid のどちらでも使えます。
 
@@ -62,9 +62,9 @@ export const CounterButton = component(Counter, (counter) => (
 ));
 ```
 
-`CounterButton` をインポートし、`<CounterButton />` を 2 つ並べて表示します。片方を何度かクリックしてみてください。押したボタンの数だけが増え、もう片方は 0 のままです。
+`CounterButton` を 2 つマウントすると、独立した `Counter` が 2 つ作られます。再レンダリング時にもそれぞれの状態は維持されます。
 
-両方に同じ数を表示するには、共通の親にカウントを持たせ、[親のモデルを注入します](models.md#inject-a-parent-model)。既存の MobX ストアがある場合は [MobX からの移行](migration.md)をご覧ください。
+インスタンスを共有するには、[共通の親のモデルを取得](models.md#inject-a-parent-model)します。既存の MobX ストアについては[移行ガイド](migration.md)を参照してください。
 
 <div id="run-the-repository-examples"></div>
 
@@ -74,7 +74,7 @@ export const CounterButton = component(Counter, (counter) => (
 - [ストア](stores.md)は複数のコンポーネントで使うデータを保持します。TypeScript だけでも使えます。
 - [コンポーネントのモデル](models.md)はそのコンポーネントの状態を保持し、子からも参照できるようにします。
 - [クエリとミューテーション](queries.md)では、レスポンスをキャッシュし、保存後にキャッシュを更新する方法を扱います。
-- [モジュール](modules.md)を使うと、必要なときにプラグインやパネルを読み込み、後で切り離せます。
-- [ルーティング](routing.md)では、フィルターを URL に保存し、型付きの値として読み出します。
+- [モジュール](modules.md)は遅延読み込みに対応し、切断時にローカルのサービスと購読を解放します。
+- [ルーティング](routing.md)では型付き URL パラメーターの読み書きを説明します。
 - [サーバーサイドレンダリング](ssr.md)では、最初の HTML レスポンスと、ブラウザーでマウントした後に実行するコードを扱います。
 - [API リファレンス](api.md)で関数のシグネチャ、オプション、戻り値の型を確認できます。

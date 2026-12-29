@@ -2,7 +2,7 @@
 
 Pour choisir les changements qui déclenchent une mise à jour, passez une fonction de comparaison dans l’option `equals` de [`computed`](computed.md), [`reaction`](reaction.md) ou [`observable.box`](observable-box.md).
 
-Pour afficher la disponibilité, un réapprovisionnement ne compte que si le stock était épuisé. Avec `comparer.shallow`, un nouveau tableau contenant le même produit et la même disponibilité ne déclenche aucune mise à jour.
+Utilisez `comparer.shallow` si chaque lecture produit un nouveau tableau. Un changement de référence ne déclenche pas l’effet si les éléments restent identiques.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

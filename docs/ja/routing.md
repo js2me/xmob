@@ -1,6 +1,6 @@
 # ルーティングとナビゲーション {#routing-and-navigation}
 
-新しいタブで `/users/42?tab=files&page=2` を開くと、ユーザー 42 のファイル一覧の 2 ページ目が表示されるはずです。`@xmob/routing` ではパス、フィルター、現在のルートを監視できるので、コンポーネントのマウント前でもモデルが必要なデータを読み込めます。
+`@xmob/routing` では現在のルート、パス、クエリパラメーターを監視できます。コンポーネントのマウント前でもモデルはルートの変更に反応できます。
 
 ```sh
 npm install @xmob/core @xmob/routing
@@ -12,7 +12,7 @@ URL パラメーターを検証、変換する場合は [Zod](https://zod.dev/) 
 npm install 'zod@^4.1.1'
 ```
 
-## ユーザーのファイル一覧を開く {#declare-routes}
+## ルートの定義とパラメーターの指定 {#declare-routes}
 
 アプリのルーターを作り、起動時に必要なルートを宣言します。描画前に `await router.start()` を実行してください。アドレスバーの URL を確認するので、ブックマークから開いても最初から正しいページが表示されます。`start()` をもう一度呼ぶと最初の起動結果が返ります。
 
@@ -49,7 +49,7 @@ stop();
 router.destroy();
 ```
 
-- `open` は履歴に項目を追加します。`update` は指定しなかったパラメーター、フィルター、フラグメント、状態を維持して現在の項目を置き換えます。「戻る」で前のフィルターを復元するには `replace: false`、以前のフィルターを破棄するには `mergeQuery: false` を指定します。
+- `open` は履歴にエントリーを追加します。`update` は現在のエントリーを置き換え、指定していないパスとクエリのパラメーター、フラグメント、状態を保持します。前の履歴を残すには `replace: false`、以前のクエリパラメーターを破棄するには `mergeQuery: false` を指定します。
 - `createUrl` は移動せずに URL を作ります。結果を `history.createHref(url)` に渡すとハッシュ履歴でも使えるリンクになります。すでに URL がある場合は `router.navigate({ url, query, hash, state, replace })` で移動します。
 - `back()`、`forward()`、`go(delta)` はルーターと履歴の両方で使えます。結果を await してください。移動が反映されると `true`、拒否、キャンセル、別の移動による置き換えの場合は `false` です。エラーが起きると Promise が拒否されます。
 - グループ内のルートや子孫が 1 つでも開いている間、グループも開いたままです。指定がなければ `index: true` を探し、次に開ける最初のサブグループを探します。移動先がなければ `canNavigate` は `false` です。
@@ -114,15 +114,15 @@ console.log(account.isOpening, account.isOpened, account.isClosing);
 
 ルーターはまず子から親へ `beforeClose` を呼び、次に開くか更新するルートで親から子へ `beforeOpen` を呼びます。同じ階層では登録順です。どのガードでも `false` を返せば移動全体を取り消せます。
 
-ガードには移動先の候補と `AbortSignal` が渡されます。ユーザーが別の移動を始めると、ガードがキャンセルを無視しても新しい移動が優先されます。「戻る」「進む」では確認中にアドレスバーが変わることがあります。確認に失敗すればルーターが元の履歴項目に戻します。
+ガードには遷移先と `AbortSignal` が渡されます。ガードがキャンセルを無視しても新しい遷移が優先されます。戻る、進むの操作ではチェックの完了前に URL が変わる場合があります。拒否された場合はルーターが以前のエントリーを復元します。
 
 URL とルートの状態は同時に更新されます。`afterOpen` に渡る新しいシグナルは `afterUpdate` が呼ばれても有効です。ルートを離れるとき、ルーターはシグナルを中断し、`afterOpen` が返した終了処理を実行して `afterClose` を呼びます。この段階でフックがエラーを返すと呼び出し側に伝わりますが、移動はすでに完了しています。
 
 あるルートだけを制御するには、リアクティブな判定関数 `checkOpened` を指定します。ほかの一致したルートは開いたままです。
 
-## フィルターを URL に保存する {#work-with-query-parameters}
+## クエリパラメーター {#work-with-query-parameters}
 
-`router.query` で変換前のパラメーターを取得できます。フィルターだけなら `createQueryParams` と履歴を組み合わせます。
+`router.query` で元のパラメーターを参照できます。ルーターなしで使うには `createQueryParams` に履歴を渡します。
 
 ```ts
 import { createMemoryHistory, createQueryParams } from '@xmob/routing';
@@ -143,7 +143,7 @@ history.destroy();
 - リンクを作るには `query.createUrl(patch, path?)` または `field.createUrl(value)` を使います。クエリを更新してもフラグメントは保持され、ナビゲーションガードが実行されます。
 - 変換前の値は文字列です。キーが複数回あれば文字列の配列、なければ `undefined` です。削除するには `null`、`undefined`、`[]` のどれかを書き込みます。`parseSearchString` と `buildSearchString` は `URLSearchParams` を使います。
 
-### Zod でフィルターを解析・検証する {#validate-query-parameters-with-zod}
+### Zod によるパラメーターの解析と検証 {#validate-query-parameters-with-zod}
 
 独立したフィールドには Zod スキーマのマップを `query` に渡します。開始日と終了日など複数のフィールドをまとめて検証する場合は Zod オブジェクトを使います。TypeScript はルートの状態、ガード、書き込みに使う型を推論します。フィールドのスキーマは `query.param` でも使えます。
 
@@ -183,11 +183,11 @@ history.destroy();
 - 一致した各ルートが独自の同期スキーマを実行します。子は変換済みのフィールドを継承し、上書きできます。Zod オブジェクトの場合は追加の検証条件や未知のキーの扱いも適用されます。
 - URL に書き戻すとき、ルーターは変換済みの値で `.encode()` を呼びます。日付は ISO 文字列になります。JSON など独自の形式では [`z.codec()`](https://zod.dev/codecs) で双方向の変換を定義します。一方向の `.transform()` は URL を読めますが、書き戻すと例外が発生します。
 
-## ダイアログ用の仮想ルート {#virtual-routes}
+## 仮想ルート {#virtual-routes}
 
-専用のパスがないダイアログでも「戻る」で閉じたいことがあります。独自の `open` と `close` は明示的に呼んだときに動きます。URL が別の操作で変わった場合、ダイアログは履歴に書き込まずに追従します。
+仮想ルートには専用のパスが不要です。`open` と `close` を明示的に呼ぶと対応するハンドラーが実行されます。ブラウザーの履歴を移動すると、履歴を追加せずにルートの状態が更新されます。
 
-`checkOpened` の中では引数の `route.query` を読みます。移動後のフィルターが入っているので、未保存の編集があれば `beforeClose` で「戻る」を拒否し、ダイアログと URL を一致させられます。ほかの場所では `router.query` が現在の URL を示します。`checkOpened` は同期関数とし、内部で状態を変えないでください。
+`checkOpened` では `route.query` に遷移先のパラメーターが入り、`router.query` は現在の URL を示します。`checkOpened` は副作用のない同期関数にします。遷移を拒否するには `beforeClose` を使います。
 
 ```ts
 import { createRouter } from '@xmob/routing';
@@ -278,9 +278,9 @@ export async function resolvePage(url: string) {
 
 [SSR](ssr.md) ではレンダリングが完了してからルートインジェクターを破棄します。ブラウザーでもハイドレーション前に同じルートを宣言します。
 
-## ルートを開いたらプロジェクトやパネルを読み込む {#load-data-or-connect-a-module}
+## ルートを開くときのデータやモジュールの読み込み {#load-data-or-connect-a-module}
 
-遅れて届いた応答が別のプロジェクトのデータを上書きしないように、[クエリキー](queries.md)にプロジェクト ID を含めます。ルートを閉じたら `null` を返して購読を解除します。
+[クエリキー](queries.md)に `params.id` を含めると、`id` ごとに別のエントリーが作られます。ルートを閉じたら `null` を返して購読を解除します。
 
 ```ts
 import { createRouter } from '@xmob/routing';
@@ -311,7 +311,7 @@ export function shutdown() {
 }
 ```
 
-ルートを開いたときに[モジュール](modules.md#load-a-feature-on-demand)を読み込むには、`afterOpen` で接続して `connection.disconnect` を返します。読み込みが終わる前にユーザーが移動すれば、パネルはマウントされません。
+`afterOpen` で[モジュール](modules.md#load-a-feature-on-demand)を接続するときは、後処理用に `connection.disconnect` を返します。読み込みが終わる前にルートが閉じると `mount` は実行されません。
 
 ```ts
 import { createModule, type ModuleLoader } from '@xmob/core/modules';

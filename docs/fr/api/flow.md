@@ -2,7 +2,7 @@
 
 `flow(generator)` transforme un générateur synchrone en une fonction qui renvoie une `CancellablePromise<T>`. Chaque étape s’exécute dans sa propre [action](action.md), y compris la reprise après `yield`.
 
-Réinitialisez l’indicateur de chargement dans `finally` pour qu’il disparaisse aussi en cas d’erreur ou d’annulation.
+Placez le nettoyage synchrone dans `finally` pour qu’il s’exécute aussi en cas d’erreur ou d’annulation.
 
 ```ts
 import { flow, observable } from '@xmob/core';

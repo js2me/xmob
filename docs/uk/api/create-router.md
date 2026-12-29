@@ -33,7 +33,7 @@ try {
 ## Як визначити маршрути й групи {#routes}
 
 - `route(path, options?)` повертає `Route`. Тип `InputParams` описує параметри, які приймають `open` й `createUrl`. Тип `PathParams` описує рядки, отримані з URL. Для [вкладених шляхів використовуйте `extend`](/uk/routing.md#matching-and-nested-paths).
-- Щоб створити [`VirtualRoute`](/uk/routing.md#virtual-routes) для панелі чи діалогового вікна, скористайтеся `virtual(options?)`.
+- `virtual(options?)` створює [`VirtualRoute`](/uk/routing.md#virtual-routes) без власного шляху.
 - `group(routes, options?)` створює `RouteGroup`. Щоб вибрати маршрут, який відкриватиметься за замовчуванням, передайте `{ index: route }`.
 
 ## Як перейти на іншу сторінку й перевірити результат {#navigation}

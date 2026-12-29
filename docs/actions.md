@@ -1,6 +1,6 @@
 # Actions and async code {#actions-and-async-work}
 
-A progress counter can briefly show the wrong fraction if the total changes before the number of completed files. Group related writes in an [action](api/action.md) so the UI receives a consistent result.
+Group related writes in an [action](api/action.md) so reactions never see intermediate values.
 
 ## What a reaction sees {#batch-writes}
 
@@ -36,7 +36,7 @@ You can read a [computed value](computed.md#when-the-cache-is-shared) several ti
 
 ## What changes after await {#update-after-an-await}
 
-An async function returns a promise at the first `await`, ending the action. Start a new action after the wait so the UI never shows a successful load with the previous file list.
+An async action ends at the first `await`. Use `runInAction` to group writes after each `await`.
 
 ```ts
 import { observable, runInAction } from '@xmob/core';
@@ -62,7 +62,7 @@ export async function loadFiles(load: () => Promise<string[]>) {
 }
 ```
 
-If the file list depends on a prop, the previous request may finish last. [Cancel it when the prop changes](reactions.md#restart-work-when-inputs-change) and check the signal before writing the result.
+An earlier request can finish last. [Cancel it when the prop changes](reactions.md#restart-work-when-inputs-change) and check the signal before writing the result.
 
 ## Cancel a request with flow {#cancel-a-flow}
 

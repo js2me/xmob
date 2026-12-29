@@ -16,7 +16,7 @@ stop();
 
 ## Qu’est-ce qui déclenche une mise à jour ? {#methods-and-tracking}
 
-`ObservableSet` étend `Set`. Les méthodes `add`, `delete` et `clear` fonctionnent comme d’habitude. Pour remplacer toute la sélection en une action, appelez `replace(iterable)`. La méthode renvoie le même Set.
+`ObservableSet` prend en charge les méthodes de `Set`, dont `add`, `delete` et `clear`. `replace(iterable)` remplace le contenu en une seule action et renvoie le même ensemble.
 
 `has(value)`, `size` et l’itération suivent tout le Set. Une fonction qui teste `selected.has('a')` peut se relancer à l’ajout de `'b'`. Pour un abonnement par clé, utilisez [`observable.map`](observable-map.md).
 

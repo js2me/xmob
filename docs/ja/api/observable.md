@@ -44,7 +44,7 @@ stop();
 
 ### observable.shallow
 
-選択中の行を参照で識別する表に適しています。各行は元のオブジェクトのまま、一覧の変更を追跡できます。
+xmob はコレクションの変更を追跡し、要素への元の参照を保持します。要素が通常のオブジェクトなら、そのフィールドを変更しても購読者には通知されません。
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

@@ -140,7 +140,7 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Affichez `<Photo id={account.id} />` et changez de compte. L’URL change et le modèle reste en place. Si la création d’un service dépend d’une prop, [injectez une fabrique](models.md#choose-a-factory-lifetime) et appelez-la depuis un getter calculé. Le [test de changement de compte](../tests/solid-di.test.ts) montre comment `autorun` annule la requête précédente et ignore une réponse tardive.
+Une modification de `props.id` conserve l’instance d’`Avatar`. Si le constructeur d’un service exige cette prop, [injectez une fabrique](models.md#choose-a-factory-lifetime) et appelez-la dans un getter calculé. Le [test d’`autorun`](../tests/solid-di.test.ts) vérifie l’annulation des requêtes et le traitement des réponses tardives.
 
 | Code actuel                                                     | Équivalent dans xmob                                                                     |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -160,7 +160,7 @@ xmob modifie l’objet de props sur place. Pour obtenir l’identifiant actuel, 
 - **Solid.** Le propriétaire courant dans Solid possède aussi l’injecteur du modèle. Les enfants JSX sont évalués à la demande et peuvent donc retrouver le modèle parent. Pour recréer le modèle quand l’identifiant change, utilisez un bloc à clé dans Solid ou `key` dans React.
 - **Services partagés.** Les deux adaptateurs libèrent les modèles au démontage. Le rechargement à chaud peut en créer d’autres. Pour un service lié à l’application ou à une requête serveur, créez l’injecteur hors du composant. Passez-le via `injector` et détruisez-le quand l’application ou la requête se termine.
 
-Pour un exemple complet, comparez le [JSX de la liste de fichiers](../examples/file-list.tsx) et [ses modèles](../examples/review.ts). La section [Où conserver l’état ?](scopes.md) explique pourquoi chaque liste a son propre service.
+Consultez [`FileList`](../examples/file-list.tsx) et [ses modèles](../examples/review.ts) pour un exemple de [service partagé avec les descendants](scopes.md).
 
 ## Importer directement depuis xmob {#finish-the-migration}
 

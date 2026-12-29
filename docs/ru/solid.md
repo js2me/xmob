@@ -2,7 +2,7 @@
 
 Для Solid 1.9 [установите](getting-started.md#solid) `@xmob/core`, `@xmob/solid` и `@xmob/vite-plugin`. Оставьте `vite-plugin-solid` в конфигурации Vite. Плагин xmob подключит отслеживание до запуска JSX-модулей.
 
-## Где читать число файлов {#keep-reads-inside-reactive-expressions}
+## Чтение наблюдаемых значений в JSX {#keep-reads-inside-reactive-expressions}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -13,9 +13,9 @@ export function FileCount() {
 }
 ```
 
-Solid выполняет тело компонента один раз при монтировании. При изменении массива заново вычисляется только зависящее от него JSX-выражение.
+Solid выполняет тело компонента один раз при монтировании. У каждого экземпляра `FileCount` свой массив. При его изменении обновляются только те выражения JSX, которые его читают.
 
-Если вынести `const total = files.length` перед `return` и вывести `total`, на кнопке останется единица. Чтобы вынести вычисление и сохранить обновления, напишите `const total = () => files.length` и вызовите `total()` в JSX.
+Если в теле компонента записать `const total = files.length`, в `total` останется начальное значение. Читайте `files.length` в JSX напрямую или через функцию `const total = () => files.length`.
 
 Функция `obs` устарела и осталась для совместимости с `mobx-solid`. С плагином `xmob()` читайте поля прямо в JSX. Чтобы кешировать результат вычисления, используйте [`createMemo`](#combine-solid-signals-with-xmob). Если работаете без плагина, вызовите `enableObservableTracking()` из `@xmob/solid` до создания реактивных вычислений.
 
@@ -73,4 +73,4 @@ export function attachPage(container: HTMLElement, project: string) {
 
 На сервере вызовите `renderPage`. В браузере передайте в `attachPage` контейнер с полученным HTML. Сохраните функцию, которую вернёт `attachPage`, и вызовите её при удалении корневого компонента. [Подписки модели](ssr.md) запустятся после монтирования в браузере.
 
-[Попробуйте список файлов](examples.md) или откройте [код запуска на Solid](../examples/solid/main.tsx).
+[Интерактивный пример](examples.md) · [Точка входа для Solid](../examples/solid/main.tsx)

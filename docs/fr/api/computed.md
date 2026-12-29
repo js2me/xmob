@@ -2,8 +2,6 @@
 
 `computed(read, options?)` calcule une valeur à la demande et suit les champs lus pendant le calcul. Les abonnés sont avertis quand le résultat change.
 
-Pour indiquer si un produit est épuisé, peu importe qu’il reste deux articles ou un seul.
-
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
 
@@ -44,7 +42,7 @@ Pour un calcul autonome, passez `IComputedValueOptions<T>` après `read`.
 
 ## Écrire avec un setter {#writable-values}
 
-Stockez la durée dans une seule unité pour pouvoir modifier les heures ou les minutes sans synchroniser deux champs.
+Le setter modifie les données sources. La valeur calculée n’a pas besoin de son propre champ de stockage.
 
 ```ts
 import { computed, observable } from '@xmob/core';

@@ -31,9 +31,9 @@ stop();
 
 Une fois le propriétaire actif, la première lecture a lieu à la fin du groupe en cours. `delay` et `scheduler` concernent seulement les lectures suivantes.
 
-## Suivre le nom même si l’objet utilisateur change {#select-individual-fields}
+## Suivre des propriétés individuelles {#select-individual-fields}
 
-Suivre uniquement `state.user` ne détecte pas les modifications de ses champs. Sélectionnez le prénom et le nom puis comparez-les avec `comparer.shallow` pour ignorer un remplacement à nom identique.
+`() => state.user` suit le remplacement de l’objet. Pour suivre ses propriétés, lisez-les dans l’expression. Si vous renvoyez un tableau de valeurs, comparez ses éléments avec `comparer.shallow`.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

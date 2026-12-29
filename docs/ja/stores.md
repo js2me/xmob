@@ -40,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## メソッドとゲッターを持つストア {#give-a-class-behavior}
 
-確認済みの印を保存し、残りのファイルはゲッターで求めます。[`makeAutoObservable`](api/make-auto-observable.md) を使うと変更のたびに別の一覧を更新する手間が省けます。
+[`makeAutoObservable`](api/make-auto-observable.md) はゲッターを計算値に変換します。結果を別のフィールドに保持して手作業で更新する必要はありません。
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -74,7 +74,7 @@ console.log(review.remaining); // ['test.ts']
 
 ## どの変更を追跡するか {#choose-what-to-observe}
 
-このキューでは配列への項目の追加と削除、リクエストコントローラーの交換を追跡します。[`makeObservable`](api/make-observable.md) でフィールドを列挙し、それぞれの追跡方法を指定できます。既定の設定でほぼ足りる場合は、例外だけを `makeAutoObservable` に渡します。
+[`makeObservable`](api/make-observable.md) で追跡するフィールドと深さを指定します。ほとんどの既定値が適切なら、`makeAutoObservable` に例外だけを渡します。
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -112,7 +112,7 @@ class Queue {
 
 再帰的な変換は循環参照のないデータを想定しています。外部ライブラリのクライアントや循環参照のあるデータには `observable.ref` を使います。
 
-ユーザーがキーを入力する場合は[監視可能なオブジェクトや Map](collections.md) が便利です。既存のインスタンスに決まったフィールドを追加するには [`extendObservable(target, { enabled: true })`](api/extend-observable.md) を呼びます。戻り値は `target` です。すでに監視対象のキーなら [xmob 6](errors/6.md) が発生します。
+動的なキーには[監視可能なオブジェクトや Map](collections.md) を使います。[`extendObservable`](api/extend-observable.md) は既存のインスタンスにフィールドを追加し、そのインスタンスを返します。すでに監視対象のキーなら [xmob 6](errors/6.md) が発生します。
 
 ## 標準デコレーター {#standard-decorators}
 

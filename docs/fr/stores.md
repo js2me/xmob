@@ -40,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## Un store avec des méthodes et des getters {#give-a-class-behavior}
 
-Conservez les marques de vérification et déduisez les fichiers restants avec un getter. [`makeAutoObservable`](api/make-auto-observable.md) vous évite de tenir une deuxième liste à jour.
+[`makeAutoObservable`](api/make-auto-observable.md) transforme les getters en valeurs calculées. Vous évitez ainsi de stocker et de mettre à jour le résultat dans un champ distinct.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -74,7 +74,7 @@ Initialisez les champs avant d’appeler `makeAutoObservable`. Faites cet appel 
 
 ## Quels changements suivre ? {#choose-what-to-observe}
 
-Pour cette file d’attente, on veut suivre les ajouts et retraits dans le tableau et le remplacement du contrôleur de requête. [`makeObservable`](api/make-observable.md) permet de nommer chaque champ et de préciser ce qu’il faut suivre. Si les réglages par défaut conviennent presque partout, passez seulement les exceptions à `makeAutoObservable`.
+Avec [`makeObservable`](api/make-observable.md), précisez les champs à suivre et la profondeur du suivi. Si les réglages par défaut vous conviennent en général, passez seulement les exceptions à `makeAutoObservable`.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -112,7 +112,7 @@ class Queue {
 
 La conversion en profondeur suppose des données sans cycle. Utilisez `observable.ref` pour un client fourni par une autre bibliothèque ou pour des données contenant des références circulaires.
 
-Si les utilisateurs fournissent les clés, essayez [un objet ou une Map observable](collections.md). Pour ajouter un champ connu à une instance existante, appelez [`extendObservable(target, { enabled: true })`](api/extend-observable.md). La fonction renvoie `target`. Une clé déjà observable provoque l’erreur [xmob 6](errors/6.md).
+Pour les clés dynamiques, utilisez [un objet ou une Map observable](collections.md). [`extendObservable`](api/extend-observable.md) ajoute des champs à une instance existante et la renvoie. Une clé déjà observable provoque [xmob 6](errors/6.md).
 
 ## Décorateurs standard {#standard-decorators}
 

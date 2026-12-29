@@ -1,6 +1,6 @@
 # Collections and snapshots
 
-A file list might use an [array](api/observable-array.md) for display order, a [map](api/observable-map.md) to find a file by ID and a [set](api/observable-set.md) to remember which IDs are selected. A plain object works well for named filters such as `owner`. You can change all four in place.
+Use an [array](api/observable-array.md) for indexed access, a [map](api/observable-map.md) for lookup by key and a [set](api/observable-set.md) for unique values. Plain objects work for named fields. All four support in-place updates.
 
 ## Edit an array in place {#arrays}
 
@@ -39,7 +39,7 @@ selected.replace(['b', 'c']);
 stop();
 ```
 
-A row can subscribe to its file by ID even before the list loads. Later edits to other files won’t trigger that subscription.
+`map.get(id)` can subscribe to a key before it exists. Changes to other keys won’t trigger that subscription.
 
 | What the code reads                        | What triggers an update                      |
 | ------------------------------------------ | -------------------------------------------- |
@@ -66,7 +66,7 @@ remove(filters, 'owner');
 stop();
 ```
 
-Read `filters.owner` to track a value, `'owner' in filters` to track its presence, or `keys(filters)` to track which filters are available. Only the last one depends on unrelated keys.
+`filters.owner` tracks a value, `'owner' in filters` tracks the presence of a key and `keys(filters)` tracks the set of keys. Only the last expression reacts to adding an unrelated key.
 
 [`keys`, `values` and `entries`](api/collection-helpers.md) give you arrays. `get` reads a value and `has` checks for a key. `set` can write one field, update several together or add a value to a set. `remove` deletes a field, a map entry or a set member. On arrays it closes the gap after removing an item by index.
 

@@ -42,7 +42,7 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
-## Essayer deux compteurs {#create-a-counter}
+## Un modèle par instance de composant {#create-a-counter}
 
 Enregistrez ce code dans `CounterButton.tsx`. Le fichier fonctionne aussi bien avec React qu’avec Solid.
 
@@ -62,9 +62,9 @@ export const CounterButton = component(Counter, (counter) => (
 ));
 ```
 
-Importez `CounterButton` et affichez deux `<CounterButton />` côte à côte. Cliquez plusieurs fois sur l’un des boutons. Son compteur augmente, l’autre reste à zéro.
+Monter deux fois `CounterButton` crée deux instances indépendantes de `Counter`. Chacune conserve son état au prochain rendu.
 
-Pour afficher le même nombre sur les deux boutons, placez le compteur dans un parent commun et [injectez le modèle du parent](models.md#inject-a-parent-model). Vous avez déjà un store MobX ? Consultez [Migrer depuis MobX](migration.md).
+Pour partager une instance entre plusieurs composants, [récupérez le modèle d’un parent commun](models.md#inject-a-parent-model). Pour les stores MobX existants, consultez le [guide de migration](migration.md).
 
 <div id="run-the-repository-examples"></div>
 
@@ -74,7 +74,7 @@ Pour afficher le même nombre sur les deux boutons, placez le compteur dans un p
 - Les [stores](stores.md) conservent les données communes à plusieurs composants. Ils fonctionnent aussi en TypeScript sans framework.
 - Les [modèles de composants](models.md) conservent l’état local d’un composant et donnent à ses enfants accès à cet état.
 - Les [requêtes et mutations](queries.md) mettent les réponses en cache et actualisent les données après un enregistrement.
-- Les [modules](modules.md) permettent de charger un plugin ou un panneau à la demande puis de le déconnecter.
-- Le guide du [routage](routing.md) montre comment placer des filtres dans l’URL et les relire sous forme de valeurs typées.
+- Les [modules](modules.md) se chargent à la demande et libèrent leurs services et abonnements locaux à la déconnexion.
+- Le guide du [routage](routing.md) explique comment lire et écrire des paramètres d’URL typés.
 - Le chapitre sur le [rendu côté serveur](ssr.md) détaille la première réponse HTML et le code exécuté au montage du composant dans le navigateur.
 - La [référence de l’API](api.md) répertorie les signatures des fonctions, leurs options et leurs types de retour.

@@ -1,33 +1,33 @@
 # inject
 
-When you close a page, xmob releases the [models it created](/di.md#owned-models) along with their subscriptions and queries.
+The current injector owns [models created with `inject`](/di.md#owned-models). Destroying it releases those instances, their subscriptions and their queries.
 
 ## Ways to call inject {#models}
 
-| Call                                          | Result                                               |
-| --------------------------------------------- | ---------------------------------------------------- |
-| `inject(Cart)`                                | A new cart on every call                             |
-| `inject(Product, { id })`                     | A separate product model even for the same ID        |
-| `inject.singleton(Session)`                   | One session per application root                     |
-| `inject.scoped(Cart)`                         | One cart in the current injector                     |
-| `inject.factory(Product)`                     | A synchronous factory for new products               |
-| `inject.lazy(() => import('./product-form'))` | An asynchronous factory for new forms                |
-| `inject.get(token, options?)`                 | The nearest registered value                         |
-| `inject.optional(token, options?)`            | The nearest value, or `null` if the token is missing |
+| Call                                          | Result                                                    |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `inject(Cart)`                                | A new `Cart` model instance on every call                 |
+| `inject(Product, { id })`                     | A new `Product` instance even for the same `id`           |
+| `inject.singleton(Session)`                   | One `Session` instance per root injector                  |
+| `inject.scoped(Cart)`                         | One `Cart` instance per current injector                  |
+| `inject.factory(Product)`                     | A synchronous factory for new `Product` instances         |
+| `inject.lazy(() => import('./product-form'))` | An async factory for new `ProductForm` instances          |
+| `inject.get(token, options?)`                 | The value from the nearest provider for `token`           |
+| `inject.optional(token, options?)`            | The same value as `get`, or `null` if no provider matches |
 
-## Load a fresh form on demand {#lazy}
+## Lazy loading a model {#lazy}
 
-Load the form code when someone first opens the dialog. Even if two dialogs open at once, they share one download and each starts with an empty draft.
+The first factory call loads the module. Concurrent calls share the import. Each call creates a separate `ProductForm` instance.
 
 <<< ../../examples/models/product-page.ts
 
-Keep `return await` here. With `return form.open()`, the function would exit the `using` block and release the form while the dialog was still open.
+With `return await`, `using` releases the instance when `form.open()` settles. Without `await`, cleanup would run as soon as the method returned the promise.
 
-If the download fails, the next call tries again. If the page closes during the download, pending calls reject with `AbortError` and the form never opens.
+If the import fails, the next call retries it. Destroying the injector during the import rejects pending calls with `AbortError` and prevents construction.
 
 For a named export, use `inject.lazy(() => import('./product-form').then(m => m.ProductForm))`.
 
-::: details Form and dialog implementation
+::: details `ProductForm` and `showDialog`
 
 <<< ../../examples/models/product-form.ts
 
@@ -37,7 +37,7 @@ For a named export, use `inject.lazy(() => import('./product-form').then(m => m.
 
 ## Find a provider {#lookup}
 
-A page can override the app’s language for a preview. Use `skipSelf` to check what language would apply without that override.
+A local provider takes precedence over an inherited one. Use `skipSelf` to start the lookup at the parent injector.
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';

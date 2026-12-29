@@ -2,7 +2,7 @@
 
 Solid 1.9 では `@xmob/core`、`@xmob/solid`、`@xmob/vite-plugin` を[インストール](getting-started.md#solid)します。Vite の設定には `vite-plugin-solid` を残してください。xmob プラグインは JSX モジュールの実行前に追跡を設定します。
 
-## ファイル数を読み取る場所 {#keep-reads-inside-reactive-expressions}
+## JSX での監視対象の値の読み取り {#keep-reads-inside-reactive-expressions}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -13,9 +13,9 @@ export function FileCount() {
 }
 ```
 
-Solid はマウント時に一度だけコンポーネント本体を実行します。ボタンごとに配列を持ち、変更時にはその配列に依存する JSX 式だけを更新できます。
+Solid はマウント時にコンポーネントの本体を一度だけ実行します。`FileCount` ごとに専用の配列が作られ、変更時には配列を読み取る JSX 式だけが更新されます。
 
-return の前に `const total = files.length` と書くと、表示は 1 のままです。`const total = () => files.length` と定義し、JSX の中で `total()` を呼んで現在の長さを読み取ってください。
+コンポーネント本体で `const total = files.length` と書くと、`total` には初期値が残ります。JSX で `files.length` を直接読むか、`const total = () => files.length` と定義して JSX で `total()` を呼びます。
 
 `obs` は非推奨で、`mobx-solid` との互換性のために残されています。`xmob()` を使う場合は JSX 内でフィールドを直接読み取ります。計算結果をキャッシュするには [`createMemo`](#combine-solid-signals-with-xmob) を使います。プラグインを使わない場合は、リアクティブな計算を作る前に `@xmob/solid` の `enableObservableTracking()` を呼びます。
 
@@ -73,4 +73,4 @@ export function attachPage(container: HTMLElement, project: string) {
 
 サーバーで `renderPage` を呼びます。ブラウザーでは HTML を含むコンテナーに対して `attachPage` を呼びます。戻り値の関数を保存し、ルートを削除するときに呼び出してください。[モデルの購読](ssr.md)はクライアントでコンポーネントをマウントした後に始まります。
 
-[ファイル一覧を試す](examples.md)か、[Solid のエントリーポイント](../examples/solid/main.tsx)を確認してください。
+[実例](examples.md) · [Solid のエントリーポイント](../examples/solid/main.tsx)

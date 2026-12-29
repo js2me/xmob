@@ -2,15 +2,15 @@
 
 Déterminez **qui utilise les données** et **quand vous pouvez les réinitialiser**. Si plusieurs composants utilisent les mêmes données, cherchez leur parent commun le plus proche qui reste monté aussi longtemps que nécessaire.
 
-| Objectif                                        | Où conserver les données             |
-| ----------------------------------------------- | ------------------------------------ |
-| Filtrer chaque liste de fichiers indépendamment | Dans le modèle de la liste           |
-| Conserver les coches pendant le filtrage        | Dans un service de la liste          |
-| Conserver les coches en changeant d’onglet      | Dans un service de la page du projet |
+| Objectif                                      | Où conserver les données                          |
+| --------------------------------------------- | ------------------------------------------------- |
+| Isoler l’état de chaque instance du composant | Un champ de son modèle                            |
+| Partager l’état avec les descendants          | Un service enregistré dans le modèle du composant |
+| Conserver l’état entre deux montages          | Un service sur un parent commun qui reste monté   |
 
 ## L’état propre à un composant {#views-and-models}
 
-Deux listes peuvent avoir des filtres différents. Gardez le filtre dans le modèle de la liste si vous souhaitez le réinitialiser à chaque montage.
+Chaque instance de `Review` a son propre champ `pendingOnly`. Au prochain montage, le champ reprend sa valeur initiale.
 
 Cochez `src/router.ts` et cliquez sur **À vérifier uniquement**. La ligne disparaît. Désactivez le filtre et elle revient, toujours cochée. Cliquez sur **Réinitialiser** et la case se décoche.
 
@@ -20,29 +20,29 @@ import Examples from '../components/Examples.vue'
 
 <Examples review-only />
 
-::: details Comment le bouton du filtre utilise le modèle de la liste
+::: details JSX de `FileList`
 
 <<< ../../examples/file-list.tsx
 
 :::
 
-## Un service commun à la liste et à ses lignes {#dependency-injection}
+## Un service partagé avec les descendants {#dependency-injection}
 
-Le filtre retire la ligne de l’arbre des composants. Quand vous désactivez le filtre, xmob crée un nouveau modèle `Row` pour cette ligne. Une coche conservée dans l’ancien modèle serait perdue.
+Le filtrage démonte certains composants `FileRow`. Au montage suivant, xmob crée de nouveaux modèles. Les valeurs des champs des anciennes instances sont perdues.
 
-Si les coches ne concernent qu’une liste, gardez-les dans son modèle. Si plusieurs listes peuvent en avoir besoin, placez-les dans un service distinct. Vous pourrez alors le déplacer vers un parent commun sans modifier les lignes.
+Enregistrez `ReviewedFiles` dans `Review` pour que les nouvelles instances de `Row` retrouvent le même service. Chaque `Review` dispose de sa propre instance de `ReviewedFiles`.
 
-::: details Code des modèles et du service
+::: details Modèles `Review` et `Row` et service `ReviewedFiles`
 
 <<< ../../examples/review.ts
 
 :::
 
-## Quand conserver l’état au niveau de la page ? {#project-state}
+## Enregistrer un service sur un parent commun {#project-state}
 
-Imaginons une page de projet avec deux onglets, Fichiers et Historique. Si le passage à l’historique démonte la liste, les coches disparaissent. Si l’application masque simplement la liste en CSS, les coches restent.
+Le démontage de `Review` libère aussi son instance locale de `ReviewedFiles`. Masquer le composant avec CSS conserve les deux instances.
 
-Pour garder les coches après le démontage de la liste, déplacez l’enregistrement de `ReviewedFiles` dans le modèle `Project` de la page du projet. Cette page reste montée quand vous changez d’onglet.
+Pour conserver `ReviewedFiles` entre deux montages de `Review`, enregistrez le service dans le modèle parent `Project` qui reste monté.
 
 ```diff
  class Project {
@@ -55,9 +55,7 @@ Pour garder les coches après le démontage de la liste, déplacez l’enregistr
    pendingOnly = false;
 ```
 
-Le code des lignes reste identique. Garder `scoped` dans la liste masquerait le service de la page pour toutes les lignes.
-
-Au retour dans l’onglet Fichiers, les cases restent cochées et le filtre est réinitialisé.
+Garder `inject.scoped` dans `Review` masquerait le service parent pour `Row`. Avec `inject.get`, les deux modèles utilisent l’instance de `Project`.
 
 <div id="subscriptions"></div>
 <div id="server-rendering-and-client-work"></div>

@@ -1,6 +1,6 @@
 # コレクションとスナップショット {#collections-and-snapshots}
 
-ファイル一覧では表示順を[配列](api/observable-array.md)で管理し、ID からファイルを探すのに [Map](api/observable-map.md)、選択中の ID を記録するのに [Set](api/observable-set.md) を使えます。`owner` のように名前の付いたフィルターにはプレーンオブジェクトが便利です。どれも直接変更できます。
+インデックスでアクセスするには[配列](api/observable-array.md)、キーで検索するには [Map](api/observable-map.md)、重複しない値を保持するには [Set](api/observable-set.md) を使います。名前付きフィールドには通常のオブジェクトが適しています。いずれも直接変更できます。
 
 ## 配列を直接編集する {#arrays}
 
@@ -39,7 +39,7 @@ selected.replace(['b', 'c']);
 stop();
 ```
 
-一覧の読み込み前でも、各行はファイルの ID を指定して購読できます。他のファイルを編集してもこの購読には影響しません。
+`map.get(id)` ではキーの作成前から購読できます。ほかのキーを変更してもこの購読に通知は届きません。
 
 | 読み取るもの                              | 更新のきっかけ                      |
 | ----------------------------------------- | ----------------------------------- |
@@ -66,7 +66,7 @@ remove(filters, 'owner');
 stop();
 ```
 
-値の変更には `filters.owner`、フィールドの有無には `'owner' in filters` を使います。新しいフィルターの追加も検知するには `keys(filters)` を読みます。
+`filters.owner` は値を、`'owner' in filters` はキーの有無を、`keys(filters)` はキーの集合を追跡します。別のキーの追加に反応するのは最後の式だけです。
 
 [`keys`、`values`、`entries`](api/collection-helpers.md) は配列を返します。`get` は値を読み取り、`has` はキーの有無を調べます。`set` は 1 つまたは複数のフィールドを更新したり、Set に値を追加したりできます。`remove` はオブジェクトのフィールド、Map のエントリー、Set の要素を削除します。配列では指定位置の要素を削除して後続を詰めます。
 

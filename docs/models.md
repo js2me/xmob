@@ -1,8 +1,8 @@
 # Component models
 
-A notes app can have several editors open at once. Each editor needs a draft of its own, but they can all read the same user profile. Keep the draft in a component model. For the shared profile, you can [read a store directly in JSX](react.md). Both React and Solid use [the Vite plugin](vite.md) to load their adapters.
+Keep local state in a component model. Multiple components can [read a shared store directly in JSX](react.md). The [Vite plugin](vite.md) loads the React or Solid adapter.
 
-## A draft for each editor {#one-instance-per-mount}
+## One instance per mount {#one-instance-per-mount}
 
 Define `component(Model, view, options?)` once at module level. The model constructor determines which props the component accepts. The function that renders the JSX receives the model instance.
 
@@ -30,14 +30,14 @@ export const Note = component(Editor, (editor) => (
 ));
 ```
 
-Render `<Note title="Review" />` twice. Type in the first editor and the second stays empty. If the parent changes the first editor’s title, the label changes and the draft survives.
+Each mounted `Note` gets its own `Editor`. Updating props preserves the instance and its fields.
 
 - Read `editor.props.title` in JSX, a getter or an `autorun` callback to see later changes. A string copied in the constructor keeps its original value.
 - Props are shallow. xmob tracks replacing a prop. For changes inside a nested object to trigger an update, the object itself must be observable.
 
 ## Access a parent model with inject.get {#inject-a-parent-model}
 
-When two panels have a **Clear selection** button, each button should affect only its own panel. With [`xmob()` enabled in Vite](vite.md#tracking-jsx), a child can look up the closest panel without passing its model through every intermediate component.
+With [`xmob()` enabled in Vite](vite.md#tracking-jsx), `inject.get(Selection)` in `Clear` returns the model of the nearest `Panel`. Intermediate components need no extra props.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -64,13 +64,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-Hiding the button leaves the selection intact. Get the model during render so the click handler can use it later, outside the injection context.
+Unmounting `Clear` leaves `Selection` intact. Resolve the model during render because event handlers run outside the injection context.
 
-If the child needs its own state or cleanup, give it a `component` of its own. In the child model you can write `selection = inject.get(Selection)` directly in a field initializer. In the [file review example](examples.md#file-review), the counter reads its parent model and each row uses the list’s service.
+If a child needs its own state or subscriptions, define it with `component`. Its model can [resolve dependencies in field initializers](examples.md#file-review).
 
-## Should components share a factory? {#choose-a-factory-lifetime}
+## Factory lifetime {#choose-a-factory-lifetime}
 
-Avatars can have different sizes even when they share a factory. Choose where to register the factory based on whether it holds state specific to one avatar.
+Different calls to the same factory can take different arguments. Use separate factories when the instances need independent caches or configuration.
 
 ```ts
 // images.ts
@@ -86,9 +86,9 @@ export class Images {
 }
 ```
 
-### A factory for each avatar {#one-factory-per-mount}
+### One factory per component {#one-factory-per-mount}
 
-Use a local provider if each avatar should have its own cache or configuration. The provider is available before model fields initialize.
+A provider in `Avatar.providers` makes a local `ImagesFactory` available before model fields initialize.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -122,9 +122,9 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-A child can use `inject.get(ImagesFactory)` to build images of any size. To reuse the avatar’s current size, get `const avatar = inject.get(Avatar)` and read `avatar.images` in JSX.
+A child can request the factory with `inject.get(ImagesFactory)` or reuse the parent’s result with `inject.get(Avatar).images`.
 
-Separate size from account ID so switching accounts can reuse the same image settings. The getter [caches the result](computed.md#when-the-cache-is-shared) during an action or while it has subscribers. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) extends that cache across independent reads and keeps the input subscriptions alive too.
+Changing `props.id` leaves the [cached result](computed.md#when-the-cache-is-shared) of `images` valid. Only `props.compact` affects it. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) retains the result and its subscriptions between independent reads.
 
 React can evaluate a getter more than once during hydration. Keep resources that require cleanup out of the getter. Start requests [where you can cancel them](reactions.md#restart-work-when-inputs-change).
 

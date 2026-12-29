@@ -1,8 +1,8 @@
 # 依存性の注入 {#dependency-injection}
 
-2 つのタブで別のプロジェクトを表示していても、ログインセッションは共有できます。依存性の注入（DI）を使うと、各タブはプロジェクト名とセッションを要求するだけで済みます。**インジェクター** がそれらを探し、**プロバイダー** が返す値や作り方を指定します。
+**インジェクター**はトークンで依存先を検索します。**プロバイダー**は値またはその作成方法を指定します。子インジェクターは親のプロバイダーを継承し、ローカルで上書きできます。
 
-サービスの登録先は、いつまで使うかで決めます。タブを閉じてもログイン状態は維持したいので、セッションはアプリで共有します。[SSR](ssr.md#per-request-state) ではリクエストごとにルートを分けます。
+インスタンスの寿命はクラスの登録先で決まります。`tab.destroy()` の後もルートの `Session` インスタンスは利用できます。[SSR](ssr.md#per-request-state) ではリクエストごとにルートを作成します。
 
 ```ts
 import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
@@ -45,7 +45,7 @@ root.destroy();
 
 ## 呼び出すたびにモデルを作成する {#owned-models}
 
-商品カードごとに購読を分け、カートはページ全体で共有します。`inject.scoped(Cart)` を各カードで呼ぶと商品が別々のカートに入ってしまうため、ページで一度だけ呼びます。
+`Product` のインスタンスごとに購読は独立しています。`ProductPage` の `Cart` を共有するには、`Product` で `inject.get(Cart)` を使います。`Product` で `inject.scoped(Cart)` を呼ぶとインスタンスごとに専用の `Cart` が作られます。
 
 ```ts
 import { inject } from '@xmob/core';
@@ -70,7 +70,7 @@ class ProductPage {
 }
 ```
 
-ファクトリーはページのインジェクターを保持するため、`await` の後でもカードを追加できます。モデルごとに `static providers` 用の子インジェクターがあります。ページを閉じるとカードも解放され、リクエストと購読が終了します。1 回の操作だけに使うモデルは [`using` で早めに解放](api/inject.md#lazy)できます。
+ファクトリーは `ProductPage` のインジェクターを保持するので、`await` の後でも使えます。各 `Product` インスタンスには `static providers` 用の子インジェクターがあります。親を破棄するとモデルとそのリクエストや購読が解放されます。早めに解放するには [`using`](api/inject.md#lazy) を使います。
 
 ## inject が依存先を探す手順 {#resolve-dependencies}
 
@@ -86,7 +86,7 @@ DI とストアの関数は `@xmob/core` から名前付きでインポートす
 
 ### prop を使ってサービスを作る {#register-a-service-from-constructor-inputs}
 
-クライアントはパネルを開いたときの URL を使い続けます。後で props が変わっても接続先は変わりません。
+インジェクターは最初の `Client` インスタンスをキャッシュします。`props.url` が変わってもプロバイダーのファクトリーは再実行されません。
 
 ```ts
 import { inject, Injector } from '@xmob/core';
@@ -115,9 +115,9 @@ URL が変わるたびに新しいクライアントが必要なら、[ファク
 
 現在のインジェクターは [`autorun`、`reaction`、`when`](reactions.md) も停止します。それぞれのコールバックでは毎回同期的に `inject.get(token)` を呼べます。インジェクターを選ぶには `injector.run(() => autorun(...))` を使います。`{ manualCleanup: true }` なら停止関数は自分で呼びます。インジェクターより長く購読する場合は、開始時に依存先を取得しておきます。
 
-## テストで時計を差し替える {#override-a-service-in-a-test}
+## テストでのプロバイダーの差し替え {#override-a-service-in-a-test}
 
-子インジェクターで時計を差し替えると、他のテストの `Date.now` に影響を与えずに時刻を固定できます。
+子インジェクターで `Clock` を上書きすれば、グローバルの `Date.now` を変更せずにテストを分離できます。
 
 ```ts
 import { createInjector, inject, InjectionToken } from '@xmob/core';

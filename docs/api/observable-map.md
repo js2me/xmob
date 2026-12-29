@@ -2,7 +2,7 @@
 
 `observable.map<K, V>(initial?, options?)` creates an `ObservableMap<K, V>`. Start empty or pass an object with string keys or an iterable of key-value pairs (`IObservableMapInitialValues<K, V>`).
 
-You can subscribe to a key before it exists. That lets a card wait for its own data without reacting to updates for other products.
+You can subscribe to a key before it exists. Updates to other keys won’t trigger that subscription.
 
 ```ts
 import { autorun, observable } from '@xmob/core';

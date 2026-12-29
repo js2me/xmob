@@ -1,6 +1,6 @@
 # Actions et code asynchrone {#actions-and-async-work}
 
-Si le total et le nombre de fichiers vérifiés changent séparément, le compteur risque d’afficher une progression erronée. Regroupez les changements liés dans une [action](api/action.md).
+Regroupez les écritures liées dans une [action](api/action.md) pour que les réactions ne voient pas les valeurs intermédiaires.
 
 ## Ce que voit une réaction {#batch-writes}
 
@@ -36,7 +36,7 @@ Dans une action, plusieurs lectures d’une [valeur calculée](computed.md#when-
 
 ## Ce qui change après await {#update-after-an-await}
 
-Au premier `await`, la fonction asynchrone renvoie une promesse et l’action se termine. Ouvrez une nouvelle action après l’attente pour éviter d’annoncer un chargement réussi tout en affichant l’ancienne liste.
+Une action asynchrone se termine au premier `await`. Utilisez `runInAction` pour regrouper les écritures après chaque `await`.
 
 ```ts
 import { observable, runInAction } from '@xmob/core';
@@ -62,7 +62,7 @@ export async function loadFiles(load: () => Promise<string[]>) {
 }
 ```
 
-Si la liste dépend d’une prop, la requête précédente peut se terminer en dernier. [Annulez-la quand la prop change](reactions.md#restart-work-when-inputs-change) et vérifiez le signal avant d’enregistrer le résultat.
+Une requête antérieure peut se terminer en dernier. [Annulez-la quand la prop change](reactions.md#restart-work-when-inputs-change) et vérifiez le signal avant d’écrire le résultat.
 
 ## Annuler une requête avec flow {#cancel-a-flow}
 
