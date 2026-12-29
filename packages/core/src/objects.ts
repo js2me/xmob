@@ -63,18 +63,22 @@ function apply(
           typeof value === 'function' &&
           (ann === true ||
             ann === action ||
-            ann === flow ||
             ann === actionBound ||
+            ann === flow ||
             ann === flowBound)
         ) {
           if (ann === true ? options?.autoBind : ann === actionBound || ann === flowBound)
             value = value.bind(target);
-          const generator =
-            ann === true
-              ? value.constructor.name === 'GeneratorFunction'
-              : ann === flow || ann === flowBound;
           Object.defineProperty(target, key, {
-            value: generator ? flow(value) : wrapAction(value, ann === true),
+            value: (
+              ann === true
+                ? value.constructor.name === 'GeneratorFunction'
+                : ann === flow || ann === flowBound
+            )
+              ? flow(value)
+              : wrapAction(value, ann === true),
+            // Only inferred own callbacks are data that should survive a spread.
+            enumerable: ann === true && obj === source && enumerable,
             writable: true,
             configurable: true,
           });

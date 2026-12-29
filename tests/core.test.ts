@@ -571,6 +571,17 @@ test('auto actions respect replacement methods, new keys and per-instance bindin
   expect(first[key]).toBe(1);
 });
 
+test('Object.assign copies enumerable symbol callbacks and skips hidden callbacks', () => {
+  const submit = Symbol('submit');
+  const source = { [submit]: () => 1, hidden: () => 2 };
+  Object.defineProperty(source, 'hidden', { enumerable: false });
+  const payload = observable(source);
+  const copy = Object.assign({}, payload);
+  expect(Reflect.ownKeys(copy)).toEqual([submit]);
+  expect(copy[submit]()).toBe(1);
+  expect(payload.hidden()).toBe(2);
+});
+
 test('shared accessors preserve enumerability and keep field values local', () => {
   const state = observable({ value: 1 });
   const derived = observable({
