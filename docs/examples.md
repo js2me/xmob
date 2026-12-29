@@ -4,6 +4,7 @@ Check two files. The counter should read **3 remaining**. Click **Pending only**
 
 <script setup>
 import Examples from './components/Examples.vue'
+import ReactTables from './components/ReactTables.vue'
 </script>
 
 <Examples />
@@ -53,3 +54,25 @@ Review two more files. The app now shows three and the panel shows two. Disconne
 :::
 
 Run `pnpm dev:modules` to change the [app](../examples/modules/main.ts) or the [panel](../examples/modules/progress.ts) locally. [Loading and unloading modules](modules.md) shows how to cancel a pending load and free resources when a panel closes.
+
+## React with 10,000 rows — MobX 7 vs xmob {#react-table}
+
+Drag the slider quickly. Switch libraries and repeat. Each bar counts products below the threshold. For each day, an `observer` component scans an `observable.map` of 10,000 products. Each threshold change reads 600,000 values. This compares full map scans. Editing a single row skips that work.
+
+<ReactTables />
+
+Select **Table** to try editing. Edit a name, quantity or checkbox and scroll to the last row. Switch between MobX 7 and xmob to repeat the same steps. Switching resets the data. The selected library keeps all 10,000 records in memory. The virtualized table renders only the visible rows and up to six extra rows on each side. Each row uses its library’s `observer`.
+
+Insert a row at the start or end. The table scrolls to the new row and selects its name for editing. Drag a row by ⠿ to another position or move it one step with ↑ and ↓.
+
+::: code-group
+
+<<< ../examples/react-table/mobx.tsx [MobX 7]
+
+<<< ../examples/react-table/xmob.tsx [xmob]
+
+<<< ../examples/react-table/stock.tsx [stock.tsx]
+
+<<< ../examples/react-table/table.tsx [table.tsx]
+
+:::

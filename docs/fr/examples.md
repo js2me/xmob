@@ -4,6 +4,7 @@ Cochez deux fichiers. Le compteur indique **3 à vérifier**. Cliquez sur **À v
 
 <script setup>
 import Examples from '../components/Examples.vue'
+import ReactTables from '../components/ReactTables.vue'
 </script>
 
 <Examples />
@@ -53,3 +54,25 @@ Vérifiez deux autres fichiers. L’application en affiche trois, le panneau deu
 :::
 
 Lancez `pnpm dev:modules` pour modifier [l’application](../examples/modules/main.ts) ou [le panneau](../examples/modules/progress.ts) en local. La section [Chargement et déchargement des modules](modules.md) montre comment annuler un chargement en cours et libérer les ressources à la fermeture du panneau.
+
+## React et 10 000 lignes — MobX 7 et xmob {#react-table}
+
+Déplacez rapidement le curseur. Changez de bibliothèque et recommencez. Chaque barre indique le nombre de produits sous le seuil. Pour chaque jour, un composant avec `observer` parcourt une `observable.map` de 10 000 produits. Chaque changement de seuil entraîne la lecture de 600 000 valeurs. Cet exemple compare le parcours complet des collections. Modifier une ligne ne nécessite pas ce travail.
+
+<ReactTables />
+
+Cliquez sur **Table** pour passer au tableau. Modifiez un nom, une quantité ou une case à cocher, puis faites défiler le tableau jusqu’à la dernière ligne. Passez de MobX 7 à xmob et répétez ces actions. Le changement réinitialise les données. La bibliothèque choisie garde les 10 000 entrées en mémoire. Le tableau virtualisé affiche les lignes visibles et jusqu’à six lignes supplémentaires de chaque côté. Il utilise `observer` pour chaque ligne.
+
+Insérez une ligne au début ou à la fin. Le tableau défile jusqu’à la nouvelle ligne et sélectionne son nom pour le modifier. Faites glisser une ligne par la poignée ⠿ ou déplacez-la d’un rang avec ↑ et ↓.
+
+::: code-group
+
+<<< ../../examples/react-table/mobx.tsx [MobX 7]
+
+<<< ../../examples/react-table/xmob.tsx [xmob]
+
+<<< ../../examples/react-table/stock.tsx [stock.tsx]
+
+<<< ../../examples/react-table/table.tsx [table.tsx]
+
+:::
