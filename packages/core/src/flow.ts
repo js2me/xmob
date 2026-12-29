@@ -34,9 +34,9 @@ export function flow<Args extends any[], T>(
   fn: (...args: Args) => Generator<any, T, any>,
 ): (...args: Args) => CancellablePromise<T>;
 export function flow(fn: GeneratorFn): any {
-  function execute(this: unknown, ...args: any[]) {
+  function execute(this: unknown) {
     if (DEV) state.devtools?.trace('flow', fn, this, execute);
-    const iterator = fn.apply(this, args);
+    const iterator = (fn as Function).apply(this, arguments) as Generator;
     let done: boolean;
     let yielded: any;
     let cancel!: () => void;

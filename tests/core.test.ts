@@ -329,6 +329,39 @@ test('structural equality supports duplicate references and cycles', () => {
   expect(compareStructural(a, b)).toBe(false);
 });
 
+test('a map comparison tracks values only up to the first difference', () => {
+  const rows = observable.map({ a: 0, b: 2 });
+  const expected = new Map([
+    ['a', 1],
+    ['b', 2],
+  ]);
+  const matches: boolean[] = [];
+  const stop = autorun(() => matches.push(compareStructural(rows, expected)));
+  rows.set('b', 3);
+  expect(matches).toEqual([false]);
+  rows.set('a', 1);
+  rows.set('b', 2);
+  rows.set('a', 0);
+  rows.set('b', 4);
+  stop();
+  expect(matches).toEqual([false, false, true, false]);
+});
+
+test('structural comparison checks entries after a cycle and releases sibling references', () => {
+  function graph() {
+    const entries = new Map<string, unknown>();
+    entries.set('owner', entries);
+    entries.set('value', { n: 1 });
+    return entries;
+  }
+  const left = graph();
+  const right = graph();
+  expect(compareStructural([left, left], [right, graph()])).toBe(true);
+  expect(compareShallow(left, right)).toBe(false);
+  right.set('value', { n: 2 });
+  expect(compareStructural(left, right)).toBe(false);
+});
+
 test('aborting a callback-based when silently disposes it, including before startup', async () => {
   const controller = new AbortController();
   const ready = observable.box(false);
@@ -629,6 +662,244 @@ test('a custom array index getter receives the observable proxy, even with saved
   expect(last.call(rows, (n) => n === 2)).toBe(1);
   expect(rows.map(Number)).toEqual([1, 2]);
 });
+
+test('shift preserves holes, publishes one change and skips an empty queue', () => {
+  const rows = observable.array<number>();
+  rows[2] = 4;
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(rows.length));
+  try {
+    expect(rows.shift()).toBeUndefined();
+    expect(0 in rows).toBe(false);
+    expect(rows[1]).toBe(4);
+    expect(rows.shift()).toBeUndefined();
+    expect(rows.shift()).toBe(4);
+    expect(rows.shift()).toBeUndefined();
+    expect(seen).toEqual([3, 2, 1, 0]);
+  } finally {
+    stop();
+  }
+});
+
+test('a failed shift on a non-extensible array only publishes partial writes', () => {
+  const rows = observable.array([1, 2]);
+  rows[3] = 4;
+  const shift = rows.shift;
+  const blocked = observable.array<number>();
+  blocked[1] = 2;
+  const seen: string[][] = [];
+  const stop = autorun(() => seen.push([rows.join(','), blocked.join(',')]));
+  try {
+    Object.preventExtensions(rows);
+    Object.preventExtensions(blocked);
+    // The first shift fails at index 2, the second at index 0.
+    expect(shift).toThrow(TypeError);
+    expect(() => blocked.shift()).toThrow(TypeError);
+    expect(seen).toEqual([
+      ['1,2,,4', ',2'],
+      ['2,,,4', ',2'],
+    ]);
+  } finally {
+    stop();
+  }
+});
+
+test('a saved shift respects new index getters and an override gets the proxy', () => {
+  const rows = observable.array([1, 2]);
+  const shift = rows.shift;
+  Object.defineProperty(rows, '1', {
+    configurable: true,
+    get() {
+      expect(this).toBe(rows);
+      return 3;
+    },
+  });
+  expect(shift()).toBe(1);
+  expect(rows[0]).toBe(3);
+  rows.shift = function () {
+    expect(this).toBe(rows);
+    return 42;
+  };
+  expect(rows.shift()).toBe(42);
+  expect(rows.length).toBe(1);
+});
+
+test.each(['map', 'constructor'] as const)(
+  'creating an observable array reads the source %s getter only once',
+  (key) => {
+    const get = vi.fn(() => Array.prototype[key]);
+    const source = Object.defineProperty([1, 2], key, { get });
+    expect(observable.array(source).slice()).toEqual([1, 2]);
+    expect(get).toHaveBeenCalledOnce();
+  },
+);
+
+test('a sparse source can install index getters through its array species', () => {
+  const receivers: unknown[] = [];
+  function createRows(length: number) {
+    return Object.defineProperty(Array(length), 1, {
+      configurable: true,
+      get() {
+        receivers.push(this);
+        return { n: 1 };
+      },
+    });
+  }
+  class Rows extends Array<{ n: number }> {}
+  Object.defineProperty(Rows, Symbol.species, { value: createRows });
+  const source = new Rows(2);
+  source[0] = { n: 0 };
+  const rows = observable.array(source);
+  expect(rows.some((row) => row.n === 1)).toBe(true);
+  expect(rows.shift()!.n).toBe(0);
+  expect(receivers).toHaveLength(2);
+  for (const receiver of receivers) expect(receiver).toBe(rows);
+
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(rows[0].n));
+  try {
+    rows[0].n++;
+    expect(seen).toEqual([1, 2]);
+  } finally {
+    stop();
+  }
+});
+
+test('saved array methods keep an index getter on Array.prototype reactive', () => {
+  const length = Array.prototype.length;
+  // Keep the temporary getter out of the way of short arrays used by the test runner.
+  const index = length + 127;
+  const rows = observable.array(Array.from({ length: index }, (_, n) => ({ n })));
+  rows.length = index + 1;
+  const { some, every, findIndex, findLast, shift } = rows;
+  const receivers: unknown[] = [];
+  let results: unknown[];
+  try {
+    Object.defineProperty(Array.prototype, index, {
+      configurable: true,
+      get() {
+        receivers.push(this);
+        return { n: index };
+      },
+    });
+    results = [
+      some.call(rows, (row) => row.n === index),
+      every.call(rows, (row) => row.n < index),
+      findIndex.call(rows, (row) => row.n === index),
+      findLast.call(rows, (row) => row.n === index)?.n,
+      shift()?.n,
+    ];
+  } finally {
+    Array.prototype.length = length;
+  }
+  expect(results).toEqual([true, false, index, index, 0]);
+  expect(receivers).toHaveLength(5);
+  for (const receiver of receivers) expect(receiver).toBe(rows);
+  expect(isObservableObject(rows[index - 1])).toBe(true);
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(rows[index - 1].n));
+  try {
+    rows[index - 1].n++;
+    expect(seen).toEqual([index, index + 1]);
+  } finally {
+    stop();
+  }
+});
+
+test('replacing array prototype methods bypasses cached readers and keeps writes observable', () => {
+  const rows = observable.array([{ n: 0 }]);
+  const saved = rows.some;
+  const { some, shift } = Array.prototype;
+  let matched: boolean;
+  let reader: unknown;
+  let writer: unknown;
+  try {
+    Array.prototype.some = function () {
+      reader = this;
+      return true;
+    };
+    Array.prototype.shift = function () {
+      writer = this;
+      this.push({ n: 1 });
+    };
+    matched = rows.some(() => false);
+    rows.shift();
+  } finally {
+    Array.prototype.some = some;
+    Array.prototype.shift = shift;
+  }
+  expect(matched).toBe(true);
+  expect(reader).toBe(rows);
+  expect(writer).toBe(rows);
+  expect(rows.some).toBe(saved);
+  expect(isObservableObject(rows[1])).toBe(true);
+});
+
+test.each(['setPrototypeOf', '__proto__', 'subclass'])(
+  'saved methods pass the proxy to inherited array getters (%s)',
+  (mode) => {
+    class Rows extends Array<number> {}
+    const receivers: boolean[] = [];
+    const source: number[] = mode === 'subclass' ? new Rows() : [];
+    source.push(0);
+    const rows = observable.array(source);
+    rows.length = 2;
+    const { some, shift } = rows;
+    const prototype = mode === 'subclass' ? Rows.prototype : Object.create(Array.prototype);
+    Object.defineProperty(prototype, '1', {
+      get() {
+        receivers.push(this === rows);
+        return 5;
+      },
+    });
+    if (mode === 'setPrototypeOf') Object.setPrototypeOf(rows, prototype);
+    if (mode === '__proto__') Reflect.set(rows, '__proto__', prototype);
+    expect(some.call(rows, (n) => n === 5)).toBe(true);
+    expect(shift()).toBe(0);
+    expect(rows[0]).toBe(5);
+    expect(receivers).toEqual([true, true]);
+  },
+);
+
+test('an inherited shift moves the receiver’s own elements', () => {
+  const rows = observable.array([1, 2]);
+  const other = Object.create(rows, {
+    length: { value: 2, writable: true },
+    0: { value: 3, writable: true, configurable: true },
+    1: { value: 4, writable: true, configurable: true },
+  });
+  expect(other.shift()).toBe(3);
+  expect([other.length, other[0], Object.hasOwn(other, 1)]).toEqual([1, 4, false]);
+  expect([...rows]).toEqual([1, 2]);
+});
+
+test.each(['every', 'some', 'findIndex', 'findLast'] as const)(
+  '%s respects borrowed calls, explicit receivers and replaced methods',
+  (method) => {
+    const rows = observable.array([1, 2]);
+    const saved = rows[method];
+    const plain = [3, 4];
+    const context = { limit: 3 };
+    function check(this: typeof context, value: number, index: number, array: number[]) {
+      expect(this).toBe(context);
+      expect(array).toBe(plain);
+      expect(value).toBe(plain[index]);
+      return value >= this.limit;
+    }
+    expect(Reflect.apply(saved, plain, [check, context])).toBe(plain[method](check, context));
+    rows[method](function (this: typeof context, _, i, array) {
+      expect(this).toBe(context);
+      expect(array).toBe(rows);
+      return i === 0;
+    }, context);
+    expect(() => rows[method](null as any)).toThrow(TypeError);
+    const custom = vi.fn(() => 10);
+    Object.defineProperty(rows, method, { value: custom });
+    expect(rows[method](Boolean)).toBe(10);
+    expect(custom).toHaveBeenCalledOnce();
+    expect(Reflect.apply(saved, rows, [Boolean])).toBe([1, 2][method](Boolean));
+  },
+);
 
 test('findLastIndex preserves borrowed calls, overrides, holes and callback validation', () => {
   const rows = observable.array<number>();

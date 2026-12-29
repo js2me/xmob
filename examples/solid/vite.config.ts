@@ -2,4 +2,5 @@ import solid from 'vite-plugin-solid';
 import xmob from '@xmob/vite-plugin';
 import { defineConfig } from 'vite';
 
-export default defineConfig({ plugins: [xmob(), solid()] });
+// The extension tests run React and Solid concurrently with different optimized dependencies.
+export default defineConfig({ cacheDir: 'node_modules/.vite', plugins: [xmob(), solid()] });

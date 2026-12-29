@@ -1,4 +1,4 @@
-import { DEV, fail, GraphKey, state } from './shared.js';
+import { isFunction, DEV, fail, GraphKey, state } from './shared.js';
 import { Derived } from './computed.js';
 import { action, actionBound, wrapAction } from './action.js';
 import { flow, flowBound } from './flow.js';
@@ -18,8 +18,8 @@ export function extendObservable<T extends object, P extends object>(
   options?: CreateObservableOptions,
 ): T & P {
   return runInAction(() => {
-    const fields = administration(target);
     const keys = Reflect.ownKeys(props);
+    const fields = administration(target);
     for (const key of keys) {
       if (fields.has(key)) fail(6);
     }
@@ -60,7 +60,7 @@ function apply(
         }
         let { value, get, set, enumerable } = desc;
         if (
-          typeof value === 'function' &&
+          isFunction(value) &&
           (ann === true ||
             ann === action ||
             ann === actionBound ||
@@ -78,7 +78,7 @@ function apply(
               ? flow(value)
               : wrapAction(value, ann === true),
             // Only inferred own callbacks are data that should survive a spread.
-            enumerable: ann === true && obj === source && enumerable,
+            enumerable: enumerable && obj === source && ann === true,
             writable: true,
             configurable: true,
           });

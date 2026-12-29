@@ -1,6 +1,14 @@
 // Run the same workloads in a fresh process for each production bundle.
 // Keep setup, assertions and disposal outside the timed intervals.
-export function benchmark({ makeAutoObservable, autorun, observable, computed, runInAction }) {
+export function benchmark({
+  makeAutoObservable,
+  autorun,
+  observable,
+  computed,
+  runInAction,
+  compareStructural,
+  comparer,
+}) {
   function check(actual, expected) {
     if (actual !== expected) throw Error(`Expected ${expected}, got ${actual}`);
   }
@@ -140,6 +148,39 @@ export function benchmark({ makeAutoObservable, autorun, observable, computed, r
   }
 
   const sum = (total) => 4950 + total;
+
+  function mapValues() {
+    const rows = observable.map(Array.from({ length: 100 }, (_, i) => [i, i]));
+    let index = 0;
+    return collection(
+      () => {
+        const key = index++ % 100;
+        rows.set(key, rows.get(key) + 1);
+      },
+      () => {
+        let total = 0;
+        for (const value of rows.values()) total += value;
+        return total;
+      },
+      sum,
+    );
+  }
+
+  function compareMaps() {
+    const compare = compareStructural ?? comparer.structural;
+    const entries = Array.from({ length: 100 }, (_, i) => [i, i]);
+    const left = new Map(entries);
+    const right = new Map(entries);
+    let matches = 0;
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) if (compare(left, right)) matches++;
+      },
+      verify(_, total) {
+        check(matches, total);
+      },
+    };
+  }
 
   function prices() {
     const products = observable.array(Array.from({ length: 100 }, (_, price) => ({ price })));
@@ -283,14 +324,15 @@ export function benchmark({ makeAutoObservable, autorun, observable, computed, r
     };
   }
 
-  function lastIndex() {
+  // Alternate a match at the far end with a miss, visiting all 100 entries.
+  function search(index, read, match, miss) {
     const rows = observable.array(Array.from({ length: 100 }, (_, i) => i));
     return collection(
       () => {
-        rows[0] = rows[0] ? 0 : -1;
+        rows[index] = rows[index] < 0 ? index : -1;
       },
-      () => rows.findLastIndex((n) => n < 0),
-      (total) => -(1 - (total % 2)),
+      () => read(rows),
+      (total) => (total % 2 ? match : miss),
     );
   }
 
@@ -341,7 +383,16 @@ export function benchmark({ makeAutoObservable, autorun, observable, computed, r
     'Repeat a box between 100 reads': () => dependencies(true),
     'Replace 100 array items': () => queue(true),
     'Push and shift at length 100': () => queue(false),
-    'Change + findLastIndex of 100': lastIndex,
+    'Change + findLastIndex of 100': () =>
+      search(0, (rows) => rows.findLastIndex((n) => n < 0), 0, -1),
+    'Change + findIndex of 100': () =>
+      search(99, (rows) => rows.findIndex((n) => n < 0), 99, -1),
+    'Change + findLast of 100': () =>
+      search(0, (rows) => rows.findLast((n) => n < 0), -1, undefined),
+    'Change + some of 100': () => search(99, (rows) => rows.some((n) => n < 0), true, false),
+    'Change + every of 100': () => search(99, (rows) => rows.every((n) => n >= 0), false, true),
+    'Change + sum 100 map values': mapValues,
+    'Compare two equal maps of 100': compareMaps,
   };
 
   const results = {};

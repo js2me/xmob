@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
-xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](docs/migration.md#compatibility-boundary). The full core, including dependency injection, fits in **6.5 KiB gzip** and has no runtime dependencies.
+xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](docs/migration.md#compatibility-boundary). The full core, including dependency injection, fits in **6.52 KiB gzip** and has no runtime dependencies.
 
 The [GitHome migration](https://github.com/js2me/githome/pull/3) changed imports and enabled [Vite aliases](docs/migration.md#mobx-imports) for third-party packages. The business logic stayed the same. [All 1,153 tests and 628 browser checks passed](https://github.com/js2me/githome/actions/runs/52121918402/job/161169275563).
 
@@ -240,28 +240,28 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 
 ## Performance
 
-The [Node.js and Chrome results](docs/testing.md#example-results) cover standalone and cached `computed` reads, subscriptions and collection edits. The cost depends on the access pattern. Repeated reads in a different order and shifting items in arrays can take longer in xmob than in MobX.
+The [Node.js and Chrome results](docs/testing.md#example-results) cover standalone and cached `computed` reads, subscriptions and collection edits. Observable arrays track one collection read for searches such as `findIndex` and `some`. Reordering dependencies and replacing an entire array can still take longer in xmob than in MobX.
 
 Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node.js. Set `CHROME_BIN` to a Chrome executable to run the same workloads in a browser. The [benchmark guide](docs/testing.md#compare-runtime-performance) explains the measurements and their limits.
 
 ## Size and checks
 
-`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 6,656-byte gzip budget. Each framework has a separate 6,144-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The internal reference box has a 1,024-byte budget.
+`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 6,676-byte gzip budget. Each framework has a separate 6,144-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The internal reference box has a 1,024-byte budget.
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 66 `@xmob/core` exports including DI, before UI binding     |         18,050 |      6,652 |
-| `makeAutoObservable` and `autorun`                              |         10,846 |      4,304 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         12,584 |      4,902 |
-| DI exports alone                                                |          2,720 |      1,256 |
-| Scoped model including DI                                       |          6,360 |      2,691 |
-| React runtime with tracking, model and child DI                 |          9,955 |      4,011 |
-| Solid runtime with tracking, model and child DI                 |          8,917 |      3,598 |
-| React class model with `makeAutoObservable` and `inject`        |         15,247 |      5,804 |
-| Solid class model with `makeAutoObservable` and `inject`        |         14,287 |      5,403 |
-| React class model including fetch and timers                    |         15,682 |      5,976 |
-| Solid class model including fetch and timers                    |         14,722 |      5,576 |
-| React class model with fetch, timers and child DI               |         16,163 |      6,144 |
-| Solid class model with fetch, timers and child DI               |         15,122 |      5,722 |
+| All 66 `@xmob/core` exports including DI, before UI binding     |         18,201 |      6,672 |
+| `makeAutoObservable` and `autorun`                              |         11,148 |      4,347 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         12,865 |      4,941 |
+| DI exports alone                                                |          2,722 |      1,264 |
+| Scoped model including DI                                       |          6,180 |      2,641 |
+| React runtime with tracking, model and child DI                 |          9,767 |      3,953 |
+| Solid runtime with tracking, model and child DI                 |          8,729 |      3,537 |
+| React class model with `makeAutoObservable` and `inject`        |         15,374 |      5,794 |
+| Solid class model with `makeAutoObservable` and `inject`        |         14,414 |      5,400 |
+| React class model including fetch and timers                    |         15,810 |      5,966 |
+| Solid class model including fetch and timers                    |         14,850 |      5,568 |
+| React class model with fetch, timers and child DI               |         16,291 |      6,133 |
+| Solid class model with fetch, timers and child DI               |         15,250 |      5,713 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

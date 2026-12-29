@@ -1,6 +1,6 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
-import { DEV, fail, GraphKey, ScopeKey, state } from './shared.js';
+import { isFunction, DEV, fail, GraphKey, ScopeKey, state } from './shared.js';
 import {
   type Lookup,
   assertAlive,
@@ -23,6 +23,8 @@ export type Provider<T = any> =
   | { provide: Token<T>; useExisting: Token<T> };
 
 const provider = Symbol.for('@xmob/4/di');
+// Keep the property lookup outside the class so bundlers can drop unused tokens.
+const sharedSymbol = Symbol.for;
 
 type Cleanup = () => void;
 
@@ -67,7 +69,7 @@ export class InjectionToken<T> {
     if (options) this[provider] = { useFactory: options.factory };
   }
 
-  static shared = Symbol.for as <T>(id: string) => symbol & { readonly type: T };
+  static shared = sharedSymbol as <T>(id: string) => symbol & { readonly type: T };
 
   toString() {
     return this.description;
@@ -122,7 +124,7 @@ export class Injector extends DestroyRef implements Disposable {
   provide(providers: readonly Provider[]) {
     assertAlive(this);
     const batch = providers.map((provider) =>
-      typeof provider !== 'function' ? provider : { useClass: provider, provide: provider },
+      !isFunction(provider) ? provider : { useClass: provider, provide: provider },
     );
     for (const item of batch) {
       if (this.#definitions.get(item.provide)?.[ScopeKey.Recipe] === null)
@@ -185,7 +187,7 @@ export class Injector extends DestroyRef implements Disposable {
               const value =
                 'useClass' in factory ? new factory.useClass() : factory.useFactory();
               const close = value?.[Symbol.dispose] ?? value?.ngOnDestroy;
-              if (typeof close === 'function') this.onDestroy(close.bind(value));
+              if (isFunction(close)) this.onDestroy(close.bind(value));
               return value;
             });
             // A failed factory must not retain its abandoned subscriptions.
