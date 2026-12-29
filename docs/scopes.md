@@ -1,34 +1,56 @@
 # Where to keep state {#choosing-a-lifetime}
 
-If only one component needs a value, keep it in that component’s [model](models.md). For shared data, [register a service](di.md#register-providers) on the nearest common parent that stays mounted for as long as you need the data.
+Decide **who needs the data** and **when it can reset**. If several components use the same data, find the nearest common parent that stays mounted for as long as they need it.
 
-## Each list has its own filter {#views-and-models}
+| Goal                                | Where to keep the data        |
+| ----------------------------------- | ----------------------------- |
+| Filter each file list independently | A field on the list model     |
+| Keep checkmarks when filtering rows | A service on the list         |
+| Keep checkmarks when switching tabs | A service on the project page |
 
-In the [file review example](examples.md), the **Pending only** button toggles the `pendingOnly` field on the list model, `Review`. Put two lists on the same page and each gets its own `Review` instance. You can filter one list while the other still shows every file.
+## State for one component {#views-and-models}
 
-## Why a checkmark survives filtering {#dependency-injection}
+The file list keeps its filter setting in the `pendingOnly` field of its model, `Review`. Each time a list mounts, xmob creates a new `Review` instance. That’s why two lists on the same page can have different filters.
 
-Check `src/router.ts` and turn on **Pending only**. The row disappears. Turn the filter off and the row comes back checked.
+Check `src/router.ts` and click **Pending only**. The row disappears. Turn the filter off and the row comes back checked. Click **Reset** and the checkmark disappears.
 
-Filtering unmounts the row component. If we kept the checkmark on its `Row` model, the new row would have no way to know you’d already reviewed the file.
+<script setup>
+import Examples from './components/Examples.vue'
+</script>
 
-The example stores reviewed file paths in a service called `ReviewedFiles`. The list model registers it with `static providers = [ReviewedFiles]`. The list and its rows all get the same instance when they call `inject(ReviewedFiles)`.
+<Examples review-only />
 
-- When you check a file, `row.toggle()` adds its path to `reviewed.paths`. Unchecking it removes the path.
-- The `row.checked` getter looks up the path in that set. That’s how a new row knows you’ve already reviewed the file.
-- The `review.pending` getter returns the files missing from the set. The [counter](../examples/file-list.tsx) gets the list model with `inject(Review)` and displays `review.pending.length`.
+::: details How the filter button uses the list model
 
-::: details List and row models from the example
+The call to `component(Review, view)` creates the `FileList` component. xmob passes the list model to `view`. Clicking the button calls `review.toggleFilter()` to change `pendingOnly`. That field determines which files the `review.visible` getter returns.
+
+<<< ../examples/file-list.tsx
+
+:::
+
+## A service shared by the list and its rows {#dependency-injection}
+
+Filtering removes the row from the component tree. When you turn the filter off, xmob creates a new `Row` model. A checkmark stored on the old `Row` would be lost.
+
+The list stays mounted. You could keep the checkmarks on `Review` and call `inject(Review)` in each row to get the list model. This example uses a separate service, `ReviewedFiles`, so you can easily move the checkmarks up to the page.
+
+The list model declares `static providers = [ReviewedFiles]`. Each list gets its own service. The list and its rows all get the same instance when they call `inject(ReviewedFiles)`.
+
+When you check a file, the row adds its path to `reviewed.paths`. The filter hides files in that set. When the row comes back, its `checked` getter finds the path in the same set and returns `true`.
+
+Clicking **Reset** or switching between React and Solid restarts the example. The new list gets a service with an empty set of paths, so all the files are unchecked.
+
+::: details The list model, row model and service
 
 <<< ../examples/review.ts
 
 :::
 
-## Keep checkmarks when switching tabs {#project-state}
+## When to keep state on the page {#project-state}
 
-Suppose a project page has two tabs, Files and History. Switching to History unmounts the file list and releases its service. When you return to Files, you have to check the same files again.
+Suppose a project page has two tabs, Files and History. If switching to History unmounts the list, you lose the checkmarks. If it only hides the list with CSS, the checkmarks stay.
 
-To keep the checkmarks, move the registration for `ReviewedFiles` from `Review` to the project page’s model. The page stays mounted while you switch tabs.
+To keep the checkmarks after the list unmounts, move the registration for `ReviewedFiles` to the project page’s model, `Project`. The page stays mounted across both tabs.
 
 ```diff
  class Project {
@@ -42,10 +64,11 @@ To keep the checkmarks, move the registration for `ReviewedFiles` from `Review` 
    pendingOnly = false;
 ```
 
-Now the new list gets the same `ReviewedFiles` instance from the project. The checkmarks are still there. The filter resets because `pendingOnly` still belongs to the list.
+Keep the calls to `inject(ReviewedFiles)` as they are. The search starts at the current model and goes up the tree. If you leave a registration on `Review` as well, the list will find its own service before reaching `Project`.
 
-**Related examples**
+Now when you return to Files, the checkmarks are still there. All lists under the same `Project` share them. Each list still owns `pendingOnly`, so its filter resets when the list mounts again.
 
-- <span id="subscriptions"></span>[Cancel a request when the user picks a different file](reactions.md#restart-work-when-inputs-change)
-- <span id="server-rendering-and-client-work"></span>[Use a separate injector for each HTTP request](ssr.md#per-request-state)
-- <span id="microfrontends"></span><span id="application-modules"></span>[Give a panel its own counter](examples.md#connect-a-module)
+<div id="subscriptions"></div>
+<div id="server-rendering-and-client-work"></div>
+<div id="microfrontends"></div>
+<div id="application-modules"></div>

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { useData, withBase } from 'vitepress';
 
+defineProps<{ reviewOnly?: boolean }>();
 const { lang } = useData();
 const labels = {
   en: {
@@ -41,11 +42,8 @@ const labels = {
   },
 };
 const ui = computed(() => labels[lang.value as keyof typeof labels] ?? labels.en);
-const demos = computed(() => ({
-  react: 'React',
-  solid: 'Solid',
-  modules: ui.value.modules,
-}));
+const frameworks = { react: 'React', solid: 'Solid' };
+const demos = computed(() => ({ ...frameworks, modules: ui.value.modules }));
 const selected = ref<keyof typeof demos.value>('react');
 const reset = ref(0);
 const src = computed(() =>
@@ -57,7 +55,7 @@ const src = computed(() =>
   <section class="examples" :aria-label="ui.run">
     <div class="toolbar" role="group" :aria-label="ui.choose">
       <button
-        v-for="(name, path) in demos"
+        v-for="(name, path) in reviewOnly ? frameworks : demos"
         :key="path"
         type="button"
         :aria-pressed="selected === path"
