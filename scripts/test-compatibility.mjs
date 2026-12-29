@@ -161,6 +161,7 @@ try {
     'mobx-solid@0.4',
     'mobx-react-lite@4',
   ]);
+  cpSync('scripts/mobx/selection.tsx', join(app, 'compat-react/selection.test.tsx'));
   cpSync('scripts/check-vite-compat.mjs', join(app, 'check-vite-compat.mjs'));
   run('node', ['check-vite-compat.mjs']);
 } finally {

@@ -8,6 +8,7 @@ Object.assign(mobx.observable, {
   struct: mobx.observableStruct,
 });
 mobx.computed.struct = mobx.computedStruct;
+mobx.action.bound = mobx.actionBound;
 export const comparer = {
   default: mobx.compareDefault,
   identity: mobx.compareIdentity,
