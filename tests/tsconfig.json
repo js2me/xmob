@@ -12,6 +12,8 @@
     "./**/*.tsx",
     "../examples/modules/*.ts",
     "../examples/react/*.ts",
+    "../examples/react-table/*.ts",
+    "../examples/react-table/*.tsx",
     "../examples/react/*.tsx"
   ]
 }

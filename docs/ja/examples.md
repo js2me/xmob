@@ -4,6 +4,7 @@
 
 <script setup>
 import Examples from '../components/Examples.vue'
+import ReactTables from '../components/ReactTables.vue'
 </script>
 
 <Examples />
@@ -53,3 +54,25 @@ React 版と Solid 版で [JSX](../examples/file-list.tsx) と[モデル](../exa
 :::
 
 [アプリ](../examples/modules/main.ts)や[パネル](../examples/modules/progress.ts)をローカルで変更するには `pnpm dev:modules` を実行します。読み込みを途中で取り消す方法や、パネルを閉じるときにリソースを解放する方法は[モジュールの読み込みと切り離し](modules.md)を参照してください。
+
+## React で 10,000 行を編集 — MobX 7 と xmob {#react-table}
+
+スライダーを素早く動かします。ライブラリを切り替えて、同じ操作を試してください。各棒は在庫数がしきい値を下回った商品数を示します。各日の `observer` コンポーネントが 10,000 商品の `observable.map` を走査するので、しきい値を変えるたびに 600,000 件の値を読み取ります。ここではマップ全体を走査する速度を比較できます。1 行の編集ではこの処理は発生しません。
+
+<ReactTables />
+
+**Table** で表に切り替えます。名前や数量、チェック状態を変更し、最終行までスクロールしてください。MobX 7 と xmob を切り替えて同じ操作を試しましょう。切り替えるとデータがリセットされます。選択したライブラリは 10,000 件すべてをメモリに保持します。仮想化した表では、表示範囲内の行とその上下最大 6 行ずつだけを描画します。各行を選択したライブラリの `observer` でラップしています。
+
+先頭または末尾に行を挿入すると、新しい行までスクロールし、編集できるように名前が選択されます。⠿ をドラッグして行を移動するか、↑ と ↓ で 1 行ずつ移動します。
+
+::: code-group
+
+<<< ../../examples/react-table/mobx.tsx [MobX 7]
+
+<<< ../../examples/react-table/xmob.tsx [xmob]
+
+<<< ../../examples/react-table/stock.tsx [stock.tsx]
+
+<<< ../../examples/react-table/table.tsx [table.tsx]
+
+:::

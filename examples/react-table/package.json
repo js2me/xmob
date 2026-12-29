@@ -1,0 +1,13 @@
+{
+  "name": "react-table-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@xmob/core": "workspace:*",
+    "@xmob/react": "workspace:*",
+    "mobx": "7.1.7",
+    "mobx-react-lite": "5.1.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}
