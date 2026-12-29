@@ -2,7 +2,14 @@ import { parse, type ParserPlugin } from '@babel/parser';
 import type { File } from '@babel/types';
 import MagicString from 'magic-string';
 import { tryReact } from './jsx-fast.js';
-import { coreEntry, solidEntry, solidCjsEntry, isSolidEntry, type Source } from './filter.js';
+import {
+  coreEntry,
+  solidEntry,
+  solidCjsEntry,
+  isSolidEntry,
+  vueEntry,
+  type Source,
+} from './filter.js';
 
 let compiler: Promise<typeof import('vite')> | undefined;
 let scoped: Promise<typeof import('./traverse.js')> | undefined;
@@ -24,7 +31,7 @@ export async function transform(code: string, source: Source, rolldownClient: bo
 
   let output: MagicString | undefined;
   const edit = () => (output ??= new MagicString(code));
-  if (bind) bindComponents(ast, edit);
+  if (bind) bindImports(ast, edit, '@xmob/core', coreEntry, ['component', 'observer']);
 
   const needsTracking =
     tracking &&
@@ -71,8 +78,44 @@ export async function transform(code: string, source: Source, rolldownClient: bo
   return { code: result, map };
 }
 
+export function transformVue(code: string, id: string, component: boolean) {
+  const ast = parse(code, {
+    sourceType: 'module',
+    plugins: ['decorators', 'decoratorAutoAccessors', 'typescript', 'jsx'],
+    attachComment: false,
+  });
+  const output = new MagicString(code);
+  bindImports(ast, () => output, 'vue', vueEntry, ['computed', 'watch', 'watchEffect']);
+  if (component) {
+    const view = ast.program.body.find((node) => node.type === 'ExportDefaultDeclaration');
+    if (
+      view &&
+      !ast.program.body.some(
+        (node) => node.type === 'ImportDeclaration' && node.source.value === '@xmob/vue',
+      )
+    ) {
+      let name = '__xmobVue';
+      while (code.includes(name)) name += '_';
+      output.appendLeft(view.declaration.start!, '/* @__PURE__ */' + name + '(');
+      output.prependLeft(view.declaration.end!, ')');
+      output.append(`\nimport { bindComponent as ${name} } from '@xmob/vue';\n`);
+    }
+  }
+  if (output.hasChanged())
+    return {
+      code: output.toString(),
+      map: output.generateMap({ source: id, includeContent: true, hires: true }),
+    };
+}
+
 // Resolve aliases, namespace imports and barrels without rewriting unrelated bindings.
-function bindComponents(ast: File, edit: () => MagicString) {
+function bindImports(
+  ast: File,
+  edit: () => MagicString,
+  from: string,
+  to: string,
+  names: string[],
+) {
   for (const node of ast.program.body) {
     if (
       node.type !== 'ImportDeclaration' &&
@@ -81,7 +124,7 @@ function bindComponents(ast: File, edit: () => MagicString) {
     )
       continue;
     const source = node.source;
-    if (source?.value !== '@xmob/core') continue;
+    if (source?.value !== from) continue;
     if (
       node.type === 'ImportDeclaration'
         ? node.importKind === 'type'
@@ -102,13 +145,10 @@ function bindComponents(ast: File, edit: () => MagicString) {
             : specifier.type === 'ExportSpecifier' && specifier.exportKind !== 'type'
               ? specifier.local
               : undefined;
-        return (
-          key &&
-          ['component', 'observer'].includes(key.type === 'Identifier' ? key.name : key.value)
-        );
+        return key && names.includes(key.type === 'Identifier' ? key.name : key.value);
       })
     )
-      edit().overwrite(source.start!, source.end!, JSON.stringify(coreEntry));
+      edit().overwrite(source.start!, source.end!, JSON.stringify(to));
   }
 }
 

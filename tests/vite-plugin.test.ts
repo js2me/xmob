@@ -630,6 +630,43 @@ test('auto-detects the Solid plugin and allows explicit overrides', async () => 
   }
 });
 
+test('Vue only binds compiled components and Vue imports in client application code', async () => {
+  const plugin = xmob({ framework: 'vue' });
+  const config = await resolveConfig(
+    { configFile: false, plugins: [plugin, { name: 'solid' }] },
+    'serve',
+  );
+  expect(config.resolve.dedupe).toEqual(
+    expect.arrayContaining(['vue', '@xmob/vue', '@xmob/core']),
+  );
+  expect(config.optimizeDeps.include).not.toContain('@xmob/vue/runtime');
+  const source = `import { computed as derive, ref } from 'vue';
+    import * as Vue from 'vue';
+    export { watch as listen } from 'vue';
+    const __xmobVue = derive(() => store.count);`;
+  const script = await transform(source, '/src/store.ts', plugin);
+  expect(script?.code.match(/virtual:xmob\/vue/g)).toHaveLength(3);
+  expect(script?.code).not.toContain('bindComponent');
+  const sfc = source + '\nexport default { render() { return __xmobVue.value } };';
+  const result = (await transform(sfc, '/src/App.vue', plugin))!;
+  expect(result.code).toContain('bindComponent as __xmobVue_');
+  expect(result.map.sourcesContent).toEqual([sfc]);
+  expect(await transform(result.code, '/src/App.vue', plugin)).toBeUndefined();
+  expect(await hook(plugin, 'transform')(sfc, '/src/App.vue', { ssr: true })).toBeUndefined();
+  for (const id of [
+    '/src/App.vue?raw',
+    '/src/App.vue?vue&type=style',
+    '/node_modules/a/App.vue',
+  ])
+    expect(await transform(sfc, id, plugin)).toBeUndefined();
+  for (const code of [
+    "import type { computed } from 'vue';",
+    "import { ref as watch } from 'vue';",
+    "import { computed } from '@xmob/core';",
+  ])
+    expect(await transform(code, '/src/store.ts', plugin)).toBeUndefined();
+});
+
 test('is opt-in for bare MobX aliases and dedupes the core runtime', async () => {
   expect(namedXmob).toBe(xmob);
   const aliasOnly = xmob({ framework: false, compat: ['mobx', 'mobx-solid'] });

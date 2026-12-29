@@ -1,4 +1,5 @@
 export const coreEntry = 'virtual:xmob/core';
+export const vueEntry = 'virtual:xmob/vue';
 export const solidEntry = 'virtual:xmob/solid-tracking';
 export const solidCjsEntry = solidEntry + '.cjs';
 export const isSolidEntry = (id: string) => id === solidEntry || id === solidCjsEntry;
@@ -22,6 +23,22 @@ export const filter = {
   // A quoted package name such as '@xmob/core' alone isn't a decorator.
   code: [/[<\\]|(?:^|[\s;{\uFEFF])@|inject/, bindings, factories, taskNames],
 };
+
+const sfc = /^[^?]*\.vue(?:\?|$)/;
+const vueImports = /\b(?:computed|watch|watchEffect)\b|[\\*]/;
+export const vueFilter = {
+  id: { include: [include, sfc], exclude },
+  code: [vueImports, /export\s+default/],
+};
+
+export function selectVue(code: string, id: string) {
+  if (exclude.some((pattern) => pattern.test(id))) return;
+  // In production plugin-vue can move a TypeScript setup into a script subrequest.
+  const block = /[?&]type=([^&]+)/.exec(id)?.[1];
+  if (sfc.test(id) && !block) return 'component';
+  if (sfc.test(id) ? block !== 'script' : !include.test(id)) return;
+  if (code.includes('vue') && vueImports.test(code)) return 'script';
+}
 
 export function selectSource(code: string, id: string, framework: 'react' | 'solid') {
   // Vite before 6.3 can call the handler without consulting the hook filter.

@@ -68,3 +68,5 @@ The plugin recognizes ordinary synchronous JSX components, including ones wrappe
 React can start a render, discard it and try again. The model constructor may run on each attempt. Its subscriptions start only after React commits the render. Keep browser work in [`onMount` or constructor calls managed by the plugin](ssr.md#choose-when-code-runs).
 
 [Live example](examples.md) · [React entry point](../examples/react/main.tsx)
+
+[Compare MobX 7 and xmob on 10,000 editable rows](examples.md#react-table).

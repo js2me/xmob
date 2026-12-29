@@ -4,6 +4,7 @@ Check two files. The counter should read **3 remaining**. Click **Pending only**
 
 <script setup>
 import Examples from './components/Examples.vue'
+import ReactTables from './components/ReactTables.vue'
 </script>
 
 <Examples />
@@ -51,3 +52,25 @@ Click **Review next file** twice more, then disconnect and reconnect the module.
 :::
 
 Run `pnpm dev:modules` to try the [host](../examples/modules/main.ts) and [module](../examples/modules/progress.ts) locally. See [loading and unloading modules](modules.md) for cancellation and cleanup.
+
+## React with 10,000 rows — MobX 7 vs xmob {#react-table}
+
+Drag the slider, then switch between **MobX 7** and **xmob**. Each change to `threshold` triggers a full scan of 60 `ObservableMap` instances with 10,000 entries each. The chart reads 600,000 values per update.
+
+<ReactTables />
+
+Select **Table** and edit a cell. Each `Row` has its own `observer`. The table keeps 10,000 entries in memory and renders only the visible rows plus up to six on either side. Switching libraries resets the data.
+
+Use **Insert at start** or **Insert at end** to add a row. Drag it by ⠿ or move it one position with ↑ and ↓.
+
+::: code-group
+
+<<< ../examples/react-table/mobx.tsx [MobX 7]
+
+<<< ../examples/react-table/xmob.tsx [xmob]
+
+<<< ../examples/react-table/stock.tsx [stock.tsx]
+
+<<< ../examples/react-table/table.tsx [table.tsx]
+
+:::

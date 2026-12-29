@@ -11,6 +11,8 @@ The [GitHome migration](https://github.com/js2me/githome/pull/3) changed imports
 
 For React and Solid, add `xmob()` to Vite and read observable values directly in JSX. The same component works in both frameworks.
 
+In [Vue 3.5](packages/vue/README.md), read stores directly in templates, `computed`, `watch` getters and `watchEffect`.
+
 [Install](#add-to-a-vite-app) · [Getting started](docs/getting-started.md) · [API reference](docs/api.md) · [React](docs/react.md) · [Solid](docs/solid.md) · [Queries](docs/queries.md) · [Routing](docs/routing.md) · [Modules](docs/modules.md) · [Server rendering](docs/ssr.md) · [Migration](docs/migration.md)
 
 ```sh
@@ -219,7 +221,9 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
-`xmob()` detects `vite-plugin-solid` and otherwise uses React. It tracks application `.tsx` and `.jsx` files. In Solid, keep reads inside reactive JSX expressions. In React, use `observer` from `@xmob/core` if a component has no recognizable JSX return. See [transform rules](packages/vite-plugin/README.md).
+For [Vue](packages/vue/README.md), install `@xmob/core` and `@xmob/vue` and add `xmob()` alongside `vue()`.
+
+`xmob()` detects `vite-plugin-solid` or `@vitejs/plugin-vue` and otherwise uses React. In Solid, keep reads inside reactive JSX expressions. In React, use `observer` from `@xmob/core` if a component has no recognizable JSX return. See [transform rules](packages/vite-plugin/README.md).
 
 ## Entry points
 

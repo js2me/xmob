@@ -1,6 +1,6 @@
 # @xmob/vite-plugin
 
-Automatic tracking for React and Solid on Vite 6, 7 and 8. Keep your framework and its Vite plugin installed. The xmob plugin runs at build time.
+Automatic tracking for React, Solid and Vue on Vite 6, 7 and 8. Keep your framework and its Vite plugin installed. The xmob plugin runs at build time.
 
 ## React
 
@@ -36,12 +36,21 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
+## Vue
+
+```sh
+npm install @xmob/core @xmob/vue
+npm install -D @xmob/vite-plugin
+```
+
+Add `xmob()` alongside `vue()` from `@vitejs/plugin-vue`. In [Vue 3.5](https://www.npmjs.com/package/@xmob/vue), read stores directly in templates, `computed`, `watch` getters and `watchEffect`. Keep importing these functions from `vue`.
+
 ## Options
 
-| Option      | Meaning                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `framework` | Detect the Solid plugin, otherwise use React. Set `'react'` or `'solid'` explicitly to override. `false` disables source transforms for alias-only use. |
-| `compat`    | Default `false`. Pass `true` for all aliases or an array of exact package names.                                                                        |
+| Option      | Meaning                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `framework` | Detect Solid or Vue, defaulting to React. Set `'react'`, `'solid'` or `'vue'` to override. `false` enables aliases only. |
+| `compat`    | Default `false`. Pass `true` for all aliases or an array of exact package names.                                         |
 
 ## Migrate from MobX
 
@@ -105,5 +114,6 @@ During preparation of a component model or its injected services, the entire sta
 - The plugin analyzes one file at a time. A helper that takes an object and is called only from another file can look like a component. Use a name such as `renderHeading` or put `/** @xmob-helper */` directly above its declaration to keep hooks out of it. If a component returns only a call to an imported helper, wrap the component in `observer` so reads inside the helper trigger updates.
 - Use `observer` from `@xmob/core` for a render function the transform cannot identify, such as an exported primitive-only render function with no local JSX use. Class components, generators and async components are excluded. A callback invoked outside render needs its own boundary.
 - Solid mode inserts a virtual module to enable tracking once. Use expressions in JSX or Solid computations so that Solid can re-evaluate them.
+- Vue mode tracks compiled `.vue` templates and static imports of `computed`, `watch` and `watchEffect` in application code. Server builds skip this transform.
 - The plugin lowers standard decorators in application source before React Fast Refresh or the Solid compiler parses it. Use `@observable accessor` and disable TypeScript's `experimentalDecorators` mode.
 - Files in `node_modules`, virtual modules and raw, URL or worker requests are skipped. The plugin deduplicates `@xmob/core`, the selected adapter and the UI framework. Vite prepares the adapter's virtual imports and the generated model helpers together in development so hydration uses one framework instance. Production builds tree-shake unused model and DI code.

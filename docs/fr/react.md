@@ -68,3 +68,5 @@ Le plugin reconnaît les composants JSX synchrones classiques, y compris ceux en
 React peut commencer un rendu, l’abandonner et recommencer. Le constructeur du modèle peut s’exécuter à chaque tentative. Ses abonnements démarrent seulement quand React valide le rendu. Réservez les opérations propres au navigateur à [`onMount` ou aux appels du constructeur gérés par le plugin](ssr.md#choose-when-code-runs).
 
 [Exemple interactif](examples.md) · [Point d’entrée React](../examples/react/main.tsx)
+
+[Comparez MobX 7 et xmob sur 10 000 lignes modifiables](examples.md#react-table).

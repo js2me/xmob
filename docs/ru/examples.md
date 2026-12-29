@@ -4,6 +4,7 @@
 
 <script setup>
 import Examples from '../components/Examples.vue'
+import ReactTables from '../components/ReactTables.vue'
 </script>
 
 <Examples />
@@ -51,3 +52,25 @@ import Examples from '../components/Examples.vue'
 :::
 
 Команда `pnpm dev:modules` запускает [приложение](../examples/modules/main.ts) и [модуль](../examples/modules/progress.ts) локально. Об отмене загрузки и очистке читайте в разделе [о модулях](modules.md).
+
+## React и 10 000 строк — MobX 7 и xmob {#react-table}
+
+Подвигайте ползунок и переключитесь между **MobX 7** и **xmob**. При каждом изменении `threshold` график заново обходит 60 коллекций `ObservableMap` по 10 000 записей. Это 600 000 чтений за одно обновление.
+
+<ReactTables />
+
+Выберите **Table** и измените значение в ячейке. У каждого `Row` свой `observer`. Таблица хранит 10 000 записей в памяти и отображает только видимые строки и до шести дополнительных с каждой стороны. При смене библиотеки данные сбрасываются.
+
+Добавьте строку через **Insert at start** или **Insert at end**. Чтобы переместить её, потяните за ⠿ или нажмите ↑ или ↓.
+
+::: code-group
+
+<<< ../../examples/react-table/mobx.tsx [MobX 7]
+
+<<< ../../examples/react-table/xmob.tsx [xmob]
+
+<<< ../../examples/react-table/stock.tsx [stock.tsx]
+
+<<< ../../examples/react-table/table.tsx [table.tsx]
+
+:::

@@ -4,11 +4,11 @@ Avec Vite 6, 7 ou 8, installez `@xmob/vite-plugin` comme dépendance de dévelop
 
 ## Options du plugin {#options}
 
-| Option             | Par défaut  | Fonctionnement                                                                                                                    |
-| ------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `framework`        | Automatique | Choisit Solid si son plugin est présent et React sinon. Passez `'react'` ou `'solid'` pour fixer le choix.                        |
-| `framework: false` | —           | Applique uniquement les alias d’import. Désactive le suivi du JSX, la liaison des modèles et la transformation des constructeurs. |
-| `compat`           | `false`     | Passez la liste des paquets dont les imports doivent être redirigés, ou `true` pour activer les trois alias ci-dessous.           |
+| Option             | Par défaut  | Fonctionnement                                                                                                                                   |
+| ------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `framework`        | Automatique | Détecte Solid ou Vue selon les plugins Vite activés et utilise React par défaut. Pour préciser le choix, passez `'react'`, `'solid'` ou `'vue'`. |
+| `framework: false` | —           | Applique uniquement les alias d’import. Désactive le suivi du JSX, la liaison des modèles et la transformation des constructeurs.                |
+| `compat`           | `false`     | Passez la liste des paquets dont les imports doivent être redirigés, ou `true` pour activer les trois alias ci-dessous.                          |
 
 Une bibliothèque TypeScript sans JSX peut par exemple rediriger uniquement `mobx`.
 

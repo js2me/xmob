@@ -68,3 +68,5 @@ export const FileCount = observer(() => String(count.get()));
 React はレンダリングを途中で破棄してやり直すことがあります。モデルのコンストラクターは試行ごとに呼ばれ得ますが、購読が始まるのは React が結果を反映した後です。ブラウザーで行う処理は [`onMount` またはプラグインが管理するコンストラクター内の呼び出し](ssr.md#choose-when-code-runs)にまとめます。
 
 [実例](examples.md) · [React のエントリーポイント](../examples/react/main.tsx)
+
+[10,000 行の編集で MobX 7 と xmob を比較する](examples.md#react-table)。

@@ -54,8 +54,10 @@ const cases = [
   ['Solid class + timers + child DI', '@xmob/solid/runtime', '*', ui, budget, mounted],
   ['React adapter', '@xmob/react', '*', [...ui, core]],
   ['Solid adapter', '@xmob/solid', '*', [...ui, core]],
+  ['Vue adapter', '@xmob/vue', '*', ['vue', core]],
   ['React auto tracking + core', '@xmob/react', '{useObserver}', ui],
   ['Solid auto tracking + core', '@xmob/solid', '{enableObservableTracking}', ui],
+  ['Vue auto tracking + core', '@xmob/vue', '*', ['vue']],
 ];
 
 console.log('ES2022, ESM, minified bytes, gzip level 9');

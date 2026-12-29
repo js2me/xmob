@@ -21,6 +21,9 @@
     },
     {
       "path": "packages/vite-plugin"
+    },
+    {
+      "path": "packages/vue"
     }
   ]
 }

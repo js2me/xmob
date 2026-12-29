@@ -4,6 +4,7 @@ Cochez deux fichiers. Le compteur indique **3 à vérifier**. Cliquez sur **À v
 
 <script setup>
 import Examples from '../components/Examples.vue'
+import ReactTables from '../components/ReactTables.vue'
 </script>
 
 <Examples />
@@ -51,3 +52,25 @@ Cliquez deux fois de plus sur **Vérifier le fichier suivant**, puis déconnecte
 :::
 
 Lancez `pnpm dev:modules` pour tester [l’application](../examples/modules/main.ts) et [le module](../examples/modules/progress.ts) en local. Consultez le [guide des modules](modules.md) pour l’annulation et le nettoyage.
+
+## React et 10 000 lignes — MobX 7 et xmob {#react-table}
+
+Déplacez le curseur et passez de **MobX 7** à **xmob**. À chaque modification de `threshold`, le graphique parcourt 60 instances de `ObservableMap` de 10 000 entrées chacune, soit 600 000 lectures par mise à jour.
+
+<ReactTables />
+
+Choisissez **Table** et modifiez une cellule. Chaque `Row` a son propre `observer`. La table conserve 10 000 entrées en mémoire et affiche les lignes visibles et jusqu’à six lignes supplémentaires de chaque côté. Changer de bibliothèque réinitialise les données.
+
+Ajoutez une ligne avec **Insert at start** ou **Insert at end**. Déplacez-la en faisant glisser ⠿ ou avec les boutons ↑ et ↓.
+
+::: code-group
+
+<<< ../../examples/react-table/mobx.tsx [MobX 7]
+
+<<< ../../examples/react-table/xmob.tsx [xmob]
+
+<<< ../../examples/react-table/stock.tsx [stock.tsx]
+
+<<< ../../examples/react-table/table.tsx [table.tsx]
+
+:::

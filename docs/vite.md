@@ -4,11 +4,11 @@ Install `@xmob/vite-plugin` as a development dependency for Vite 6, 7 or 8. Star
 
 ## Plugin options {#options}
 
-| Option             | Default | How it works                                                                                                 |
-| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------ |
-| `framework`        | Auto    | Picks Solid if it finds the Solid plugin, otherwise React. Pass `'react'` or `'solid'` to choose explicitly. |
-| `framework: false` | —       | Applies import aliases only. Skips JSX tracking, model binding and constructor transforms.                   |
-| `compat`           | `false` | Pass a list of package names to redirect those imports, or `true` for all three aliases below.               |
+| Option             | Default | How it works                                                                                                                                      |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `framework`        | Auto    | Detects Solid or Vue from the installed Vite plugins and defaults to React. Set `'react'`, `'solid'` or `'vue'` explicitly to override detection. |
+| `framework: false` | —       | Applies import aliases only. Skips JSX tracking, model binding and constructor transforms.                                                        |
+| `compat`           | `false` | Pass a list of package names to redirect those imports, or `true` for all three aliases below.                                                    |
 
 For example, a TypeScript library without JSX can redirect just `mobx`.
 

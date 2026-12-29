@@ -4,6 +4,7 @@
 
 <script setup>
 import Examples from '../components/Examples.vue'
+import ReactTables from '../components/ReactTables.vue'
 </script>
 
 <Examples />
@@ -51,3 +52,25 @@ React 版と Solid 版で [JSX](../examples/file-list.tsx) と[モデル](../exa
 :::
 
 `pnpm dev:modules` で[アプリ](../examples/modules/main.ts)と[モジュール](../examples/modules/progress.ts)をローカルで実行できます。キャンセルと後処理は[モジュールのガイド](modules.md)を参照してください。
+
+## React で 10,000 行を編集 — MobX 7 と xmob {#react-table}
+
+スライダーを動かし、**MobX 7** と **xmob** を切り替えて比較します。`threshold` が変わるたびにグラフは各 10,000 件の `ObservableMap` を 60 個走査します。1 回の更新で読み取る値は 600,000 個です。
+
+<ReactTables />
+
+**Table** を選んでセルを編集します。`Row` ごとに独自の `observer` があります。テーブルは 10,000 件をメモリーに保持し、表示範囲の行とその前後最大 6 行ずつを描画します。ライブラリを切り替えるとデータがリセットされます。
+
+**Insert at start** または **Insert at end** で行を追加します。⠿ をドラッグするか、↑ と ↓ で 1 行ずつ移動できます。
+
+::: code-group
+
+<<< ../../examples/react-table/mobx.tsx [MobX 7]
+
+<<< ../../examples/react-table/xmob.tsx [xmob]
+
+<<< ../../examples/react-table/stock.tsx [stock.tsx]
+
+<<< ../../examples/react-table/table.tsx [table.tsx]
+
+:::
