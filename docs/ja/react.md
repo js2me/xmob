@@ -48,7 +48,7 @@ export function Review({ file }: { file: string }) {
 
 `key={file}` を指定すると、別のファイルを開くたびに空の下書きで新しいエディターがマウントされます。`file` が変わってもテキストを残すには `key` を外します。React はブラウザーの描画前にモデルの既存の props オブジェクトを更新します。再マウントや Fast Refresh でモデルが入れ替わることはあります。
 
-文字数カウンターなどの子コンポーネントは [`inject(Draft)`](models.md#inject-a-parent-model) で現在のエディターを取得できます。JSX で `draft.text.get()` を読み取れば、入力するたびに React がカウンターを更新します。
+文字数カウンターなどの子コンポーネントは [`inject.get(Draft)`](models.md#inject-a-parent-model) で現在のエディターを取得できます。JSX で `draft.text.get()` を読み取れば、入力するたびに React がカウンターを更新します。
 
 ## observer で関数をラップする場合 {#explicit-tracking}
 

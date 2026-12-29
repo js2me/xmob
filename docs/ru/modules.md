@@ -79,14 +79,14 @@ import type { ModuleContext } from '@xmob/core/modules';
 import { Workspace } from './workspace.js';
 
 class Review {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export const providers = [Review];
 
 export function mount({ onDestroy }: ModuleContext) {
   const view = document.createElement('section');
-  view.textContent = inject(Review).workspace.name;
+  view.textContent = inject.get(Review).workspace.name;
   document.body.append(view);
   onDestroy(() => view.remove());
 }
@@ -117,7 +117,7 @@ import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
 class Panel {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export function mount({ injector }: ModuleContext) {
@@ -147,8 +147,8 @@ export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
 
 Через третий аргумент `connect` передайте панели существующий сервис проекта и DOM-элемент, в котором её нужно показать.
 
-- Зарегистрируйте `{ provide: SharedWorkspace, useExisting: Workspace }`. В панели получите сервис через `workspace = inject(SharedWorkspace)`.
-- Зарегистрируйте `{ provide: Target, useValue: container }`. В `mount` вызовите `createRoot(inject(Target))`.
+- Зарегистрируйте `{ provide: SharedWorkspace, useExisting: Workspace }`. В панели получите сервис через `workspace = inject.get(SharedWorkspace)`.
+- Зарегистрируйте `{ provide: Target, useValue: container }`. В `mount` вызовите `createRoot(inject.get(Target))`.
 
 По возможности используйте одну копию ядра и по одной копии каждого фреймворка и адаптера. В одном окружении JavaScript совместимые копии xmob используют символы с номером версии, чтобы вместе отслеживать зависимости и видеть текущий синхронный контекст внедрения. Корневые инжекторы при этом остаются разными. Между окнами, воркерами или несовместимыми версиями передавайте сообщения или снимки данных.
 

@@ -50,7 +50,7 @@ Si vous passez votre propre signal à `fetch`, xmob le combine avec celui de l�
 
 ## Ouvrir une connexion dans onMount {#custom-startup-with-onmount}
 
-Pour une API du navigateur comme `EventSource`, définissez `onMount()` ou `onMount(signal: AbortSignal)` sur le modèle. Une simple méthode suffit. L’interface facultative `OnMount` permet à TypeScript d’en vérifier la signature. Si vous avez besoin d’un service, appelez `inject()` avant le premier `await`.
+Pour une API du navigateur comme `EventSource`, définissez `onMount()` ou `onMount(signal: AbortSignal)` sur le modèle. Une simple méthode suffit. L’interface facultative `OnMount` permet à TypeScript d’en vérifier la signature. Si vous avez besoin d’un service, appelez `inject.get(token)` avant le premier `await`.
 
 ```tsx
 import { component, observable, type OnMount } from '@xmob/core';
@@ -89,7 +89,7 @@ import { InjectionToken, component, createInjector, inject } from '@xmob/core';
 const Project = new InjectionToken<string>('project');
 
 class Header {
-  project = inject(Project);
+  project = inject.get(Project);
 }
 
 export function createPage(project: string) {

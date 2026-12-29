@@ -32,9 +32,9 @@ import Examples from '../components/Examples.vue'
 
 Фільтр вилучає рядок із дерева компонентів. Коли ви вимикаєте фільтр, xmob створює нову модель рядка `Row`. Якби позначка зберігалася в полі `Row`, вона б зникла.
 
-Список залишається на екрані. Можна зберігати позначки в `Review` й отримувати модель списку в кожному рядку через `inject(Review)`. У прикладі позначками керує окремий сервіс `ReviewedFiles`. Так їх простіше перенести на рівень сторінки.
+Список залишається на екрані. Можна зберігати позначки в `Review` й отримувати модель списку в кожному рядку через `inject.get(Review)`. У прикладі позначками керує окремий сервіс `ReviewedFiles`. Так їх простіше перенести на рівень сторінки.
 
-У моделі списку оголошено `static providers = [ReviewedFiles]`. Завдяки цьому кожен список має власний сервіс. Список і всі його рядки отримують той самий екземпляр через `inject(ReviewedFiles)`.
+Список отримує власний сервіс через `inject.scoped(ReviewedFiles)`. Кожен рядок знаходить той самий екземпляр через `inject.get(ReviewedFiles)`.
 
 Коли ви позначаєте файл, рядок додає шлях до нього в `reviewed.paths`. Фільтр приховує файли з цієї множини. Коли рядок знову з’являється, його гетер `checked` знаходить шлях у тій самій множині й повертає `true`.
 
@@ -54,17 +54,16 @@ import Examples from '../components/Examples.vue'
 
 ```diff
  class Project {
-+  static providers = [ReviewedFiles];
++  reviewed = inject.scoped(ReviewedFiles);
  }
 
  export class Review {
--  static providers = [ReviewedFiles];
-
-   private reviewed = inject(ReviewedFiles);
+-  private reviewed = inject.scoped(ReviewedFiles);
++  private reviewed = inject.get(ReviewedFiles);
    pendingOnly = false;
 ```
 
-Виклики `inject(ReviewedFiles)` можна залишити без змін. Пошук іде від поточної моделі вгору. Якщо залишити реєстрацію і в `Review`, список знайде власний сервіс раніше, ніж дійде до `Project`.
+У рядках залиште `inject.get(ReviewedFiles)`. Тепер і список запитує сервіс у сторінки. Якщо залишити у списку `scoped`, він отримає окремий екземпляр.
 
 Коли ви повернетеся на вкладку «Файли», то побачите попередні позначки. Вони спільні для всіх списків у межах одного `Project`. Поле `pendingOnly` залишається в моделі кожного списку, тому під час повторного монтування фільтр скидається.
 

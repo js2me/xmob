@@ -53,7 +53,9 @@ Un import statique de `component` ou `observer` depuis `@xmob/core` utilise le m
 
 ### Appeler inject depuis le JSX {#injection-in-jsx-functions}
 
-Dans un composant synchrone `.tsx` ou `.jsx`, [`const model = inject(Model)`](models.md#inject-a-parent-model) commence la recherche au `component` parent le plus proche. Importez `inject` depuis `@xmob/core` ou `@xmob/core/di`. Vous pouvez renommer l’import ou utiliser un espace de noms. Le plugin traite les appels directs dans les fonctions JSX ordinaires et les vues de `observer` et `component`. Il lit le contexte du framework une fois par rendu. Une recherche conditionnelle conserve donc l’ordre des hooks React.
+Dans un composant synchrone `.tsx` ou `.jsx`, [`const model = inject.get(Model)`](models.md#inject-a-parent-model) commence la recherche au `component` parent le plus proche. Importez `inject` depuis `@xmob/core` ou `@xmob/core/di`. Vous pouvez renommer l’import ou utiliser un espace de noms. Le plugin traite les appels directs dans les fonctions JSX ordinaires et les vues de `observer` et `component`. Il lit le contexte du framework une fois par rendu. Une recherche conditionnelle conserve donc l’ordre des hooks React.
+
+Chaque appel à `inject(Class, ...args)` crée une instance. Dans le JSX, elle vit jusqu’à ce que React remplace ce rendu ou que Solid nettoie l’expression. Pour conserver son état entre les rendus, créez-la dans un champ du modèle. Pour créer un modèle au clic, conservez `inject.factory(Class)` ou [`inject.lazy`](api/inject.md#lazy) dans le corps de la vue et appelez la fabrique dans le gestionnaire.
 
 Récupérez le service dans le corps du composant et passez-le au gestionnaire d’événement. Un appel à `inject` dans une fonction auxiliaire, un gestionnaire d’événement ou un rappel asynchrone suit les [règles habituelles d’injection](di.md#resolve-dependencies).
 

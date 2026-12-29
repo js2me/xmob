@@ -9,9 +9,7 @@ class ReviewedFiles {
 }
 
 export class Review {
-  static providers = [ReviewedFiles];
-
-  private reviewed = inject(ReviewedFiles);
+  private reviewed = inject.scoped(ReviewedFiles);
   pendingOnly = false;
 
   constructor(readonly props: { files: readonly string[]; framework: string }) {
@@ -32,7 +30,7 @@ export class Review {
 }
 
 export class Row {
-  private reviewed = inject(ReviewedFiles);
+  private reviewed = inject.get(ReviewedFiles);
 
   constructor(readonly props: { file: string }) {}
 

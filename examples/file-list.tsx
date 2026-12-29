@@ -12,7 +12,7 @@ const FileRow = component(Row, (row) => (
 ));
 
 function Remaining() {
-  const review = inject(Review);
+  const review = inject.get(Review);
   return <output>{ui.remaining(review.pending.length)}</output>;
 }
 

@@ -46,7 +46,7 @@ Type `model` in the filter and click **Add model**. The new file appears because
 
 A [component model](models.md) lives as long as its Solid owner. Updating props keeps the same instance. To start over when an ID changes, wrap the component in `<Show keyed when={id()}>` and use a function child.
 
-A nested function can call [`const model = inject(Model)`](models.md#inject-a-parent-model) once and read the model’s fields inside JSX.
+A nested function can call [`const model = inject.get(Model)`](models.md#inject-a-parent-model) once and read the model’s fields inside JSX.
 
 ## Attach Solid to server-rendered HTML {#hydrate-server-html}
 

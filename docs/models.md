@@ -36,9 +36,9 @@ Render `<Note title="Review" />` twice. Type in the first editor and the second 
 - Props are shallow. xmob tracks replacing a prop. For changes inside a nested object to trigger an update, the object itself must be observable.
 - The parent supplies `title`. The editor owns `draft`, so typing updates a model field.
 
-## Access a parent model with inject {#inject-a-parent-model}
+## Access a parent model with inject.get {#inject-a-parent-model}
 
-Which selection should a **Clear selection** button clear when the page has two panels? Each `Panel` registers its own model under the `Selection` class. With [`xmob()` enabled in Vite](vite.md#tracking-jsx), the nested `Clear` function can call `inject(Selection)` to get the closest panel’s model.
+Which selection should a **Clear selection** button clear when the page has two panels? Each `Panel` registers its own model under the `Selection` class. With [`xmob()` enabled in Vite](vite.md#tracking-jsx), the nested `Clear` function can call `inject.get(Selection)` to get the closest panel’s model.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -48,7 +48,7 @@ class Selection {
 }
 
 function Clear() {
-  const selection = inject(Selection);
+  const selection = inject.get(Selection);
   return (
     <button disabled={!selection.files.size} onClick={() => selection.files.clear()}>
       Clear selection
@@ -65,13 +65,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-`Clear` uses the panel’s injector, including its providers, tokens and `DestroyRef`. Hiding the button leaves the selection intact. Get the model while rendering, read its fields in JSX and use the same object in the click handler.
+`Clear` uses the panel’s injector, including its providers and tokens. Hiding the button leaves the selection intact. Get the model while rendering, read its fields in JSX and use the same object in the click handler.
 
-If the child needs its own state or cleanup, give it a `component` of its own. In the child model you can write `selection = inject(Selection)` directly in a field initializer. In the [file review example](examples.md#file-review), the counter reads its parent model and each row uses the list’s service.
+If the child needs its own state or cleanup, give it a `component` of its own. In the child model you can write `selection = inject.get(Selection)` directly in a field initializer. In the [file review example](examples.md#file-review), the counter reads its parent model and each row uses the list’s service.
 
 ## Should components share a factory? {#choose-a-factory-lifetime}
 
-An avatar URL depends on the account ID and the image size. The `Images` class builds the URL. An `ImagesFactory` creates an `Images` instance for a given size. The model always asks for the factory with `inject(ImagesFactory)`. Where you register it decides whether two avatars get the same factory.
+An avatar URL depends on the account ID and the image size. The `Images` class builds the URL. An `ImagesFactory` creates an `Images` instance for a given size. The model always asks for the factory with `inject.get(ImagesFactory)`. Where you register it decides whether two avatars get the same factory.
 
 ```ts
 // images.ts
@@ -89,7 +89,7 @@ export class Images {
 
 ### A factory for each avatar {#one-factory-per-mount}
 
-Put `ImagesFactory` in `Avatar.providers`. Each `Photo` gets an injector with that registration before any model field runs. The first call to `inject(ImagesFactory)` creates the factory.
+Put `ImagesFactory` in `Avatar.providers`. Each `Photo` gets an injector with that registration before any model field runs. The first call to `inject.get(ImagesFactory)` creates the factory.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -106,7 +106,7 @@ type Props = { id: string; compact: boolean };
 class Avatar {
   static providers = [ImagesFactory];
 
-  private factory = inject(ImagesFactory);
+  private factory = inject.get(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -123,7 +123,7 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-A child can use `inject(ImagesFactory)` to build images of any size. To reuse the avatar’s current size, get `const avatar = inject(Avatar)` and read `avatar.images` in JSX.
+A child can use `inject.get(ImagesFactory)` to build images of any size. To reuse the avatar’s current size, get `const avatar = inject.get(Avatar)` and read `avatar.images` in JSX.
 
 Changing `id` changes the URL. Changing `compact` makes the next read create a new `Images` instance. Until then, reads inside an action or while the [getter has subscribers](computed.md#when-the-cache-is-shared) reuse the cached instance. To keep it between independent reads, [`@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) also keeps its input subscriptions active.
 

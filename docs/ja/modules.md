@@ -79,14 +79,14 @@ import type { ModuleContext } from '@xmob/core/modules';
 import { Workspace } from './workspace.js';
 
 class Review {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export const providers = [Review];
 
 export function mount({ onDestroy }: ModuleContext) {
   const view = document.createElement('section');
-  view.textContent = inject(Review).workspace.name;
+  view.textContent = inject.get(Review).workspace.name;
   document.body.append(view);
   onDestroy(() => view.remove());
 }
@@ -117,7 +117,7 @@ import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
 class Panel {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export function mount({ injector }: ModuleContext) {
@@ -147,8 +147,8 @@ export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
 
 `connect` の第 3 引数で、アプリの既存のワークスペースとパネルを描画する DOM 要素を渡します。
 
-- `{ provide: SharedWorkspace, useExisting: Workspace }` を登録します。パネルでは `workspace = inject(SharedWorkspace)` で読み取ります。
-- `{ provide: Target, useValue: container }` を登録します。`mount` の中で `createRoot(inject(Target))` を呼びます。
+- `{ provide: SharedWorkspace, useExisting: Workspace }` を登録します。パネルでは `workspace = inject.get(SharedWorkspace)` で読み取ります。
+- `{ provide: Target, useValue: container }` を登録します。`mount` の中で `createRoot(inject.get(Target))` を呼びます。
 
 可能ならコア、各フレームワーク、アダプターはそれぞれ 1 つのコピーを共有します。同じ JavaScript レルム内で互換性のある xmob 同士は、バージョン付きのシンボルを使って追跡と現在の同期的な注入コンテキストを共有します。ルートインジェクターはそれぞれ独立しています。別のウィンドウ、ワーカー、互換性のないバージョンとの間ではメッセージやデータのスナップショットをやり取りします。
 

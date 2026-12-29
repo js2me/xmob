@@ -1,5 +1,5 @@
 import { type OnMount } from '@xmob/core';
-import { createInjector, DestroyRef, getCurrentInjector, inject } from '@xmob/core/di';
+import { createInjector, Injector, getCurrentInjector, inject } from '@xmob/core/di';
 import { createModel, mountFetch, mountTimer } from '@xmob/core/model';
 import { expect, test, vi } from 'vitest';
 
@@ -11,12 +11,12 @@ test('onMount runs in the live model scope and cleans up before its services', a
     }
   }
   class Model implements OnMount {
-    service = inject(Service);
+    service = inject.get(Service);
     constructor(readonly props: { id: string }) {}
     onMount(signal: AbortSignal) {
-      expect(inject(Service)).toBe(this.service);
-      expect(inject(Model)).toBe(this);
-      expect(signal).toBe(inject(DestroyRef).signal);
+      expect(inject.get(Service)).toBe(this.service);
+      expect(inject.get(Model)).toBe(this);
+      expect(signal).toBe(inject.get(Injector).signal);
       log.push(this.props.id);
       return () => log.push('aborted ' + signal.aborted);
     }
@@ -115,7 +115,7 @@ test('a lazy shared service starts only for a committed consumer and follows the
     }
   }
   class App {
-    service = inject(Service);
+    service = inject.get(Service);
   }
   const parent = createInjector([Service]);
   const prepare = () => createModel(App, {}, { injector: parent, deferred: true });
@@ -219,6 +219,37 @@ test('a failing mount aborts pending requests, clears timers and closes only its
     expect(parent.destroyed).toBe(false);
   } finally {
     parent.destroy();
+    vi.useRealTimers();
+  }
+});
+
+test('a lazy model opened after mount owns intercepted fetch and timers until using exits', async () => {
+  vi.useFakeTimers();
+  using root = createInjector();
+  try {
+    let signal!: AbortSignal;
+    const load = vi.fn<typeof fetch>(async (_url, init) => {
+      signal = init!.signal!;
+      return new Response();
+    });
+    class Dialog {
+      constructor() {
+        mountTimer(() => setInterval(() => {}, 1000), true);
+        mountFetch((wrap) => wrap(load)('/form'));
+      }
+    }
+    const create = root.run(() => inject.lazy(async () => Dialog));
+    {
+      using form = await create();
+      expect(form).toBeInstanceOf(Dialog);
+      expect(load).toHaveBeenCalledOnce();
+      expect(signal.aborted).toBe(false);
+      expect(vi.getTimerCount()).toBe(1);
+    }
+    expect(signal.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(root.destroyed).toBe(false);
+  } finally {
     vi.useRealTimers();
   }
 });

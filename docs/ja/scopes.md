@@ -32,9 +32,9 @@ import Examples from '../components/Examples.vue'
 
 フィルターで行がコンポーネントツリーから外れます。フィルターを解除すると、xmob はその行のモデル `Row` を新しく作ります。チェックの状態を以前の `Row` に保存していたら、この時点で失われます。
 
-一覧はマウントされたままです。`Review` にチェックの状態を保存し、各行が `inject(Review)` で一覧のモデルを取得する方法もあります。この例では、後で一覧がなくなってもチェックを残せるように、専用のサービス `ReviewedFiles` を使います。
+一覧はマウントされたままです。`Review` にチェックの状態を保存し、各行が `inject.get(Review)` で一覧のモデルを取得する方法もあります。この例では、後で一覧がなくなってもチェックを残せるように、専用のサービス `ReviewedFiles` を使います。
 
-一覧のモデルに `static providers = [ReviewedFiles]` と宣言すると、一覧ごとに専用のサービスが用意されます。一覧とその中の各行は `inject(ReviewedFiles)` で同じインスタンスを取得します。
+一覧は `inject.scoped(ReviewedFiles)` で専用のサービスを取得します。各行は `inject.get(ReviewedFiles)` で同じインスタンスを参照します。
 
 チェックを入れると、行がファイルのパスを `reviewed.paths` に追加します。フィルターはこの集合に含まれるファイルを非表示にします。行が再び表示されるとき、ゲッター `checked` は同じ集合にパスがあることを確認して `true` を返します。
 
@@ -54,17 +54,16 @@ import Examples from '../components/Examples.vue'
 
 ```diff
  class Project {
-+  static providers = [ReviewedFiles];
++  reviewed = inject.scoped(ReviewedFiles);
  }
 
  export class Review {
--  static providers = [ReviewedFiles];
-
-   private reviewed = inject(ReviewedFiles);
+-  private reviewed = inject.scoped(ReviewedFiles);
++  private reviewed = inject.get(ReviewedFiles);
    pendingOnly = false;
 ```
 
-`inject(ReviewedFiles)` の呼び出しはそのままです。検索は現在のモデルから親へと進みます。`Review` にも登録を残すと、`Project` にたどり着く前に一覧専用のサービスが見つかります。
+各行では引き続き `inject.get(ReviewedFiles)` を呼びます。一覧もページのサービスを取得するようになります。一覧に `scoped` を残すと、一覧専用のインスタンスが作成されます。
 
 これで「ファイル」に戻ってもチェックが残ります。同じ `Project` 配下の一覧はすべてチェックの状態を共有します。`pendingOnly` は引き続き一覧ごとに持つため、一覧が再びマウントされるとフィルターは初期状態に戻ります。
 

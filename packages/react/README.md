@@ -35,6 +35,6 @@ Constructors and provider factories can run more than once. The plugin delays st
 
 Use `onMount` for custom clients or when you need a timer handle. Return a cleanup function or use the supplied `AbortSignal`. Keep `{ fallback: ... }` for legacy views that require client-only construction. See [client work and SSR](https://github.com/js2me/xmob/blob/main/docs/ssr.md).
 
-In a nested JSX function, import `inject` from `@xmob/core` and call [`const model = inject(Model)`](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model). It returns the nearest matching model. Use the captured model in event handlers.
+In a nested JSX function, import `inject` from `@xmob/core` and call [`const model = inject.get(Model)`](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model). It returns the nearest matching model. Use the captured model in event handlers.
 
 The package root also supports existing `mobx-react-lite` imports, including `observer`, via the plugin's `compat` setting. New views can use `observer` from `@xmob/core` with Vite. See [the shared JSX](https://github.com/js2me/xmob/blob/main/examples/file-list.tsx) and [migration guide](https://github.com/js2me/xmob/blob/main/docs/migration.md).

@@ -48,7 +48,7 @@ export function Review({ file }: { file: string }) {
 
 With `key={file}`, opening a different file mounts a new editor with an empty draft. Remove `key` to keep the text when `file` changes. React updates the model’s existing props object before the browser paints. A remount or Fast Refresh can still replace the model.
 
-A child such as a character counter can get the current editor with [`inject(Draft)`](models.md#inject-a-parent-model). Read `draft.text.get()` in its JSX and React will update the counter as you type.
+A child such as a character counter can get the current editor with [`inject.get(Draft)`](models.md#inject-a-parent-model). Read `draft.text.get()` in its JSX and React will update the counter as you type.
 
 ## When to wrap a function in observer {#explicit-tracking}
 

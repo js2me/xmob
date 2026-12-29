@@ -32,9 +32,9 @@ The call to `component(Review, view)` creates the `FileList` component. xmob pas
 
 Filtering removes the row from the component tree. When you turn the filter off, xmob creates a new `Row` model. A checkmark stored on the old `Row` would be lost.
 
-The list stays mounted. You could keep the checkmarks on `Review` and call `inject(Review)` in each row to get the list model. This example uses a separate service, `ReviewedFiles`, so you can easily move the checkmarks up to the page.
+The list stays mounted. You could keep the checkmarks on `Review` and call `inject.get(Review)` in each row to get the list model. This example uses a separate service, `ReviewedFiles`, so you can easily move the checkmarks up to the page.
 
-The list model declares `static providers = [ReviewedFiles]`. Each list gets its own service. The list and its rows all get the same instance when they call `inject(ReviewedFiles)`.
+The list calls `inject.scoped(ReviewedFiles)` to get its own service. Every row calls `inject.get(ReviewedFiles)` to find the list’s instance.
 
 When you check a file, the row adds its path to `reviewed.paths`. The filter hides files in that set. When the row comes back, its `checked` getter finds the path in the same set and returns `true`.
 
@@ -54,17 +54,16 @@ To keep the checkmarks after the list unmounts, move the registration for `Revie
 
 ```diff
  class Project {
-+  static providers = [ReviewedFiles];
++  reviewed = inject.scoped(ReviewedFiles);
  }
 
  export class Review {
--  static providers = [ReviewedFiles];
-
-   private reviewed = inject(ReviewedFiles);
+-  private reviewed = inject.scoped(ReviewedFiles);
++  private reviewed = inject.get(ReviewedFiles);
    pendingOnly = false;
 ```
 
-Keep the calls to `inject(ReviewedFiles)` as they are. The search starts at the current model and goes up the tree. If you leave a registration on `Review` as well, the list will find its own service before reaching `Project`.
+The rows can keep calling `inject.get(ReviewedFiles)`. Now the list also looks up the page’s service. Calling `scoped` in the list would give it a separate instance.
 
 Now when you return to Files, the checkmarks are still there. All lists under the same `Project` share them. Each list still owns `pendingOnly`, so its filter resets when the list mounts again.
 

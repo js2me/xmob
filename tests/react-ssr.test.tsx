@@ -1,6 +1,6 @@
 import { PassThrough } from 'node:stream';
 import { autorun, computed, createAtom, reaction, when } from '@xmob/core';
-import { createInjector, inject, InjectionToken, DestroyRef } from '@xmob/core/di';
+import { createInjector, inject, InjectionToken, Injector } from '@xmob/core/di';
 import { renderComponent, useInjectedObserver } from '@xmob/react/runtime';
 import { enableStaticRendering, isUsingStaticRendering, observer } from '@xmob/react';
 import { Suspense, useState, type ReactNode } from 'react';
@@ -33,22 +33,22 @@ test('nested model SSR renders request-local dependencies without attaching aban
   const observed = vi.fn();
   const atom = createAtom('title', observed);
   class Service {
-    name = inject(title);
+    name = inject.get(title);
     constructor() {
       autorun(started);
     }
   }
   class Parent {
-    service = inject(Service);
+    service = inject.get(Service);
     constructor(readonly props: { count: number }) {
       autorun(started);
       reaction(started, started, { fireImmediately: true });
       when(() => true, started);
-      inject(DestroyRef).onDestroy(disposed);
+      inject.get(Injector).onDestroy(disposed);
     }
   }
   class Child {
-    parent = inject(Parent);
+    parent = inject.get(Parent);
   }
   const Row = renderComponent(Child, ({ parent }) => {
     atom.reportObserved();
@@ -102,17 +102,25 @@ test('server rendering never installs a listener or timeout for a pending when',
 test('streaming SSR preserves each parent model across concurrent Suspense retries', async () => {
   const account = new InjectionToken<string>('account');
   const started = vi.fn();
+  class Session {
+    name = inject.get(account);
+    onMount = started;
+  }
   class Parent {
-    name = inject(account);
+    session = inject.singleton(Session);
     constructor() {
       autorun(started);
     }
   }
   class Child {
-    parent = inject(Parent);
+    parent = inject.get(Parent);
   }
   function Label() {
-    return useInjectedObserver((read) => <b>{read(Child).parent.name}</b>);
+    return useInjectedObserver((read) => {
+      const session = read.singleton(Session);
+      expect(read.get(Child).parent.session).toBe(session);
+      return <b>{session.name}</b>;
+    });
   }
   const User = renderComponent(Child, () => <Label />);
 
@@ -184,15 +192,15 @@ test('injecting a new provider during SSR leaves no active subscription or injec
   }
   function Subcomp() {
     return useInjectedObserver((read) => {
-      read(Audit);
-      return <span>{read(Status).label}</span>;
+      read.get(Audit);
+      return <span>{read.get(Status).label}</span>;
     });
   }
   const Badge = renderComponent(Status, () => <Subcomp />, { injector: root });
   try {
     expect(renderToStaticMarkup(<Badge />)).toBe('<span>ready</span>');
     expect(started).not.toHaveBeenCalled();
-    expect(() => inject(Status)).toThrow(/context/);
+    expect(() => inject.get(Status)).toThrow(/context/);
     const stop = autorun(started);
     stop();
     expect(started).toHaveBeenCalledOnce();

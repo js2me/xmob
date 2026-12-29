@@ -5,19 +5,18 @@
 Создадим корневой инжектор для приложения и дочерний для вкладки. На сервере каждому запросу понадобится отдельный корень. В примере вкладка получит `project-a` у своего инжектора, а `Session` — у корневого.
 
 ```ts
-import { createInjector, inject, Injectable, InjectionToken, DestroyRef } from '@xmob/core';
+import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
 
 const Workspace = new InjectionToken<string>('workspace');
 
-@Injectable({ providedIn: 'root' })
 class Session {
   id = crypto.randomUUID();
 }
 
 class Tab {
-  workspace = inject(Workspace);
-  session = inject(Session);
-  lifetime = inject(DestroyRef);
+  workspace = inject.get(Workspace);
+  session = inject.singleton(Session);
+  lifetime = inject.get(Injector);
 }
 
 const root = createInjector();
@@ -32,7 +31,7 @@ root.destroy();
 
 ## Где зарегистрировать сервис {#register-providers}
 
-В первой строке консоли будет `project-a true`. Благодаря `@Injectable({ providedIn: 'root' })` вкладка и корневой инжектор получили один экземпляр `Session`. Когда вкладка закрывается, срабатывает её сигнал `DestroyRef`, а сессия остаётся доступна в корне.
+В консоли появится `project-a true`. Вызов `inject.singleton(Session)` регистрирует сессию в корневом инжекторе приложения. Когда вкладка закроется, сработает `model.lifetime.signal`. Сессия останется доступна в корне.
 
 Если у каждой [модели компонента](models.md#choose-a-factory-lifetime) должен быть свой сервис, объявите в ней `static providers = [Service]`. xmob зарегистрирует провайдеры до инициализации полей и вызова конструктора. Локальная регистрация имеет приоритет перед родительской.
 
@@ -46,11 +45,40 @@ root.destroy();
 | `{ provide: Alias, useExisting: Api }`                             | Оба токена указывают на один провайдер. Очистка выполняется один раз.                                                |
 | `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | По умолчанию за значение отвечает корневой инжектор. Ближайший провайдер может его переопределить.                   |
 
+## Отдельная модель на каждый вызов {#owned-models}
+
+Чтобы создать экземпляр сразу, вызовите `inject(Product, { id })`. Чтобы создавать модели позже, сохраните `inject.factory(Product)`. Фабрика запоминает инжектор страницы и работает после `await`. У каждого товара свои подписки и доступ к общей корзине страницы.
+
+```ts
+import { inject } from '@xmob/core';
+
+class Cart {
+  items: number[] = [];
+}
+
+class Product {
+  cart = inject.get(Cart);
+  constructor(readonly props: { id: number }) {}
+}
+
+class ProductPage {
+  cart = inject.scoped(Cart);
+  first = inject(Product, { id: 1 });
+  createProduct = inject.factory(Product);
+
+  select(id: number) {
+    return this.createProduct({ id });
+  }
+}
+```
+
+При закрытии страницы xmob освободит её модели, запросы и подписки. Чтобы завершить работу раньше, используйте `using product = this.createProduct({ id })`. Загрузку класса при первом вызове показывает [пример с ленивой формой](api/inject.md#lazy).
+
 ## Как inject ищет зависимость {#resolve-dependencies}
 
-Во [вложенном JSX-компоненте](models.md#inject-a-parent-model) вызовите `inject(Token)` прямо в теле функции. Плагин Vite начнёт поиск с инжектора ближайшей модели. В обработчики событий и асинхронные колбэки передавайте уже полученный объект.
+Во [вложенном JSX-компоненте](models.md#inject-a-parent-model) вызовите `inject.get(Token)` прямо в теле функции. Плагин Vite начнёт поиск с инжектора ближайшей модели. В обработчики событий и асинхронные колбэки передавайте уже полученный объект.
 
-В обычном TypeScript вызывайте `inject` при инициализации полей модели или сервиса либо через `scope.run(() => inject(Token))`. Получите зависимость до `await`. [Текущий инжектор](errors/8.md) доступен только во время синхронного вызова. Для последующего поиска сохраните `scope`, проверьте его сигнал и вызовите `scope.get(Token)`.
+В обычном TypeScript вызывайте `inject` при инициализации полей модели или сервиса либо через `scope.run(() => inject.get(Token))`. Получите зависимость до `await`. [Текущий инжектор](errors/8.md) доступен только во время синхронного вызова. Для последующего поиска сохраните `scope`, проверьте его сигнал и вызовите `scope.get(Token)`.
 
 Поиск идёт от текущего инжектора вверх по цепочке родителей. С параметром `self` поиск ограничен текущим инжектором, с `skipSelf` начинается с родителя. Если [провайдера нет](errors/11.md), `optional: true` позволит получить `null`. При [циклической зависимости](errors/10.md) исключение всё равно возникнет.
 
@@ -60,7 +88,7 @@ root.destroy();
 
 ### Как передать пропс в сервис {#register-a-service-from-constructor-inputs}
 
-Панели нужен клиент с адресом из начальных пропсов. В конструкторе зарегистрируем фабрику, затем вызовем `inject(Client)`. До размонтирования панели клиент сохранит этот адрес.
+Панели нужен клиент с адресом из начальных пропсов. В конструкторе зарегистрируем фабрику, затем вызовем `inject.get(Client)`. До размонтирования панели клиент сохранит этот адрес.
 
 ```ts
 import { inject, Injector } from '@xmob/core';
@@ -73,10 +101,10 @@ class Panel {
   readonly client: Client;
 
   constructor(readonly props: { url: string }) {
-    inject(Injector).provide([
-      { provide: Client, useFactory: () => new Client(this.props.url) },
-    ]);
-    this.client = inject(Client);
+    inject
+      .get(Injector)
+      .provide([{ provide: Client, useFactory: () => new Client(this.props.url) }]);
+    this.client = inject.get(Client);
   }
 }
 ```
@@ -85,11 +113,11 @@ class Panel {
 
 ## Что делает destroy {#release-services}
 
-В начале `destroy()` срабатывает `DestroyRef.signal`. При попытке получить сервис после этого возникнет [ошибка xmob 7](errors/7.md). Сначала завершают работу дочерние инжекторы, затем в обратном порядке вызываются обработчики родителя. Даже если один выбросит исключение, остальные выполнятся.
+В начале `destroy()` срабатывает `Injector.signal`. При попытке получить сервис после этого возникнет [ошибка xmob 7](errors/7.md). Сначала завершают работу дочерние инжекторы, затем в обратном порядке вызываются обработчики родителя. Даже если один выбросит исключение, остальные выполнятся.
 
 В сервисе, который создаёт инжектор, можно реализовать `[Symbol.dispose]()` или `ngOnDestroy()`. Очистка синхронная. Повторный вызов `destroy()` безопасен.
 
-Текущий инжектор также останавливает [`autorun`, `reaction` и `when`](reactions.md). При каждом запуске в синхронной части колбэка можно вызвать `inject()`. Чтобы выбрать инжектор, используйте `injector.run(() => autorun(...))`. С `{ manualCleanup: true }` вам нужно самостоятельно вызвать функцию отписки. Если подписка может пережить инжектор, получите зависимости заранее.
+Текущий инжектор также останавливает [`autorun`, `reaction` и `when`](reactions.md). При каждом запуске в синхронной части колбэка можно вызвать `inject.get(token)`. Чтобы выбрать инжектор, используйте `injector.run(() => autorun(...))`. С `{ manualCleanup: true }` вам нужно самостоятельно вызвать функцию отписки. Если подписка может пережить инжектор, получите зависимости заранее.
 
 ## Как подменить часы в тесте {#override-a-service-in-a-test}
 
@@ -102,7 +130,7 @@ const Clock = new InjectionToken<() => number>('clock');
 const root = createInjector([{ provide: Clock, useValue: Date.now }]);
 const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
 
-const timestamp = test.run(() => inject(Clock)());
+const timestamp = test.run(() => inject.get(Clock)());
 console.log(timestamp); // 42
 test.destroy();
 root.destroy();

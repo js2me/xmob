@@ -79,14 +79,14 @@ import type { ModuleContext } from '@xmob/core/modules';
 import { Workspace } from './workspace.js';
 
 class Review {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export const providers = [Review];
 
 export function mount({ onDestroy }: ModuleContext) {
   const view = document.createElement('section');
-  view.textContent = inject(Review).workspace.name;
+  view.textContent = inject.get(Review).workspace.name;
   document.body.append(view);
   onDestroy(() => view.remove());
 }
@@ -117,7 +117,7 @@ import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
 class Panel {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export function mount({ injector }: ModuleContext) {
@@ -147,8 +147,8 @@ export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
 
 Use the third argument of `connect` to pass the app’s existing workspace and the DOM element where the panel should render.
 
-- Register `{ provide: SharedWorkspace, useExisting: Workspace }`. In the panel, read it with `workspace = inject(SharedWorkspace)`.
-- Register `{ provide: Target, useValue: container }`. In `mount`, call `createRoot(inject(Target))`.
+- Register `{ provide: SharedWorkspace, useExisting: Workspace }`. In the panel, read it with `workspace = inject.get(SharedWorkspace)`.
+- Register `{ provide: Target, useValue: container }`. In `mount`, call `createRoot(inject.get(Target))`.
 
 Share a single copy of the core and of each framework and adapter where possible. Compatible copies of xmob in one JavaScript realm use versioned symbols to share tracking and the current synchronous injection context. Each root injector remains separate. Across windows, workers or incompatible versions, exchange messages or data snapshots.
 

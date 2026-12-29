@@ -6,7 +6,6 @@ import {
   inject,
   Injectable,
   InjectionToken,
-  DestroyRef,
   Injector,
   getCurrentInjector,
   runInInjectionContext,
@@ -22,7 +21,6 @@ test('both public entry points share one injector, token and lifetime API', () =
     inject,
     Injectable,
     InjectionToken,
-    DestroyRef,
     Injector,
     getCurrentInjector,
     runInInjectionContext,
@@ -31,23 +29,23 @@ test('both public entry points share one injector, token and lifetime API', () =
   expectTypeOf<Token<string>>().toEqualTypeOf<di.Token<string>>();
   expectTypeOf<Provider<string>>().toEqualTypeOf<di.Provider<string>>();
   expectTypeOf<InjectOptions>().toEqualTypeOf<di.InjectOptions>();
+  expect(Object.keys(di).sort()).toEqual(Object.keys(api).sort());
   for (const key of Object.keys(api) as (keyof typeof api)[]) expect(api[key]).toBe(di[key]);
 
   const root = createInjector();
   const tab = root.createChild([Store, { provide: name, useValue: 'project-a' }]);
-  const store = di.runInInjectionContext(tab, () => inject(Store));
+  const store = di.runInInjectionContext(tab, () => inject.get(Store));
   expect(store.name).toBe('project-a');
-  expect(store.lifecycle).toBe(tab.get(di.DestroyRef));
+  expect(store.owner).toBe(tab.get(di.Injector));
   root.destroy();
-  expect(store.lifecycle.signal.aborted).toBe(true);
+  expect(store.owner.signal.aborted).toBe(true);
 });
 
 const name = new InjectionToken<string>('name');
 const alias = new InjectionToken<Store>('alias');
 class Store {
-  name = inject(name);
-  owner = inject(Injector);
-  lifecycle = inject(DestroyRef);
+  name = inject.get(name);
+  owner = inject.get(Injector);
   ngOnDestroy = vi.fn();
 }
 
@@ -71,25 +69,25 @@ test('resolution runs inside the declaring injector, with lazy singletons and al
   expect(child.get(Store, { self: true, optional: true })).toBeNull();
   expect(factory).toHaveBeenCalledOnce();
   child.destroy();
-  expect(store.lifecycle.signal.aborted).toBe(false);
+  expect(store.owner.signal.aborted).toBe(false);
   root.destroy();
   root.destroy();
   expect(store.ngOnDestroy).toHaveBeenCalledOnce();
-  expect(store.lifecycle.signal.aborted).toBe(true);
+  expect(store.owner.signal.aborted).toBe(true);
   expect(() => child.get(Store)).toThrow(/destroyed/);
 });
 
 test('each root owns its default services and children may override them', () => {
   @Injectable({ providedIn: 'root' })
   class Api {}
-  const request = new InjectionToken('request', { factory: () => ({ api: inject(Api) }) });
+  const request = new InjectionToken('request', { factory: () => ({ api: inject.get(Api) }) });
   const a = createInjector();
   const b = createInjector();
   const child = a.createChild([Api]);
   expect(child.get(request).api).toBe(a.get(Api));
   expect(child.get(Api)).not.toBe(a.get(Api));
   expect(a.get(request)).not.toBe(b.get(request));
-  expect(child.run(() => inject(Api))).toBe(child.get(Api));
+  expect(child.run(() => inject.get(Api))).toBe(child.get(Api));
   a.destroy();
   b.destroy();
 });
@@ -100,12 +98,12 @@ test('injection context is synchronous, nested and restored after errors', async
   await runInInjectionContext(a, async () => {
     expect(() =>
       b.run(() => {
-        throw new Error(inject(name));
+        throw new Error(inject.get(name));
       }),
     ).toThrow('b');
-    expect(inject(name)).toBe('a');
+    expect(inject.get(name)).toBe('a');
     await Promise.resolve();
-    expect(() => inject(name)).toThrow(/context/);
+    expect(() => inject.get(name)).toThrow(/context/);
   });
   a.destroy();
   b.destroy();
@@ -117,10 +115,10 @@ test('cycles are detected, optional and undefined values are distinguishable, fa
   let attempts = 0;
   const root = createInjector([
     { provide: token, useValue: undefined },
-    { provide: name, useFactory: () => (++attempts === 1 ? inject(name) : 'ok') },
+    { provide: name, useFactory: () => (++attempts === 1 ? inject.get(name) : 'ok') },
   ]);
   expect(root.get(token)).toBeUndefined();
-  expect(root.run(() => inject(optional, { optional: true }))).toBeNull();
+  expect(root.run(() => inject.optional(optional))).toBeNull();
   expect(() => root.get(optional)).toThrow('missing');
   expect(() => root.get(name)).toThrow(/Circular/);
   expect(root.get(name)).toBe('ok');
@@ -190,7 +188,7 @@ test('a provider that destroys its scope cannot publish an instance or be activa
       {
         provide: value,
         useFactory() {
-          inject(Injector).destroy();
+          inject.get(Injector).destroy();
           return { [Symbol.dispose]: dispose };
         },
       },
@@ -216,8 +214,8 @@ test('failed nested providers retry and keep the declaring injector across child
     {
       provide: value,
       useFactory: () => {
-        if (!count++) return inject(alias);
-        return inject(Injector);
+        if (!count++) return inject.get(alias);
+        return inject.get(Injector);
       },
     },
   ]);
@@ -271,7 +269,7 @@ test('root registration is per class and keeps inherited tokens explicit', () =>
   expect(tab.get(Tab)).toBeInstanceOf(Tab);
   expect(root.get(Session)).toBe(tab.get(Session));
   expect(tab.get(di.Injector)).toBe(tab);
-  expect(tab.get(DestroyRef, { skipSelf: true })).toBe(root);
+  expect(tab.get(Injector, { skipSelf: true })).toBe(root);
   root.destroy();
 });
 
@@ -280,7 +278,7 @@ test('deferred get forwards its queue through multiple scopes even without a cur
   const key = new InjectionToken('key', {
     factory() {
       autorun(() => events.push('start'));
-      return inject(Injector);
+      return inject.get(Injector);
     },
   });
   const host = createInjector();

@@ -4,7 +4,7 @@ import {
   computed,
   createAtom,
   createInjector,
-  DestroyRef,
+  Injector,
   inject,
   Injectable,
   InjectionToken,
@@ -50,7 +50,7 @@ test('model providers shadow a shared root default and follow the local lifetime
     ngOnDestroy = vi.fn();
   }
   class Avatar {
-    factory = inject(ImagesFactory);
+    factory = inject.get(ImagesFactory);
   }
   class LocalAvatar extends Avatar {
     static readonly providers = [ImagesFactory] as const;
@@ -87,7 +87,7 @@ test('an observed getter reuses its local factory and only rebuilds images on si
   }
   class Avatar {
     static providers = [ImagesFactory];
-    private factory = inject(ImagesFactory);
+    private factory = inject.get(ImagesFactory);
     constructor(readonly props: { id: string; compact: boolean }) {}
 
     @computed
@@ -96,8 +96,8 @@ test('an observed getter reuses its local factory and only rebuilds images on si
     }
   }
   class Preview {
-    avatar = inject(Avatar);
-    factory = inject(ImagesFactory);
+    avatar = inject.get(Avatar);
+    factory = inject.get(ImagesFactory);
   }
   const local = createModel(Avatar, { id: 'a', compact: false });
   const preview = createModel(Preview, {}, { injector: local.injector });
@@ -147,20 +147,20 @@ test('static providers resolve before fields and constructor with per-token over
   const alias = new InjectionToken<string>('alias');
   const fallback = vi.fn(() => '/default');
   class Client {
-    url = inject(alias);
+    url = inject.get(alias);
   }
   class LocalClient extends Client {}
   class Avatar {
     static providers = [
       { provide: base, useFactory: fallback },
-      { provide: url, useFactory: () => inject(base) + '/avatar' },
+      { provide: url, useFactory: () => inject.get(base) + '/avatar' },
       { provide: alias, useExisting: url },
       { provide: Client, useClass: LocalClient },
     ];
-    client = inject(Client);
+    client = inject.get(Client);
     readonly base: string;
     constructor() {
-      this.base = inject(base);
+      this.base = inject.get(base);
     }
   }
   const override = createModel(
@@ -187,20 +187,20 @@ test('a microfrontend owns its mounted models and services across reconnects', a
   const page = observable.box(1);
   const log: string[] = [];
   class Request {
-    name = inject(workspace);
+    name = inject.get(workspace);
     ngOnDestroy() {
       log.push('request');
     }
   }
   class Panel {
     static providers = [Request];
-    request = inject(Request);
+    request = inject.get(Request);
     ngOnDestroy() {
       log.push('panel');
     }
   }
   class Row {
-    panel = inject(Panel);
+    panel = inject.get(Panel);
     constructor() {
       autorun(({ onCleanup }) => {
         log.push('page ' + page.get());
@@ -242,7 +242,7 @@ test('a failed constructor releases its partially initialized scope and leaves s
   const stop = vi.fn();
   class Broken {
     constructor() {
-      inject(DestroyRef).onDestroy(stop);
+      inject.get(Injector).onDestroy(stop);
       throw new Error('cannot start');
     }
   }
@@ -257,7 +257,7 @@ test('a failed constructor releases its partially initialized scope and leaves s
 test('failed startup reports both initialization and cleanup errors', () => {
   class Broken {
     constructor() {
-      inject(DestroyRef).onDestroy(() => {
+      inject.get(Injector).onDestroy(() => {
         throw new Error('cleanup');
       });
       throw new Error('start');
@@ -301,7 +301,7 @@ test('a child committing first rolls back a failing parent startup and leaves it
     }
   }
   class Child {
-    parent = inject(Parent);
+    parent = inject.get(Parent);
     constructor() {
       autorun(childStarted);
     }

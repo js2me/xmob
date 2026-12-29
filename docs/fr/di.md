@@ -5,19 +5,18 @@ Deux onglets peuvent afficher des projets différents tout en partageant la mêm
 Donnez à l’application un injecteur racine et à chaque onglet un injecteur enfant. Sur le serveur, créez une racine par requête. Ici, l’onglet reçoit `project-a` de son propre injecteur et `Session` de la racine.
 
 ```ts
-import { createInjector, inject, Injectable, InjectionToken, DestroyRef } from '@xmob/core';
+import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
 
 const Workspace = new InjectionToken<string>('workspace');
 
-@Injectable({ providedIn: 'root' })
 class Session {
   id = crypto.randomUUID();
 }
 
 class Tab {
-  workspace = inject(Workspace);
-  session = inject(Session);
-  lifetime = inject(DestroyRef);
+  workspace = inject.get(Workspace);
+  session = inject.singleton(Session);
+  lifetime = inject.get(Injector);
 }
 
 const root = createInjector();
@@ -32,7 +31,7 @@ root.destroy();
 
 ## Où enregistrer un service {#register-providers}
 
-Le premier affichage donne `project-a true`. L’onglet et la racine partagent la même instance de `Session` grâce à `@Injectable({ providedIn: 'root' })`. À la fermeture de l’onglet, son `DestroyRef` déclenche le signal d’annulation. La session reste disponible à la racine.
+La console affiche `project-a true`. `inject.singleton(Session)` enregistre la session dans l’injecteur racine de l’application. Fermer l’onglet déclenche `model.lifetime.signal` et laisse la session disponible à la racine.
 
 Pour donner à chaque [modèle de composant](models.md#choose-a-factory-lifetime) son propre service, déclarez `static providers = [Service]`. xmob enregistre ces fournisseurs avant l’initialisation des champs et l’exécution du constructeur. L’enregistrement local prime sur celui du parent.
 
@@ -46,11 +45,40 @@ Pour donner à chaque [modèle de composant](models.md#choose-a-factory-lifetime
 | `{ provide: Alias, useExisting: Api }`                             | Les deux jetons désignent le même fournisseur. Le nettoyage a lieu une seule fois.                           |
 | `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | La racine fournit la valeur par défaut sauf si un fournisseur plus proche la remplace.                       |
 
+## Un modèle distinct par appel {#owned-models}
+
+Appelez `inject(Product, { id })` pour créer une instance immédiatement. Pour en créer plus tard, conservez `inject.factory(Product)`. La fabrique garde l’injecteur de la page après `await`. Chaque produit possède ses abonnements et accède au panier de la page.
+
+```ts
+import { inject } from '@xmob/core';
+
+class Cart {
+  items: number[] = [];
+}
+
+class Product {
+  cart = inject.get(Cart);
+  constructor(readonly props: { id: number }) {}
+}
+
+class ProductPage {
+  cart = inject.scoped(Cart);
+  first = inject(Product, { id: 1 });
+  createProduct = inject.factory(Product);
+
+  select(id: number) {
+    return this.createProduct({ id });
+  }
+}
+```
+
+Quand la page se ferme, xmob libère ses modèles, requêtes et abonnements. Pour libérer une instance plus tôt, écrivez `using product = this.createProduct({ id })`. Consultez [l’exemple du formulaire](api/inject.md#lazy) pour charger la classe au premier appel.
+
 ## Comment inject trouve une dépendance {#resolve-dependencies}
 
-Dans un [composant JSX imbriqué](models.md#inject-a-parent-model), appelez `inject(Token)` dans le corps de la fonction. Le plugin Vite fait démarrer la recherche au modèle le plus proche. Utilisez l’objet obtenu dans les gestionnaires d’événements et les rappels asynchrones.
+Dans un [composant JSX imbriqué](models.md#inject-a-parent-model), appelez `inject.get(Token)` dans le corps de la fonction. Le plugin Vite fait démarrer la recherche au modèle le plus proche. Utilisez l’objet obtenu dans les gestionnaires d’événements et les rappels asynchrones.
 
-En TypeScript sans framework, appelez `inject` à l’initialisation des champs d’un modèle ou d’un service, ou utilisez `scope.run(() => inject(Token))`. Récupérez la dépendance avant `await`. [L’injecteur courant](errors/8.md) est accessible seulement pendant l’appel synchrone. Pour une recherche ultérieure, gardez `scope`, vérifiez son signal et appelez `scope.get(Token)`.
+En TypeScript sans framework, appelez `inject` à l’initialisation des champs d’un modèle ou d’un service, ou utilisez `scope.run(() => inject.get(Token))`. Récupérez la dépendance avant `await`. [L’injecteur courant](errors/8.md) est accessible seulement pendant l’appel synchrone. Pour une recherche ultérieure, gardez `scope`, vérifiez son signal et appelez `scope.get(Token)`.
 
 Par défaut, la recherche commence ici et remonte la chaîne des parents. `self` vérifie seulement cet injecteur. `skipSelf` démarre chez son parent. Avec `optional: true`, [l’absence de fournisseur](errors/11.md) donne `null`. Une [dépendance circulaire](errors/10.md) lève toujours une exception.
 
@@ -60,7 +88,7 @@ Importez les fonctions d’injection et de store par leur nom depuis `@xmob/core
 
 ### Créer un service à partir d’une prop {#register-a-service-from-constructor-inputs}
 
-Ce panneau a besoin d’un client pour son URL initiale. Enregistrez une fabrique dans le constructeur, puis appelez `inject(Client)`. Le client garde cette URL jusqu’au démontage du panneau.
+Ce panneau a besoin d’un client pour son URL initiale. Enregistrez une fabrique dans le constructeur, puis appelez `inject.get(Client)`. Le client garde cette URL jusqu’au démontage du panneau.
 
 ```ts
 import { inject, Injector } from '@xmob/core';
@@ -73,10 +101,10 @@ class Panel {
   readonly client: Client;
 
   constructor(readonly props: { url: string }) {
-    inject(Injector).provide([
-      { provide: Client, useFactory: () => new Client(this.props.url) },
-    ]);
-    this.client = inject(Client);
+    inject
+      .get(Injector)
+      .provide([{ provide: Client, useFactory: () => new Client(this.props.url) }]);
+    this.client = inject.get(Client);
   }
 }
 ```
@@ -85,9 +113,9 @@ Pour obtenir un nouveau client à chaque changement d’URL, [injectez la fabriq
 
 ## Effet de destroy {#release-services}
 
-L’appel à `destroy()` déclenche l’annulation de `DestroyRef.signal`. Toute recherche ultérieure provoque [xmob 7](errors/7.md). Les injecteurs enfants sont détruits avant les fonctions de nettoyage du parent. Ces fonctions s’exécutent dans l’ordre inverse, même si l’une d’elles lève une exception. Un service créé par l’injecteur peut implémenter `[Symbol.dispose]()` ou `ngOnDestroy()`. Le nettoyage est synchrone et vous pouvez rappeler `destroy()` sans risque.
+L’appel à `destroy()` déclenche l’annulation de `Injector.signal`. Toute recherche ultérieure provoque [xmob 7](errors/7.md). Les injecteurs enfants sont détruits avant les fonctions de nettoyage du parent. Ces fonctions s’exécutent dans l’ordre inverse, même si l’une d’elles lève une exception. Un service créé par l’injecteur peut implémenter `[Symbol.dispose]()` ou `ngOnDestroy()`. Le nettoyage est synchrone et vous pouvez rappeler `destroy()` sans risque.
 
-L’injecteur courant arrête aussi [`autorun`, `reaction` et `when`](reactions.md). Leurs fonctions de rappel peuvent appeler `inject()` de façon synchrone à chaque exécution. Pour choisir l’injecteur, utilisez `injector.run(() => autorun(...))`. Avec `{ manualCleanup: true }`, appelez vous-même la fonction d’arrêt. Si l’abonnement peut survivre à l’injecteur, récupérez les dépendances dès le départ.
+L’injecteur courant arrête aussi [`autorun`, `reaction` et `when`](reactions.md). Leurs fonctions de rappel peuvent appeler `inject.get(token)` de façon synchrone à chaque exécution. Pour choisir l’injecteur, utilisez `injector.run(() => autorun(...))`. Avec `{ manualCleanup: true }`, appelez vous-même la fonction d’arrêt. Si l’abonnement peut survivre à l’injecteur, récupérez les dépendances dès le départ.
 
 ## Remplacer l’horloge dans un test {#override-a-service-in-a-test}
 
@@ -100,7 +128,7 @@ const Clock = new InjectionToken<() => number>('clock');
 const root = createInjector([{ provide: Clock, useValue: Date.now }]);
 const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
 
-const timestamp = test.run(() => inject(Clock)());
+const timestamp = test.run(() => inject.get(Clock)());
 console.log(timestamp); // 42
 test.destroy();
 root.destroy();

@@ -27,7 +27,7 @@ function mixedGraph() {
         `import {inject} from '@xmob/core';
         class Theme { value = 'dark' }
         export function View${i}(props: {label: string}) {
-          const theme = inject(Theme);
+          const theme = inject.get(Theme);
           return <div>{theme.value}{props.label}</div>
         }`,
       );

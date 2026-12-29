@@ -53,7 +53,9 @@ Solid のアダプターにポリフィルが必要なら、JSX のエントリ�
 
 ### JSX から inject を呼ぶ {#injection-in-jsx-functions}
 
-同期の `.tsx` または `.jsx` コンポーネントで [`const model = inject(Model)`](models.md#inject-a-parent-model) を実行すると、最も近い親の `component` から検索します。`inject` は `@xmob/core` または `@xmob/core/di` からインポートします。別名や名前空間でも使えます。プラグインは通常の JSX 関数と `observer`、`component` のビューでの直接呼び出しを処理します。フレームワークのコンテキストはレンダリングごとに 1 回だけ読むので、条件付きで検索しても React フックの順序は保たれます。
+同期の `.tsx` または `.jsx` コンポーネントで [`const model = inject.get(Model)`](models.md#inject-a-parent-model) を実行すると、最も近い親の `component` から検索します。`inject` は `@xmob/core` または `@xmob/core/di` からインポートします。別名や名前空間でも使えます。プラグインは通常の JSX 関数と `observer`、`component` のビューでの直接呼び出しを処理します。フレームワークのコンテキストはレンダリングごとに 1 回だけ読むので、条件付きで検索しても React フックの順序は保たれます。
+
+`inject(Class, ...args)` は呼び出すたびにインスタンスを作成します。JSX では React がレンダリング結果を置き換えるか Solid が式を破棄すると解放されます。再レンダリングしても状態を保つにはモデルのフィールドで作成します。クリック時にモデルを開くには、ビューの本体で `inject.factory(Class)` または [`inject.lazy`](api/inject.md#lazy) を保存し、ハンドラーから呼び出します。
 
 コンポーネント本体でサービスを取得し、イベントハンドラーに渡します。別のヘルパー、イベントハンドラー、非同期コールバックの中で `inject` を呼ぶ場合は[通常の依存性注入のルール](di.md#resolve-dependencies)が適用されます。
 

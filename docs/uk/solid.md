@@ -46,7 +46,7 @@ export function FileSearch() {
 
 [Модель компонента](models.md) існує, доки існує її власник у Solid. Оновлення пропсів зберігає той самий екземпляр. Щоб починати заново після зміни ідентифікатора, обгорніть компонент у `<Show keyed when={id()}>` і передайте функцію як дочірній елемент.
 
-Вкладена функція може один раз виконати [`const model = inject(Model)`](models.md#inject-a-parent-model), а потім читати поля моделі в JSX.
+Вкладена функція може один раз виконати [`const model = inject.get(Model)`](models.md#inject-a-parent-model), а потім читати поля моделі в JSX.
 
 ## Як підключити Solid до HTML із сервера {#hydrate-server-html}
 

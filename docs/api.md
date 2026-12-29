@@ -62,8 +62,8 @@ After `const order = observable({ price: 4 })`, [`isObservable(order)`](api/is-o
 
 ### Dependency injection
 
-- Register services with [`createInjector` and `Injector`](api/create-injector.md). Use [`DestroyRef`](api/create-injector.md#destroyref) to get an abort signal and register cleanup callbacks.
-- Ask for a service with [`inject`](api/inject.md). Use [`InjectionToken` and `Injectable`](api/inject.md#injectiontoken-and-injectable) to name a dependency or register a service class.
+- Register services with [`createInjector` and `Injector`](api/create-injector.md). Use [`inject.get(Injector)`](api/create-injector.md#lifetime) to get an abort signal and register cleanup callbacks.
+- Ask for a service with [`inject.get`](api/inject.md). Use [`InjectionToken` and `Injectable`](api/inject.md#injectiontoken-and-injectable) to name a dependency or register a service class.
 - Read the current injector or run a function with another one using [`getCurrentInjector` and `runInInjectionContext`](api/inject.md#injection-context). The same exports are available from `@xmob/core/di`.
 
 ### TypeScript types

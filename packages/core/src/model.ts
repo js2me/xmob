@@ -1,7 +1,8 @@
 import { DEV, state } from './shared.js';
-import { inject, Injector, type InjectOptions, type Token } from './di.js';
+import { Injector } from './di.js';
+import { bindInjection, inject } from './inject.js';
 import type { ComponentOptions, ModelType } from './component.js';
-import { failInitialization, type Lookup, type Setup } from './context.js';
+import { disposeAll, failInitialization, type Setup } from './context.js';
 import { renderStatic, runInAction } from './graph.js';
 import { createRecord } from './objects.js';
 import type { Renderer } from './devtools-protocol.js';
@@ -18,10 +19,11 @@ export interface ModelScope<P extends object, M extends object> {
 }
 
 /**
- * @internal Read from the enclosing model without creating a child scope.
- * A speculative render may construct a lazy provider but must not start it.
+ * @internal Lookups use the enclosing model. Fresh instances belong to this render.
+ * A speculative render can construct a model but must not start it.
  */
-export function prepareView(owner: Injector | undefined) {
+export function prepareView(owner: Injector | undefined, onCleanup?: (fn: () => void) => void) {
+  const models: Injector[] = [];
   const tasks: Setup = new Set();
   let mounted = false;
   function activate() {
@@ -34,16 +36,27 @@ export function prepareView(owner: Injector | undefined) {
     }
     tasks.clear();
   }
-  function read<T>(token: Token<T>, options?: InjectOptions) {
-    if (!owner) return inject(token, options);
-    const value = (owner.get as Lookup)(token, options, tasks);
-    // Solid can evaluate a JSX expression for the first time after mount.
-    if (mounted) activate();
-    return value;
-  }
   return {
-    inject: read as typeof inject,
+    inject: owner
+      ? bindInjection(
+          () => owner,
+          tasks,
+          () => {
+            // Solid can first evaluate a JSX expression after mount.
+            if (mounted) activate();
+          },
+          (providers) => {
+            const child = new Injector(providers, owner, !mounted);
+            if (!mounted) tasks.add(() => child.activate());
+            // Solid tracks the lifetime of each expression. React replaces a whole render.
+            if (onCleanup) onCleanup(() => child.destroy());
+            else models.push(child);
+            return child;
+          },
+        )
+      : inject,
     activate,
+    release: () => disposeAll(models),
     get needsActivation() {
       return tasks.size > 0;
     },

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { autorun, computed, observable } from '@xmob/core';
-import { DestroyRef, inject } from '@xmob/core/di';
+import { Injector, inject } from '@xmob/core/di';
 import { renderComponent, useInjection } from '@xmob/solid/runtime';
 import { enableObservableTracking, disableObservableTracking } from '@xmob/solid';
 import { createMemo, createSignal, createComponent, createRoot, type JSX } from 'solid-js';
@@ -13,7 +13,7 @@ test('Solid inputs update the same model and dispose with the owner', () => {
   const [name, setName] = createSignal('old');
   const log: string[] = [];
   class Review {
-    scope = inject(DestroyRef);
+    scope = inject.get(Injector);
     title = computed(() => this.props.repo.toUpperCase());
     constructor(readonly props: { repo: string }) {
       autorun(() => {
@@ -48,7 +48,7 @@ test('lazy children inherit the parent model and instantiate exactly once', () =
     constructor(readonly props: { children: JSX.Element }) {}
   }
   class Child {
-    parent = inject(Parent);
+    parent = inject.get(Parent);
   }
   const parents: Parent[] = [];
   let panel!: Parent;
@@ -125,7 +125,7 @@ test('a lazy JSX read after mount resolves once and cleans up with the enclosing
   const events: number[] = [];
   class Status {}
   class Logger {
-    status = inject(Status);
+    status = inject.get(Status);
     constructor() {
       autorun(() => events.push(count.get()));
     }
@@ -134,7 +134,7 @@ test('a lazy JSX read after mount resolves once and cleans up with the enclosing
   let lookup!: () => Logger | undefined;
   function Subcomp() {
     return useInjection((read) => {
-      lookup = createMemo(() => (visible() ? read(Logger) : undefined));
+      lookup = createMemo(() => (visible() ? read.get(Logger) : undefined));
       return null;
     });
   }
@@ -162,4 +162,38 @@ test('a lazy JSX read after mount resolves once and cleans up with the enclosing
   dispose();
   count.set(2);
   expect(events).toEqual([0, 1]);
+});
+
+test('transient JSX models close with each Solid expression and on unmount', () => {
+  const [version, change] = createSignal(1);
+  const log: string[] = [];
+  class PageModel {}
+  class Item {
+    page = inject.get(PageModel);
+    constructor(readonly id: number) {}
+    onMount() {
+      log.push('start ' + this.id);
+      return () => log.push('stop ' + this.id);
+    }
+  }
+  let item!: () => Item;
+  let parent!: PageModel;
+  const Page = renderComponent(PageModel, (page) =>
+    useInjection((read) => {
+      item = createMemo(() => read(Item, version()));
+      parent = page;
+      return null;
+    }),
+  );
+  const unmount = createRoot((stop) => {
+    createComponent(Page, {});
+    return stop;
+  });
+  expect(item().page).toBe(parent);
+  expect(log).toEqual(['start 1']);
+  change(2);
+  expect(item().id).toBe(2);
+  expect(log).toEqual(['start 1', 'stop 1', 'start 2']);
+  unmount();
+  expect(log).toEqual(['start 1', 'stop 1', 'start 2', 'stop 2']);
 });

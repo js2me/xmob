@@ -32,9 +32,9 @@ import Examples from '../components/Examples.vue'
 
 Фильтр убирает отмеченные строки из дерева компонентов. Когда вы выключаете фильтр, xmob создаёт для них новые модели `Row`. Если бы отметки хранились в самих строках, они бы потерялись.
 
-Список остаётся на экране. Можно хранить отметки в `Review` и получать модель списка в строках через `inject(Review)`. В примере отметками управляет отдельный сервис `ReviewedFiles`. Так их проще перенести на уровень страницы.
+Список остаётся на экране. Можно хранить отметки в `Review` и получать модель списка в строках через `inject.get(Review)`. В примере отметками управляет отдельный сервис `ReviewedFiles`. Так их проще перенести на уровень страницы.
 
-В модели списка объявлено `static providers = [ReviewedFiles]`. Так у каждого списка появляется свой сервис. Список и его строки получают один и тот же экземпляр через `inject(ReviewedFiles)`.
+Список получает собственный сервис через `inject.scoped(ReviewedFiles)`. Каждая строка находит этот же экземпляр через `inject.get(ReviewedFiles)`.
 
 Когда вы ставите галочку, строка добавляет путь к файлу в `reviewed.paths`. Фильтр скрывает файлы из этого набора. Когда строка появляется снова, её геттер `checked` находит путь в наборе и возвращает `true`.
 
@@ -54,17 +54,16 @@ import Examples from '../components/Examples.vue'
 
 ```diff
  class Project {
-+  static providers = [ReviewedFiles];
++  reviewed = inject.scoped(ReviewedFiles);
  }
 
  export class Review {
--  static providers = [ReviewedFiles];
-
-   private reviewed = inject(ReviewedFiles);
+-  private reviewed = inject.scoped(ReviewedFiles);
++  private reviewed = inject.get(ReviewedFiles);
    pendingOnly = false;
 ```
 
-Вызовы `inject(ReviewedFiles)` менять не нужно. Поиск идёт от текущей модели вверх. Если оставить регистрацию и в `Review`, список по-прежнему получит собственный сервис.
+В строках оставьте `inject.get(ReviewedFiles)`. Теперь и список запрашивает сервис у страницы. Если оставить в списке `scoped`, он получит отдельный экземпляр.
 
 Теперь при возврате на вкладку «Файлы» вы увидите прежние отметки. Они общие для всех списков внутри `Project`. Поле `pendingOnly` осталось в `Review`, поэтому у каждого списка свой фильтр, который сбрасывается при повторном монтировании.
 

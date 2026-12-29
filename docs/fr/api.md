@@ -62,8 +62,9 @@ Après `const order = observable({ price: 4 })`, [`isObservable(order)`](api/is-
 
 ### Injection de dépendances {#dependency-injection}
 
-- Enregistrez les services avec [`createInjector` et `Injector`](api/create-injector.md). Utilisez [`DestroyRef`](api/create-injector.md#destroyref) pour obtenir un signal d’annulation et enregistrer des fonctions de nettoyage.
-- Demandez un service avec [`inject`](api/inject.md). Utilisez [`InjectionToken` et `Injectable`](api/inject.md#injectiontoken-and-injectable) pour nommer une dépendance ou enregistrer une classe de service.
+- Créez des [modèles et services partagés](api/inject.md#models) avec `inject`, `inject.factory`, `inject.scoped` et `inject.singleton`. Chargez une classe à la demande avec [`inject.lazy`](api/inject.md#lazy).
+- Enregistrez les services avec [`createInjector` et `Injector`](api/create-injector.md). Utilisez [`inject.get(Injector)`](api/create-injector.md#lifetime) pour obtenir un signal d’annulation et enregistrer des fonctions de nettoyage.
+- Demandez un service avec [`inject.get`](api/inject.md). Utilisez [`InjectionToken` et `Injectable`](api/inject.md#injectiontoken-and-injectable) pour nommer une dépendance ou enregistrer une classe de service.
 - Consultez l’injecteur courant ou exécutez une fonction avec un autre injecteur grâce à [`getCurrentInjector` et `runInInjectionContext`](api/inject.md#injection-context). Les mêmes fonctions sont disponibles depuis `@xmob/core/di`.
 
 ### Types TypeScript {#typescript-types}

@@ -46,7 +46,7 @@ export function FileSearch() {
 
 [コンポーネントのモデル](models.md)は Solid の所有者が存在する間保持され、props が変わっても同じインスタンスを使います。ID の変更時に作り直すには、コンポーネントを `<Show keyed when={id()}>` で囲み、子に関数を渡します。
 
-ネストした関数では [`const model = inject(Model)`](models.md#inject-a-parent-model) を一度実行し、JSX 内でモデルのフィールドを読み取れます。
+ネストした関数では [`const model = inject.get(Model)`](models.md#inject-a-parent-model) を一度実行し、JSX 内でモデルのフィールドを読み取れます。
 
 ## サーバーで生成した HTML に Solid を接続する {#hydrate-server-html}
 

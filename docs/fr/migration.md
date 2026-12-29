@@ -114,6 +114,8 @@ Si vous remplacez `mobx-view-model` par les modèles de composants de xmob, comm
 
 React et Solid utilisent tous deux `component(Model, view, options?)` depuis `@xmob/core`. Définissez le composant en dehors de la fonction de rendu. Le constructeur du modèle reçoit les props. Le modèle peut appeler `inject` dans un initialiseur de champ ou dans le constructeur. Ici, `Avatar` construit l’URL de l’image. Le JSX a seulement besoin de lire `avatar.url`.
 
+Lors de la mise à jour de xmob, remplacez les recherches `inject(Token)` par `inject.get(Token)` ou `inject.optional(Token)`. Remplacez `inject(DestroyRef)` par `inject.get(Injector)`. Mettez à jour le cœur, l’adaptateur et le plugin Vite ensemble.
+
 ```tsx
 import { component, inject } from '@xmob/core';
 
@@ -126,7 +128,7 @@ class Images {
 class Avatar {
   static providers = [Images];
 
-  private images = inject(Images);
+  private images = inject.get(Images);
 
   constructor(readonly props: { id: string }) {}
 
@@ -140,16 +142,16 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 Affichez `<Photo id={account.id} />` et changez de compte. L’URL change et le modèle reste en place. Si la création d’un service dépend d’une prop, [injectez une fabrique](models.md#choose-a-factory-lifetime) et appelez-la depuis un getter calculé. Le [test de changement de compte](../tests/solid-di.test.ts) montre comment `autorun` annule la requête précédente et ignore une réponse tardive.
 
-| Code actuel                                                     | Équivalent dans xmob                                                                  |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `withPropsViewModel` et données transmises                      | `component(Model, view)` et `constructor(readonly props: Props)`                      |
-| Donner à chaque composant un modèle accessible à ses enfants    | Chaque montage crée un modèle. Les enfants le récupèrent avec `inject(ParentModel)`.  |
-| Partager un service dans une branche                            | Déclarez `static providers = [Images]` sur le modèle du parent commun le plus proche. |
-| Utiliser l’injecteur d’un module                                | Passez `{ injector: connection.injector }` au composant racine du module.             |
-| Exécuter du code une fois dans le navigateur                    | Définissez `onMount(signal: AbortSignal)` sur le modèle.                              |
-| `unmountSignal`                                                 | `inject(DestroyRef).signal`                                                           |
-| Annuler une opération ou arrêter un abonnement                  | Utilisez `autorun(({ onCleanup }) => ...)`, `DestroyRef.onDestroy` ou `ngOnDestroy`.  |
-| Chercher un enfant par son identifiant pour appeler une méthode | Placez l’action commune dans un service du parent commun le plus proche.              |
+| Code actuel                                                     | Équivalent dans xmob                                                                     |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `withPropsViewModel` et données transmises                      | `component(Model, view)` et `constructor(readonly props: Props)`                         |
+| Donner à chaque composant un modèle accessible à ses enfants    | Chaque montage crée un modèle. Les enfants le récupèrent avec `inject.get(ParentModel)`. |
+| Partager un service dans une branche                            | Déclarez `static providers = [Images]` sur le modèle du parent commun le plus proche.    |
+| Utiliser l’injecteur d’un module                                | Passez `{ injector: connection.injector }` au composant racine du module.                |
+| Exécuter du code une fois dans le navigateur                    | Définissez `onMount(signal: AbortSignal)` sur le modèle.                                 |
+| `unmountSignal`                                                 | `inject.get(Injector).signal`                                                            |
+| Annuler une opération ou arrêter un abonnement                  | Utilisez `autorun(({ onCleanup }) => ...)`, `Injector.onDestroy` ou `ngOnDestroy`.       |
+| Chercher un enfant par son identifiant pour appeler une méthode | Placez l’action commune dans un service du parent commun le plus proche.                 |
 
 xmob modifie l’objet de props sur place. Pour obtenir l’identifiant actuel, lisez `this.props.id` dans un getter, un rappel de `autorun` ou le JSX. Une copie dans un champ du constructeur garde la valeur initiale. Le suivi des props s’arrête au premier niveau. Les objets et les fonctions conservent leur identité. Gardez les modifications locales dans des champs observables distincts.
 

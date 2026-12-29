@@ -32,9 +32,9 @@ L’appel à `component(Review, view)` crée le composant `FileList`. xmob trans
 
 Le filtre retire la ligne de l’arbre des composants. Quand vous désactivez le filtre, xmob crée un nouveau modèle `Row` pour cette ligne. Une coche conservée dans l’ancien modèle serait perdue.
 
-La liste reste montée. Vous pourriez conserver les coches dans `Review` et récupérer le modèle de la liste dans chaque ligne avec `inject(Review)`. L’exemple utilise un service distinct, `ReviewedFiles`, pour pouvoir déplacer facilement les coches au niveau de la page.
+La liste reste montée. Vous pourriez conserver les coches dans `Review` et récupérer le modèle de la liste dans chaque ligne avec `inject.get(Review)`. L’exemple utilise un service distinct, `ReviewedFiles`, pour pouvoir déplacer facilement les coches au niveau de la page.
 
-Le modèle de la liste déclare `static providers = [ReviewedFiles]`. Chaque liste a donc son propre service. La liste et toutes ses lignes obtiennent la même instance en appelant `inject(ReviewedFiles)`.
+La liste obtient son propre service avec `inject.scoped(ReviewedFiles)`. Chaque ligne retrouve la même instance avec `inject.get(ReviewedFiles)`.
 
 Quand vous cochez un fichier, la ligne ajoute son chemin à `reviewed.paths`. Le filtre masque les fichiers de cet ensemble. Quand la ligne réapparaît, son getter `checked` retrouve le chemin dans le même ensemble et renvoie `true`.
 
@@ -54,17 +54,16 @@ Pour garder les coches après le démontage de la liste, déplacez l’enregistr
 
 ```diff
  class Project {
-+  static providers = [ReviewedFiles];
++  reviewed = inject.scoped(ReviewedFiles);
  }
 
  export class Review {
--  static providers = [ReviewedFiles];
-
-   private reviewed = inject(ReviewedFiles);
+-  private reviewed = inject.scoped(ReviewedFiles);
++  private reviewed = inject.get(ReviewedFiles);
    pendingOnly = false;
 ```
 
-Les appels à `inject(ReviewedFiles)` restent les mêmes. La recherche part du modèle courant et remonte l’arbre. Si vous laissez aussi un enregistrement dans `Review`, la liste trouvera son propre service avant d’atteindre `Project`.
+Les lignes continuent à appeler `inject.get(ReviewedFiles)`. La liste demande désormais le service de la page. Si la liste gardait `scoped`, elle obtiendrait une autre instance.
 
 Au retour dans l’onglet Fichiers, vous retrouvez les coches. Toutes les listes d’un même `Project` les partagent. Chaque liste conserve son propre champ `pendingOnly`, donc son filtre revient à sa valeur initiale à chaque montage.
 

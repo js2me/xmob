@@ -11,7 +11,7 @@ class Feed {
 class Results implements OnMount {
   static providers = [Feed];
   title = 'ready';
-  feed = inject(Feed);
+  feed = inject.get(Feed);
 
   constructor(readonly props: { id: string }) {
     makeAutoObservable(this);
@@ -31,15 +31,15 @@ class Results implements OnMount {
   }
 
   onMount(signal: AbortSignal) {
-    if (this.feed !== inject(Feed)) throw new Error('Lost injection context');
+    if (this.feed !== inject.get(Feed)) throw new Error('Lost injection context');
     events.push('mount ' + document.querySelector('output')?.textContent);
     return () => events.push(signal.aborted ? 'stopped' : 'still running');
   }
 }
 
 function Subcomp() {
-  const status = inject(Results);
-  if (inject(Feed) !== status.feed) throw new Error('Expected the nearest feed');
+  const status = inject.get(Results);
+  if (inject.get(Feed) !== status.feed) throw new Error('Expected the nearest feed');
   // SSR and hydration must agree on object identity within a single render.
   return <>{status.result === status.result ? status.result.title : 'uncached'}</>;
 }

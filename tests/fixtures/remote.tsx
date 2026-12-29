@@ -8,7 +8,7 @@ const Counter = InjectionToken.shared<{ count: number }>('example/v1/counter');
 export let destroyed = 0;
 
 class Panel {
-  shared = inject(Counter);
+  shared = inject.get(Counter);
   local = 0;
   constructor() {
     makeAutoObservable(this);
@@ -23,8 +23,8 @@ class Panel {
 }
 
 function CounterButton() {
-  const panel = inject(Panel);
-  const shared = inject(Counter);
+  const panel = inject.get(Panel);
+  const shared = inject.get(Counter);
   return (
     <button onClick={panel.increment}>
       {shared.count}/{panel.local}

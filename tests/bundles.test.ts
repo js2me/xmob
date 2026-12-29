@@ -49,8 +49,8 @@ test('separately bundled modules share tracking and scoped tokens, without shari
   const stop = shell.autorun(() => totals.push(total.get() + relative.get()));
   const load = () => ({
     mount() {
-      const scope = remote.inject(remote.DestroyRef);
-      const state = remote.inject(
+      const scope = remote.inject.get(remote.Injector);
+      const state = remote.inject.get(
         remote.InjectionToken.shared<typeof workspace>('example/v1/workspace'),
       );
       expect(scope).not.toBe(root);
@@ -61,7 +61,7 @@ test('separately bundled modules share tracking and scoped tokens, without shari
       expect(remote.observable(state)).toBe(workspace);
       expect(remote.toJS(total)).toBe(total.get());
       remote.autorun(() => {
-        expect(remote.inject(remote.DestroyRef)).toBe(scope);
+        expect(remote.inject.get(remote.Injector)).toBe(scope);
         events.push(total.get());
       });
       return () => events.push(-1);
@@ -102,7 +102,7 @@ test('model preparation defers subscriptions declared by independently bundled s
     }
   }
   class Panel {
-    shared = remote.inject(Service);
+    shared = remote.inject.get(Service);
     constructor() {
       shell.autorun(() => {
         log.push(-count.get());
@@ -135,14 +135,14 @@ test('a separately built model can register work in its host and inject across m
     constructor() {
       feature.mountFetch((wrap) =>
         wrap(async (_url, init) => {
-          events.push('request ' + feature.inject(shared));
+          events.push('request ' + feature.inject.get(shared));
           init?.signal?.addEventListener('abort', () => events.push('abort'));
           return new Response();
         })('/data'),
       );
     }
     onMount() {
-      events.push('mount ' + feature.inject(shared));
+      events.push('mount ' + feature.inject.get(shared));
       return () => events.push('stop');
     }
   }
@@ -198,7 +198,7 @@ test('a remote router shares the host history and releases it on module disconne
         { provide: remote.ROUTER, useFactory: () => remote.createRouter({ history }) },
       ],
       async mount() {
-        const router = remote.inject(remote.ROUTER);
+        const router = remote.inject.get(remote.ROUTER);
         const file = router.route('/files/:id');
         remote.autorun(() => {
           if (file.params) seen.push(file.params.id);
@@ -301,10 +301,10 @@ test.each([
   const circular = new api.InjectionToken<number>('loop');
   const root = api.createInjector([
     Service,
-    { provide: circular, useFactory: () => api.inject(circular) },
+    { provide: circular, useFactory: () => api.inject.get(circular) },
   ]);
   try {
-    check(8, 'No context', () => api.inject(Service));
+    check(8, 'No context', () => api.inject.get(Service));
     root.get(Service);
     check(9, 'Already resolved Service', () => root.provide([Service]));
     check(10, 'Circular loop', () => root.get(circular));
@@ -403,4 +403,25 @@ test('independent bundles track fields and repeated set reads on a class instanc
   stop();
   queue.paths.clear();
   expect(seen).toEqual([['a', 'b'], [], ['a']]);
+});
+
+test('remote factories attach models to the host scope and share the host root', async () => {
+  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
+  using root = host.createInjector();
+  const page = root.createChild();
+  class Session {}
+  class Form {
+    session = remote.inject.singleton(Session);
+    cart = remote.inject.get(Cart);
+    owner = remote.inject.get(remote.Injector);
+  }
+  class Cart {}
+  const cart = page.run(() => remote.inject.scoped(Cart));
+  const create = page.run(() => remote.inject.lazy(async () => Form));
+  const form = await create();
+  expect(form.owner.parent).toBe(page);
+  expect(form.session).toBe(root.get(Session));
+  expect(form.cart).toBe(cart);
+  page.destroy();
+  expect(form.owner.destroyed).toBe(true);
 });

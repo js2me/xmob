@@ -46,15 +46,17 @@ function createRevision() {
 
 // Wait through Strict Mode's passive replay before starting a surviving view.
 function useActivation(
-  scope: { activate(): void; readonly needsActivation?: boolean } | undefined,
+  scope: { activate(): void; release?(): void; readonly needsActivation?: boolean } | undefined,
 ) {
   const [, update] = useState(0);
   useEffect(() => {
     // Resolving an already active model needs no scheduled work on updates.
     if (!scope || scope.needsActivation === false) return;
     let current = true;
+    let started = false;
     queueMicrotask(() => {
       if (!current) return;
+      started = true;
       try {
         runInAction(() => scope.activate());
       } catch (error) {
@@ -66,6 +68,7 @@ function useActivation(
     });
     return () => {
       current = false;
+      if (started) scope.release?.();
     };
   }, [scope, update]);
 }

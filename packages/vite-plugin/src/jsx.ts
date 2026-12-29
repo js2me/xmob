@@ -365,6 +365,13 @@ export function componentAnalysis(
       while (isTransparent(callee.node)) callee = callee.get('expression') as NodePath;
       if (isImportedCall(callee, ['inject'], injectionModules, false)) {
         current.injections.push(callee.node);
+      } else if (
+        callee.isMemberExpression() &&
+        isImportedCall(callee.get('object'), ['inject'], injectionModules, false)
+      ) {
+        // Retain the method (get, optional, scoped, ...), replacing only the
+        // imported binding. Namespace imports and aliases use the same bridge.
+        current.injections.push(callee.node.object);
       } else if (!current.observed && framework === 'react') {
         current.observed =
           isImportedCall(callee, ['useObserver'], observerModules) ||

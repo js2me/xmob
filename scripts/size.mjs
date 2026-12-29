@@ -7,12 +7,14 @@ const queries = '@xmob/queries';
 const api = '@xmob/queries-api';
 const routing = '@xmob/routing';
 const ui = ['react', 'solid-js'];
-const coreBudget = 6.5 * 1024;
-const budget = 6 * 1024;
+// Only builds shipping the full injection API pay for owned models and lazy factories.
+const modelBudget = 768;
+const coreBudget = 6.5 * 1024 + modelBudget;
+const budget = 6 * 1024 + modelBudget;
 const search = '{parseSearchString,buildSearchString}';
 const modelStore = "export {makeAutoObservable, inject} from '@xmob/core';";
 const di =
-  '{createInjector, Injector, Injectable, InjectionToken, inject, DestroyRef, getCurrentInjector, runInInjectionContext}';
+  '{createInjector, Injector, Injectable, InjectionToken, inject, getCurrentInjector, runInInjectionContext}';
 const view = '{renderComponent as component}';
 const mounted = modelStore + "export {mountFetch, mountTimer} from '@xmob/core/model';";
 const cases = [
@@ -31,7 +33,7 @@ const cases = [
   ['Memory history only', routing, '{createMemoryHistory}'],
   ['URL query only', routing, '{createQueryParams}'],
   ['URL search helpers only', routing, search],
-  ['Class store', core, '{makeAutoObservable, autorun}'],
+  ['Class store', core, '{makeAutoObservable, autorun}', [], 4.25 * 1024],
   [
     'GitHome imports',
     core,
@@ -39,7 +41,7 @@ const cases = [
   ],
   ['Internal reference box', internal, '{signal}', [], 1024],
   ['Scoped autorun', core, '{autorun}'],
-  ['DI', core, di],
+  ['DI', core, di, [], 2 * 1024],
   ['Modules including DI', core + '/modules', '*'],
   ['Model scope including DI', core + '/model', '{createModel}'],
   ['React component + tracking', '@xmob/react/runtime', '*', ui],
@@ -81,8 +83,8 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   const code = result.outputFiles[0].contents;
   const gzip = gzipSync(code, { level: 9 }).length;
   const [output] = Object.values(result.metafile.outputs);
-  if (pkg === core && names === '*' && output.exports.length !== 66) {
-    throw new Error(`Expected all 66 core exports, got ${output.exports.length}`);
+  if (pkg === core && names === '*' && output.exports.length !== 65) {
+    throw new Error(`Expected all 65 core exports, got ${output.exports.length}`);
   }
   const included = Object.entries(output.inputs)
     .filter(([, size]) => size.bytesInOutput > 0)
@@ -146,19 +148,25 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
     )
       throw new Error('Unexpected dependencies in ' + name);
   }
+  if (usesInternal && included.some((path) => path.endsWith('/core/dist/di.js')))
+    throw new Error('Injector implementation bundled into ' + name);
   const optional = usesInternal || /\/(modules|di|model|runtime)$/.test(pkg);
   const subscriptions = included.some((path) => path.endsWith('/effects.js'));
   const withDI = pkg === core && (names === '*' || names === di);
-  if (names === di && included.some((path) => !/\/(di|context|shared)\.js$/.test(path))) {
+  if (
+    names === di &&
+    included.some((path) => !/\/(di|inject|tokens|context|shared|mount)\.js$/.test(path))
+  ) {
     throw new Error('DI pulled in unrelated code');
   }
   if (
     !optional &&
     included.some(
       (path) =>
-        /\/(modules|model|mount|runtime)\.js$/.test(path) ||
+        /\/(modules|model|runtime)\.js$/.test(path) ||
         (!withDI &&
-          (path.endsWith('/di.js') || (!subscriptions && path.endsWith('/context.js')))),
+          (/\/(di|inject|tokens|mount)\.js$/.test(path) ||
+            (!subscriptions && path.endsWith('/context.js')))),
     )
   ) {
     throw new Error('Optional features bundled into ' + name);
@@ -185,7 +193,9 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   }
   if (
     (pkg === internal || usesInternal) &&
-    included.some((path) => /\/(collections|objects|modules|model|mount)\.js$/.test(path))
+    included.some((path) =>
+      /\/(collections|objects|modules|model|mount|inject)\.js$/.test(path),
+    )
   ) {
     throw new Error('Reference storage pulled in unrelated code: ' + name);
   }

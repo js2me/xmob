@@ -79,14 +79,14 @@ import type { ModuleContext } from '@xmob/core/modules';
 import { Workspace } from './workspace.js';
 
 class Review {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export const providers = [Review];
 
 export function mount({ onDestroy }: ModuleContext) {
   const view = document.createElement('section');
-  view.textContent = inject(Review).workspace.name;
+  view.textContent = inject.get(Review).workspace.name;
   document.body.append(view);
   onDestroy(() => view.remove());
 }
@@ -117,7 +117,7 @@ import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
 class Panel {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export function mount({ injector }: ModuleContext) {
@@ -147,8 +147,8 @@ export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
 
 Третім аргументом `connect` передайте наявний робочий простір застосунку й DOM-елемент, у якому треба показати панель.
 
-- Зареєструйте `{ provide: SharedWorkspace, useExisting: Workspace }`. У панелі отримайте його через `workspace = inject(SharedWorkspace)`.
-- Зареєструйте `{ provide: Target, useValue: container }`. У `mount` викличте `createRoot(inject(Target))`.
+- Зареєструйте `{ provide: SharedWorkspace, useExisting: Workspace }`. У панелі отримайте його через `workspace = inject.get(SharedWorkspace)`.
+- Зареєструйте `{ provide: Target, useValue: container }`. У `mount` викличте `createRoot(inject.get(Target))`.
 
 За можливості використовуйте спільну копію ядра, кожного фреймворку й адаптера. В одному середовищі JavaScript (realm) сумісні копії xmob через символи з версіями спільно відстежують залежності й використовують поточний синхронний контекст упровадження. Кореневі інжектори залишаються окремими. Між вікнами, воркерами чи несумісними версіями передавайте повідомлення або знімки даних.
 

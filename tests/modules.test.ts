@@ -55,8 +55,8 @@ test('isolation, registration rollback and shared host services', async () => {
     () => ({
       providers: [{ provide: app, useValue: name }],
       mount({ onDestroy }) {
-        expect(inject(Api)).toBe(api);
-        const id = inject(InjectionToken.shared<string>('example/v1/app'));
+        expect(inject.get(Api)).toBe(api);
+        const id = inject.get(InjectionToken.shared<string>('example/v1/app'));
         live.add(id);
         onDestroy(() => live.delete(id));
         if (fail) throw new Error('mount failed');
@@ -96,7 +96,7 @@ test('a module exposes its scoped API until disconnected and can be replaced', a
   const load = (version: number) => () => ({
     providers: [{ provide: api, useValue: version }],
     mount() {
-      expect(inject(api)).toBe(version);
+      expect(inject.get(api)).toBe(version);
     },
   });
   const first = host.connect('review', load(1));
@@ -139,7 +139,7 @@ test('a synchronous unmount runs before disposing services even on the next micr
   const connection = host.connect('panel', () => ({
     providers: [Service],
     mount() {
-      inject(Service);
+      inject.get(Service);
       return () => log.push('ui');
     },
   }));

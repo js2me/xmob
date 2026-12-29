@@ -9,7 +9,7 @@ import {
   reaction,
   when,
 } from '@xmob/core';
-import { createInjector, DestroyRef, inject, InjectionToken } from '@xmob/core/di';
+import { createInjector, Injector, inject, InjectionToken } from '@xmob/core/di';
 import { renderComponent, useInjectedObserver } from '@xmob/react/runtime';
 import {
   Component,
@@ -45,8 +45,8 @@ test('nested models share parent services, keep live props and dispose on key ch
   const active = new Set<Panel>();
   const log: string[] = [];
   class Panel {
-    name = inject(Name);
-    scope = inject(DestroyRef);
+    name = inject.get(Name);
+    scope = inject.get(Injector);
     constructor(readonly props: { label: string; extra?: string }) {
       autorun(() => {
         active.add(this);
@@ -60,7 +60,7 @@ test('nested models share parent services, keep live props and dispose on key ch
     }
   }
   class Child {
-    panel = inject(Panel);
+    panel = inject.get(Panel);
   }
   const Row = renderComponent(Child, ({ panel }) => {
     seen.add(panel);
@@ -170,7 +170,7 @@ test('restoring a suspended subtree waits for a fresh parent scope', async () =>
   const stopped = vi.fn();
   class Panel {}
   class Child {
-    parent = inject(Panel);
+    parent = inject.get(Panel);
     constructor() {
       started();
     }
@@ -246,7 +246,7 @@ test.each([false, true])(
       }
     }
     class Button {
-      counter = inject(Counter);
+      counter = inject.get(Counter);
     }
     const Action = renderComponent(Button, ({ counter }) => (
       <button onClick={() => counter.value++}>
@@ -337,7 +337,7 @@ test('an abandoned tree does not activate views, services or reactions, even thr
   }
   const parent = createInjector([Service]);
   class Model {
-    service = inject(Service);
+    service = inject.get(Service);
     constructor() {
       autorun(() => events.push('autorun ' + source.get()));
       reaction(
@@ -672,8 +672,8 @@ test('a plain child only starts a lazy service when its own Suspense boundary co
     return useInjectedObserver((read) => {
       const [show, toggle] = useState(true);
       if (!show) return <button onClick={() => toggle(true)}>hidden</button>;
-      read(Service);
-      const panel = read(Panel, { self: true });
+      read.get(Service);
+      const panel = read.get(Panel, { self: true });
       return (
         <>
           <button onClick={() => toggle(false)}>{panel.value.get()}</button>
@@ -735,9 +735,9 @@ test('a child can request a provider for the first time after its parent commits
   class Panel {}
   function Toolbar() {
     return useInjectedObserver((read) => {
-      read(Panel);
+      read.get(Panel);
       if (!visible.get()) return null;
-      read(Service);
+      read.get(Service);
       return <b>shown</b>;
     });
   }
@@ -752,4 +752,40 @@ test('a child can request a provider for the first time after its parent commits
   expect(events).toEqual(['start']);
   await render(null);
   expect(events).toEqual(['start', 'stop']);
+});
+
+test('a transient JSX model only starts on commit and closes when React replaces the render', async () => {
+  const version = observable.box(1);
+  const log: string[] = [];
+  class PageModel {}
+  class Item {
+    page = inject.get(PageModel);
+    constructor(readonly id: number) {}
+    onMount() {
+      log.push('start ' + this.id);
+      return () => log.push('stop ' + this.id);
+    }
+  }
+  function Row() {
+    return useInjectedObserver((read) => {
+      const item = read(Item, version.get());
+      expect(item.page).toBe(read.get(PageModel));
+      return <span>{item.id}</span>;
+    });
+  }
+  const Page = renderComponent(PageModel, () => <Row />);
+  const tree = (
+    <StrictMode>
+      <Page />
+    </StrictMode>
+  );
+  expect(renderToString(tree)).toContain('<span>1</span>');
+  expect(log).toEqual([]);
+  await render(tree);
+  expect(log).toEqual(['start 1']);
+  await act(() => version.set(2));
+  expect(element.textContent).toBe('2');
+  expect(log).toEqual(['start 1', 'stop 1', 'start 2']);
+  await render(null);
+  expect(log).toEqual(['start 1', 'stop 1', 'start 2', 'stop 2']);
 });

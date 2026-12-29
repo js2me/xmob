@@ -46,7 +46,7 @@ Saisissez `model` dans le filtre et cliquez sur **Add model**. Le fichier appara
 
 Un [modèle de composant](models.md) existe aussi longtemps que son propriétaire Solid. Modifier les props conserve l’instance. Pour repartir de zéro quand un identifiant change, entourez le composant de `<Show keyed when={id()}>` et passez une fonction comme enfant.
 
-Une fonction imbriquée peut exécuter [`const model = inject(Model)`](models.md#inject-a-parent-model) une fois et lire les champs du modèle dans le JSX.
+Une fonction imbriquée peut exécuter [`const model = inject.get(Model)`](models.md#inject-a-parent-model) une fois et lire les champs du modèle dans le JSX.
 
 ## Rattacher Solid au HTML produit sur le serveur {#hydrate-server-html}
 

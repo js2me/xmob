@@ -36,9 +36,9 @@ Affichez deux fois `<Note title="Review" />`. Saisissez du texte dans le premier
 - xmob suit les props au premier niveau. Il détecte le remplacement d’une prop. Pour qu’une modification à l’intérieur d’un objet imbriqué déclenche une mise à jour, cet objet doit lui-même être observable.
 - Le parent fournit `title`. L’éditeur possède `draft`, donc la saisie met à jour un champ du modèle.
 
-## Accéder au modèle parent avec inject {#inject-a-parent-model}
+## Accéder au modèle parent avec inject.get {#inject-a-parent-model}
 
-Si la page contient deux panneaux, quelle sélection le bouton **Clear selection** doit-il effacer ? Chaque `Panel` enregistre son modèle sous la classe `Selection`. Une fois [`xmob()` activé dans Vite](vite.md#tracking-jsx), la fonction imbriquée `Clear` peut appeler `inject(Selection)` pour récupérer le modèle du panneau le plus proche.
+Si la page contient deux panneaux, quelle sélection le bouton **Clear selection** doit-il effacer ? Chaque `Panel` enregistre son modèle sous la classe `Selection`. Une fois [`xmob()` activé dans Vite](vite.md#tracking-jsx), la fonction imbriquée `Clear` peut appeler `inject.get(Selection)` pour récupérer le modèle du panneau le plus proche.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -48,7 +48,7 @@ class Selection {
 }
 
 function Clear() {
-  const selection = inject(Selection);
+  const selection = inject.get(Selection);
   return (
     <button disabled={!selection.files.size} onClick={() => selection.files.clear()}>
       Clear selection
@@ -65,13 +65,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-`Clear` utilise l’injecteur du panneau avec ses fournisseurs, ses jetons et son `DestroyRef`. Masquer le bouton conserve la sélection. Récupérez le modèle au rendu, lisez ses champs dans le JSX et réutilisez le même objet dans le gestionnaire de clic.
+`Clear` utilise l’injecteur du panneau avec ses fournisseurs et ses jetons. Masquer le bouton conserve la sélection. Récupérez le modèle au rendu, lisez ses champs dans le JSX et réutilisez le même objet dans le gestionnaire de clic.
 
-Si l’enfant a besoin de son propre état ou d’un nettoyage, définissez-le avec `component`. Dans son modèle, vous pouvez écrire `selection = inject(Selection)` directement à l’initialisation d’un champ. Dans [l’exemple de revue des fichiers](examples.md#file-review), le compteur lit le modèle parent et chaque ligne utilise le service de la liste.
+Si l’enfant a besoin de son propre état ou d’un nettoyage, définissez-le avec `component`. Dans son modèle, vous pouvez écrire `selection = inject.get(Selection)` directement à l’initialisation d’un champ. Dans [l’exemple de revue des fichiers](examples.md#file-review), le compteur lit le modèle parent et chaque ligne utilise le service de la liste.
 
 ## Faut-il partager la fabrique entre composants ? {#choose-a-factory-lifetime}
 
-L’URL d’un avatar dépend de l’identifiant du compte et de la taille de l’image. La classe `Images` construit l’URL. Une fabrique `ImagesFactory` crée une instance de `Images` pour la taille demandée. Le modèle utilise toujours `inject(ImagesFactory)` pour obtenir la fabrique. Son lieu d’enregistrement détermine si deux avatars partagent la même instance.
+L’URL d’un avatar dépend de l’identifiant du compte et de la taille de l’image. La classe `Images` construit l’URL. Une fabrique `ImagesFactory` crée une instance de `Images` pour la taille demandée. Le modèle utilise toujours `inject.get(ImagesFactory)` pour obtenir la fabrique. Son lieu d’enregistrement détermine si deux avatars partagent la même instance.
 
 ```ts
 // images.ts
@@ -89,7 +89,7 @@ export class Images {
 
 ### Une fabrique par avatar {#one-factory-per-mount}
 
-Ajoutez `ImagesFactory` à `Avatar.providers`. Avant l’initialisation des champs du modèle, chaque `Photo` reçoit un injecteur avec cet enregistrement. Le premier appel à `inject(ImagesFactory)` crée la fabrique.
+Ajoutez `ImagesFactory` à `Avatar.providers`. Avant l’initialisation des champs du modèle, chaque `Photo` reçoit un injecteur avec cet enregistrement. Le premier appel à `inject.get(ImagesFactory)` crée la fabrique.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -106,7 +106,7 @@ type Props = { id: string; compact: boolean };
 class Avatar {
   static providers = [ImagesFactory];
 
-  private factory = inject(ImagesFactory);
+  private factory = inject.get(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -123,7 +123,7 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Un enfant peut utiliser `inject(ImagesFactory)` pour créer des images de toute taille. Pour réutiliser la taille actuelle de l’avatar, écrivez `const avatar = inject(Avatar)` et lisez `avatar.images` dans le JSX.
+Un enfant peut utiliser `inject.get(ImagesFactory)` pour créer des images de toute taille. Pour réutiliser la taille actuelle de l’avatar, écrivez `const avatar = inject.get(Avatar)` et lisez `avatar.images` dans le JSX.
 
 Modifier `id` change l’URL. Modifier `compact` crée une nouvelle instance de `Images` à la lecture suivante. Jusque-là, les lectures dans une action ou [tant que le getter a des abonnés](computed.md#when-the-cache-is-shared) réutilisent l’instance en cache. Pour la garder entre deux lectures indépendantes, [`@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) maintient aussi les abonnements aux entrées.
 

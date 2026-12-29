@@ -16,7 +16,7 @@ const Context = /* @__PURE__ */ createContext<Injector>();
 
 /** @internal Capture the owner once, including for lazy JSX expressions. */
 export function useInjection<T>(render: (read: typeof inject) => T): T {
-  const view = prepareView(useContext(Context));
+  const view = prepareView(useContext(Context), onCleanup);
   onMount(view.activate);
   return isServer ? renderStatic(() => render(view.inject)) : render(view.inject);
 }

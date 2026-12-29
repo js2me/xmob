@@ -5,10 +5,10 @@
 Dans cet exemple, l’onglet est le premier à demander `Session`. Comme le service est enregistré à la racine, la session reste ouverte à la fermeture de l’onglet et prend fin à la fermeture de la racine.
 
 ```ts
-import { createInjector, DestroyRef, inject } from '@xmob/core';
+import { createInjector, Injector, inject } from '@xmob/core';
 
 class Session {
-  lifetime = inject(DestroyRef);
+  lifetime = inject.get(Injector);
 }
 
 const root = createInjector([Session]);
@@ -37,14 +37,14 @@ Terminez les enregistrements avant la première recherche. Remplacer un fourniss
 
 ## Méthodes de l’injecteur {#injector-methods}
 
-- `get(token, options?)` recherche un service et accepte les [mêmes options que `inject`](inject.md#parameters-and-return-value).
+- `get(token, options?)` recherche un service et accepte les [mêmes options que `inject.get`](inject.md#parameters-and-return-value).
 - `run(fn)` fait de cet injecteur l’injecteur courant pendant l’exécution synchrone de `fn`, puis renvoie le résultat de `fn`.
 - `provide(providers)` ajoute des fournisseurs à cet injecteur. `createChild(providers?)` crée un injecteur enfant avec ses propres enregistrements.
 - `destroy()` ferme l’injecteur une seule fois. Toute recherche ultérieure déclenche l’erreur [xmob 7](/fr/errors/7.md). `Symbol.dispose` appelle aussi `destroy()`.
 
-## DestroyRef
+## signal · onDestroy {#lifetime}
 
-Appelez `inject(DestroyRef)` pour savoir quand un service doit s’arrêter. Au début de la fermeture, `signal` (de type `AbortSignal`) se déclenche et `destroyed` passe à `true`.
+Appelez `inject.get(Injector)` pour savoir quand un service doit s’arrêter. Au début de la fermeture, `signal` (de type `AbortSignal`) se déclenche et `destroyed` passe à `true`.
 
 Enregistrez une fonction de nettoyage avec `onDestroy(fn)`. La fonction renvoyée permet de désinscrire `fn`. Si la fermeture a déjà commencé, `onDestroy` exécute `fn` immédiatement.
 

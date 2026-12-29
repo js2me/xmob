@@ -79,14 +79,14 @@ import type { ModuleContext } from '@xmob/core/modules';
 import { Workspace } from './workspace.js';
 
 class Review {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export const providers = [Review];
 
 export function mount({ onDestroy }: ModuleContext) {
   const view = document.createElement('section');
-  view.textContent = inject(Review).workspace.name;
+  view.textContent = inject.get(Review).workspace.name;
   document.body.append(view);
   onDestroy(() => view.remove());
 }
@@ -117,7 +117,7 @@ import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
 class Panel {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export function mount({ injector }: ModuleContext) {
@@ -147,8 +147,8 @@ export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
 
 Passez en troisième argument de `connect` l’espace de travail actuel de l’application et l’élément DOM qui accueillera le panneau.
 
-- Enregistrez `{ provide: SharedWorkspace, useExisting: Workspace }`. Dans le panneau, récupérez-le avec `workspace = inject(SharedWorkspace)`.
-- Enregistrez `{ provide: Target, useValue: container }`. Dans `mount`, appelez `createRoot(inject(Target))`.
+- Enregistrez `{ provide: SharedWorkspace, useExisting: Workspace }`. Dans le panneau, récupérez-le avec `workspace = inject.get(SharedWorkspace)`.
+- Enregistrez `{ provide: Target, useValue: container }`. Dans `mount`, appelez `createRoot(inject.get(Target))`.
 
 Si possible, partagez une seule copie du cœur, de chaque framework et de chaque adaptateur. Dans un même environnement JavaScript (realm), les copies compatibles de xmob partagent le suivi et le contexte d’injection synchrone courant grâce à des symboles versionnés. Chaque injecteur racine reste distinct. Entre fenêtres, workers ou versions incompatibles, échangez des messages ou des instantanés de données.
 

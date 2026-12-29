@@ -1,6 +1,6 @@
 # createRouter
 
-`createRouter(options?)`, dans `@xmob/routing`, renvoie un `Router`. Enregistrez vos routes, puis attendez la fin de `start()` avant d’en ouvrir une. Avec l’[injection de dépendances](create-injector.md), `inject(ROUTER)` fournit un routeur par injecteur racine.
+`createRouter(options?)`, dans `@xmob/routing`, renvoie un `Router`. Enregistrez vos routes, puis attendez la fin de `start()` avant d’en ouvrir une. Avec l’[injection de dépendances](create-injector.md), `inject.get(ROUTER)` fournit un routeur par injecteur racine.
 
 Cet exemple ouvre `/users/42` en mémoire. L’adresse affichée par le navigateur reste inchangée.
 

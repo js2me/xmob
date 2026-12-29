@@ -142,6 +142,7 @@ try {
       // Check runtime declarations in a consumer without optional tooling.
       'node_modules/@xmob/routing/dist/index.d.ts',
       'node_modules/@xmob/queries-api/dist/index.d.ts',
+      'examples/models/product-page.ts',
       'examples/' + framework + '/main.tsx',
       'examples/' + framework + '/vite.config.ts',
     ]);

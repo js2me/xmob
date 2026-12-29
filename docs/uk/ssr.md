@@ -50,7 +50,7 @@ export const Badge = component(Status, (status) => (
 
 ## Як відкрити з’єднання в onMount {#custom-startup-with-onmount}
 
-Для браузерних API на кшталт `EventSource` оголосіть у моделі `onMount()` або `onMount(signal: AbortSignal)`. Досить звичайного методу. Необов’язковий інтерфейс `OnMount` дає змогу TypeScript перевірити його сигнатуру. Якщо потрібен сервіс, викличте `inject()` до першого `await`.
+Для браузерних API на кшталт `EventSource` оголосіть у моделі `onMount()` або `onMount(signal: AbortSignal)`. Досить звичайного методу. Необов’язковий інтерфейс `OnMount` дає змогу TypeScript перевірити його сигнатуру. Якщо потрібен сервіс, викличте `inject.get(token)` до першого `await`.
 
 ```tsx
 import { component, observable, type OnMount } from '@xmob/core';
@@ -89,7 +89,7 @@ import { InjectionToken, component, createInjector, inject } from '@xmob/core';
 const Project = new InjectionToken<string>('project');
 
 class Header {
-  project = inject(Project);
+  project = inject.get(Project);
 }
 
 export function createPage(project: string) {

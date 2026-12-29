@@ -40,7 +40,7 @@ export function mountTimer(
   interval = false,
 ) {
   const owner = getCurrentInjector();
-  if (!owner?.[ScopeKey.Pending]) return void start();
+  if (!owner) return void start();
   afterMount(owner, () => {
     const id = start();
     owner.onDestroy(() => (interval ? clearInterval(id) : clearTimeout(id)));
@@ -52,7 +52,7 @@ export function mountFetch(
   run: (wrap: (request: typeof fetch) => typeof fetch) => Promise<unknown>,
 ) {
   const owner = getCurrentInjector();
-  if (!owner?.[ScopeKey.Pending]) return void run((request) => request);
+  if (!owner) return void run((request) => request);
   afterMount(owner, () => {
     let signal = owner.signal;
     run((request) => (input, init) => {

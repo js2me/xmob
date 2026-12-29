@@ -50,7 +50,7 @@ export const Badge = component(Status, (status) => (
 
 ## onMount で接続を開く {#custom-startup-with-onmount}
 
-`EventSource` などのブラウザー API には、モデルに `onMount()` または `onMount(signal: AbortSignal)` を定義します。通常のメソッドで十分です。必要なら `OnMount` インターフェースで TypeScript にシグネチャを検査させられます。サービスを使う場合は最初の `await` より前に `inject()` を呼びます。
+`EventSource` などのブラウザー API には、モデルに `onMount()` または `onMount(signal: AbortSignal)` を定義します。通常のメソッドで十分です。必要なら `OnMount` インターフェースで TypeScript にシグネチャを検査させられます。サービスを使う場合は最初の `await` より前に `inject.get(token)` を呼びます。
 
 ```tsx
 import { component, observable, type OnMount } from '@xmob/core';
@@ -89,7 +89,7 @@ import { InjectionToken, component, createInjector, inject } from '@xmob/core';
 const Project = new InjectionToken<string>('project');
 
 class Header {
-  project = inject(Project);
+  project = inject.get(Project);
 }
 
 export function createPage(project: string) {

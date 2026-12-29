@@ -114,6 +114,8 @@ xmob は [MobX API の一部](api.md)を実装しています。まず MobX の�
 
 React と Solid はどちらも `@xmob/core` の `component(Model, view, options?)` を使います。コンポーネントはレンダー関数の外で定義します。モデルのコンストラクターは props を受け取ります。`inject` はフィールドの初期化時やコンストラクターで呼べます。ここでは `Avatar` が画像 URL を組み立てるので、JSX は `avatar.url` を読むだけです。
 
+xmob を更新する際は、既存の検索用の `inject(Token)` を `inject.get(Token)` または `inject.optional(Token)` に変更します。`inject(DestroyRef)` は `inject.get(Injector)` に変更します。コア、アダプター、Vite プラグインを一緒に更新してください。
+
 ```tsx
 import { component, inject } from '@xmob/core';
 
@@ -126,7 +128,7 @@ class Images {
 class Avatar {
   static providers = [Images];
 
-  private images = inject(Images);
+  private images = inject.get(Images);
 
   constructor(readonly props: { id: string }) {}
 
@@ -140,16 +142,16 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 `<Photo id={account.id} />` を表示してアカウントを切り替えます。URL が変わってもモデルはそのままです。作成時に prop が必要なサービスでは[ファクトリーを注入し](models.md#choose-a-factory-lifetime)、計算用ゲッターから呼びます。[アカウント切り替えのテスト](../tests/solid-di.test.ts)では、`autorun` が前のリクエストを中断し、遅れて届いた応答を無視する様子を確認できます。
 
-| これまでの処理                                 | xmob での書き方                                                                                 |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `withPropsViewModel` とペイロード              | `component(Model, view)` と `constructor(readonly props: Props)`                                |
-| 子から読めるモデルを各コンポーネントに持たせる | マウントごとにモデルが作られ、子は `inject(ParentModel)` で取得します。                         |
-| サブツリーでサービスを共有する                 | 最も近い共通の親モデルに `static providers = [Images]` を宣言します。                           |
-| モジュールのインジェクターを使う               | モジュールのルートコンポーネントに `{ injector: connection.injector }` を渡します。             |
-| ブラウザーで一度だけ実行する                   | モデルに `onMount(signal: AbortSignal)` を定義します。                                          |
-| `unmountSignal`                                | `inject(DestroyRef).signal`                                                                     |
-| 処理を取り消す、または購読を解除する           | `autorun(({ onCleanup }) => ...)`、`DestroyRef.onDestroy`、`ngOnDestroy` のいずれかを使います。 |
-| ID で子を探してメソッドを呼ぶ                  | 最も近い共通の親にサービスを登録し、共有するアクションをそこに置きます。                        |
+| これまでの処理                                 | xmob での書き方                                                                               |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `withPropsViewModel` とペイロード              | `component(Model, view)` と `constructor(readonly props: Props)`                              |
+| 子から読めるモデルを各コンポーネントに持たせる | マウントごとにモデルが作られ、子は `inject.get(ParentModel)` で取得します。                   |
+| サブツリーでサービスを共有する                 | 最も近い共通の親モデルに `static providers = [Images]` を宣言します。                         |
+| モジュールのインジェクターを使う               | モジュールのルートコンポーネントに `{ injector: connection.injector }` を渡します。           |
+| ブラウザーで一度だけ実行する                   | モデルに `onMount(signal: AbortSignal)` を定義します。                                        |
+| `unmountSignal`                                | `inject.get(Injector).signal`                                                                 |
+| 処理を取り消す、または購読を解除する           | `autorun(({ onCleanup }) => ...)`、`Injector.onDestroy`、`ngOnDestroy` のいずれかを使います。 |
+| ID で子を探してメソッドを呼ぶ                  | 最も近い共通の親にサービスを登録し、共有するアクションをそこに置きます。                      |
 
 xmob は同じ props オブジェクトを直接更新します。最新の ID はゲッター、`autorun` のコールバック、JSX の中で `this.props.id` を読み取ってください。コンストラクターでフィールドにコピーすると初期値のままになります。props は浅く追跡され、オブジェクトと関数の参照は維持されます。編集中の値は別の監視可能なフィールドに保存します。
 

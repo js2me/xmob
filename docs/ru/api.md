@@ -62,8 +62,9 @@ description: Функции xmob по пакетам. Для каждой фун
 
 ### Внедрение зависимостей {#dependency-injection}
 
-- Зарегистрируйте сервисы с помощью [`createInjector` и `Injector`](api/create-injector.md). Через [`DestroyRef`](api/create-injector.md#destroyref) можно получить сигнал отмены и указать, что сделать при уничтожении инжектора.
-- Запрашивайте сервисы через [`inject`](api/inject.md). Чтобы задать токен зависимости или зарегистрировать класс сервиса, используйте [`InjectionToken` и `Injectable`](api/inject.md#injectiontoken-and-injectable).
+- Создавайте [модели и общие сервисы](api/inject.md#models) через `inject`, `inject.factory`, `inject.scoped` и `inject.singleton`. Загружайте класс по требованию через [`inject.lazy`](api/inject.md#lazy).
+- Зарегистрируйте сервисы с помощью [`createInjector` и `Injector`](api/create-injector.md). Через [`inject.get(Injector)`](api/create-injector.md#lifetime) можно получить сигнал отмены и указать, что сделать при уничтожении инжектора.
+- Запрашивайте сервисы через [`inject.get`](api/inject.md). Чтобы задать токен зависимости или зарегистрировать класс сервиса, используйте [`InjectionToken` и `Injectable`](api/inject.md#injectiontoken-and-injectable).
 - [`getCurrentInjector` и `runInInjectionContext`](api/inject.md#injection-context) позволяют узнать текущий инжектор или выполнить функцию с другим инжектором. Всё для работы с DI также можно импортировать из `@xmob/core/di`.
 
 ### Типы TypeScript {#typescript-types}

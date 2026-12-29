@@ -14,7 +14,7 @@ React and Solid both use this [JSX](../examples/file-list.tsx) and these [models
 
 When you check a file, its row adds the path to `ReviewedFiles.paths`. Unchecking it removes the path. The list’s `pending` getter returns the files whose paths are missing from that set. The `pendingOnly` flag decides whether you see those files or the whole list.
 
-Why do the rows and the counter agree? `Review` declares `static providers = [ReviewedFiles]`, so the list and its rows share one service. `Remaining` calls `inject(Review)` to read the closest list’s count. Mount a second list and it gets a separate set of paths.
+Why do the rows and the counter agree? `Review` declares `inject.scoped(ReviewedFiles)`, so the list and its rows share one service. `Remaining` calls `inject.get(Review)` to read the closest list’s count. Mount a second list and it gets a separate set of paths.
 
 ::: code-group
 

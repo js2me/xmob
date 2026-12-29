@@ -127,17 +127,22 @@ class Greeting {
 export const Hello = component(Greeting, (model) => <h1>Hello {model.props.name}</h1>);
 ```
 
-Nested JSX functions can [read the nearest model](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model) with `const greeting = inject(Greeting)`. The parent owns the instance.
+Nested JSX functions can [read the nearest model](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model) with `const greeting = inject.get(Greeting)`. The parent owns the instance.
 
-For custom work, define `onMount()` or `onMount(signal: AbortSignal)` on the model. The method can use `inject()` before the first `await` and can return a cleanup function directly or through a promise. The optional `OnMount` type is exported by `@xmob/core`. See [lifetime and SSR examples](https://github.com/js2me/xmob/blob/main/docs/ssr.md).
+For custom work, define `onMount()` or `onMount(signal: AbortSignal)` on the model. The method can use `inject.get(token)` before the first `await` and can return a cleanup function directly or through a promise. The optional `OnMount` type is exported by `@xmob/core`. See [lifetime and SSR examples](https://github.com/js2me/xmob/blob/main/docs/ssr.md).
 
 The plugin binds `component` and the optional compatibility wrapper `observer` to the current framework. Both require `xmob()` in the consuming build. For headless tests or custom hosts, `createModel(Model, props, options?)` from `@xmob/core/model` returns `{ model, injector, update, destroy }`. Call `update` with the next full props object and `destroy` when finished. Custom renderers can pass `{ deferred: true }` to prepare a detached model and call `injector.activate()` once the view commits. Headless models start immediately by default.
 
 ## Dependency injection
 
-Use `@Injectable({ providedIn: 'root' })` on a class to share it within one root injector. Each model can instead declare its own [local factory](https://github.com/js2me/xmob/blob/main/docs/models.md#choose-a-factory-lifetime). Both forms support `inject(Service)` in fields, constructors and nested JSX functions.
+Use the same `inject` API from `@xmob/core` or `@xmob/core/di`. Call it in a model field, constructor, synchronous mount hook or `injector.run` callback.
 
-Import `createInjector`, `inject`, `Injectable`, `InjectionToken` and `DestroyRef` directly from `@xmob/core` alongside your stores. See [providers and lifetimes](https://github.com/js2me/xmob/blob/main/docs/di.md). The same functions, classes and types remain available from `@xmob/core/di`.
+- `inject(Product, { id })` creates a fresh instance with its own injector. The parent releases its subscriptions, queries and nested models automatically.
+- `inject.factory(Product)` and `inject.lazy(() => import('./product-form'))` capture the owner for later calls. The lazy factory shares the import and creates an independent model for each call. Use `using form = await this.createForm({ id })` for early cleanup.
+- `inject.scoped(Cart)` uses one instance in the current injector. `inject.singleton(Session)` uses one per application root. Create a new root per SSR request.
+- `inject.get(token)` looks up the nearest registered dependency. `inject.optional(token)` returns `null` if it is missing. For manual cleanup use `inject.get(Injector).onDestroy(fn)` or `onMount(signal)`.
+
+`createInjector`, `InjectionToken`, `@Injectable` and provider overrides work with these lookups. See [providers and lifetimes](https://github.com/js2me/xmob/blob/main/docs/di.md) and the [lazy form example](https://github.com/js2me/xmob/blob/main/examples/models/product-page.ts).
 
 ## Diagnostics
 

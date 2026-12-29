@@ -72,7 +72,9 @@ export const FileRow = component(Row, (row) => <li>{row.props.file}</li>);
 
 The plugin resolves static imports of `component` and `observer` in application JavaScript and TypeScript, including aliases, namespace imports and re-exports. It leaves type-only imports alone. These bindings require the plugin in the build that processes the source file. Use the same plugin in Vitest when tests render views.
 
-Inside a [nested JSX function](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model), call `const model = inject(Model)` to read the closest matching model. Use a direct import from `@xmob/core` or `@xmob/core/di`. Named aliases and namespace imports work. The plugin binds direct calls in the view body to its framework context. Capture the result for use in event handlers.
+Inside a [nested JSX function](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model), call `const model = inject.get(Model)` to read the closest matching model. Use a direct import from `@xmob/core` or `@xmob/core/di`. Named aliases and namespace imports work. The plugin binds direct calls in the view body to its framework context. Capture the result for use in event handlers.
+
+The same bridge supports `inject.optional`, `inject.scoped`, `inject.singleton`, `inject.factory` and `inject.lazy`. Capture a factory in the view body and invoke it from an event handler. A direct `inject(Class)` call in JSX creates a fresh instance for each render. React releases the previous instance on the next commit and Solid releases it when the expression is cleaned up. Use a model field to keep state across renders.
 
 ## Constructor calls
 

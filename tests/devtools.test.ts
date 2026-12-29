@@ -109,7 +109,7 @@ test('observables stay live, getters are explicit, and methods run inside the ow
   });
   class Base {
     inherited() {
-      return inject(currency);
+      return inject.get(currency);
     }
   }
   class Price extends Base {
@@ -122,7 +122,7 @@ test('observables stay live, getters are explicit, and methods run inside the ow
       return unsafe();
     }
     get unit() {
-      return inject(currency);
+      return inject.get(currency);
     }
     add(n: number) {
       this.amount += n;

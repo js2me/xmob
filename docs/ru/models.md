@@ -36,9 +36,9 @@ export const Note = component(Editor, (editor) => (
 - xmob следит за заменой пропса. Если в нём лежит объект и вы меняете поле внутри, обновление произойдёт только у наблюдаемого объекта.
 - Заголовок `title` задаёт родитель. За текст отвечает сам редактор, поэтому при вводе меняется поле `draft` модели.
 
-## Как получить модель родителя через inject {#inject-a-parent-model}
+## Как получить модель родителя через inject.get {#inject-a-parent-model}
 
-На странице две панели. Как кнопке **Clear selection** узнать, в какой из них нужно снять выделение? Каждый `Panel` регистрирует свою модель по ключу `Selection`. Если в Vite [подключён `xmob()`](vite.md#tracking-jsx), вложенный компонент `Clear` может вызвать `inject(Selection)` и получить модель ближайшей панели.
+На странице две панели. Как кнопке **Clear selection** узнать, в какой из них нужно снять выделение? Каждый `Panel` регистрирует свою модель по ключу `Selection`. Если в Vite [подключён `xmob()`](vite.md#tracking-jsx), вложенный компонент `Clear` может вызвать `inject.get(Selection)` и получить модель ближайшей панели.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -48,7 +48,7 @@ class Selection {
 }
 
 function Clear() {
-  const selection = inject(Selection);
+  const selection = inject.get(Selection);
   return (
     <button disabled={!selection.files.size} onClick={() => selection.files.clear()}>
       Clear selection
@@ -65,13 +65,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-У `Clear` тот же инжектор, что и у панели. Ему доступны те же провайдеры, токены и `DestroyRef`. Если убрать кнопку, выделение сохранится. Получите модель при рендеринге, читайте её поля в JSX, а в обработчике клика обращайтесь к уже полученному объекту.
+У `Clear` тот же инжектор, что и у панели. Ему доступны те же провайдеры и токены. Если убрать кнопку, выделение сохранится. Получите модель при рендеринге, читайте её поля в JSX, а в обработчике клика обращайтесь к уже полученному объекту.
 
-Если у дочернего компонента есть свои данные или подписки, создайте его через `component`. Тогда в модели можно объявить поле `selection = inject(Selection)`. В [примере с проверкой файлов](examples.md#file-review) счётчик обращается к родительской модели, а строки — к сервису списка.
+Если у дочернего компонента есть свои данные или подписки, создайте его через `component`. Тогда в модели можно объявить поле `selection = inject.get(Selection)`. В [примере с проверкой файлов](examples.md#file-review) счётчик обращается к родительской модели, а строки — к сервису списка.
 
 ## Когда компонентам нужна общая фабрика {#choose-a-factory-lifetime}
 
-Адрес аватара зависит от идентификатора аккаунта и размера картинки. Класс `Images` составляет адрес, а `ImagesFactory` создаёт экземпляр `Images` для нужного размера. В модели мы всегда вызываем `inject(ImagesFactory)`. Получат ли два аватара одну фабрику, зависит от того, где её зарегистрировать.
+Адрес аватара зависит от идентификатора аккаунта и размера картинки. Класс `Images` составляет адрес, а `ImagesFactory` создаёт экземпляр `Images` для нужного размера. В модели мы всегда вызываем `inject.get(ImagesFactory)`. Получат ли два аватара одну фабрику, зависит от того, где её зарегистрировать.
 
 ```ts
 // images.ts
@@ -89,7 +89,7 @@ export class Images {
 
 ### Своя фабрика у каждого аватара {#one-factory-per-mount}
 
-Укажите `ImagesFactory` в `static providers` модели `Avatar`. Ещё до инициализации полей каждый `Photo` получит собственный инжектор с этой регистрацией. Экземпляр фабрики появится при первом вызове `inject(ImagesFactory)`.
+Укажите `ImagesFactory` в `static providers` модели `Avatar`. Ещё до инициализации полей каждый `Photo` получит собственный инжектор с этой регистрацией. Экземпляр фабрики появится при первом вызове `inject.get(ImagesFactory)`.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -106,7 +106,7 @@ type Props = { id: string; compact: boolean };
 class Avatar {
   static providers = [ImagesFactory];
 
-  private factory = inject(ImagesFactory);
+  private factory = inject.get(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -123,7 +123,7 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Дочерний компонент может вызвать `inject(ImagesFactory)` и выбрать любой размер. Если нужен размер текущего аватара, получите `const avatar = inject(Avatar)` и читайте `avatar.images` в JSX.
+Дочерний компонент может вызвать `inject.get(ImagesFactory)` и выбрать любой размер. Если нужен размер текущего аватара, получите `const avatar = inject.get(Avatar)` и читайте `avatar.images` в JSX.
 
 При смене `id` изменится только адрес картинки. При смене `compact` следующее чтение создаст новый экземпляр `Images`. Внутри действия и пока [у геттера есть подписчики](computed.md#when-the-cache-is-shared) повторные чтения используют кеш. [`@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) сохраняет экземпляр и между независимыми чтениями, но вместе с ним сохраняет и подписки на исходные данные.
 

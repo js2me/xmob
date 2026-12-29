@@ -48,7 +48,7 @@ export function Review({ file }: { file: string }) {
 
 Avec `key={file}`, ouvrir un autre fichier monte un nouvel éditeur avec un brouillon vide. Retirez `key` pour garder le texte quand `file` change. React met à jour l’objet de props existant du modèle avant l’affichage dans le navigateur. Un remontage ou Fast Refresh peut toutefois remplacer le modèle.
 
-Un enfant comme un compteur de caractères peut récupérer l’éditeur courant avec [`inject(Draft)`](models.md#inject-a-parent-model). Lisez `draft.text.get()` dans son JSX et React actualisera le compteur pendant la saisie.
+Un enfant comme un compteur de caractères peut récupérer l’éditeur courant avec [`inject.get(Draft)`](models.md#inject-a-parent-model). Lisez `draft.text.get()` dans son JSX et React actualisera le compteur pendant la saisie.
 
 ## Quand envelopper une fonction dans observer {#explicit-tracking}
 

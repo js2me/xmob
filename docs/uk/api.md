@@ -62,8 +62,9 @@ description: Знайдіть функцію xmob за пакетом, пере�
 
 ### Впровадження залежностей {#dependency-injection}
 
-- Реєструйте сервіси через [`createInjector` та `Injector`](api/create-injector.md). За допомогою [`DestroyRef`](api/create-injector.md#destroyref) отримуйте сигнал скасування й реєструйте функції очищення.
-- Запитуйте сервіс через [`inject`](api/inject.md). Використовуйте [`InjectionToken` та `Injectable`](api/inject.md#injectiontoken-and-injectable) для іменування залежності або реєстрації класу сервісу.
+- Створюйте [моделі та спільні сервіси](api/inject.md#models) через `inject`, `inject.factory`, `inject.scoped` і `inject.singleton`. Завантажуйте клас на вимогу через [`inject.lazy`](api/inject.md#lazy).
+- Реєструйте сервіси через [`createInjector` та `Injector`](api/create-injector.md). За допомогою [`inject.get(Injector)`](api/create-injector.md#lifetime) отримуйте сигнал скасування й реєструйте функції очищення.
+- Запитуйте сервіс через [`inject.get`](api/inject.md). Використовуйте [`InjectionToken` та `Injectable`](api/inject.md#injectiontoken-and-injectable) для іменування залежності або реєстрації класу сервісу.
 - Отримайте поточний інжектор або виконайте функцію з іншим через [`getCurrentInjector` та `runInInjectionContext`](api/inject.md#injection-context). Ті самі функції доступні з `@xmob/core/di`.
 
 ### Типи TypeScript {#typescript-types}

@@ -5,10 +5,10 @@
 У цьому прикладі вкладка першою запитує `Session`. Сервіс зареєстрований у кореневому інжекторі, тому сеанс триває після закриття вкладки й завершується зі знищенням кореневого інжектора.
 
 ```ts
-import { createInjector, DestroyRef, inject } from '@xmob/core';
+import { createInjector, Injector, inject } from '@xmob/core';
 
 class Session {
-  lifetime = inject(DestroyRef);
+  lifetime = inject.get(Injector);
 }
 
 const root = createInjector([Session]);
@@ -37,14 +37,14 @@ console.log(session.lifetime.destroyed); // true
 
 ## Методи інжектора {#injector-methods}
 
-- `get(token, options?)` шукає сервіс і приймає [ті самі параметри, що й `inject`](inject.md#parameters-and-return-value).
+- `get(token, options?)` шукає сервіс і приймає [ті самі параметри, що й `inject.get`](inject.md#parameters-and-return-value).
 - `run(fn)` робить цей інжектор поточним на час синхронного виконання `fn` і повертає результат `fn`.
 - `provide(providers)` додає провайдери до цього інжектора. `createChild(providers?)` створює дочірній інжектор із власними реєстраціями.
 - `destroy()` закриває інжектор лише раз. Подальший пошук спричиняє помилку [xmob 7](/uk/errors/7.md). `Symbol.dispose` також викликає `destroy()`.
 
-## DestroyRef
+## signal · onDestroy {#lifetime}
 
-Щоб дізнатися, коли сервіс має припинити роботу, викличте `inject(DestroyRef)`. На початку закриття спрацьовує `signal` типу `AbortSignal`, а `destroyed` набуває значення `true`.
+Щоб дізнатися, коли сервіс має припинити роботу, викличте `inject.get(Injector)`. На початку закриття спрацьовує `signal` типу `AbortSignal`, а `destroyed` набуває значення `true`.
 
 Зареєструйте функцію очищення через `onDestroy(fn)`. Повернена функція дозволяє скасувати реєстрацію `fn`. Якщо закриття вже почалося, `onDestroy` одразу виконає `fn`.
 
