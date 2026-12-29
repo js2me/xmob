@@ -117,8 +117,8 @@ import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
 export function mount({ injector }: ModuleContext) {
+  @inject.model({ injector })
   class Panel {
-    static injector = injector;
     workspace = inject.get(Workspace);
   }
 

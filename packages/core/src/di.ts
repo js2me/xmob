@@ -15,6 +15,7 @@ import { mountModel } from './mount.js';
 export { InjectionToken };
 export { getCurrentInjector } from './context.js';
 export { inject } from './inject.js';
+export type { ModelDependencies } from './inject.js';
 
 export type Type<T> = new () => T;
 export type Token<T> =

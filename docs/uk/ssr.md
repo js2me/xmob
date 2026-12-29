@@ -80,7 +80,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 ## Як ізолювати запити {#per-request-state}
 
-Створюйте інжектор і оголошуйте клас `Header` усередині `createPage`. Кожен паралельний запит матиме власні екземпляри сервісів. Якщо присвоювати `Header.injector` спільному класу, один запит може отримати дані іншого.
+Створюйте `root` і оголошуйте `Header` усередині `createPage`. Тоді кожен запит матиме власне значення `Project`. Якщо створити `root` на рівні модуля, усі запити використовуватимуть його спільно.
 
 ```tsx
 // page.tsx
@@ -91,8 +91,8 @@ const Project = inject.token<string>('project');
 export function createPage(project: string) {
   const root = createInjector([{ provide: Project, useValue: project }]);
 
+  @inject.model({ injector: root })
   class Header {
-    static injector = root;
     project = inject.get(Project);
   }
 

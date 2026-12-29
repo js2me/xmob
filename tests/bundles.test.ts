@@ -131,11 +131,16 @@ test('a separately built model can register work in its host and inject across m
   const events: string[] = [];
   const shared = feature.inject.token.shared<string>('example/v1/name');
   const root = host.createInjector([{ provide: shared, useValue: 'Ada' }]);
+  const local = feature.inject.token<string>('local');
+  @feature.inject.model({
+    injector: root,
+    providers: [{ provide: local, useExisting: shared }],
+  })
   class Panel {
     constructor() {
       feature.mountFetch((wrap) =>
         wrap(async (_url, init) => {
-          events.push('request ' + feature.inject.get(shared));
+          events.push('request ' + feature.inject.get(local));
           init?.signal?.addEventListener('abort', () => events.push('abort'));
           return new Response();
         })('/data'),
@@ -146,7 +151,8 @@ test('a separately built model can register work in its host and inject across m
       return () => events.push('stop');
     }
   }
-  const panel = host.createModel(Panel, {}, { injector: root, deferred: true });
+  const panel = host.createModel(Panel, {}, { deferred: true });
+  expect(panel.injector.parent).toBe(root);
   expect(events).toEqual([]);
   panel.injector.activate();
   expect(events).toEqual(['request Ada', 'mount Ada']);

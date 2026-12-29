@@ -1,13 +1,6 @@
 import { fail } from './shared.js';
-import type { Injector, Provider } from './di.js';
 
-export type ModelType<P extends object, M extends object> = {
-  new (props: P): M;
-  /** Optional parent of the model's own injector, shared across mounts. */
-  readonly injector?: Injector;
-  /** Static providers registered in each model's injector before construction. */
-  readonly providers?: readonly Provider[];
-};
+export type ModelType<P extends object, M extends object> = new (props: P) => M;
 
 /** Optional model hook. Its synchronous part can use inject(). */
 export interface OnMount {
@@ -33,7 +26,11 @@ export interface ComponentOptions<P extends object = object> {
 // Vite binds these two exports per application. There is no process-wide renderer,
 // so independently compiled React and Solid views can share the same core.
 
-/** Give the view a local model with live props and an owned injection scope. */
+/**
+ * Give the view a model with live props and its own injector per mount.
+ * Use `@inject.model` on the class to configure dependencies.
+ * @example `@inject.model({ injector: root, providers: [Cart] }) class AppModel {}`
+ */
 export const component: <P extends object, M extends object, R>(
   Model: ModelType<P, M>,
   view: (model: M) => R,

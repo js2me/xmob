@@ -35,7 +35,7 @@ Constructors and provider factories can run more than once. The plugin delays st
 
 Use `onMount` for custom clients or when you need a timer handle. Return a cleanup function or use the supplied `AbortSignal`. See [client work and SSR](https://github.com/js2me/xmob/blob/main/docs/ssr.md).
 
-Set `static injector` and `static providers` on the model class. The third argument of `component` accepts only `fallback`. With [`{ fallback: Loader }`](https://github.com/js2me/xmob/blob/main/examples/models/viewport.tsx), React passes the component props to `Loader` during SSR and hydration and creates the model after client mount. You can also use a JSX element, a string or `null`.
+Configure dependencies on the model class with [`@inject.model({ injector: root, providers: [Cart] })`](https://github.com/js2me/xmob/blob/main/examples/models/app.tsx). The third argument of `component` accepts only `fallback`. With [`{ fallback: Loader }`](https://github.com/js2me/xmob/blob/main/examples/models/viewport.tsx), React passes the component props to `Loader` during SSR and hydration and creates the model after client mount. You can also use a JSX element, a string or `null`.
 
 In a nested JSX function, import `inject` from `@xmob/core` and call [`const model = inject.get(Model)`](https://github.com/js2me/xmob/blob/main/docs/models.md#inject-a-parent-model). It returns the nearest matching model. Use the captured model in event handlers.
 

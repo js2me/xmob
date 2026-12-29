@@ -80,7 +80,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 ## Как изолировать данные разных запросов {#per-request-state}
 
-Создавайте инжектор и объявляйте класс `Header` внутри `createPage`. У параллельных запросов будут свои экземпляры сервисов. Если менять `Header.injector` у общего класса, данные одного запроса могут попасть в другой.
+Создавайте `root` и объявляйте `Header` внутри `createPage`. Тогда у каждого запроса будет своё значение `Project`. Если создать `root` на уровне модуля, его будут использовать все запросы.
 
 ```tsx
 // page.tsx
@@ -91,8 +91,8 @@ const Project = inject.token<string>('project');
 export function createPage(project: string) {
   const root = createInjector([{ provide: Project, useValue: project }]);
 
+  @inject.model({ injector: root })
   class Header {
-    static injector = root;
     project = inject.get(Project);
   }
 

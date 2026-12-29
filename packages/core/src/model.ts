@@ -1,6 +1,11 @@
 import { DEV, state } from './shared.js';
-import { Injector, type Provider } from './di.js';
-import { bindInjection, inject } from './inject.js';
+import { Injector } from './di.js';
+import {
+  bindInjection,
+  getModelDependencies,
+  inject,
+  type ModelDependencies,
+} from './inject.js';
 import type { ModelType } from './component.js';
 import { disposeAll, failInitialization, type Setup } from './context.js';
 import { renderStatic, runInAction } from './graph.js';
@@ -8,7 +13,7 @@ import { createRecord } from './objects.js';
 import type { Renderer } from './devtools-protocol.js';
 import { afterMount, mountModel } from './mount.js';
 
-export { renderStatic };
+export { renderStatic, getModelDependencies };
 export { mountTimer, mountFetch } from './mount.js';
 
 export interface ModelScope<P extends object, M extends object> {
@@ -63,11 +68,8 @@ export function prepareView(owner: Injector | undefined, onCleanup?: (fn: () => 
   };
 }
 
-export interface ModelOptions {
-  /** Override the model's static parent, e.g. in a test. */
-  injector?: Injector;
-  /** Register additional bindings after the model's own providers. */
-  providers?: readonly Provider[];
+/** Override `@inject.model` dependencies for a single instance, e.g. in a test. */
+export interface ModelOptions extends ModelDependencies {
   /** Postpone startup until the renderer commits this model. */
   deferred?: boolean;
 }
@@ -79,9 +81,10 @@ export function createModel<P extends object, M extends object>(
   options: ModelOptions = {},
   renderer?: Renderer,
 ): ModelScope<P, M> {
+  const dependencies = getModelDependencies(Model);
   const injector = new Injector(
-    Model.providers,
-    options.injector ?? Model.injector,
+    dependencies?.providers,
+    options.injector ?? dependencies?.injector,
     options.deferred,
   );
   const props: P = createRecord(Object.prototype);

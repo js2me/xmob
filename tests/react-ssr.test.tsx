@@ -40,9 +40,8 @@ test('nested model SSR renders request-local dependencies without attaching aban
   }
   function request(name: string) {
     const root = createInjector([{ provide: title, useValue: name }]);
+    @inject.model({ injector: root, providers: [Service] })
     class Parent {
-      static injector = root;
-      static providers = [Service];
       service = inject.get(Service);
       constructor(readonly props: { count: number }) {
         autorun(started);
@@ -107,8 +106,8 @@ test('streaming SSR preserves each parent model across concurrent Suspense retri
   }
   async function stream(name: string) {
     const injector = createInjector([{ provide: account, useValue: name }]);
+    @inject.model({ injector })
     class Parent {
-      static injector = injector;
       session = inject.singleton(Session);
       constructor() {
         autorun(started);
@@ -183,8 +182,8 @@ test('injecting a new provider during SSR leaves no active subscription or injec
     }
   }
   const root = createInjector([Audit]);
+  @inject.model({ injector: root })
   class Status {
-    static injector = root;
     label = 'ready';
   }
   function Subcomp() {

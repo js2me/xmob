@@ -5,16 +5,17 @@ const scope = di.inject.token<string>('scope');
 
 class Session {}
 
-class Status {
-  session = inject.singleton(Session);
-  static providers = [
+@inject.model({
+  providers: [
     {
       provide: scope,
       useFactory: () =>
         inject.optional(scope, { skipSelf: true }) === null ? 'local' : 'override',
     },
-  ];
-
+  ],
+})
+class Status {
+  session = inject.singleton(Session);
   count = 0;
   constructor(readonly props: { label: string }) {
     makeAutoObservable(this);

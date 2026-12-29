@@ -33,9 +33,9 @@ root.destroy();
 
 ## Where to register a service {#register-providers}
 
-To give each [component model](models.md#choose-a-factory-lifetime) a private service, declare `static providers = [Service]`. xmob registers these providers before the model’s fields and constructor run. The local registration takes priority over a parent’s.
+For one `Service` per [component model](models.md#choose-a-factory-lifetime), place `@inject.model({ providers: [Service] })` above the class. Local providers take precedence over inherited ones and are available in field initializers.
 
-`static providers` accepts the same entries as `createInjector()`. Use [`static injector`](models.md#component-options) to select a parent injector. To override dependencies in a test, use [`createModel`](api/create-model.md#parameters).
+`providers` accepts the same entries as `createInjector()`. Use [`@inject.model({ injector: root })`](models.md#component-options) to select a parent injector. To override dependencies in a test, use [`createModel`](api/create-model.md#parameters).
 
 | Registration                                                 | Who creates and releases the value?                                                     |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
@@ -72,7 +72,7 @@ class ProductPage {
 }
 ```
 
-The factory captures the injector of `ProductPage`, so it works after `await`. Each `Product` has a child injector for its `static providers`. Destroying the parent releases its models, queries and subscriptions. Use [`using`](api/inject.md#lazy) to release a model earlier.
+The factory captures the injector of `ProductPage`, so it works after `await`. Each `Product` has a child injector for its `providers`. Destroying the parent releases its models, queries and subscriptions. Use [`using`](api/inject.md#lazy) to release a model earlier.
 
 ## How inject finds a dependency {#resolve-dependencies}
 

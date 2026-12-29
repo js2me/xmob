@@ -4,18 +4,19 @@
 
 ## Варіанти виклику inject {#models}
 
-| Виклик                                        | Результат                                               |
-| --------------------------------------------- | ------------------------------------------------------- |
-| `inject(Cart)`                                | Новий екземпляр моделі `Cart` під час кожного виклику   |
-| `inject(Product, { id })`                     | Новий екземпляр `Product` навіть за однакового `id`     |
-| `inject.singleton(Session)`                   | Один екземпляр `Session` на кореневий інжектор          |
-| `inject.scoped(Cart)`                         | Один екземпляр `Cart` на поточний інжектор              |
-| `inject.factory(Product)`                     | Синхронна фабрика нових екземплярів `Product`           |
-| `inject.lazy(() => import('./product-form'))` | Асинхронна фабрика нових екземплярів `ProductForm`      |
-| `inject.get(token, options?)`                 | Значення найближчого провайдера для `token`             |
-| `inject.optional(token, options?)`            | Результат `get` або `null`, якщо провайдера не знайдено |
-| `inject.token<string>('API_URL')`             | Новий ключ для значення типу `string`                   |
-| `inject.token.shared<string>(id)`             | Спільний ключ для однакового `id` у різних збірках      |
+| Виклик                                             | Результат                                               |
+| -------------------------------------------------- | ------------------------------------------------------- |
+| `inject(Cart)`                                     | Новий екземпляр моделі `Cart` під час кожного виклику   |
+| `inject(Product, { id })`                          | Новий екземпляр `Product` навіть за однакового `id`     |
+| `inject.singleton(Session)`                        | Один екземпляр `Session` на кореневий інжектор          |
+| `inject.scoped(Cart)`                              | Один екземпляр `Cart` на поточний інжектор              |
+| `inject.factory(Product)`                          | Синхронна фабрика нових екземплярів `Product`           |
+| `inject.lazy(() => import('./product-form'))`      | Асинхронна фабрика нових екземплярів `ProductForm`      |
+| `inject.get(token, options?)`                      | Значення найближчого провайдера для `token`             |
+| `inject.optional(token, options?)`                 | Результат `get` або `null`, якщо провайдера не знайдено |
+| `inject.token<string>('API_URL')`                  | Новий ключ для значення типу `string`                   |
+| `inject.token.shared<string>(id)`                  | Спільний ключ для однакового `id` у різних збірках      |
+| [`@inject.model({ injector, providers })`](#model) | Локальні провайдери моделі й батьківський інжектор      |
 
 ## Ліниве завантаження моделі {#lazy}
 
@@ -36,6 +37,27 @@
 <<< ../../../examples/models/dialog.ts
 
 :::
+
+## @inject.model {#model}
+
+Обидва поля `ModelDependencies` необов’язкові. Якщо модель не потребує налаштувань, декоратор можна пропустити. Для оголошення `@inject.model` не потрібен активний інжектор.
+
+```ts
+import { inject } from '@xmob/core';
+
+class Cart {}
+
+@inject.model({ providers: [Cart] })
+class Page {
+  cart = inject.get(Cart);
+}
+```
+
+`providers` задає залежності, доступні вже під час ініціалізації полів. Кожен екземпляр `Page` має власний `Cart`. Вкладені компоненти отримують той самий екземпляр через `inject.get(Cart)`.
+
+`injector` задає [батьківський інжектор](/uk/models.md#component-options) для `component` і `createModel`. Для `inject` батьківським залишається поточний інжектор, а для `inject.factory` та `inject.lazy` — інжектор, у якому створили фабрику. В усіх випадках діють локальні `providers`.
+
+Підклас успадковує параметри, які ви не вказали в його декораторі. Якщо задати `providers`, новий список повністю замінить список базового класу.
 
 ## Пошук провайдера {#lookup}
 
@@ -80,8 +102,8 @@ class Client {
   url = inject.get(API_URL);
 }
 
+@inject.model({ providers: [{ provide: API_URL, useValue: '/api' }] })
 class Page {
-  static providers = [{ provide: API_URL, useValue: '/api' }];
   client = inject(Client);
 }
 ```

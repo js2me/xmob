@@ -80,7 +80,7 @@ Définissez `onMount` sur le modèle du composant lui-même. La méthode peut ut
 
 ## Isoler les requêtes {#per-request-state}
 
-Créez l’injecteur et déclarez `Header` dans `createPage`. Chaque requête dispose ainsi de ses propres instances de services. Modifier `Header.injector` sur une classe partagée risque d’exposer les données d’une requête à une autre.
+Créez `root` et déclarez `Header` dans `createPage`. Chaque requête aura sa propre valeur de `Project`. Une racine créée au niveau du module serait partagée entre les requêtes.
 
 ```tsx
 // page.tsx
@@ -91,8 +91,8 @@ const Project = inject.token<string>('project');
 export function createPage(project: string) {
   const root = createInjector([{ provide: Project, useValue: project }]);
 
+  @inject.model({ injector: root })
   class Header {
-    static injector = root;
     project = inject.get(Project);
   }
 

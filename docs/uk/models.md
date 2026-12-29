@@ -88,7 +88,7 @@ export class Images {
 
 ### Окрема фабрика для кожного компонента {#one-factory-per-mount}
 
-Провайдер з `Avatar.providers` надає доступ до локального екземпляра `ImagesFactory` ще до ініціалізації полів моделі.
+Кожен `Avatar` має власний екземпляр `ImagesFactory`. Його можна отримати в полі до виконання тіла конструктора.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -102,9 +102,8 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
+@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  static providers = [ImagesFactory];
-
   private factory = inject.get(ImagesFactory);
 
   constructor(readonly props: Props) {}
@@ -130,7 +129,7 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 ### Спільна фабрика {#one-factory-per-root}
 
-Фабрику без власного стану можна використовувати в усьому застосунку. Приберіть `static providers` з `Avatar`, інакше локальний провайдер приховає спільний.
+Фабрику без власного стану можна використовувати в усьому застосунку. Приберіть `@inject.model({ providers: [ImagesFactory] })` з `Avatar`, інакше локальний провайдер приховає спільний.
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -144,36 +143,17 @@ class ImagesFactory {
 }
 ```
 
-Два компоненти верхнього рівня за замовчуванням отримують окремі кореневі інжектори. Щоб вони використовували один екземпляр `ImagesFactory`, задайте в обох моделях `static injector = root` або розмістіть компоненти під спільною моделлю.
+Два компоненти верхнього рівня за замовчуванням отримують окремі кореневі інжектори. Щоб вони використовували один екземпляр `ImagesFactory`, задайте в обох моделях `@inject.model({ injector: root })` або розмістіть компоненти під спільною моделлю.
 
 ## Батьківський інжектор і локальні провайдери {#component-options}
 
-`static injector` має пріоритет над інжектором батьківського компонента. xmob створює для кожного екземпляра моделі дочірній інжектор і реєструє в ньому `static providers` до ініціалізації полів.
+Якщо вказати `injector` у [`@inject.model`](api/inject.md#model), він матиме пріоритет над інжектором батьківського компонента. Під час кожного монтування xmob створює дочірній інжектор і реєструє в ньому `providers`.
 
-```tsx
-import { component, createInjector, inject } from '@xmob/core';
+<<< ../../examples/models/app.tsx
 
-const API_URL = inject.token<string>('API_URL');
-export const root = createInjector([{ provide: API_URL, useValue: '/api' }]);
+Два змонтовані компоненти `App` мають окремі екземпляри `Cart` і спільний `Session`. Коли один `App` демонтується, його `Cart` звільняється. Викличте `destroy()` під час закриття застосунку, щоб звільнити `root` і `Session`.
 
-class Cart {}
-class Session {}
-
-class AppModel {
-  static injector = root;
-  static providers = [Cart];
-
-  url = inject.get(API_URL);
-  cart = inject.get(Cart);
-  session = inject.singleton(Session);
-}
-
-export const App = component(AppModel, (app) => <span>{app.url}</span>);
-```
-
-Два змонтовані компоненти `App` мають різні екземпляри `Cart` і один спільний `Session`. Під час демонтування одного `App` його `Cart` звільняється. Інжектор `root` і `Session` залишаються доступними до виклику `root.destroy()`.
-
-Для [SSR](ssr.md#per-request-state) оголошуйте кореневу модель разом з інжектором усередині обробника запиту.
+Виклики `createApp('/api')` і `createApp('/test')` створюють два окремі кореневі інжектори. Кожен має власне значення `API_URL` і свій `Session`. Для [SSR](ssr.md#per-request-state) створюйте окремий кореневий інжектор на кожен запит.
 
 ## Коли починати й припиняти підписки {#startup-and-cleanup}
 

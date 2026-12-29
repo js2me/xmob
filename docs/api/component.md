@@ -24,7 +24,7 @@ With [`xmob()` configured in Vite](/vite.md), updating props preserves the model
 
 - `Model: ModelType<P, M>` is a class. Its constructor receives a props object that xmob updates in place. Read a prop in JSX or in a [computed getter](computed.md) to track changes to that top-level property.
 - `view(model)` receives the instance of `M`. The component accepts the same props `P` as the constructor and renders what `view` returns.
-- The optional third argument, `ComponentOptions<P>`, accepts only `fallback`. Set the [parent injector and local providers](/models.md#component-options) on the model class.
+- The optional third argument, `ComponentOptions<P>`, accepts only `fallback`. Configure dependencies on the model with [`@inject.model`](/models.md#component-options).
 
 ## A placeholder until client mount {#fallback}
 

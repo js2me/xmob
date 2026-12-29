@@ -13,12 +13,22 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
-let dom, root;
+let dom, root, app;
 try {
   const { FileList } = await server.ssrLoadModule('/@fs/' + resolve('examples/file-list.tsx'));
   const { Viewport } = await server.ssrLoadModule(
     '/@fs/' + resolve('examples/models/viewport.tsx'),
   );
+  const { createApp } = await server.ssrLoadModule(
+    '/@fs/' + resolve('examples/models/app.tsx'),
+  );
+  app = createApp('/api');
+  const other = createApp('/other');
+  try {
+    assert.equal(renderToString(createElement(other.App)), '<span>/other</span>');
+  } finally {
+    other.destroy();
+  }
   const page = createElement(
     StrictMode,
     null,
@@ -26,6 +36,7 @@ try {
       framework: 'React',
       files: ['index.ts'],
     }),
+    createElement(app.App),
     createElement(Viewport, { id: 42 }),
   );
   dom = new JSDOM('<main>' + renderToString(page) + '</main>');
@@ -36,6 +47,7 @@ try {
   const container = document.querySelector('main');
   const count = container.querySelector('output');
   assert.equal(count.textContent, '1 remaining');
+  assert.equal(container.querySelector(':scope > span').textContent, '/api');
   assert.equal(container.lastElementChild.textContent, '#42…');
   const errors = [];
   await act(async () => {
@@ -49,6 +61,7 @@ try {
   console.log('Hydration passed');
 } finally {
   await act(async () => root?.unmount());
+  app?.destroy();
   dom?.window.close();
   await server.close();
 }

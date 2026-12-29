@@ -4,18 +4,19 @@ The current injector owns [models created with `inject`](/di.md#owned-models). D
 
 ## Ways to call inject {#models}
 
-| Call                                          | Result                                                    |
-| --------------------------------------------- | --------------------------------------------------------- |
-| `inject(Cart)`                                | A new `Cart` model instance on every call                 |
-| `inject(Product, { id })`                     | A new `Product` instance even for the same `id`           |
-| `inject.singleton(Session)`                   | One `Session` instance per root injector                  |
-| `inject.scoped(Cart)`                         | One `Cart` instance per current injector                  |
-| `inject.factory(Product)`                     | A synchronous factory for new `Product` instances         |
-| `inject.lazy(() => import('./product-form'))` | An async factory for new `ProductForm` instances          |
-| `inject.get(token, options?)`                 | The value from the nearest provider for `token`           |
-| `inject.optional(token, options?)`            | The same value as `get`, or `null` if no provider matches |
-| `inject.token<string>('API_URL')`             | A new key for a `string` value                            |
-| `inject.token.shared<string>(id)`             | The same key for a given `id` across bundles              |
+| Call                                               | Result                                                      |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| `inject(Cart)`                                     | A new `Cart` model instance on every call                   |
+| `inject(Product, { id })`                          | A new `Product` instance even for the same `id`             |
+| `inject.singleton(Session)`                        | One `Session` instance per root injector                    |
+| `inject.scoped(Cart)`                              | One `Cart` instance per current injector                    |
+| `inject.factory(Product)`                          | A synchronous factory for new `Product` instances           |
+| `inject.lazy(() => import('./product-form'))`      | An async factory for new `ProductForm` instances            |
+| `inject.get(token, options?)`                      | The value from the nearest provider for `token`             |
+| `inject.optional(token, options?)`                 | The same value as `get`, or `null` if no provider matches   |
+| `inject.token<string>('API_URL')`                  | A new key for a `string` value                              |
+| `inject.token.shared<string>(id)`                  | The same key for a given `id` across bundles                |
+| [`@inject.model({ injector, providers })`](#model) | Local providers and an optional parent injector for a model |
 
 ## Lazy loading a model {#lazy}
 
@@ -36,6 +37,27 @@ For a named export, use `inject.lazy(() => import('./product-form').then(m => m.
 <<< ../../examples/models/dialog.ts
 
 :::
+
+## @inject.model {#model}
+
+Both fields in `ModelDependencies` are optional. A plain class works without the decorator. You can declare `@inject.model` outside an injection context.
+
+```ts
+import { inject } from '@xmob/core';
+
+class Cart {}
+
+@inject.model({ providers: [Cart] })
+class Page {
+  cart = inject.get(Cart);
+}
+```
+
+`providers` registers dependencies before the model’s fields initialize. Each `Page` gets its own `Cart`. Children can access the same instance with `inject.get(Cart)`.
+
+`injector` selects the [parent injector](/models.md#component-options) for `component` and `createModel`. Models created with `inject`, `inject.factory` or `inject.lazy` keep the calling or captured injector as their parent and use the class’s local `providers`.
+
+Subclasses inherit omitted options. Setting `providers` on a subclass replaces the entire list from the base class.
 
 ## Find a provider {#lookup}
 
@@ -80,8 +102,8 @@ class Client {
   url = inject.get(API_URL);
 }
 
+@inject.model({ providers: [{ provide: API_URL, useValue: '/api' }] })
 class Page {
-  static providers = [{ provide: API_URL, useValue: '/api' }];
   client = inject(Client);
 }
 ```

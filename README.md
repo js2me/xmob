@@ -78,7 +78,7 @@ export const Panel = component(Review, (review) => (
 
 Updating props preserves the model and its state. Unmounting the component releases the model and its subscriptions.
 
-Configure the [parent injector and local services](docs/models.md#component-options) on the model with `static injector = root` and `static providers = [Service]`. The third argument of `component` accepts only `fallback`.
+Set the [parent injector and local providers](docs/models.md#component-options) with [`@inject.model({ injector: root, providers: [Cart] })`](examples/models/app.tsx) above the class. Both fields are optional. The third argument of `component` accepts only `fallback`.
 
 ### Creating and sharing models
 

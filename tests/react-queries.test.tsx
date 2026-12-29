@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createInjector } from '@xmob/core/di';
+import { createInjector, inject } from '@xmob/core/di';
 import { createQueryClient, mutation, QUERY_CLIENT, query } from '@xmob/queries';
 import { Endpoint, HTTP_CLIENT, HttpClient } from '@xmob/queries-api';
 import { renderComponent } from '@xmob/react/runtime';
@@ -29,8 +29,8 @@ test('endpoint queries read the request-local SSR cache without starting HTTP', 
         useValue: new HttpClient({ baseUrl: 'https://users.test', fetch }),
       },
     ]);
+    @inject.model({ injector })
     class Team {
-      static injector = injector;
       constructor(readonly props: { team: number }) {}
       users = users.toQuery({ params: () => this.props });
       pages = users.toInfiniteQuery({
@@ -68,8 +68,8 @@ test('StrictMode hydrates a request-local snapshot and refreshes it once after c
     const client = createQueryClient();
     client.setQueryData(['project', 1], seed);
     const injector = createInjector([{ provide: QUERY_CLIENT, useValue: client }]);
+    @inject.model({ injector })
     class Project {
-      static injector = injector;
       constructor(readonly props: { id: number }) {}
       name = query(() => ({ key: ['project', this.props.id], fn: load, staleTime: 0 }));
     }
@@ -122,8 +122,8 @@ test('discarded React views never fetch or retain a query after the last unmount
   const injector = createInjector();
   const pending = new Promise<never>(() => {});
   const requests: AbortSignal[] = [];
+  @inject.model({ injector })
   class Project {
-    static injector = injector;
     name = query({
       key: ['project'],
       fn: ({ signal }) => {

@@ -32,8 +32,8 @@ class Product {
 
 test('direct creation is fresh even with a registration and keeps providers local', () => {
   const root = createInjector([Cart]);
+  @inject.model({ providers: [Cart] })
   class Order {
-    static providers = [Cart];
     item = inject(Product, { id: 42 });
     cart = inject.get(Cart);
     self?: Order;
@@ -61,6 +61,36 @@ test('direct creation is fresh even with a registration and keeps providers loca
     expect(a.owner.destroyed).toBe(false);
   });
   root.destroy();
+});
+
+test('inject.model registers local providers for fresh instances and keeps their owner', async () => {
+  using external = createInjector();
+  using owner = createInjector([Cart]);
+  @inject.model({ injector: external, providers: [Cart] })
+  class Details extends Product {}
+
+  const select = vi.fn(() => Details);
+  const { direct, factory, lazy } = owner.run(() => ({
+    direct: inject(Details, { id: 1 }),
+    factory: inject.factory(Details),
+    lazy: inject.lazy(async () => ({
+      get default() {
+        return select();
+      },
+    })),
+  }));
+  await Promise.resolve();
+  const models = [direct, factory({ id: 2 }), await lazy({ id: 3 }), await lazy({ id: 4 })];
+  expect(select).toHaveBeenCalledOnce();
+  expect(new Set(models.map((model) => model.cart)).size).toBe(models.length);
+  for (const model of models) {
+    expect(model.owner.parent).toBe(owner);
+    expect(model.cart.owner).toBe(model.owner);
+    expect(model.cart).not.toBe(owner.get(Cart));
+  }
+  owner.destroy();
+  for (const model of models) expect(model.cart.owner.destroyed).toBe(true);
+  expect(external.destroyed).toBe(false);
 });
 
 test('scoped registers locally and singleton ignores child overrides and isolates roots', () => {

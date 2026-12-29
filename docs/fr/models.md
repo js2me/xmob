@@ -88,7 +88,7 @@ export class Images {
 
 ### Une fabrique par composant {#one-factory-per-mount}
 
-Un fournisseur déclaré dans `Avatar.providers` rend l’instance locale d’`ImagesFactory` disponible avant l’initialisation des champs du modèle.
+Chaque `Avatar` a sa propre instance de `ImagesFactory`. Elle est disponible dès l’initialisation des champs, avant l’exécution du corps du constructeur.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -102,9 +102,8 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
+@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  static providers = [ImagesFactory];
-
   private factory = inject.get(ImagesFactory);
 
   constructor(readonly props: Props) {}
@@ -130,7 +129,7 @@ React peut évaluer un getter plusieurs fois lors de l’hydratation. Évitez d�
 
 ### Une fabrique partagée {#one-factory-per-root}
 
-Une fabrique sans état peut servir toute l’application. Retirez `static providers` de `Avatar` pour que le fournisseur local ne masque pas le fournisseur partagé.
+Une fabrique sans état peut servir toute l’application. Retirez `@inject.model({ providers: [ImagesFactory] })` de `Avatar` pour que le fournisseur local ne masque pas le fournisseur partagé.
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -144,36 +143,17 @@ class ImagesFactory {
 }
 ```
 
-Deux composants de premier niveau ont par défaut des injecteurs racines distincts. Pour partager une instance de `ImagesFactory`, déclarez `static injector = root` sur les deux modèles ou placez les composants sous un modèle commun.
+Deux composants de premier niveau ont par défaut des injecteurs racines distincts. Pour partager une instance de `ImagesFactory`, déclarez `@inject.model({ injector: root })` sur les deux modèles ou placez les composants sous un modèle commun.
 
 ## Injecteur parent et fournisseurs locaux {#component-options}
 
-`static injector` a priorité sur l’injecteur du composant parent. Chaque instance du modèle dispose de son propre injecteur enfant. xmob y enregistre les `static providers` avant l’initialisation des champs.
+Le champ `injector` de [`@inject.model`](api/inject.md#model) a priorité sur l’injecteur du composant parent. À chaque montage, xmob crée un injecteur enfant et y enregistre les `providers`.
 
-```tsx
-import { component, createInjector, inject } from '@xmob/core';
+<<< ../../examples/models/app.tsx
 
-const API_URL = inject.token<string>('API_URL');
-export const root = createInjector([{ provide: API_URL, useValue: '/api' }]);
+Deux montages du même `App` ont chacun leur `Cart` et partagent une instance de `Session`. Démonter un `App` libère son `Cart`. Appelez `destroy()` à la fermeture de l’application pour libérer `root` et `Session`.
 
-class Cart {}
-class Session {}
-
-class AppModel {
-  static injector = root;
-  static providers = [Cart];
-
-  url = inject.get(API_URL);
-  cart = inject.get(Cart);
-  session = inject.singleton(Session);
-}
-
-export const App = component(AppModel, (app) => <span>{app.url}</span>);
-```
-
-Deux composants `App` montés ont chacun leur instance de `Cart` et partagent la même instance de `Session`. Le démontage d’un `App` libère son `Cart`. L’injecteur `root` et `Session` restent disponibles jusqu’à l’appel de `root.destroy()`.
-
-Pour le [SSR](ssr.md#per-request-state), déclarez le modèle racine et l’injecteur dans le gestionnaire de requête.
+`createApp('/api')` et `createApp('/test')` créent deux injecteurs racines indépendants. Chacun a sa propre valeur de `API_URL` et sa propre instance de `Session`. Pour le [SSR](ssr.md#per-request-state), créez une racine par requête.
 
 ## Quand démarrer et arrêter les abonnements {#startup-and-cleanup}
 

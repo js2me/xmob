@@ -33,9 +33,9 @@ root.destroy();
 
 ## Où enregistrer un service {#register-providers}
 
-Pour donner à chaque [modèle de composant](models.md#choose-a-factory-lifetime) son propre service, déclarez `static providers = [Service]`. xmob enregistre ces fournisseurs avant l’initialisation des champs et l’exécution du constructeur. L’enregistrement local prime sur celui du parent.
+Pour créer une instance de `Service` par [modèle de composant](models.md#choose-a-factory-lifetime), ajoutez `@inject.model({ providers: [Service] })` au-dessus de la classe. Le fournisseur local a priorité sur celui du parent et il est disponible dès l’initialisation des champs.
 
-`static providers` accepte les mêmes entrées que `createInjector()`. Choisissez l’injecteur parent avec [`static injector`](models.md#component-options). Pour remplacer des dépendances dans un test, utilisez [`createModel`](api/create-model.md#parameters).
+`providers` accepte les mêmes entrées que `createInjector()`. Choisissez l’injecteur parent avec [`@inject.model({ injector: root })`](models.md#component-options). Pour remplacer des dépendances dans un test, utilisez [`createModel`](api/create-model.md#parameters).
 
 | Enregistrement                                               | Qui crée et libère la valeur ?                                                                               |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -72,7 +72,7 @@ class ProductPage {
 }
 ```
 
-La fabrique conserve l’injecteur de `ProductPage` et fonctionne après `await`. Chaque instance de `Product` reçoit un injecteur enfant pour ses `static providers`. La destruction du parent libère les modèles, leurs requêtes et leurs abonnements. Utilisez [`using`](api/inject.md#lazy) pour libérer une instance plus tôt.
+La fabrique conserve l’injecteur de `ProductPage` et fonctionne après `await`. Chaque instance de `Product` reçoit un injecteur enfant pour ses `providers`. La destruction du parent libère les modèles, leurs requêtes et leurs abonnements. Utilisez [`using`](api/inject.md#lazy) pour libérer une instance plus tôt.
 
 ## Comment inject trouve une dépendance {#resolve-dependencies}
 

@@ -114,7 +114,7 @@ xmob は [MobX API の一部](api.md)を実装しています。まず MobX の�
 
 React と Solid はどちらも `@xmob/core` の `component(Model, view)` を使います。コンポーネントはレンダー関数の外で定義します。モデルのコンストラクターは props を受け取ります。`inject` はフィールドの初期化時やコンストラクターで呼べます。
 
-`component` の第 3 引数にあった `injector` と `providers` は、モデルクラスの `static injector` と `static providers` に移します。第 3 引数に指定できるのは [`fallback`](api/component.md#fallback) だけです。
+モデルクラスに [`@inject.model({ injector: root, providers: [Images] })`](api/inject.md#model) を付けて依存先を指定します。`component` の第 3 引数に指定できるのは [`fallback`](api/component.md#fallback) だけです。
 
 xmob を更新する際は、既存の検索用の `inject(Token)` を `inject.get(Token)` または `inject.optional(Token)` に変更します。`inject(DestroyRef)` は `inject.get(Injector)` に変更します。コア、アダプター、Vite プラグインを一緒に更新してください。
 
@@ -127,9 +127,8 @@ class Images {
   }
 }
 
+@inject.model({ providers: [Images] })
 class Avatar {
-  static providers = [Images];
-
   private images = inject.get(Images);
 
   constructor(readonly props: { id: string }) {}
@@ -148,8 +147,8 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `withPropsViewModel` とペイロード              | `component(Model, view)` と `constructor(readonly props: Props)`                              |
 | 子から読めるモデルを各コンポーネントに持たせる | マウントごとにモデルが作られ、子は `inject.get(ParentModel)` で取得します。                   |
-| サブツリーでサービスを共有する                 | 最も近い共通の親モデルに `static providers = [Images]` を宣言します。                         |
-| モジュールのインジェクターを使う               | モジュールのルートモデルに `static injector = connection.injector` を指定します。             |
+| サブツリーでサービスを共有する                 | 最も近い共通の親モデルに `@inject.model({ providers: [Images] })` を宣言します。              |
+| モジュールのインジェクターを使う               | モジュールのルートモデルに `@inject.model({ injector: connection.injector })` を指定します。  |
 | ブラウザーで一度だけ実行する                   | モデルに `onMount(signal: AbortSignal)` を定義します。                                        |
 | `unmountSignal`                                | `inject.get(Injector).signal`                                                                 |
 | 処理を取り消す、または購読を解除する           | `autorun(({ onCleanup }) => ...)`、`Injector.onDestroy`、`ngOnDestroy` のいずれかを使います。 |
@@ -160,7 +159,7 @@ xmob は同じ props オブジェクトを直接更新します。最新の ID �
 - **React と Solid**　`fallback` を省略すると、サーバーでコンポーネント全体の HTML を描画します。`fallback: null` を指定すると、ブラウザーでのみモデルを作成します。React は描画前に props の変更を反映します。
 - **ブラウザー API**　`xmob()` を使うと両フレームワークでモデルのコンストラクターに単独で書いた `fetch`、`setTimeout`、`setInterval` はマウントまで待ちます。独自のクライアント、戻り値を保存する呼び出し、フィールドの初期化時に始めていた処理には [`onMount(signal)`](ssr.md#custom-startup-with-onmount) を使います。prop 変更時にやり直すには [`onCleanup` 付きの `autorun`](reactions.md#restart-work-when-inputs-change) を使います。
 - **Solid**　現在の Solid の所有者がモデルのインジェクターも所有します。JSX の子要素は遅延評価されるので、親モデルを取得できます。ID の変更時にモデルを作り直すには Solid のキー付き境界、React では `key` を使います。
-- **共有サービス**　`static injector` で指定するインジェクターは作成元が管理します。アプリやリクエストの終了時に `destroy()` を呼んでください。
+- **共有サービス**　`@inject.model({ injector: root })` で指定するインジェクターは作成元が管理します。アプリやリクエストの終了時に `destroy()` を呼んでください。
 
 [`FileList`](../examples/file-list.tsx) と[そのモデル](../examples/review.ts)は[子孫とサービスを共有する](scopes.md)例です。
 

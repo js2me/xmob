@@ -114,7 +114,7 @@ xmob реалізує [частину API MobX](api.md). Спочатку пер
 
 І React, і Solid використовують `component(Model, view)` із `@xmob/core`. Оголосіть компонент поза функцією рендерингу. Конструктор моделі отримує пропси. Модель може викликати `inject` в ініціалізаторі поля чи конструкторі.
 
-Перенесіть `injector` і `providers` з третього аргументу `component` у поля класу `static injector` і `static providers`. У третьому аргументі залишився лише [`fallback`](api/component.md#fallback).
+Задайте залежності над класом моделі через [`@inject.model({ injector: root, providers: [Images] })`](api/inject.md#model). Третій аргумент `component` приймає лише [`fallback`](api/component.md#fallback).
 
 Під час оновлення xmob замініть попередній пошук через `inject(Token)` на `inject.get(Token)` або `inject.optional(Token)`. Замість `inject(DestroyRef)` використовуйте `inject.get(Injector)`. Оновіть core, адаптер і плагін Vite разом.
 
@@ -127,9 +127,8 @@ class Images {
   }
 }
 
+@inject.model({ providers: [Images] })
 class Avatar {
-  static providers = [Images];
-
   private images = inject.get(Images);
 
   constructor(readonly props: { id: string }) {}
@@ -148,8 +147,8 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `withPropsViewModel` і передані дані                                | `component(Model, view)` і `constructor(readonly props: Props)`                                                 |
 | Дати кожному компоненту модель, доступну дочірнім компонентам       | Під час кожного монтування створюється модель. Дочірні компоненти отримують її через `inject.get(ParentModel)`. |
-| Використовувати спільний сервіс у піддереві                         | Оголосіть `static providers = [Images]` у моделі найближчого спільного предка.                                  |
-| Використати інжектор модуля                                         | Задайте `static injector = connection.injector` у кореневій моделі модуля.                                      |
+| Використовувати спільний сервіс у піддереві                         | Оголосіть `@inject.model({ providers: [Images] })` у моделі найближчого спільного предка.                       |
+| Використати інжектор модуля                                         | Задайте `@inject.model({ injector: connection.injector })` у кореневій моделі модуля.                           |
 | Один раз виконати код у браузері                                    | Визначте `onMount(signal: AbortSignal)` у моделі.                                                               |
 | `unmountSignal`                                                     | `inject.get(Injector).signal`                                                                                   |
 | Скасувати операцію або припинити підписку                           | Використайте `autorun(({ onCleanup }) => ...)`, `Injector.onDestroy` або `ngOnDestroy`.                         |
@@ -160,7 +159,7 @@ xmob оновлює той самий об’єкт пропсів на місц
 - **React і Solid.** Без `fallback` сервер поверне повну розмітку компонента. З `fallback: null` модель створюється лише в браузері. React застосовує зміни пропсів до відображення сторінки.
 - **API браузера.** З `xmob()` в обох фреймворках окремі виклики `fetch`, `setTimeout` й `setInterval` у конструкторах моделей чекають на монтування. Використовуйте [`onMount(signal)`](ssr.md#custom-startup-with-onmount) для власних клієнтів, викликів зі збереженням результату й операцій, які раніше запускалися в ініціалізаторах полів. Щоб перезапускати операцію після зміни пропса, використайте [`autorun` з `onCleanup`](reactions.md#restart-work-when-inputs-change).
 - **Solid.** Поточний власник у Solid володіє й інжектором моделі. Дочірні елементи JSX обчислюються ліниво, тому можуть знайти батьківську модель. Щоб створити нову модель після зміни ідентифікатора, використайте блок із ключем у Solid або `key` у React.
-- **Спільні сервіси.** За інжектор із `static injector` відповідає код, який його створив. Викличте `destroy()`, коли робота застосунку або запит завершиться.
+- **Спільні сервіси.** За інжектор із `@inject.model({ injector: root })` відповідає код, який його створив. Викличте `destroy()`, коли робота застосунку або запит завершиться.
 
 У [`FileList`](../examples/file-list.tsx) та [його моделях](../examples/review.ts) показано, як [надати спільний сервіс дочірнім компонентам](scopes.md).
 

@@ -88,7 +88,7 @@ export class Images {
 
 ### コンポーネントごとのファクトリー {#one-factory-per-mount}
 
-`Avatar.providers` に登録したローカルな `ImagesFactory` は、モデルのフィールドが初期化される前から利用できます。
+`Avatar` のインスタンスごとに専用の `ImagesFactory` が用意されます。コンストラクター本体の実行前に、フィールドの初期化時から取得できます。
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -102,9 +102,8 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
+@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  static providers = [ImagesFactory];
-
   private factory = inject.get(ImagesFactory);
 
   constructor(readonly props: Props) {}
@@ -130,7 +129,7 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 ### ファクトリーを共有する {#one-factory-per-root}
 
-状態を持たないファクトリーはアプリ全体で共有できます。ローカルの登録が優先されないように、`Avatar` から `static providers` を削除します。
+状態を持たないファクトリーはアプリ全体で共有できます。ローカルの登録が優先されないように、`Avatar` から `@inject.model({ providers: [ImagesFactory] })` を削除します。
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -144,36 +143,17 @@ class ImagesFactory {
 }
 ```
 
-最上位のコンポーネントは既定でそれぞれ別のルートインジェクターを使います。`ImagesFactory` のインスタンスを共有するには、両方のモデルに `static injector = root` を設定するか、共通のモデルの下に配置します。
+最上位のコンポーネントは既定でそれぞれ別のルートインジェクターを使います。`ImagesFactory` のインスタンスを共有するには、両方のモデルに `@inject.model({ injector: root })` を設定するか、共通のモデルの下に配置します。
 
 ## 親インジェクターとローカルプロバイダー {#component-options}
 
-`static injector` は親コンポーネントのインジェクターよりも優先されます。xmob はモデルのインスタンスごとに子インジェクターを作成し、フィールドを初期化する前に `static providers` を登録します。
+[`@inject.model`](api/inject.md#model) の `injector` は親コンポーネントのインジェクターよりも優先されます。マウントのたびに xmob は子インジェクターを作成し、そこに `providers` を登録します。
 
-```tsx
-import { component, createInjector, inject } from '@xmob/core';
+<<< ../../examples/models/app.tsx
 
-const API_URL = inject.token<string>('API_URL');
-export const root = createInjector([{ provide: API_URL, useValue: '/api' }]);
+同じ `App` を 2 つマウントすると、`Cart` はそれぞれ別のインスタンスになり、`Session` は共有されます。一方の `App` をアンマウントすると、その `Cart` が解放されます。アプリの終了時に `destroy()` を呼ぶと `root` と `Session` が解放されます。
 
-class Cart {}
-class Session {}
-
-class AppModel {
-  static injector = root;
-  static providers = [Cart];
-
-  url = inject.get(API_URL);
-  cart = inject.get(Cart);
-  session = inject.singleton(Session);
-}
-
-export const App = component(AppModel, (app) => <span>{app.url}</span>);
-```
-
-`App` を 2 つマウントすると、`Cart` はそれぞれ別のインスタンスになり、`Session` は共有されます。一方の `App` をアンマウントすると、その `Cart` が解放されます。`root` と `Session` は `root.destroy()` を呼ぶまで利用できます。
-
-[SSR](ssr.md#per-request-state) ではリクエストハンドラー内でルートモデルとインジェクターを宣言します。
+`createApp('/api')` と `createApp('/test')` は別々のルートインジェクターを作ります。それぞれに固有の `API_URL` と `Session` があります。[SSR](ssr.md#per-request-state) では、リクエストごとにルートインジェクターを作成してください。
 
 ## 購読の開始と解除 {#startup-and-cleanup}
 

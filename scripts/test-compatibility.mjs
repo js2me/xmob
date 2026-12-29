@@ -45,6 +45,8 @@ try {
   ]);
 
   // Resolve the installed package through Node, including its public exports map.
+  cpSync('scripts/check-model-completions.mjs', join(app, 'check-model-completions.mjs'));
+  run('node', ['check-model-completions.mjs']);
   run('node_modules/.bin/xmob', ['generate', '--help']);
   run('node_modules/.bin/xmob', ['generate', 'api', '--help']);
   run('node', [
@@ -142,6 +144,7 @@ try {
       // Check runtime declarations in a consumer without optional tooling.
       'node_modules/@xmob/routing/dist/index.d.ts',
       'node_modules/@xmob/queries-api/dist/index.d.ts',
+      'examples/models/app.tsx',
       'examples/models/product-page.ts',
       'examples/models/viewport.tsx',
       'examples/' + framework + '/main.tsx',

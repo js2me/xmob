@@ -114,7 +114,7 @@ If you’re replacing `mobx-view-model` with xmob’s component models, start wi
 
 Both React and Solid use `component(Model, view)` from `@xmob/core`. Define the component outside the render function. Its constructor receives the props. The model can call `inject` in a field initializer or the constructor.
 
-Move `injector` and `providers` from the third argument of `component` to `static injector` and `static providers` on the model. Only [`fallback`](api/component.md#fallback) remains in the third argument.
+Use [`@inject.model({ injector: root, providers: [Images] })`](api/inject.md#model) on the model class. The only option in the third argument of `component` is [`fallback`](api/component.md#fallback).
 
 When upgrading xmob, replace existing `inject(Token)` lookups with `inject.get(Token)` or `inject.optional(Token)`. Replace `inject(DestroyRef)` with `inject.get(Injector)`. Upgrade the core, renderer and Vite plugin together.
 
@@ -127,9 +127,8 @@ class Images {
   }
 }
 
+@inject.model({ providers: [Images] })
 class Avatar {
-  static providers = [Images];
-
   private images = inject.get(Images);
 
   constructor(readonly props: { id: string }) {}
@@ -144,23 +143,23 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 Changing `props.id` preserves the `Avatar` instance. If a service constructor needs that prop, [inject a factory](models.md#choose-a-factory-lifetime) and call it from a computed getter. The [`autorun` test](../tests/solid-di.test.ts) covers request cancellation and late responses.
 
-| What your code does today                         | How to do it in xmob                                                          |
-| ------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `withPropsViewModel` and payload                  | `component(Model, view)` and `constructor(readonly props: Props)`             |
-| Give each component a model its children can read | Each mount creates a model. Children get it with `inject.get(ParentModel)`.   |
-| Share a service within a subtree                  | Declare `static providers = [Images]` on the closest common parent model.     |
-| Use a module’s injector                           | Set `static injector = connection.injector` on the module’s root model.       |
-| Run code once in the browser                      | Define `onMount(signal: AbortSignal)` on the model.                           |
-| `unmountSignal`                                   | `inject.get(Injector).signal`                                                 |
-| Cancel work or stop subscriptions                 | Use `autorun(({ onCleanup }) => ...)`, `Injector.onDestroy` or `ngOnDestroy`. |
-| Look up a child by ID to call a method            | Put the shared action in a service on the closest common parent.              |
+| What your code does today                         | How to do it in xmob                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `withPropsViewModel` and payload                  | `component(Model, view)` and `constructor(readonly props: Props)`                    |
+| Give each component a model its children can read | Each mount creates a model. Children get it with `inject.get(ParentModel)`.          |
+| Share a service within a subtree                  | Declare `@inject.model({ providers: [Images] })` on the closest common parent model. |
+| Use a module’s injector                           | Set `@inject.model({ injector: connection.injector })` on the module’s root model.   |
+| Run code once in the browser                      | Define `onMount(signal: AbortSignal)` on the model.                                  |
+| `unmountSignal`                                   | `inject.get(Injector).signal`                                                        |
+| Cancel work or stop subscriptions                 | Use `autorun(({ onCleanup }) => ...)`, `Injector.onDestroy` or `ngOnDestroy`.        |
+| Look up a child by ID to call a method            | Put the shared action in a service on the closest common parent.                     |
 
 xmob updates the same props object in place. Read `this.props.id` in a getter, an `autorun` callback or JSX to see the latest ID. Copying the ID into a field in the constructor freezes that initial value. Props are shallow, so objects and functions keep their identity. Keep local edits in separate observable fields.
 
 - **React and Solid.** Omit `fallback` to render the full component on the server. With `fallback: null`, the model is created only in the browser. React applies prop changes before paint.
 - **Browser APIs.** With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in model constructors wait for mount in both frameworks. Use [`onMount(signal)`](ssr.md#custom-startup-with-onmount) for custom clients, calls whose results you store and work previously started in field initializers. To restart work when a prop changes, use [`autorun` with `onCleanup`](reactions.md#restart-work-when-inputs-change).
 - **Solid.** The current Solid owner also owns the model’s injector. JSX children are evaluated lazily, so they can look up the parent model. To create a fresh model when an ID changes, use a keyed boundary in Solid or `key` in React.
-- **Shared services.** The code that creates the parent specified by `static injector` owns it. Call `destroy()` when the application or request ends.
+- **Shared services.** The code that creates the parent specified by `@inject.model({ injector: root })` owns it. Call `destroy()` when the application or request ends.
 
 See [`FileList`](../examples/file-list.tsx) and [its models](../examples/review.ts) for an example of a [service shared with descendants](scopes.md).
 

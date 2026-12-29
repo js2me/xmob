@@ -4,18 +4,19 @@ L’injecteur courant gère les [modèles créés avec `inject`](/fr/di.md#owned
 
 ## Comment appeler inject {#models}
 
-| Appel                                         | Résultat                                                        |
-| --------------------------------------------- | --------------------------------------------------------------- |
-| `inject(Cart)`                                | Une nouvelle instance du modèle `Cart` à chaque appel           |
-| `inject(Product, { id })`                     | Une nouvelle instance de `Product` même à `id` identique        |
-| `inject.singleton(Session)`                   | Une instance de `Session` par injecteur racine                  |
-| `inject.scoped(Cart)`                         | Une instance de `Cart` propre à l’injecteur courant             |
-| `inject.factory(Product)`                     | Une fabrique synchrone d’instances de `Product`                 |
-| `inject.lazy(() => import('./product-form'))` | Une fabrique asynchrone d’instances de `ProductForm`            |
-| `inject.get(token, options?)`                 | La valeur du fournisseur le plus proche pour `token`            |
-| `inject.optional(token, options?)`            | La valeur de `get` ou `null` si aucun fournisseur ne correspond |
-| `inject.token<string>('API_URL')`             | Une nouvelle clé pour une valeur de type `string`               |
-| `inject.token.shared<string>(id)`             | La même clé pour un même `id` dans plusieurs bundles            |
+| Appel                                              | Résultat                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------- |
+| `inject(Cart)`                                     | Une nouvelle instance du modèle `Cart` à chaque appel           |
+| `inject(Product, { id })`                          | Une nouvelle instance de `Product` même à `id` identique        |
+| `inject.singleton(Session)`                        | Une instance de `Session` par injecteur racine                  |
+| `inject.scoped(Cart)`                              | Une instance de `Cart` propre à l’injecteur courant             |
+| `inject.factory(Product)`                          | Une fabrique synchrone d’instances de `Product`                 |
+| `inject.lazy(() => import('./product-form'))`      | Une fabrique asynchrone d’instances de `ProductForm`            |
+| `inject.get(token, options?)`                      | La valeur du fournisseur le plus proche pour `token`            |
+| `inject.optional(token, options?)`                 | La valeur de `get` ou `null` si aucun fournisseur ne correspond |
+| `inject.token<string>('API_URL')`                  | Une nouvelle clé pour une valeur de type `string`               |
+| `inject.token.shared<string>(id)`                  | La même clé pour un même `id` dans plusieurs bundles            |
+| [`@inject.model({ injector, providers })`](#model) | Fournisseurs locaux du modèle et injecteur parent               |
 
 ## Chargement différé d’un modèle {#lazy}
 
@@ -36,6 +37,27 @@ Pour un export nommé, utilisez `inject.lazy(() => import('./product-form').then
 <<< ../../../examples/models/dialog.ts
 
 :::
+
+## @inject.model {#model}
+
+Les deux champs de `ModelDependencies` sont facultatifs. Une classe sans configuration se passe de décorateur. La déclaration de `@inject.model` ne nécessite pas d’injecteur actif.
+
+```ts
+import { inject } from '@xmob/core';
+
+class Cart {}
+
+@inject.model({ providers: [Cart] })
+class Page {
+  cart = inject.get(Cart);
+}
+```
+
+`providers` déclare les dépendances disponibles dès l’initialisation des champs. Chaque instance de `Page` a son propre `Cart`. Ses composants enfants retrouvent la même instance avec `inject.get(Cart)`.
+
+`injector` définit [l’injecteur parent](/fr/models.md#component-options) pour `component` et `createModel`. Avec `inject`, le parent reste l’injecteur courant. Avec `inject.factory` et `inject.lazy`, c’est celui qui a créé la fabrique. Les `providers` locaux s’appliquent dans tous les cas.
+
+Une sous-classe hérite des options omises dans son décorateur. Si elle définit `providers`, sa liste remplace entièrement celle de la classe parente.
 
 ## Rechercher un fournisseur {#lookup}
 
@@ -80,8 +102,8 @@ class Client {
   url = inject.get(API_URL);
 }
 
+@inject.model({ providers: [{ provide: API_URL, useValue: '/api' }] })
 class Page {
-  static providers = [{ provide: API_URL, useValue: '/api' }];
   client = inject(Client);
 }
 ```

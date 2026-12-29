@@ -103,14 +103,13 @@ test('Solid passes live props to a fallback and disposes it before creating the 
   expect(events).toEqual(['loader 2', 'show', 'release', 'model 2', 'mount', 'stop']);
 });
 
-test('a Solid model can select a static parent inside a different view tree', () => {
+test('a Solid model can select an explicit parent inside a different view tree', () => {
   const token = inject.token<string>('key');
   using root = createInjector([{ provide: token, useValue: 'root' }]);
-  class Parent {
-    static providers = [{ provide: token, useValue: 'parent' }];
-  }
+  @inject.model({ providers: [{ provide: token, useValue: 'parent' }] })
+  class Parent {}
+  @inject.model({ injector: root })
   class Child {
-    static injector = root;
     name = inject.get(token);
   }
   const seen: string[] = [];
@@ -220,9 +219,8 @@ test('a lazy JSX read after mount resolves once and cleans up with the enclosing
       autorun(() => events.push(count.get()));
     }
   }
-  class Status {
-    static providers = [Logger];
-  }
+  @inject.model({ providers: [Logger] })
+  class Status {}
   let status!: Status;
   let lookup!: () => Logger | undefined;
   function Subcomp() {

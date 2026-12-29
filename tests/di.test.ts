@@ -13,6 +13,7 @@ import {
   type Token,
   type Provider,
   type InjectOptions,
+  type ModelDependencies,
 } from '@xmob/core';
 
 test('both public entry points share one injector, token and lifetime API', () => {
@@ -29,6 +30,7 @@ test('both public entry points share one injector, token and lifetime API', () =
   expectTypeOf<Token<string>>().toEqualTypeOf<di.Token<string>>();
   expectTypeOf<Provider<string>>().toEqualTypeOf<di.Provider<string>>();
   expectTypeOf<InjectOptions>().toEqualTypeOf<di.InjectOptions>();
+  expectTypeOf<ModelDependencies>().toEqualTypeOf<di.ModelDependencies>();
   expect(Object.keys(di).sort()).toEqual(Object.keys(api).sort());
   for (const key of Object.keys(api) as (keyof typeof api)[]) expect(api[key]).toBe(di[key]);
 

@@ -8,8 +8,8 @@ const Counter = inject.token.shared<{ count: number }>('example/v1/counter');
 export let destroyed = 0;
 
 export function mount({ injector }: ModuleContext) {
+  @inject.model({ injector })
   class Panel {
-    static injector = injector;
     shared = inject.get(Counter);
     local = 0;
     constructor() {

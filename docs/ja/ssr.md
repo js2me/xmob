@@ -80,7 +80,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 ## リクエストごとに状態を分ける {#per-request-state}
 
-`createPage` 内でインジェクターを作成し、`Header` クラスを宣言します。同時に処理するリクエストごとに別のサービスインスタンスが作られます。共有クラスの `Header.injector` を書き換えると、別のリクエストのデータが見えてしまうおそれがあります。
+`createPage` 内で `root` を作成し、`Header` を宣言すると、リクエストごとに異なる `Project` の値を使えます。モジュールのトップレベルで `root` を作成すると、すべてのリクエストで共有されます。
 
 ```tsx
 // page.tsx
@@ -91,8 +91,8 @@ const Project = inject.token<string>('project');
 export function createPage(project: string) {
   const root = createInjector([{ provide: Project, useValue: project }]);
 
+  @inject.model({ injector: root })
   class Header {
-    static injector = root;
     project = inject.get(Project);
   }
 

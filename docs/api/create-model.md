@@ -23,7 +23,7 @@ scope.destroy();
 
 ## Parameters
 
-Pass the same model class you would use with [`component`](component.md#parameters-and-result), followed by the initial props. Use `ModelOptions` to override dependencies for one instance. The `injector` option takes precedence over `static injector`. If both lists register the same token, the entry in `providers` takes precedence over the one in `static providers`.
+Pass the same model class as for [`component`](component.md#parameters-and-result), followed by the initial props. `ModelOptions` overrides [`@inject.model`](inject.md#model) for one instance. `injector` replaces the parent. Entries in `providers` replace only the bindings with matching tokens.
 
 By default, subscriptions and `onMount` start as you create the model. With `deferred: true`, the constructor still runs immediately. Call `scope.injector.activate()` to start the subscriptions and `onMount`. Always call `destroy()` when you’re done, even if you skipped activation.
 

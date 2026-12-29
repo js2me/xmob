@@ -9,8 +9,8 @@ class Feed {
   }
 }
 
+@inject.model({ providers: [Feed] })
 class Results implements OnMount {
-  static providers = [Feed];
   title = 'ready';
   feed = inject.get(Feed);
 

@@ -24,7 +24,7 @@ Activez [`xmob()` dans Vite](/fr/vite.md). Modifier les props conserve l’insta
 
 - `Model: ModelType<P, M>` est une classe. Son constructeur reçoit un objet de props que xmob met à jour sur place. Lisez une prop dans le JSX ou dans un [getter calculé](computed.md) pour suivre les modifications de cette propriété de premier niveau.
 - `view(model)` reçoit l’instance de `M`. Le composant accepte les mêmes props `P` que le constructeur et affiche ce que renvoie `view`.
-- Le troisième argument facultatif, `ComponentOptions<P>`, accepte uniquement `fallback`. Déclarez [l’injecteur parent et les fournisseurs locaux](/fr/models.md#component-options) sur la classe du modèle.
+- Le troisième argument facultatif, `ComponentOptions<P>`, accepte uniquement `fallback`. Configurez les dépendances du modèle avec [`@inject.model`](/fr/models.md#component-options).
 
 ## Contenu provisoire avant le montage dans le navigateur {#fallback}
 

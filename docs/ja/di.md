@@ -33,9 +33,9 @@ root.destroy();
 
 ## サービスの登録先 {#register-providers}
 
-[コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに専用のサービスを用意するには `static providers = [Service]` を宣言します。xmob はフィールドの初期化やコンストラクターの実行前にプロバイダーを登録します。親の登録よりローカルの登録が優先されます。
+[コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに `Service` を作成するには、クラスに `@inject.model({ providers: [Service] })` を付けます。ローカルの登録は親の登録より優先され、フィールドの初期化時から利用できます。
 
-`static providers` には `createInjector()` と同じ形式の登録を指定できます。親インジェクターは [`static injector`](models.md#component-options) で選択します。テストで依存先を差し替えるには [`createModel`](api/create-model.md#parameters) を使います。
+`providers` には `createInjector()` と同じ形式の登録を指定できます。親インジェクターは [`@inject.model({ injector: root })`](models.md#component-options) で選択します。テストで依存先を差し替えるには [`createModel`](api/create-model.md#parameters) を使います。
 
 | 登録方法                                                     | 値を作成・解放するのは誰か                                                          |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
@@ -72,7 +72,7 @@ class ProductPage {
 }
 ```
 
-ファクトリーは `ProductPage` のインジェクターを保持するので、`await` の後でも使えます。各 `Product` インスタンスには `static providers` 用の子インジェクターがあります。親を破棄するとモデルとそのリクエストや購読が解放されます。早めに解放するには [`using`](api/inject.md#lazy) を使います。
+ファクトリーは `ProductPage` のインジェクターを保持するので、`await` の後でも使えます。各 `Product` インスタンスには `providers` 用の子インジェクターがあります。親を破棄するとモデルとそのリクエストや購読が解放されます。早めに解放するには [`using`](api/inject.md#lazy) を使います。
 
 ## inject が依存先を探す手順 {#resolve-dependencies}
 

@@ -48,8 +48,8 @@ test('nested models share parent services, keep live props and dispose on key ch
   const seen = new Set<Panel>();
   const active = new Set<Panel>();
   const log: string[] = [];
+  @inject.model({ injector: parent })
   class Panel {
-    static injector = parent;
     name = inject.get(Name);
     scope = inject.get(Injector);
     constructor(readonly props: { label: string; extra?: string }) {
@@ -211,14 +211,13 @@ test('React preserves ready-made JSX, a render function and null during SSR', ()
   expect(renderToString(<Empty id={4} />)).toBe('');
 });
 
-test('an explicit static parent takes precedence over the surrounding React model', async () => {
+test('an explicit parent injector takes precedence over the surrounding React model', async () => {
   const key = inject.token<string>('key');
   using root = createInjector([{ provide: key, useValue: 'root' }]);
-  class Outer {
-    static providers = [{ provide: key, useValue: 'outer' }];
-  }
+  @inject.model({ providers: [{ provide: key, useValue: 'outer' }] })
+  class Outer {}
+  @inject.model({ injector: root })
   class Inner {
-    static injector = root;
     value = inject.get(key);
   }
   class Row {
@@ -296,8 +295,8 @@ test('restoring a suspended subtree waits for a fresh parent scope', async () =>
 test('a parent disconnected between render and commit cannot start a late subscription', async () => {
   const parent = createInjector();
   const start = vi.fn();
+  @inject.model({ injector: parent })
   class Panel {
-    static injector = parent;
     constructor() {
       autorun(start);
     }
@@ -429,8 +428,8 @@ test('an abandoned tree does not activate views, services or reactions, even thr
     }
   }
   const parent = createInjector([Service]);
+  @inject.model({ injector: parent })
   class Model {
-    static injector = parent;
     service = inject.get(Service);
     constructor() {
       autorun(() => events.push('autorun ' + source.get()));
@@ -622,8 +621,8 @@ test('destroying the host disconnects a mounted model and drops its view subscri
   const stopped = vi.fn();
   const count = observable.box(2);
   onBecomeUnobserved(count, released);
+  @inject.model({ injector: root })
   class Model {
-    static injector = root;
     constructor() {
       autorun(({ onCleanup: cleanup }) => cleanup(stopped));
     }
@@ -751,8 +750,8 @@ test('a plain child only starts a lazy service when its own Suspense boundary co
     }
   }
   const host = createInjector([Service]);
+  @inject.model({ injector: host })
   class Panel {
-    static injector = host;
     value = value;
   }
   let ready = false;
@@ -824,9 +823,8 @@ test('a child can request a provider for the first time after its parent commits
       });
     }
   }
-  class Panel {
-    static providers = [Service];
-  }
+  @inject.model({ providers: [Service] })
+  class Panel {}
   function Toolbar() {
     return useInjectedObserver((read) => {
       read.get(Panel);
