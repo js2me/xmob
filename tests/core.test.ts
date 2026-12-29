@@ -765,6 +765,47 @@ test('a sparse source can install index getters through its array species', () =
   }
 });
 
+test('saved array methods keep an index getter on Array.prototype reactive', () => {
+  const length = Array.prototype.length;
+  // Keep the temporary getter out of the way of short arrays used by the test runner.
+  const index = length + 127;
+  const rows = observable.array(Array.from({ length: index }, (_, n) => ({ n })));
+  rows.length = index + 1;
+  const { some, every, findIndex, findLast, shift } = rows;
+  const receivers: unknown[] = [];
+  let results: unknown[];
+  try {
+    Object.defineProperty(Array.prototype, index, {
+      configurable: true,
+      get() {
+        receivers.push(this);
+        return { n: index };
+      },
+    });
+    results = [
+      some.call(rows, (row) => row.n === index),
+      every.call(rows, (row) => row.n < index),
+      findIndex.call(rows, (row) => row.n === index),
+      findLast.call(rows, (row) => row.n === index)?.n,
+      shift()?.n,
+    ];
+  } finally {
+    Array.prototype.length = length;
+  }
+  expect(results).toEqual([true, false, index, index, 0]);
+  expect(receivers).toHaveLength(5);
+  for (const receiver of receivers) expect(receiver).toBe(rows);
+  expect(isObservableObject(rows[index - 1])).toBe(true);
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(rows[index - 1].n));
+  try {
+    rows[index - 1].n++;
+    expect(seen).toEqual([index, index + 1]);
+  } finally {
+    stop();
+  }
+});
+
 test('replacing array prototype methods bypasses cached readers and keeps writes observable', () => {
   const rows = observable.array([{ n: 0 }]);
   const saved = rows.some;

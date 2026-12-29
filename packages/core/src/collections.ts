@@ -238,8 +238,10 @@ export function array<T = any>(
   const atom = new Atom();
   // A custom map or species can create getters before the proxy exists. Avoid
   // evaluating any inherited or own getters just to decide on an optimization.
+  // Array.prototype is an array too. An index added to it grows its length,
+  // so saved methods can detect inherited indices at call time without a scan.
   let nativePrototype =
-    Object.getPrototypeOf(initial) === Array.prototype &&
+    Array.prototype === Reflect.getPrototypeOf(initial) &&
     !Object.hasOwn(initial, 'map') &&
     !Object.hasOwn(initial, 'constructor') &&
     Array.prototype.map === nativeMethods.map &&
@@ -248,11 +250,6 @@ export function array<T = any>(
     initial.map((v) => enhance(v, options)),
     atom,
     {
-      // Custom index getters must receive the proxy as their receiver.
-      defineProperty(target, key, descriptor) {
-        nativePrototype = false;
-        return Reflect.defineProperty(target, key, descriptor);
-      },
       get(target, key, receiver) {
         if (key === 'clear') return () => result.splice(0);
         if (key === 'replace')
@@ -274,8 +271,9 @@ export function array<T = any>(
                 target.length &&
                   value === nativeMethods.shift &&
                   receiver === result &&
-                  nativePrototype === Object.getPrototypeOf(target) &&
-                  Object.isExtensible(target)
+                  nativePrototype === Reflect.getPrototypeOf(target) &&
+                  Object.isExtensible(target) &&
+                  !nativePrototype.length
                   ? (atom.reportChanged(), target)
                   : receiver,
                 arguments,
@@ -292,9 +290,10 @@ export function array<T = any>(
           ) {
             if (
               this === result &&
-              nativePrototype === Object.getPrototypeOf(target) &&
+              nativePrototype === Reflect.getPrototypeOf(target) &&
               isFunction(callback) &&
-              (key === 'reduce' ? arguments.length > 1 : arg === undefined)
+              (key === 'reduce' ? arguments.length > 1 : arg === undefined) &&
+              !nativePrototype.length
             ) {
               atom[AtomKey.Read]();
               // Select the callback signature once, before iterating.
@@ -316,6 +315,11 @@ export function array<T = any>(
         if (!Reflect.set(target, key, enhance(value, options))) return false;
         atom.reportChanged();
         return true;
+      },
+      // Custom index getters must receive the proxy as their receiver.
+      defineProperty(target, key, descriptor) {
+        nativePrototype = false;
+        return Reflect.defineProperty(target, key, descriptor);
       },
     },
   ) as IObservableArray<T>;
