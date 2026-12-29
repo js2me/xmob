@@ -14,6 +14,8 @@
 | `inject.lazy(() => import('./product-form'))` | Асинхронная фабрика новых экземпляров `ProductForm`  |
 | `inject.get(token, options?)`                 | Значение ближайшего провайдера для `token`           |
 | `inject.optional(token, options?)`            | Результат `get` или `null`, если провайдер не найден |
+| `inject.token<string>('API_URL')`             | Новый ключ для значения типа `string`                |
+| `inject.token.shared<string>(id)`             | Общий ключ для одинакового `id` в разных сборках     |
 
 ## Ленивая загрузка модели {#lazy}
 
@@ -40,9 +42,9 @@
 Локальный провайдер имеет приоритет над родительским. С `skipSelf` поиск начинается с родительского инжектора.
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
-const Locale = new InjectionToken<string>('locale');
+const Locale = inject.token<string>('locale');
 const root = createInjector([{ provide: Locale, useValue: 'en' }]);
 const page = root.createChild([{ provide: Locale, useValue: 'fr' }]);
 
@@ -65,10 +67,28 @@ root.destroy();
 
 `inject.optional` также принимает `self` и `skipSelf`. Если провайдер не найден, вместо [ошибки xmob 11](/ru/errors/11.md) вы получите `null`. Явно заданное значение `undefined` сохранится. Ошибки провайдера, отсутствие контекста ([xmob 8](/ru/errors/8.md)) и циклы зависимостей ([xmob 10](/ru/errors/10.md)) по-прежнему приводят к исключению.
 
-## InjectionToken и Injectable {#injectiontoken-and-injectable}
+## inject.token и Injectable {#injectiontoken-and-injectable}
 
-- `new InjectionToken<T>(description, { factory })` задаёт типизированный токен со значением по умолчанию. Корневой инжектор создаст его при первом запросе. Без второго аргумента понадобится провайдер. Два токена с одинаковым описанием остаются разными.
-- `InjectionToken.shared<T>(id)` возвращает [общий символ для независимых сборок](/ru/modules.md#independent-bundles) с одним и тем же `id`.
+Объявите ключ один раз на уровне модуля. Для `inject.token` не нужен активный инжектор. Два вызова с одинаковым именем создадут разные ключи.
+
+```ts
+import { inject } from '@xmob/core';
+
+export const API_URL = inject.token<string>('API_URL');
+
+class Client {
+  url = inject.get(API_URL);
+}
+
+class Page {
+  static providers = [{ provide: API_URL, useValue: '/api' }];
+  client = inject(Client);
+}
+```
+
+Если провайдера нет, можно задать значение по умолчанию через `inject.token('API_URL', { factory: () => '/api' })`. TypeScript выведет тип `string`. Каждый корневой инжектор вызовет фабрику при первом обращении и сохранит результат.
+
+- При одинаковом `id` вызов `inject.token.shared<T>(id)` вернёт [один и тот же символ в независимых сборках](/ru/modules.md#independent-bundles).
 - С `@Injectable({ providedIn: 'root' })` у каждого корневого инжектора при первом запросе появится свой экземпляр класса. Ближайший локальный провайдер может его переопределить.
 
 ## Где можно вызвать inject {#injection-context}

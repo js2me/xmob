@@ -5,7 +5,6 @@ import {
   createInjector,
   getCurrentInjector,
   inject,
-  InjectionToken,
   Injector,
   observable,
   reaction,
@@ -99,12 +98,12 @@ test('existing aliases, values and factories take precedence and optional preser
   }
   class Alias extends Session {}
   const external = new Session();
-  const broken = new InjectionToken('broken', {
+  const broken = inject.token('broken', {
     factory() {
       throw Error('offline');
     },
   });
-  const missing = new InjectionToken<undefined>('missing');
+  const missing = inject.token<undefined>('missing');
   const app = createInjector([Session, { provide: Alias, useExisting: Session }]);
   const child = app.createChild([
     { provide: Alias, useValue: external },

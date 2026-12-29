@@ -1,4 +1,4 @@
-import { ScopeKey } from './shared.js';
+import { isFunction, ScopeKey } from './shared.js';
 import { getCurrentInjector } from './context.js';
 import type { OnMount } from './component.js';
 import type { Injector } from './di.js';
@@ -19,14 +19,14 @@ export function mountModel(owner: Injector, model: object) {
   if (!('onMount' in model)) return;
   afterMount(owner, () => {
     const mount = (model as Partial<OnMount>).onMount;
-    if (typeof mount !== 'function') return;
+    if (!isFunction(mount)) return;
     const result = mount.call(model, owner.signal);
-    if (typeof result === 'function') owner.onDestroy(result);
+    if (isFunction(result)) owner.onDestroy(result);
     else if (result) {
       // onDestroy also runs a late disposer if the model closed during await.
       Promise.resolve(result).then(
         (stop) => {
-          if (typeof stop === 'function') owner.onDestroy(stop);
+          if (isFunction(stop)) owner.onDestroy(stop);
         },
         (error) => checkAbort(owner.signal, error),
       );

@@ -84,9 +84,9 @@ Create a separate root injector per SSR request. Concurrent requests then have i
 
 ```tsx
 // page.tsx
-import { InjectionToken, component, createInjector, inject } from '@xmob/core';
+import { component, createInjector, inject } from '@xmob/core';
 
-const Project = new InjectionToken<string>('project');
+const Project = inject.token<string>('project');
 
 class Header {
   project = inject.get(Project);

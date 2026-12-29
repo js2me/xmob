@@ -5,7 +5,9 @@ import type {
   FunctionExpression,
   Identifier,
   JSXIdentifier,
+  MemberExpression,
   Node,
+  OptionalMemberExpression,
   Program,
 } from '@babel/types';
 import type MagicString from 'magic-string';
@@ -28,6 +30,12 @@ const listMethods = new Set([
   'toSorted',
 ]);
 
+function memberName({ property, computed }: MemberExpression | OptionalMemberExpression) {
+  return computed
+    ? property.type === 'StringLiteral' && property.value
+    : property.type === 'Identifier' && property.name;
+}
+
 function isImportedCall(
   callee: NodePath,
   names: string[],
@@ -48,10 +56,7 @@ function isImportedCall(
   }
   if (!callee.isMemberExpression()) return false;
   const object = callee.get('object');
-  const property = callee.get('property');
-  const name = callee.node.computed
-    ? property.isStringLiteral() && property.node.value
-    : property.isIdentifier() && property.node.name;
+  const name = memberName(callee.node);
   if (!name || !names.includes(name) || !object.isIdentifier()) return false;
   const binding = object.scope.getBinding(object.node.name)?.path;
   return (
@@ -128,10 +133,7 @@ function mapCall(value: NodePath) {
     return;
   const callee = parent.get('callee') as NodePath;
   if (!callee.isMemberExpression() && !callee.isOptionalMemberExpression()) return;
-  const { property, computed } = callee.node;
-  const method = computed
-    ? property.type === 'StringLiteral' && property.value
-    : property.type === 'Identifier' && property.name;
+  const method = memberName(callee.node);
   if (value.key === 0) {
     if (method === 'map' || method === 'flatMap') return parent.node;
     return;
@@ -367,6 +369,8 @@ export function componentAnalysis(
         current.injections.push(callee.node);
       } else if (
         callee.isMemberExpression() &&
+        // Declaring a token does not read the current injector.
+        memberName(callee.node) !== 'token' &&
         isImportedCall(callee.get('object'), ['inject'], injectionModules, false)
       ) {
         // Retain the method (get, optional, scoped, ...), replacing only the

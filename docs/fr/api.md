@@ -65,7 +65,7 @@ description: Retrouvez une fonction xmob par paquet, consultez ses arguments et 
 - [`inject(Class, ...args)`](api/inject.md#models) crée une instance à chaque appel. Utilisez `inject.scoped` pour une instance par injecteur et `inject.singleton` pour une instance par injecteur racine.
 - `inject.factory` conserve l’injecteur courant pour les appels ultérieurs. [`inject.lazy`](api/inject.md#lazy) reporte aussi le chargement de la classe au premier appel de la fabrique.
 - Enregistrez les services avec [`createInjector` et `Injector`](api/create-injector.md). Utilisez [`inject.get(Injector)`](api/create-injector.md#lifetime) pour obtenir un signal d’annulation et enregistrer des fonctions de nettoyage.
-- [`inject.get`](api/inject.md) renvoie la valeur du fournisseur le plus proche. En l’absence de fournisseur, `inject.optional` renvoie `null`. Utilisez [`InjectionToken` et `Injectable`](api/inject.md#injectiontoken-and-injectable) pour définir un jeton ou enregistrer une classe.
+- [`inject.get`](api/inject.md) renvoie la valeur du fournisseur le plus proche. En l’absence de fournisseur, `inject.optional` renvoie `null`. Utilisez [`inject.token` et `Injectable`](api/inject.md#injectiontoken-and-injectable) pour définir un jeton ou enregistrer une classe.
 - Consultez l’injecteur courant ou exécutez une fonction avec un autre injecteur grâce à [`getCurrentInjector` et `runInInjectionContext`](api/inject.md#injection-context). Les mêmes fonctions sont disponibles depuis `@xmob/core/di`.
 
 ### Types TypeScript {#typescript-types}

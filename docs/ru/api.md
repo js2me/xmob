@@ -65,7 +65,7 @@ description: Функции xmob по пакетам. Для каждой фун
 - [`inject(Class, ...args)`](api/inject.md#models) создаёт новый экземпляр при каждом вызове. Для одного экземпляра на инжектор используйте `inject.scoped`, на корневой инжектор — `inject.singleton`.
 - `inject.factory` сохраняет текущий инжектор для последующих вызовов. [`inject.lazy`](api/inject.md#lazy) также откладывает загрузку класса до первого вызова фабрики.
 - Зарегистрируйте сервисы с помощью [`createInjector` и `Injector`](api/create-injector.md). Через [`inject.get(Injector)`](api/create-injector.md#lifetime) можно получить сигнал отмены и указать, что сделать при уничтожении инжектора.
-- [`inject.get`](api/inject.md) возвращает значение ближайшего провайдера. Если провайдера нет, `inject.optional` вернёт `null`. Для создания токена и регистрации класса есть [`InjectionToken` и `Injectable`](api/inject.md#injectiontoken-and-injectable).
+- [`inject.get`](api/inject.md) возвращает значение ближайшего провайдера. Если провайдера нет, `inject.optional` вернёт `null`. Для создания токена и регистрации класса есть [`inject.token` и `Injectable`](api/inject.md#injectiontoken-and-injectable).
 - [`getCurrentInjector` и `runInInjectionContext`](api/inject.md#injection-context) позволяют узнать текущий инжектор или выполнить функцию с другим инжектором. Всё для работы с DI также можно импортировать из `@xmob/core/di`.
 
 ### Типы TypeScript {#typescript-types}

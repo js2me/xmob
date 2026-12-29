@@ -14,6 +14,8 @@ The current injector owns [models created with `inject`](/di.md#owned-models). D
 | `inject.lazy(() => import('./product-form'))` | An async factory for new `ProductForm` instances          |
 | `inject.get(token, options?)`                 | The value from the nearest provider for `token`           |
 | `inject.optional(token, options?)`            | The same value as `get`, or `null` if no provider matches |
+| `inject.token<string>('API_URL')`             | A new key for a `string` value                            |
+| `inject.token.shared<string>(id)`             | The same key for a given `id` across bundles              |
 
 ## Lazy loading a model {#lazy}
 
@@ -40,9 +42,9 @@ For a named export, use `inject.lazy(() => import('./product-form').then(m => m.
 A local provider takes precedence over an inherited one. Use `skipSelf` to start the lookup at the parent injector.
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
-const Locale = new InjectionToken<string>('locale');
+const Locale = inject.token<string>('locale');
 const root = createInjector([{ provide: Locale, useValue: 'en' }]);
 const page = root.createChild([{ provide: Locale, useValue: 'fr' }]);
 
@@ -65,10 +67,28 @@ A `Token<T>` can be a class, typed token or shared symbol. By default `inject.ge
 
 `inject.optional` also accepts `self` and `skipSelf`. It preserves a registered `undefined`. Only a missing provider gives `null` instead of [xmob 11](/errors/11.md). Provider errors, a missing injection context ([xmob 8](/errors/8.md)) and circular dependencies ([xmob 10](/errors/10.md)) still throw.
 
-## InjectionToken and Injectable
+## inject.token and Injectable {#injectiontoken-and-injectable}
 
-- `new InjectionToken<T>(description, { factory })` gives a typed token a default value that the root creates on first use. Omit `factory` and the options object to require a provider. The description is a label. Two tokens can share it and still be distinct.
-- `InjectionToken.shared<T>(id)` gives [independent bundles a common symbol](/modules.md#independent-bundles) for the same ID.
+Declare the key once at module scope. `inject.token` needs no active injector. Two calls with the same description create different keys.
+
+```ts
+import { inject } from '@xmob/core';
+
+export const API_URL = inject.token<string>('API_URL');
+
+class Client {
+  url = inject.get(API_URL);
+}
+
+class Page {
+  static providers = [{ provide: API_URL, useValue: '/api' }];
+  client = inject(Client);
+}
+```
+
+`inject.token('API_URL', { factory: () => '/api' })` supplies a default when no provider matches. TypeScript infers `string`. Each root injector calls the factory on first use and caches the result.
+
+- `inject.token.shared<T>(id)` gives [independent bundles a common symbol](/modules.md#independent-bundles) for the same ID.
 - `@Injectable({ providedIn: 'root' })` creates one instance per root on first use. A closer provider can override it.
 
 ## When inject is available {#injection-context}

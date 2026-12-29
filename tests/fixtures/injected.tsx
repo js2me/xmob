@@ -1,7 +1,7 @@
 import { component, inject, makeAutoObservable, observer } from '@xmob/core';
 import * as di from '@xmob/core/di';
 
-const scope = new di.InjectionToken<string>('scope');
+const scope = di.inject.token<string>('scope');
 
 class Session {}
 

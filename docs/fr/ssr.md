@@ -84,9 +84,9 @@ Créez un injecteur racine par requête SSR. Ainsi, les requêtes simultanées o
 
 ```tsx
 // page.tsx
-import { InjectionToken, component, createInjector, inject } from '@xmob/core';
+import { component, createInjector, inject } from '@xmob/core';
 
-const Project = new InjectionToken<string>('project');
+const Project = inject.token<string>('project');
 
 class Header {
   project = inject.get(Project);

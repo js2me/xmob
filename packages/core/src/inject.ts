@@ -7,8 +7,8 @@ import {
   type Setup,
 } from './context.js';
 import { mountModel } from './mount.js';
-import { dispose } from './tokens.js';
-import { fail, ScopeKey } from './shared.js';
+import { dispose, token } from './tokens.js';
+import { fail, isFunction, ScopeKey } from './shared.js';
 
 type Model = (new (...args: any[]) => object) & { readonly providers?: readonly Provider[] };
 type Owned<C extends Model> = InstanceType<C> & Disposable;
@@ -77,7 +77,7 @@ function lazy<C extends Model>(owner: Injector, load: Loader<C>) {
       });
       const module = await Promise.race([loading, canceled]);
       if (!module) throw owner.signal.reason;
-      return typeof module === 'function' ? module : module.default;
+      return isFunction(module) ? module : module.default;
     } finally {
       unlink();
     }
@@ -121,6 +121,8 @@ export function bindInjection(
   }
 
   return Object.assign(construct, {
+    /** Create a typed key. Use token.shared for a key shared across bundles. */
+    token,
     /** Resolve the nearest registered provider without creating a local binding. */
     get,
     /** Read the nearest binding, returning null only for a missing provider. */

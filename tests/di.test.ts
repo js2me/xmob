@@ -41,8 +41,42 @@ test('both public entry points share one injector, token and lifetime API', () =
   expect(store.owner.signal.aborted).toBe(true);
 });
 
-const name = new InjectionToken<string>('name');
-const alias = new InjectionToken<Store>('alias');
+test('inject.token declares a typed key without a context and ignores matching descriptions', () => {
+  expect(getCurrentInjector()).toBeUndefined();
+  const API_URL = inject.token<string>('API_URL');
+  const other = di.inject.token<string>('API_URL');
+  expect(API_URL).toBeInstanceOf(InjectionToken);
+  expect(API_URL.description).toBe('API_URL');
+  expect(String(API_URL)).toBe('API_URL');
+  expect(other).not.toBe(API_URL);
+
+  using root = createInjector([{ provide: API_URL, useValue: '/api' }]);
+  const child = root.createChild([{ provide: API_URL, useValue: '/local' }]);
+  child.run(() => {
+    const url = di.inject.get(API_URL);
+    const missing = inject.optional(other);
+    expectTypeOf(url).toEqualTypeOf<string>();
+    expectTypeOf(missing).toEqualTypeOf<string | null>();
+    expect(url).toBe('/local');
+    expect(inject.get(API_URL, { skipSelf: true })).toBe('/api');
+    expect(missing).toBeNull();
+  });
+  // @ts-expect-error The default must match the declared token type.
+  inject.token<string>('API_URL', { factory: () => 1 });
+});
+
+test('inject.token.shared uses the same key as existing shared providers', () => {
+  const key = inject.token.shared<string>('example/v1/url');
+  const original = InjectionToken.shared<string>('example/v1/url');
+  expect(key).toBe(original);
+  using root = createInjector([{ provide: original, useValue: '/api' }]);
+  const url = root.run(() => inject.get(key));
+  expectTypeOf(url).toEqualTypeOf<string>();
+  expect(url).toBe('/api');
+});
+
+const name = inject.token<string>('name');
+const alias = inject.token<Store>('alias');
 class Store {
   name = inject.get(name);
   owner = inject.get(Injector);
@@ -80,13 +114,20 @@ test('resolution runs inside the declaring injector, with lazy singletons and al
 test('each root owns its default services and children may override them', () => {
   @Injectable({ providedIn: 'root' })
   class Api {}
-  const request = new InjectionToken('request', { factory: () => ({ api: inject.get(Api) }) });
+  const factory = vi.fn(() => ({ api: inject.get(Api) }));
+  const request = inject.token('request', { factory });
   const a = createInjector();
   const b = createInjector();
   const child = a.createChild([Api]);
-  expect(child.get(request).api).toBe(a.get(Api));
+  expect(factory).not.toHaveBeenCalled();
+  const value = child.get(request);
+  expectTypeOf(value).toEqualTypeOf<{ api: Api }>();
+  expect(value.api).toBe(a.get(Api));
+  expect(a.get(request)).toBe(value);
+  expect(factory).toHaveBeenCalledOnce();
   expect(child.get(Api)).not.toBe(a.get(Api));
   expect(a.get(request)).not.toBe(b.get(request));
+  expect(factory).toHaveBeenCalledTimes(2);
   expect(child.run(() => inject.get(Api))).toBe(child.get(Api));
   a.destroy();
   b.destroy();

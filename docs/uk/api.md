@@ -65,7 +65,7 @@ description: Знайдіть функцію xmob за пакетом, пере�
 - [`inject(Class, ...args)`](api/inject.md#models) створює новий екземпляр під час кожного виклику. Для одного екземпляра на інжектор використовуйте `inject.scoped`, на кореневий інжектор — `inject.singleton`.
 - `inject.factory` зберігає поточний інжектор для подальших викликів. [`inject.lazy`](api/inject.md#lazy) також відкладає завантаження класу до першого виклику фабрики.
 - Реєструйте сервіси через [`createInjector` та `Injector`](api/create-injector.md). За допомогою [`inject.get(Injector)`](api/create-injector.md#lifetime) отримуйте сигнал скасування й реєструйте функції очищення.
-- [`inject.get`](api/inject.md) повертає значення найближчого провайдера. Якщо провайдера немає, `inject.optional` поверне `null`. Для створення токена та реєстрації класу є [`InjectionToken` і `Injectable`](api/inject.md#injectiontoken-and-injectable).
+- [`inject.get`](api/inject.md) повертає значення найближчого провайдера. Якщо провайдера немає, `inject.optional` поверне `null`. Для створення токена та реєстрації класу є [`inject.token` і `Injectable`](api/inject.md#injectiontoken-and-injectable).
 - Отримайте поточний інжектор або виконайте функцію з іншим через [`getCurrentInjector` та `runInInjectionContext`](api/inject.md#injection-context). Ті самі функції доступні з `@xmob/core/di`.
 
 ### Типи TypeScript {#typescript-types}

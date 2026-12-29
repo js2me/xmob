@@ -14,6 +14,8 @@
 | `inject.lazy(() => import('./product-form'))` | 新しい `ProductForm` インスタンスを作る非同期ファクトリー   |
 | `inject.get(token, options?)`                 | `token` に対応する最も近いプロバイダーの値                  |
 | `inject.optional(token, options?)`            | `get` と同じ値。プロバイダーがなければ `null`               |
+| `inject.token<string>('API_URL')`             | `string` 型の値に対応する新しいキー                         |
+| `inject.token.shared<string>(id)`             | バンドルが異なっても同じ `id` で共有できるキー              |
 
 ## モデルの遅延読み込み {#lazy}
 
@@ -40,9 +42,9 @@
 ローカルのプロバイダーが親のプロバイダーより優先されます。`skipSelf` を指定すると親インジェクターから検索します。
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
-const Locale = new InjectionToken<string>('locale');
+const Locale = inject.token<string>('locale');
 const root = createInjector([{ provide: Locale, useValue: 'en' }]);
 const page = root.createChild([{ provide: Locale, useValue: 'fr' }]);
 
@@ -65,10 +67,28 @@ root.destroy();
 
 `inject.optional` でも `self` と `skipSelf` を指定できます。プロバイダーが見つからない場合は [xmob 11](/ja/errors/11.md) の代わりに `null` を返します。登録済みの `undefined` はそのまま返します。プロバイダーのエラー、コンテキストの欠如（[xmob 8](/ja/errors/8.md)）、循環依存（[xmob 10](/ja/errors/10.md)）では引き続き例外が発生します。
 
-## InjectionToken と Injectable {#injectiontoken-and-injectable}
+## inject.token と Injectable {#injectiontoken-and-injectable}
 
-- `new InjectionToken<T>(description, { factory })` で型付きトークンに既定値を設定すると、初回使用時にルートがその値を作ります。プロバイダーの登録を必須にするには `factory` を含むオプションオブジェクトを省略します。説明はラベルなので、説明が同じでも 2 つのトークンは別物です。
-- `InjectionToken.shared<T>(id)` は同じ ID に対して[独立したバンドル間で共通のシンボル](/ja/modules.md#independent-bundles)を返します。
+キーはモジュールのトップレベルで一度だけ宣言します。`inject.token` にアクティブなインジェクターは不要です。同じ名前で 2 回呼び出すと別々のキーが作られます。
+
+```ts
+import { inject } from '@xmob/core';
+
+export const API_URL = inject.token<string>('API_URL');
+
+class Client {
+  url = inject.get(API_URL);
+}
+
+class Page {
+  static providers = [{ provide: API_URL, useValue: '/api' }];
+  client = inject(Client);
+}
+```
+
+`inject.token('API_URL', { factory: () => '/api' })` でプロバイダーがない場合の既定値を指定できます。TypeScript は型を `string` と推論します。各ルートインジェクターは初回の参照時にファクトリーを呼び出し、結果を保存します。
+
+- `inject.token.shared<T>(id)` は同じ ID に対して[独立したバンドル間で共通のシンボル](/ja/modules.md#independent-bundles)を返します。
 - `@Injectable({ providedIn: 'root' })` はルートごとに最初の使用時にインスタンスを 1 つ作ります。より近いプロバイダーで上書きできます。
 
 ## inject を呼べるタイミング {#injection-context}

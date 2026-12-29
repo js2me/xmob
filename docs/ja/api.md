@@ -65,7 +65,7 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 - [`inject(Class, ...args)`](api/inject.md#models) は呼び出すたびに新しいインスタンスを作ります。インジェクターごとに共有するには `inject.scoped`、ルートごとに共有するには `inject.singleton` を使います。
 - `inject.factory` は後で呼び出すために現在のインジェクターを保持します。[`inject.lazy`](api/inject.md#lazy) はさらに、最初の呼び出しまでクラスの読み込みを延期します。
 - [`createInjector` と `Injector`](api/create-injector.md) でサービスを登録します。[`inject.get(Injector)`](api/create-injector.md#lifetime) で中断シグナルを取得し、終了処理を登録できます。
-- [`inject.get`](api/inject.md) は最も近いプロバイダーの値を返します。プロバイダーが見つからないときは `inject.optional` が `null` を返します。トークンの定義やクラスの登録には [`InjectionToken` と `Injectable`](api/inject.md#injectiontoken-and-injectable) を使います。
+- [`inject.get`](api/inject.md) は最も近いプロバイダーの値を返します。プロバイダーが見つからないときは `inject.optional` が `null` を返します。トークンの定義やクラスの登録には [`inject.token` と `Injectable`](api/inject.md#injectiontoken-and-injectable) を使います。
 - [`getCurrentInjector` と `runInInjectionContext`](api/inject.md#injection-context) で現在のインジェクターを取得したり、別のインジェクターで関数を実行したりできます。`@xmob/core/di` からも同じ関数をインポートできます。
 
 ### TypeScript の型 {#typescript-types}

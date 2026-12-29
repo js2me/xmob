@@ -1,10 +1,10 @@
 /** @jsxImportSource solid-js */
 import { component, makeAutoObservable } from '@xmob/core';
-import { inject, InjectionToken } from '@xmob/core/di';
+import { inject } from '@xmob/core/di';
 import type { ModuleContext } from '@xmob/core/modules';
 import { render } from 'solid-js/web';
 
-const Counter = InjectionToken.shared<{ count: number }>('example/v1/counter');
+const Counter = inject.token.shared<{ count: number }>('example/v1/counter');
 export let destroyed = 0;
 
 class Panel {

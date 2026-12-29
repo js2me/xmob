@@ -1,4 +1,4 @@
-import { fail, GraphKey, state } from './shared.js';
+import { fail, GraphKey, isFunction, state } from './shared.js';
 import type { InjectOptions, Injector, Token, Type } from './di.js';
 
 // A prepared injector and each of its services can own a separate queue.
@@ -23,7 +23,7 @@ export function disposeAll(resources: Resources) {
   while (resources.length) {
     const resource = resources.pop()!;
     try {
-      if (typeof resource === 'function') resource();
+      if (isFunction(resource)) resource();
       else resource.destroy();
     } catch (error) {
       errors.push(error);

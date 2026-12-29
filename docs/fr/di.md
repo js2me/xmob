@@ -2,12 +2,14 @@
 
 L’**injecteur** recherche les dépendances par jeton. Un **fournisseur** définit une valeur ou indique comment la créer. Un injecteur enfant hérite des fournisseurs de son parent et peut les redéfinir localement.
 
+`component` crée et détruit l’injecteur du modèle. Utilisez [`createInjector`](api/create-injector.md) pour gérer vous-même la durée de vie des dépendances, par exemple dans un test.
+
 L’injecteur où la classe est enregistrée gère la durée de vie de l’instance. Après `tab.destroy()`, l’instance de `Session` reste disponible à la racine. En [SSR](ssr.md#per-request-state), créez une racine par requête.
 
 ```ts
-import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
+import { createInjector, inject, Injector } from '@xmob/core';
 
-const Workspace = new InjectionToken<string>('workspace');
+const Workspace = inject.token<string>('workspace');
 
 class Session {
   id = crypto.randomUUID();
@@ -35,13 +37,13 @@ Pour donner à chaque [modèle de composant](models.md#choose-a-factory-lifetime
 
 `static providers` accepte les mêmes entrées que `createInjector()`. L’option `providers` de `component()` et de `createModel()` ajoute ses entrées après les enregistrements statiques. Vous pouvez ainsi remplacer un seul service dans un test.
 
-| Enregistrement                                                     | Qui crée et libère la valeur ?                                                                               |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `Service` ou `{ provide: Api, useClass: Service }`                 | L’injecteur qui enregistre le service crée une instance à la première demande et la libère à sa destruction. |
-| `{ provide: Api, useFactory: () => new Service() }`                | Le même injecteur appelle la fabrique une seule fois, de façon synchrone, et gère son résultat.              |
-| `{ provide: Name, useValue: 'docs' }`                              | Vous fournissez la valeur et restez responsable de sa gestion.                                               |
-| `{ provide: Alias, useExisting: Api }`                             | Les deux jetons désignent le même fournisseur. Le nettoyage a lieu une seule fois.                           |
-| `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | La racine fournit la valeur par défaut sauf si un fournisseur plus proche la remplace.                       |
+| Enregistrement                                               | Qui crée et libère la valeur ?                                                                               |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `Service` ou `{ provide: Api, useClass: Service }`           | L’injecteur qui enregistre le service crée une instance à la première demande et la libère à sa destruction. |
+| `{ provide: Api, useFactory: () => new Service() }`          | Le même injecteur appelle la fabrique une seule fois, de façon synchrone, et gère son résultat.              |
+| `{ provide: Name, useValue: 'docs' }`                        | Vous fournissez la valeur et restez responsable de sa gestion.                                               |
+| `{ provide: Alias, useExisting: Api }`                       | Les deux jetons désignent le même fournisseur. Le nettoyage a lieu une seule fois.                           |
+| `inject.token('id', { factory: () => crypto.randomUUID() })` | La racine fournit la valeur par défaut sauf si un fournisseur plus proche la remplace.                       |
 
 ## Un modèle distinct par appel {#owned-models}
 
@@ -120,9 +122,9 @@ L’injecteur courant arrête aussi [`autorun`, `reaction` et `when`](reactions.
 Redéfinissez `Clock` dans un injecteur enfant pour isoler le test sans modifier `Date.now` globalement.
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
-const Clock = new InjectionToken<() => number>('clock');
+const Clock = inject.token<() => number>('clock');
 const root = createInjector([{ provide: Clock, useValue: Date.now }]);
 const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
 
@@ -132,4 +134,4 @@ test.destroy();
 root.destroy();
 ```
 
-Deux appels à `new InjectionToken('clock')` créent des clés distinctes malgré le nom identique. Importez partout le même jeton ou utilisez un [jeton partagé](modules.md#independent-bundles) entre des bundles indépendants.
+Deux appels à `inject.token('clock')` créent des clés distinctes malgré le nom identique. Importez partout le même jeton ou utilisez un [jeton partagé](modules.md#independent-bundles) entre des bundles indépendants.

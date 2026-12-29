@@ -1012,6 +1012,30 @@ test.each(['react', 'solid'] as const)(
 );
 
 test.each(['react', 'solid'] as const)(
+  'declaring a token in a %s view needs no injection hook',
+  async (framework) => {
+    const source = `import { inject as read } from '@xmob/core';
+      import * as di from '@xmob/core/di';
+      export function View() {
+        const key = read.token<string>('API_URL');
+        const other = read['token']('other');
+        const shared = di.inject.token.shared<string>('example/v1/url');
+        return <span>{key.description}</span>;
+      }`;
+    const plugin = xmob({ framework });
+    const result = await transform(source, 'View.tsx', plugin);
+    expect(result?.code ?? source).not.toMatch(/useXmobInject|__xmobInject|useInjection/);
+
+    const mixed = source.replace('key.description', 'di.inject.get(shared)');
+    const code = (await transform(mixed, 'View.tsx', plugin))!.code;
+    expect(code).toContain("read.token<string>('API_URL')");
+    expect(code).toContain("read['token']('other')");
+    expect(code).toContain("di.inject.token.shared<string>('example/v1/url')");
+    expect(code).toContain('__xmobInject.get(shared)');
+  },
+);
+
+test.each(['react', 'solid'] as const)(
   'leaves unrelated, shadowed and non-render injection in %s untouched',
   async (framework) => {
     const source = `import { inject } from '@xmob/core';

@@ -40,7 +40,7 @@ test('separately bundled modules share tracking and scoped tokens, without shari
     selected: new Set<string>(),
   });
   const total = shell.computed(() => workspace.id + workspace.rows.get('a')!);
-  const token = shell.InjectionToken.shared<typeof workspace>('example/v1/workspace');
+  const token = shell.inject.token.shared<typeof workspace>('example/v1/workspace');
   const root = shell.createInjector([{ provide: token, useValue: workspace }]);
   const host = shell.createModule(root);
   const relative = remote.observable.box(0);
@@ -51,7 +51,7 @@ test('separately bundled modules share tracking and scoped tokens, without shari
     mount() {
       const scope = remote.inject.get(remote.Injector);
       const state = remote.inject.get(
-        remote.InjectionToken.shared<typeof workspace>('example/v1/workspace'),
+        remote.inject.token.shared<typeof workspace>('example/v1/workspace'),
       );
       expect(scope).not.toBe(root);
       expect(remote.isObservableProp(state, 'id')).toBe(true);
@@ -129,7 +129,7 @@ test('model preparation defers subscriptions declared by independently bundled s
 test('a separately built model can register work in its host and inject across mount', async () => {
   const [host, feature] = await Promise.all([bundle(false), bundle(true)]);
   const events: string[] = [];
-  const shared = feature.InjectionToken.shared<string>('example/v1/name');
+  const shared = feature.inject.token.shared<string>('example/v1/name');
   const root = host.createInjector([{ provide: shared, useValue: 'Ada' }]);
   class Panel {
     constructor() {
@@ -298,7 +298,7 @@ test.each([
   check(6, 'Already observable', () => api.extendObservable(state, { n: 2 }));
 
   class Service {}
-  const circular = new api.InjectionToken<number>('loop');
+  const circular = api.inject.token<number>('loop');
   const root = api.createInjector([
     Service,
     { provide: circular, useFactory: () => api.inject.get(circular) },
@@ -308,7 +308,7 @@ test.each([
     root.get(Service);
     check(9, 'Already resolved Service', () => root.provide([Service]));
     check(10, 'Circular loop', () => root.get(circular));
-    check(11, 'No provider data', () => root.get(new api.InjectionToken('data')));
+    check(11, 'No provider data', () => root.get(api.inject.token('data')));
   } finally {
     root.destroy();
   }

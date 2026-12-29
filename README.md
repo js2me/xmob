@@ -99,6 +99,8 @@ Concurrent calls share the import and return independent [`ProductForm` instance
 
 `inject.scoped(Cart)` creates one `Cart` per injector. Descendants can [access the same instance](examples/review.ts) with `inject.get(Cart)` or use `inject.optional(Cart)` to get `null` if no provider exists. `inject.singleton(Session)` creates one `Session` per root injector. Use a separate root for each SSR request.
 
+For a value such as a URL, declare `const API_URL = inject.token<string>('API_URL')` once at module scope. A [provider](docs/api/inject.md#injectiontoken-and-injectable) supplies the string returned by `inject.get(API_URL)`.
+
 When upgrading, change service lookups from `inject(Token)` to `inject.get(Token)` and replace `inject(DestroyRef)` with `inject.get(Injector)`. Upgrade the core, renderer and Vite plugin together.
 
 ### Client work and SSR

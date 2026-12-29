@@ -134,13 +134,13 @@ export function mount({ injector }: ModuleContext) {
 
 ### Общий сервис в независимых сборках {#independent-bundles}
 
-Если в каждой сборке своя копия класса `Workspace`, конструкторы будут разными [токенами](di.md#resolve-dependencies). Два вызова `new InjectionToken('name')` тоже создают разные токены. Для `InjectionToken.shared` задайте в обеих сборках одинаковый строковый ключ с версией и один тип значения.
+Если в каждой сборке своя копия класса `Workspace`, конструкторы будут разными [токенами](di.md#resolve-dependencies). Два вызова `inject.token('name')` тоже создают разные токены. Для `inject.token.shared` задайте в обеих сборках одинаковый строковый ключ с версией и один тип значения.
 
 ```ts
-import { InjectionToken } from '@xmob/core';
+import { inject } from '@xmob/core';
 
-export const SharedWorkspace = InjectionToken.shared<{ name: string }>('review/v1/workspace');
-export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
+export const SharedWorkspace = inject.token.shared<{ name: string }>('review/v1/workspace');
+export const Target = inject.token.shared<HTMLElement>('review/v1/target');
 ```
 
 В третьем аргументе `connect` передайте провайдеры существующего экземпляра `Workspace` и DOM-элемента для монтирования.

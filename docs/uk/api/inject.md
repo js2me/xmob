@@ -14,6 +14,8 @@
 | `inject.lazy(() => import('./product-form'))` | Асинхронна фабрика нових екземплярів `ProductForm`      |
 | `inject.get(token, options?)`                 | Значення найближчого провайдера для `token`             |
 | `inject.optional(token, options?)`            | Результат `get` або `null`, якщо провайдера не знайдено |
+| `inject.token<string>('API_URL')`             | Новий ключ для значення типу `string`                   |
+| `inject.token.shared<string>(id)`             | Спільний ключ для однакового `id` у різних збірках      |
 
 ## Ліниве завантаження моделі {#lazy}
 
@@ -40,9 +42,9 @@
 Локальний провайдер має пріоритет над батьківським. З `skipSelf` пошук починається з батьківського інжектора.
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
-const Locale = new InjectionToken<string>('locale');
+const Locale = inject.token<string>('locale');
 const root = createInjector([{ provide: Locale, useValue: 'en' }]);
 const page = root.createChild([{ provide: Locale, useValue: 'fr' }]);
 
@@ -65,10 +67,28 @@ root.destroy();
 
 `inject.optional` також приймає `self` і `skipSelf`. Якщо провайдера немає, замість [помилки xmob 11](/uk/errors/11.md) ви отримаєте `null`. Явно задане значення `undefined` збережеться. Помилки провайдера, відсутність контексту ([xmob 8](/uk/errors/8.md)) і циклічні залежності ([xmob 10](/uk/errors/10.md)) і далі спричиняють виняток.
 
-## InjectionToken та Injectable {#injectiontoken-and-injectable}
+## inject.token та Injectable {#injectiontoken-and-injectable}
 
-- `new InjectionToken<T>(description, { factory })` задає для типізованого токена значення за замовчуванням, яке кореневий інжектор створює під час першого звернення. Щоб зробити провайдер обов’язковим, пропустіть об’єкт параметрів із `factory`. Опис слугує підписом. Два різні токени можуть мати однаковий опис.
-- За однаковим ідентифікатором `InjectionToken.shared<T>(id)` надає [незалежним збіркам спільний символ](/uk/modules.md#independent-bundles).
+Оголосіть ключ один раз на рівні модуля. Для `inject.token` не потрібен активний інжектор. Два виклики з однаковою назвою створять різні ключі.
+
+```ts
+import { inject } from '@xmob/core';
+
+export const API_URL = inject.token<string>('API_URL');
+
+class Client {
+  url = inject.get(API_URL);
+}
+
+class Page {
+  static providers = [{ provide: API_URL, useValue: '/api' }];
+  client = inject(Client);
+}
+```
+
+Якщо провайдера немає, можна задати значення за замовчуванням через `inject.token('API_URL', { factory: () => '/api' })`. TypeScript виведе тип `string`. Кожен кореневий інжектор викличе фабрику під час першого звернення й збереже результат.
+
+- За однаковим ідентифікатором `inject.token.shared<T>(id)` надає [незалежним збіркам спільний символ](/uk/modules.md#independent-bundles).
 - `@Injectable({ providedIn: 'root' })` створює по одному екземпляру на кореневий інжектор під час першого звернення. Ближчий провайдер може його замінити.
 
 ## Коли можна викликати inject {#injection-context}

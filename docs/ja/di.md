@@ -2,12 +2,14 @@
 
 **インジェクター**はトークンで依存先を検索します。**プロバイダー**は値またはその作成方法を指定します。子インジェクターは親のプロバイダーを継承し、ローカルで上書きできます。
 
+`component` はモデルのインジェクターを自動で作成し、破棄します。テストなどで依存先の寿命を自分で管理するには [`createInjector`](api/create-injector.md) を使います。
+
 インスタンスの寿命はクラスの登録先で決まります。`tab.destroy()` の後もルートの `Session` インスタンスは利用できます。[SSR](ssr.md#per-request-state) ではリクエストごとにルートを作成します。
 
 ```ts
-import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
+import { createInjector, inject, Injector } from '@xmob/core';
 
-const Workspace = new InjectionToken<string>('workspace');
+const Workspace = inject.token<string>('workspace');
 
 class Session {
   id = crypto.randomUUID();
@@ -35,13 +37,13 @@ root.destroy();
 
 `static providers` は `createInjector()` と同じ形式の登録を受け取ります。`component()` と `createModel()` の `providers` オプションは静的な登録の後に追加されます。テストで特定のサービスだけを差し替えるのに便利です。
 
-| 登録方法                                                           | 値を作成・解放するのは誰か                                                          |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `Service` または `{ provide: Api, useClass: Service }`             | 登録先のインジェクターが最初の利用時にインスタンスを 1 つ作り、終了時に解放します。 |
-| `{ provide: Api, useFactory: () => new Service() }`                | 登録先のインジェクターが同期的に 1 回だけファクトリーを呼び、結果を管理します。     |
-| `{ provide: Name, useValue: 'docs' }`                              | 値を渡した側が管理します。                                                          |
-| `{ provide: Alias, useExisting: Api }`                             | 2 つのトークンが同じプロバイダーを指し、終了処理は 1 回だけ実行されます。           |
-| `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | より近いプロバイダーで上書きしない限り、ルートが既定値を提供します。                |
+| 登録方法                                                     | 値を作成・解放するのは誰か                                                          |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `Service` または `{ provide: Api, useClass: Service }`       | 登録先のインジェクターが最初の利用時にインスタンスを 1 つ作り、終了時に解放します。 |
+| `{ provide: Api, useFactory: () => new Service() }`          | 登録先のインジェクターが同期的に 1 回だけファクトリーを呼び、結果を管理します。     |
+| `{ provide: Name, useValue: 'docs' }`                        | 値を渡した側が管理します。                                                          |
+| `{ provide: Alias, useExisting: Api }`                       | 2 つのトークンが同じプロバイダーを指し、終了処理は 1 回だけ実行されます。           |
+| `inject.token('id', { factory: () => crypto.randomUUID() })` | より近いプロバイダーで上書きしない限り、ルートが既定値を提供します。                |
 
 ## 呼び出すたびにモデルを作成する {#owned-models}
 
@@ -120,9 +122,9 @@ URL が変わるたびに新しいクライアントが必要なら、[ファク
 子インジェクターで `Clock` を上書きすれば、グローバルの `Date.now` を変更せずにテストを分離できます。
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
-const Clock = new InjectionToken<() => number>('clock');
+const Clock = inject.token<() => number>('clock');
 const root = createInjector([{ provide: Clock, useValue: Date.now }]);
 const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
 
@@ -132,4 +134,4 @@ test.destroy();
 root.destroy();
 ```
 
-`new InjectionToken('clock')` を 2 回呼ぶと、名前が同じでも別のキーになります。すべての箇所で同じトークンをインポートするか、独立したバンドル間では[共有トークン](modules.md#independent-bundles)を使います。
+`inject.token('clock')` を 2 回呼ぶと、名前が同じでも別のキーになります。すべての箇所で同じトークンをインポートするか、独立したバンドル間では[共有トークン](modules.md#independent-bundles)を使います。

@@ -14,6 +14,8 @@ L’injecteur courant gère les [modèles créés avec `inject`](/fr/di.md#owned
 | `inject.lazy(() => import('./product-form'))` | Une fabrique asynchrone d’instances de `ProductForm`            |
 | `inject.get(token, options?)`                 | La valeur du fournisseur le plus proche pour `token`            |
 | `inject.optional(token, options?)`            | La valeur de `get` ou `null` si aucun fournisseur ne correspond |
+| `inject.token<string>('API_URL')`             | Une nouvelle clé pour une valeur de type `string`               |
+| `inject.token.shared<string>(id)`             | La même clé pour un même `id` dans plusieurs bundles            |
 
 ## Chargement différé d’un modèle {#lazy}
 
@@ -40,9 +42,9 @@ Pour un export nommé, utilisez `inject.lazy(() => import('./product-form').then
 Un fournisseur local est prioritaire sur celui du parent. Avec `skipSelf`, la recherche commence dans l’injecteur parent.
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
-const Locale = new InjectionToken<string>('locale');
+const Locale = inject.token<string>('locale');
 const root = createInjector([{ provide: Locale, useValue: 'en' }]);
 const page = root.createChild([{ provide: Locale, useValue: 'fr' }]);
 
@@ -65,10 +67,28 @@ Un `Token<T>` peut être une classe, un jeton typé ou un symbole partagé. Par 
 
 `inject.optional` accepte aussi `self` et `skipSelf`. En l’absence de fournisseur, vous obtenez `null` au lieu de l’[erreur xmob 11](/fr/errors/11.md). Une valeur `undefined` enregistrée reste inchangée. Les erreurs du fournisseur, l’absence de contexte ([xmob 8](/fr/errors/8.md)) et les dépendances circulaires ([xmob 10](/fr/errors/10.md)) lèvent toujours une exception.
 
-## InjectionToken et Injectable {#injectiontoken-and-injectable}
+## inject.token et Injectable {#injectiontoken-and-injectable}
 
-- `new InjectionToken<T>(description, { factory })` définit pour le jeton typé une valeur par défaut que la racine crée à la première utilisation. Pour exiger un fournisseur, omettez l’objet d’options contenant `factory`. La description sert de libellé. Deux jetons distincts peuvent avoir la même description.
-- À identifiant égal, `InjectionToken.shared<T>(id)` fournit un [symbole commun à des bundles indépendants](/fr/modules.md#independent-bundles).
+Déclarez la clé une seule fois au niveau du module. `inject.token` ne nécessite aucun injecteur actif. Deux appels avec le même nom créent des clés distinctes.
+
+```ts
+import { inject } from '@xmob/core';
+
+export const API_URL = inject.token<string>('API_URL');
+
+class Client {
+  url = inject.get(API_URL);
+}
+
+class Page {
+  static providers = [{ provide: API_URL, useValue: '/api' }];
+  client = inject(Client);
+}
+```
+
+En l’absence de fournisseur, `inject.token('API_URL', { factory: () => '/api' })` fournit une valeur par défaut. TypeScript déduit le type `string`. Chaque injecteur racine appelle la fabrique à la première utilisation et conserve le résultat.
+
+- À identifiant égal, `inject.token.shared<T>(id)` fournit un [symbole commun à des bundles indépendants](/fr/modules.md#independent-bundles).
 - `@Injectable({ providedIn: 'root' })` crée une instance par racine à la première utilisation. Un fournisseur plus proche peut la remplacer.
 
 ## Quand appeler inject ? {#injection-context}

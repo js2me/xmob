@@ -134,13 +134,13 @@ export function mount({ injector }: ModuleContext) {
 
 ### 別々のビルド間でサービスを共有する {#independent-bundles}
 
-各ビルドが個別に `Workspace` クラスを含む場合、コンストラクターは別々の[注入トークン](di.md#resolve-dependencies)になります。`new InjectionToken('name')` の呼び出しも毎回異なるトークンを作ります。両方のビルドで `InjectionToken.shared` に同じバージョン付き文字列と値の型を指定します。
+各ビルドが個別に `Workspace` クラスを含む場合、コンストラクターは別々の[注入トークン](di.md#resolve-dependencies)になります。`inject.token('name')` の呼び出しも毎回異なるトークンを作ります。両方のビルドで `inject.token.shared` に同じバージョン付き文字列と値の型を指定します。
 
 ```ts
-import { InjectionToken } from '@xmob/core';
+import { inject } from '@xmob/core';
 
-export const SharedWorkspace = InjectionToken.shared<{ name: string }>('review/v1/workspace');
-export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
+export const SharedWorkspace = inject.token.shared<{ name: string }>('review/v1/workspace');
+export const Target = inject.token.shared<HTMLElement>('review/v1/target');
 ```
 
 `connect` の第 3 引数に既存の `Workspace` インスタンスとマウント先の DOM 要素のプロバイダーを渡します。

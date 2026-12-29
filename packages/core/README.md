@@ -142,7 +142,7 @@ Use the same `inject` API from `@xmob/core` or `@xmob/core/di`. Call it in a mod
 - `inject.scoped(Cart)` uses one instance in the current injector. `inject.singleton(Session)` uses one per application root. Create a new root per SSR request.
 - `inject.get(token)` looks up the nearest registered dependency. `inject.optional(token)` returns `null` if it is missing. For manual cleanup use `inject.get(Injector).onDestroy(fn)` or `onMount(signal)`.
 
-`createInjector`, `InjectionToken`, `@Injectable` and provider overrides work with these lookups. See [providers and lifetimes](https://github.com/js2me/xmob/blob/main/docs/di.md) and the [lazy factory example](https://github.com/js2me/xmob/blob/main/examples/models/product-page.ts).
+`inject.token<string>('API_URL')` creates a unique key for a string provider. Declare the key once at module scope. For a key shared across independent bundles, use `inject.token.shared<string>(id)`. See [providers and lifetimes](https://github.com/js2me/xmob/blob/main/docs/di.md) and the [lazy factory example](https://github.com/js2me/xmob/blob/main/examples/models/product-page.ts).
 
 ## Diagnostics
 

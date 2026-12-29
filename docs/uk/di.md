@@ -2,12 +2,14 @@
 
 **Інжектор** шукає залежності за токеном. **Провайдер** задає готове значення або спосіб його створення. Дочірній інжектор успадковує провайдери батьківського й може перевизначити їх локально.
 
+`component` сам створює і знищує інжектор моделі. [`createInjector`](api/create-injector.md) дає змогу керувати часом життя залежностей вручну, наприклад у тесті.
+
 Час життя екземпляра залежить від того, де зареєстровано клас. Після `tab.destroy()` екземпляр `Session` у кореневому інжекторі залишиться доступним. Для [SSR](ssr.md#per-request-state) створюйте окремий корінь на кожен запит.
 
 ```ts
-import { createInjector, inject, InjectionToken, Injector } from '@xmob/core';
+import { createInjector, inject, Injector } from '@xmob/core';
 
-const Workspace = new InjectionToken<string>('workspace');
+const Workspace = inject.token<string>('workspace');
 
 class Session {
   id = crypto.randomUUID();
@@ -35,13 +37,13 @@ root.destroy();
 
 `static providers` приймає такі самі записи, що й `createInjector()`. Параметр `providers` у `component()` і `createModel()` додає записи після статичних. Так у тесті можна замінити лише один сервіс.
 
-| Реєстрація                                                         | Хто створює і звільняє значення                                                                                   |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `Service` або `{ provide: Api, useClass: Service }`                | Інжектор, який зареєстрував сервіс, створює один екземпляр під час першого звернення й звільняє під час знищення. |
-| `{ provide: Api, useFactory: () => new Service() }`                | Той самий інжектор один раз синхронно викликає фабрику й керує результатом.                                       |
-| `{ provide: Name, useValue: 'docs' }`                              | Ви передаєте значення й надалі відповідаєте за нього.                                                             |
-| `{ provide: Alias, useExisting: Api }`                             | Обидва токени посилаються на той самий провайдер. Очищення виконується один раз.                                  |
-| `new InjectionToken('id', { factory: () => crypto.randomUUID() })` | Корінь надає типове значення, якщо його не замінив ближчий провайдер.                                             |
+| Реєстрація                                                   | Хто створює і звільняє значення                                                                                   |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `Service` або `{ provide: Api, useClass: Service }`          | Інжектор, який зареєстрував сервіс, створює один екземпляр під час першого звернення й звільняє під час знищення. |
+| `{ provide: Api, useFactory: () => new Service() }`          | Той самий інжектор один раз синхронно викликає фабрику й керує результатом.                                       |
+| `{ provide: Name, useValue: 'docs' }`                        | Ви передаєте значення й надалі відповідаєте за нього.                                                             |
+| `{ provide: Alias, useExisting: Api }`                       | Обидва токени посилаються на той самий провайдер. Очищення виконується один раз.                                  |
+| `inject.token('id', { factory: () => crypto.randomUUID() })` | Корінь надає типове значення, якщо його не замінив ближчий провайдер.                                             |
 
 ## Окрема модель на кожен виклик {#owned-models}
 
@@ -120,9 +122,9 @@ class Panel {
 Перевизначте `Clock` у дочірньому інжекторі, щоб ізолювати тест без глобальної заміни `Date.now`.
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
-const Clock = new InjectionToken<() => number>('clock');
+const Clock = inject.token<() => number>('clock');
 const root = createInjector([{ provide: Clock, useValue: Date.now }]);
 const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
 
@@ -132,4 +134,4 @@ test.destroy();
 root.destroy();
 ```
 
-Два виклики `new InjectionToken('clock')` створюють різні ключі навіть з однаковими назвами. Усюди імпортуйте той самий токен або використайте [спільний токен](modules.md#independent-bundles) для незалежних збірок.
+Два виклики `inject.token('clock')` створюють різні ключі навіть з однаковими назвами. Усюди імпортуйте той самий токен або використайте [спільний токен](modules.md#independent-bundles) для незалежних збірок.

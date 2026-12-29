@@ -134,13 +134,13 @@ An independently deployed module also exports `mount` and connects through `conn
 
 ### Share a service across separate builds {#independent-bundles}
 
-If each build includes its own `Workspace` class, the constructors are different [injection tokens](di.md#resolve-dependencies). Two calls to `new InjectionToken('name')` also give different tokens. Use the same versioned string and value type with `InjectionToken.shared` in both builds.
+If each build includes its own `Workspace` class, the constructors are different [injection tokens](di.md#resolve-dependencies). Two calls to `inject.token('name')` also give different tokens. Use the same versioned string and value type with `inject.token.shared` in both builds.
 
 ```ts
-import { InjectionToken } from '@xmob/core';
+import { inject } from '@xmob/core';
 
-export const SharedWorkspace = InjectionToken.shared<{ name: string }>('review/v1/workspace');
-export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
+export const SharedWorkspace = inject.token.shared<{ name: string }>('review/v1/workspace');
+export const Target = inject.token.shared<HTMLElement>('review/v1/target');
 ```
 
 The third argument of `connect` accepts providers for the existing `Workspace` instance and the target DOM element.

@@ -65,7 +65,7 @@ description: Look up an xmob function by package, check its arguments and return
 - [`inject(Class, ...args)`](api/inject.md#models) creates a new instance on every call. Use `inject.scoped` for one instance per injector and `inject.singleton` for one per root.
 - `inject.factory` captures the current injector for later calls. [`inject.lazy`](api/inject.md#lazy) also defers loading the class until the first call.
 - Register services with [`createInjector` and `Injector`](api/create-injector.md). Use [`inject.get(Injector)`](api/create-injector.md#lifetime) to get an abort signal and register cleanup callbacks.
-- [`inject.get`](api/inject.md) resolves the nearest provider. If none is found, `inject.optional` returns `null`. Use [`InjectionToken` and `Injectable`](api/inject.md#injectiontoken-and-injectable) to define a token or register a class.
+- [`inject.get`](api/inject.md) resolves the nearest provider. If none is found, `inject.optional` returns `null`. Use [`inject.token` and `Injectable`](api/inject.md#injectiontoken-and-injectable) to define a token or register a class.
 - Read the current injector or run a function with another one using [`getCurrentInjector` and `runInInjectionContext`](api/inject.md#injection-context). The same exports are available from `@xmob/core/di`.
 
 ### TypeScript types
