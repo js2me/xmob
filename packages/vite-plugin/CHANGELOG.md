@@ -1,5 +1,12 @@
 # @xmob/vite-plugin
 
+## 0.1.6
+
+### Patch Changes
+
+- fe06c0c: При `compat: true` или подмене `mobx` через список `compat` плагин поддерживает старый вызов декораторов с объектом и именем поля. Вызов `makeObservable(this)` применяет аннотации экземпляра и прототипа. Без подмены `mobx` код совместимости в сборку не попадает.
+- 9886529: Keep React hooks out of JSX helpers and track their calling components, including lists rendered with named callbacks. Mark ambiguous helpers with `/** @xmob-helper */` when only other files call them. Speed up React transforms by skipping scope analysis for isolated views and files with no component candidates.
+
 ## 0.1.5
 
 ### Patch Changes
