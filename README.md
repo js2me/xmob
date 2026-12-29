@@ -240,7 +240,7 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 
 ## Performance
 
-The [Node.js and Chrome results](docs/testing.md#example-results) cover standalone and cached `computed` reads, subscriptions and collection edits. The cost depends on the access pattern. Repeated reads in a different order and shifting items in arrays can take longer in xmob than in MobX.
+The [Node.js and Chrome results](docs/testing.md#example-results) cover standalone and cached `computed` reads, subscriptions and collection edits. Observable arrays track one collection read for searches such as `findIndex` and `some`. Reordering dependencies and replacing an entire array can still take longer in xmob than in MobX.
 
 Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node.js. Set `CHROME_BIN` to a Chrome executable to run the same workloads in a browser. The [benchmark guide](docs/testing.md#compare-runtime-performance) explains the measurements and their limits.
 
@@ -250,18 +250,18 @@ Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 66 `@xmob/core` exports including DI, before UI binding     |         18,050 |      6,652 |
-| `makeAutoObservable` and `autorun`                              |         10,846 |      4,304 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         12,584 |      4,902 |
-| DI exports alone                                                |          2,720 |      1,256 |
-| Scoped model including DI                                       |          6,360 |      2,691 |
-| React runtime with tracking, model and child DI                 |          9,955 |      4,011 |
-| Solid runtime with tracking, model and child DI                 |          8,917 |      3,598 |
-| React class model with `makeAutoObservable` and `inject`        |         15,247 |      5,804 |
-| Solid class model with `makeAutoObservable` and `inject`        |         14,287 |      5,403 |
-| React class model including fetch and timers                    |         15,682 |      5,976 |
-| Solid class model including fetch and timers                    |         14,722 |      5,576 |
-| React class model with fetch, timers and child DI               |         16,163 |      6,144 |
-| Solid class model with fetch, timers and child DI               |         15,122 |      5,722 |
+| All 66 `@xmob/core` exports including DI, before UI binding     |         18,037 |      6,655 |
+| `makeAutoObservable` and `autorun`                              |         10,985 |      4,322 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         12,701 |      4,923 |
+| DI exports alone                                                |          2,722 |      1,264 |
+| Scoped model including DI                                       |          6,210 |      2,655 |
+| React runtime with tracking, model and child DI                 |          9,797 |      3,965 |
+| Solid runtime with tracking, model and child DI                 |          8,759 |      3,554 |
+| React class model with `makeAutoObservable` and `inject`        |         15,213 |      5,770 |
+| Solid class model with `makeAutoObservable` and `inject`        |         14,253 |      5,375 |
+| React class model including fetch and timers                    |         15,648 |      5,947 |
+| Solid class model including fetch and timers                    |         14,688 |      5,547 |
+| React class model with fetch, timers and child DI               |         16,129 |      6,113 |
+| Solid class model with fetch, timers and child DI               |         15,088 |      5,692 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

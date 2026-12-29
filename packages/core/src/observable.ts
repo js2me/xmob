@@ -1,6 +1,6 @@
 import { Atom, AtomKind, atomKind, isAtom, type IEqualsComparer, equals } from './graph.js';
 import { AtomKey } from './shared.js';
-import { compareStructural } from './compare.js';
+import { isArray, compareStructural } from './compare.js';
 import { fieldsKey, administration, isObservable } from './metadata.js';
 import {
   array,
@@ -31,7 +31,7 @@ interface Options extends CreateObservableOptions {
 // but an options object for collections. Nested values receive no annotations.
 function convert(value: any, collections?: Options, options?: Options, annotations?: any) {
   if (isObservable(value)) return value;
-  if (Array.isArray(value)) return array(value, collections);
+  if (isArray(value)) return array(value, collections);
   if (value instanceof Set) return new ObservableSet(value, collections);
   if (value instanceof Map) return new ObservableMap(value, collections);
   const proto = Object.getPrototypeOf(value);
@@ -47,16 +47,15 @@ export function enhance<T>(value: T, options?: Options): T {
 // Reuse the same accessors across instances without retaining arbitrary keys.
 const descriptors = /* @__PURE__ */ new Map<PropertyKey, PropertyDescriptor>();
 
-export function accessors(key: PropertyKey) {
-  return {
-    get(this: any) {
-      return this[fieldsKey].get(key).get();
-    },
-    set(this: any, v: any) {
-      this[fieldsKey].get(key).set(v);
-    },
-  };
-}
+export const accessors = (key: PropertyKey) => ({
+  get(this: any) {
+    return this[fieldsKey].get(key).get();
+  },
+  set(this: any, v: any) {
+    this[fieldsKey].get(key).set(v);
+  },
+});
+
 export function install(
   target: object,
   key: PropertyKey,
@@ -69,7 +68,7 @@ export function install(
   // reads avoid a second proxy lookup. Classes share accessors by key.
   let descriptor = fields.root ? atom : descriptors.get(key);
   if (!descriptor) {
-    if (descriptors.size >= 256) descriptors.clear();
+    if (descriptors.size === 256) descriptors.clear();
     descriptors.set(key, (descriptor = accessors(key)));
   }
   Object.defineProperty(target, key, {
@@ -158,14 +157,14 @@ export const observable = /* @__PURE__ */ Object.assign(createObservable, {
 export const isBoxedObservable = (value: unknown): value is IObservableValue<any> =>
   isAtom(value) && value[atomKind] === AtomKind.Box;
 export const isObservableArray = (value: unknown): value is IObservableArray<any> =>
-  isObservable(value) && Array.isArray(value);
+  isObservable(value) && isArray(value);
 export const isObservableMap = (value: unknown): value is ObservableMap<any, any> =>
   isObservable(value) && value instanceof Map;
 export const isObservableSet = (value: unknown): value is ObservableSet<any> =>
   isObservable(value) && value instanceof Set;
 export const isObservableObject = (value: unknown): value is object =>
   isObservable(value) &&
-  !(isAtom(value) || value instanceof Map || value instanceof Set || Array.isArray(value));
+  !(isAtom(value) || value instanceof Map || value instanceof Set || isArray(value));
 
 export class Box<T> extends Atom implements IObservableValue<T> {
   override readonly [atomKind] = AtomKind.Box;

@@ -1,4 +1,4 @@
-import { GraphKey, ReactionKey, ScopeKey } from './shared.js';
+import { isFunction, GraphKey, ReactionKey, ScopeKey } from './shared.js';
 import {
   type IEqualsComparer,
   type IReactionDisposer,
@@ -55,18 +55,24 @@ function watch<T>(
   const clean = () => cleanups.length && untracked(() => disposeAll(cleanups));
   const { signal, scheduler, delay } = options;
   let value: T, timer: ReturnType<typeof setTimeout>;
-  let first = true;
-  const tracker = new Reaction(options.name ?? '', () => {
-    try {
-      if (first && effect) run();
-      else if (scheduler) scheduler(run);
-      else if (delay) timer = setTimeout(run, delay);
-      else run();
-    } catch (error) {
-      stop();
-      throw error;
-    }
-  });
+  // Only reaction needs a synchronous first read to seed the previous value.
+  // Synchronous subscriptions can run directly on every invalidation.
+  let initialized = !effect;
+  const tracker = new Reaction(
+    options.name ?? '',
+    scheduler || delay
+      ? () => {
+          try {
+            if (!initialized) run();
+            else if (scheduler) scheduler(run);
+            else timer = setTimeout(run, delay);
+          } catch (error) {
+            stop();
+            throw error;
+          }
+        }
+      : run,
+  );
 
   const stop = () => {
     queue?.delete(start);
@@ -99,9 +105,9 @@ function watch<T>(
     if (tracker.disposed) return;
     if (effect) {
       const old = value;
-      const fire = first ? options.fireImmediately : !equals(old, next, options.equals);
+      const fire = initialized ? !equals(old, next, options.equals) : options.fireImmediately;
       value = next;
-      first = false;
+      initialized = true;
       if (fire)
         runInAction(() => {
           clean();
@@ -113,13 +119,13 @@ function watch<T>(
     }
   };
 
-  const run = () => {
+  function run() {
     try {
       transaction(!owner || owner.destroyed ? evaluate : () => owner.run(evaluate));
     } catch (e) {
       fail(e);
     }
-  };
+  }
 
   function fail(e: unknown) {
     const handler = reject || options.onError;
@@ -189,7 +195,7 @@ export function when(
   effect?: Lambda | IWhenOptions,
   options?: IWhenOptions,
 ): CancellablePromise<void> | IReactionDisposer {
-  if (typeof effect === 'function') return watch(predicate, undefined, options, effect);
+  if (isFunction(effect)) return watch(predicate, undefined, options, effect);
   let cancel!: Lambda;
   return Object.assign(
     new Promise<void>((resolve, reject) => {

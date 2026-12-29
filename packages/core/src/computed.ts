@@ -1,5 +1,5 @@
 import { accessors } from './observable.js';
-import { AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
+import { isFunction, AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
 import {
   Atom,
   AtomKind,
@@ -96,12 +96,12 @@ export class Derived<T> extends Atom {
         if (ready == null || tracker.stale)
           return transaction(ready == null && !options.keepAlive ? evaluate : this.get);
       } else if (!this.reportObserved()) this[AtomKey.Refresh]!();
-      if (!ready) throw value;
-      return value as T;
+      if (ready) return value as T;
+      throw value;
     };
     this.set = (next) => {
-      if (!options.set) fail(4);
-      runInAction(() => options.set!.call(options.context, next));
+      if (options.set) runInAction(() => options.set!.call(options.context, next));
+      else fail(4);
     };
   }
 }
@@ -138,7 +138,7 @@ function createComputed<T>(
   options?: IComputedValueOptions<T>,
 ): IComputedValue<T>;
 function createComputed(read: Getter | IComputedValueOptions<any>, options?: any): any {
-  if (typeof read !== 'function') return decorator(read);
+  if (!isFunction(read)) return decorator(read);
   if (options?.addInitializer) return decorator()(read, options);
   return new Derived(read, options);
 }

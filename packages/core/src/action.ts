@@ -1,4 +1,4 @@
-import { DEV, GraphKey } from './shared.js';
+import { isFunction, DEV, GraphKey } from './shared.js';
 import { runInAction, transaction, state } from './graph.js';
 
 type Fn = (this: any, ...args: any[]) => any;
@@ -14,14 +14,14 @@ export const enum Wrapper {
 export function wrapAction(fn: Fn, auto?: boolean) {
   if (auto) {
     const cached = wrappers.get(fn);
-    if (cached) return typeof cached === 'function' ? cached : fn;
+    if (cached) return isFunction(cached) ? cached : fn;
     wrappers.set(fn, wrapped);
   }
 
-  function wrapped(this: unknown, ...args: any[]) {
+  function wrapped(this: unknown) {
     if (DEV) state.devtools?.trace('action', fn, this, wrapped);
     const batch = auto && state[GraphKey.Active] ? transaction : runInAction;
-    return batch(() => fn.apply(this, args));
+    return batch(() => (fn as Function).apply(this, arguments));
   }
   if (DEV) state.devtools?.methods.set(wrapped, 'action');
   wrappers.set(wrapped, Wrapper.Action);

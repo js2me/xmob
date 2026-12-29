@@ -1,6 +1,7 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
 import {
+  isFunction,
   $mobx as atomKind,
   AtomKey,
   DEV,
@@ -34,14 +35,14 @@ export const runInAction = <T>(fn: () => T): T =>
   transaction(() => {
     state[GraphKey.Actions]++;
     try {
-      return withObserver(fn);
+      return untracked(fn);
     } finally {
       state[GraphKey.Actions]--;
     }
   });
 
 export function untracked<T>(fn: () => T): T {
-  return withObserver(fn);
+  return state[GraphKey.Active] ? withObserver(fn) : fn();
 }
 function withObserver<T>(fn: () => T, observer?: Reaction, staticRender?: true) {
   const previous = state[GraphKey.Active];
@@ -49,7 +50,7 @@ function withObserver<T>(fn: () => T, observer?: Reaction, staticRender?: true) 
   // enclosing render until we leave it, even through an untracked call.
   const staged = state[GraphKey.Capturing];
   state[GraphKey.Active] = observer;
-  state[GraphKey.Capturing] ||= staticRender || observer?.capture;
+  state[GraphKey.Capturing] = staged || staticRender || observer?.capture;
   try {
     return fn();
   } finally {
@@ -153,30 +154,29 @@ export class Reaction implements IReactionPublic {
     }
   }
 
-  #sweep(clear: boolean) {
+  #sweep(clear = true, matched = this[ReactionKey.Matched]) {
     state[GraphKey.LastRead] = undefined;
-    let matched = this[ReactionKey.Matched];
     this[ReactionKey.Matched] = 0;
-    if (!clear && matched === this[ReactionKey.Inputs]?.length) return;
-
-    // After a miss, reads store -(version + 1), including any repeated
-    // reads of the prefix. Keep their latest versions and drop unused inputs.
-    this.sources.forEach((version, atom) => {
-      if (clear || (--matched < 0 && version >= 0)) {
-        this.sources.delete(atom);
-        atom.observers.delete(this);
-        state[GraphKey.Batch]!.add(atom);
-      } else if (version < 0) {
-        this.sources.set(atom, -1 - version);
-        // Attach after tracking so a first read and write cannot schedule itself.
-        atom.observers.add(this);
+    if (clear || matched !== this[ReactionKey.Inputs]?.length) {
+      // After a miss, reads store -(version + 1), including any repeated
+      // reads of the prefix. Keep their latest versions and drop unused inputs.
+      for (const [atom, version] of this.sources) {
+        if (clear || (--matched < 0 && version >= 0)) {
+          this.sources.delete(atom);
+          atom.observers.delete(this);
+          state[GraphKey.Batch]!.add(atom);
+        } else if (version < 0) {
+          this.sources.set(atom, -1 - version);
+          // Attach after tracking so a first read and write cannot schedule itself.
+          atom.observers.add(this);
+        }
       }
-    });
-    this[ReactionKey.Inputs] = [...this.sources];
+      this[ReactionKey.Inputs] = [...this.sources];
+    }
   }
 
   detach() {
-    transaction(() => this.#sweep(true));
+    transaction(this.#sweep, this);
   }
 
   dispose() {
@@ -216,7 +216,7 @@ export class Atom implements IAtom {
   [AtomKey.Read](observer?: Reaction) {
     if (!observer) {
       // Repeated reads such as Set.has in a filter need only one subscription.
-      if (this === state[GraphKey.LastRead]) return;
+      if (state[GraphKey.LastRead] === this) return;
       observer = state[GraphKey.Active];
       if (!observer || observer.disposed) return;
       if (!this[AtomKey.Live] || observer.capture) return this.reportObserved();
@@ -274,10 +274,11 @@ export class Atom implements IAtom {
       // A direct write can follow an indirect invalidation in the same batch.
       // It makes the next read necessary even if a computed input stays equal.
       if (!this[AtomKey.Refresh]) r[ReactionKey.Dirty] = !r[ReactionKey.Tracking];
-      if (r.stale) continue;
-      r.stale = true;
-      if (r[ReactionKey.Output]) r[ReactionKey.Output].notify();
-      else state[GraphKey.Queue].push(r);
+      if (!r.stale) {
+        r.stale = true;
+        if (r[ReactionKey.Output]) r[ReactionKey.Output].notify();
+        else state[GraphKey.Queue].push(r);
+      }
     }
   }
 
@@ -295,7 +296,7 @@ export class Atom implements IAtom {
     state[GraphKey.LastRead] = undefined;
     // Repeated writes can reuse the first notification until a reader
     // checks the version again, including a read in the middle of a batch.
-    if (this !== state[GraphKey.LastWrite] && this.observers.size) {
+    if (state[GraphKey.LastWrite] !== this && this.observers.size) {
       state[GraphKey.LastWrite] = this;
       transaction(this.notify, this);
     }
@@ -314,14 +315,14 @@ function refresh(atom: Atom, observe?: boolean) {
   return atom.version;
 }
 
-function finish(queue = state[GraphKey.Queue]) {
+function finish(queue = state[GraphKey.Queue], rethrow?: Lambda) {
   let rounds = 100;
-  let rethrow: Lambda | undefined;
   // Drain every cleanup, retaining the first failure even if it is undefined.
   const attempt = (fn: Lambda | Reaction) => {
     try {
-      if (typeof fn === 'function') fn();
-      else fn.runReaction_();
+      if (isFunction(fn)) fn();
+      else if (rounds >= 0) fn.runReaction_();
+      else fn.stale = false;
     } catch (e) {
       rethrow ??= () => {
         throw e;
@@ -329,26 +330,27 @@ function finish(queue = state[GraphKey.Queue]) {
     }
   };
   // Let queued readers claim temporary results before releasing the rest.
-  do {
-    while (queue.length) {
-      for (const r of queue.splice(0)) {
-        if (rounds > 0) attempt(r);
-        else r.stale = false;
-      }
+  while (queue.length || pending.size) {
+    if (queue.length) {
       rounds--;
-    }
-    for (const atom of pending) {
-      pending.delete(atom);
-      if (atom[AtomKey.Live] && !atom.observers.size) {
-        atom[AtomKey.Live] = false;
-        atom[AtomKey.Unobserved]?.forEach(attempt);
+      // Remove the current round before running it. A single reader needs no
+      // snapshot, and reactions it schedules still run in the next round.
+      if (queue.length === 1) attempt(queue.pop()!);
+      else for (const reader of queue.splice(0)) attempt(reader);
+    } else {
+      for (const atom of pending) {
+        pending.delete(atom);
+        if (atom[AtomKey.Live] && !atom.observers.size) {
+          atom[AtomKey.Live] = false;
+          atom[AtomKey.Unobserved]?.forEach(attempt);
+        }
+        if (atom[AtomKey.Release] && !atom.observers.size) attempt(atom[AtomKey.Release]);
       }
-      if (atom[AtomKey.Release] && !atom.observers.size) attempt(atom[AtomKey.Release]);
     }
-  } while (queue.length);
+  }
 
   // Release the shared batch before surfacing any reaction or cleanup failure.
-  state[GraphKey.LastWrite] = state[GraphKey.Batch] = undefined;
+  state[GraphKey.Batch] = state[GraphKey.LastWrite] = undefined;
   if (rounds < 0) fail(2);
   rethrow?.();
 }

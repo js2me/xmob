@@ -26,11 +26,14 @@ export function disposeAll(resources: Array<(() => void) | Injector>) {
   if (errors.length) throw AggregateError(errors);
 }
 
-export function failInitialization(owner: Injector, error: unknown): never {
+export const failInitialization: (owner: Injector, error: unknown) => never = (
+  owner,
+  error,
+) => {
   try {
     owner.destroy();
   } catch (cleanupError) {
     throw AggregateError([error, cleanupError]);
   }
   throw error;
-}
+};
