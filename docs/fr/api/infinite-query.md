@@ -2,8 +2,6 @@
 
 `infiniteQuery(source)`, dans `@xmob/queries`, renvoie un objet `InfiniteQuery<TPage, TPageParam, TError>`. Toutes les pages et leurs curseurs partagent une seule clé de cache.
 
-Cette liste charge deux noms à la fois. La première page contient Ada et Lin. La suivante commence au décalage `2` et ne contient que Sam. Le chargement s’arrête donc là.
-
 ```ts
 import { createQueryClient, infiniteQuery } from '@xmob/queries';
 
@@ -31,7 +29,7 @@ try {
 
 Passez `InfiniteQueryOptions` ou une fonction qui lit les entrées observables et renvoie les options ou `null`. Partez des [options de `query`](query.md#source-and-options) et réservez une clé aux données paginées. Incluez les filtres dans la clé et passez le curseur séparément dans `pageParam`.
 
-- `initialPageParam` est le premier curseur. Ici, il vaut `0`.
+- `initialPageParam` est le premier curseur.
 - `fn({ key, signal, pageParam, direction })` charge une page. `direction` indique le sens de la requête, `'forward'` pour avancer ou `'backward'` pour revenir en arrière.
 - Renvoyez le curseur suivant depuis `getNextPageParam(last, pages, lastParam, pageParams)`. Pour revenir en arrière, `getPreviousPageParam` reçoit la première page et son curseur à la place de la dernière page et du sien. Renvoyez `null` ou `undefined` s’il ne reste plus de page dans ce sens.
 - `maxPages` accepte un entier positif ou nul. Une fois la limite atteinte, ajouter une page en retire une à l’autre extrémité. Omettez la limite ou fixez-la à zéro pour garder toutes les pages.

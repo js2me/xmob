@@ -47,6 +47,7 @@ export const enum GraphKey {
 export const enum ScopeKey {
   Recipe = 'r',
   Scopes = 'c',
+  Constructing = 'm',
   Pending = 't',
 }
 export const enum AtomKey {

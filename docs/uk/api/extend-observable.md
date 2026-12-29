@@ -2,8 +2,6 @@
 
 `extendObservable(target, props, annotations?, options?)` додає поля й методи до наявного об’єкта та повертає його з типом TypeScript `T & P`, де `P` описує `props`.
 
-Тут `profile` і `user` посилаються на той самий об’єкт. Спостережуваним стає лише нове поле `name`.
-
 ```ts
 import { extendObservable, isObservableProp } from '@xmob/core';
 
@@ -24,4 +22,4 @@ profile.name = 'Lin';
 
 ## Якщо поле вже існує {#updating-an-existing-key}
 
-Щоб змінити ім’я користувача, запишіть його прямо в `profile.name`. Повторний виклик `extendObservable` для вже спостережуваного ключа спричинить помилку [xmob 6](/uk/errors/6.md). Щоб підписатися ще до появи ключа, скористайтеся [`observable.object`](observable.md#observable-object) або [`observable.map`](observable-map.md).
+Наявні поля на кшталт `profile.name` оновлюйте прямим присвоєнням. Повторне додавання спостережуваного поля через `extendObservable` спричинить помилку [xmob 6](/uk/errors/6.md). Щоб підписатися на ключ ще до його появи, скористайтеся [`observable.object`](observable.md#observable-object) або [`observable.map`](observable-map.md).

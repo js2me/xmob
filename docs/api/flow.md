@@ -2,7 +2,7 @@
 
 `flow(generator)` turns a synchronous generator into a function that returns a `CancellablePromise<T>`. Each step runs in its own [action](action.md), including the code that resumes after `yield`.
 
-In this example `load` marks the page as busy before it waits. Once the title arrives, the next action saves it and clears `busy`. The promise resolves to the number of characters in the title.
+Put synchronous cleanup in `finally` so it also runs on failure or cancellation.
 
 ```ts
 import { flow, observable } from '@xmob/core';

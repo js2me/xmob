@@ -1,6 +1,6 @@
 # makeObservable
 
-`makeObservable(target, annotations?, options?)` changes only the members you list and returns the same object. In this timer, `seconds` is observable, `minutes` derives from it and `tick` stays bound to the timer. The `label` field stays a plain string.
+`makeObservable(target, annotations?, options?)` changes only the members you list and returns the same object.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';

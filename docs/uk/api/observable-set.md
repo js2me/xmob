@@ -1,6 +1,6 @@
 # observable.set
 
-`observable.set<T>(initial?, options?)` створює `ObservableSet<T>`. Можна передати будь-яку ітеровану послідовність (`IObservableSetInitialValues<T>`) або почати з порожньої множини. Елемент може трапитися лише раз. Повторне додавання `'a'` не змінює вибору.
+`observable.set<T>(initial?, options?)` створює `ObservableSet<T>`. Можна передати будь-яку ітеровану послідовність (`IObservableSetInitialValues<T>`) або почати з порожньої множини.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -16,7 +16,7 @@ stop();
 
 ## Які зміни спричиняють оновлення {#methods-and-tracking}
 
-`ObservableSet` розширює `Set`, тому `add`, `delete` й `clear` працюють як завжди. Щоб змінити весь вибір однією дією, викличте `replace(iterable)`. Метод повертає ту саму множину.
+`ObservableSet` підтримує методи `Set`, зокрема `add`, `delete` і `clear`. Метод `replace(iterable)` замінює вміст за одну дію й повертає ту саму множину.
 
 `has(value)`, `size` і перебір відстежують усю множину. Функція, яка перевіряє `selected.has('a')`, може запуститися знову після додавання `'b'`. Для окремої підписки на ключ використовуйте [`observable.map`](observable-map.md).
 

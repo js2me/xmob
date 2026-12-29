@@ -23,8 +23,6 @@ review.files.push('test.ts');
 stop();
 ```
 
-`autorun` は最初に `Ada 0 1` を出力します。続く 3 行ではそれぞれ読み取った値のどれかが変わるので、`Ada 1 1`、`Lin 1 1`、`Lin 1 2` の順に出力されます。`stop()` の後は何も出力されません。
-
 `observable` が返したオブジェクトを使ってください。元のオブジェクトへの参照から書き込むと、xmob は変更を追跡できません。既定では、ネストしたプレーンオブジェクト、配列、Map、Set も監視対象になります。
 
 `review.done` には直接代入できます。数値だけを扱う場合は `const count = observable.box(0)` で[ボックス](api/observable-box.md)を作ります。`count.get()` で読み取り、`count.set(1)` で変更します。
@@ -42,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## メソッドとゲッターを持つストア {#give-a-class-behavior}
 
-ファイルに確認済みの印を付け、残りのファイルを一覧にしてみます。1 つのクラスにデータ、メソッド `mark`、ゲッター `remaining` をまとめ、[`makeAutoObservable(this)`](api/make-auto-observable.md) でインスタンスの変更を追跡できるようにします。
+[`makeAutoObservable`](api/make-auto-observable.md) はゲッターを計算値に変換します。結果を別のフィールドに保持して手作業で更新する必要はありません。
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -70,13 +68,13 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-`files` と `reviewed` は監視対象、`remaining` は計算値、`mark` は自動アクションになります。`autoBind` を指定すると、`mark('index.ts')` のように呼び出しても `this` が保たれます。アロー関数のフィールドも `this` を保持します。同期ジェネレーターメソッドは flow になります。
+メソッドをコールバックとして渡す場合は `autoBind` で `this` を維持します。フィールドのアロー関数でも `this` を維持できます。[メソッド、ゲッター、ジェネレーターのアノテーションの推論](api/make-auto-observable.md#inference)も参照してください。
 
 フィールドを初期化してから `makeAutoObservable` を呼びます。xmob は列挙されないシンボルプロパティを追加するため、`Object.preventExtensions`、`Object.seal`、`Object.freeze` より先に呼んでください。別のクラスのインスタンスはそのまま保持されるので、そのクラス内で追跡を設定できます。
 
 ## どの変更を追跡するか {#choose-what-to-observe}
 
-このキューでは配列への項目の追加と削除、リクエストコントローラーの交換を追跡します。[`makeObservable`](api/make-observable.md) でフィールドを列挙し、それぞれの追跡方法を指定できます。既定の設定でほぼ足りる場合は、例外だけを `makeAutoObservable` に渡します。
+[`makeObservable`](api/make-observable.md) で追跡するフィールドと深さを指定します。ほとんどの既定値が適切なら、`makeAutoObservable` に例外だけを渡します。
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -114,7 +112,7 @@ class Queue {
 
 再帰的な変換は循環参照のないデータを想定しています。外部ライブラリのクライアントや循環参照のあるデータには `observable.ref` を使います。
 
-ユーザーがキーを入力する場合は[監視可能なオブジェクトや Map](collections.md) が便利です。既存のインスタンスに決まったフィールドを追加するには [`extendObservable(target, { enabled: true })`](api/extend-observable.md) を呼びます。戻り値は `target` です。すでに監視対象のキーなら [xmob 6](errors/6.md) が発生します。
+動的なキーには[監視可能なオブジェクトや Map](collections.md) を使います。[`extendObservable`](api/extend-observable.md) は既存のインスタンスにフィールドを追加し、そのインスタンスを返します。すでに監視対象のキーなら [xmob 6](errors/6.md) が発生します。
 
 ## 標準デコレーター {#standard-decorators}
 

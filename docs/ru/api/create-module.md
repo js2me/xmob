@@ -1,6 +1,6 @@
 # createModule
 
-С помощью `createModule(parent?)` из `@xmob/core/modules` можно загрузить плагин по запросу и отключить его позже. Для доступа к общим сервисам передайте [инжектор](create-injector.md) приложения в `parent`. В примере панель проверки выводит `Opened` при подключении и `Closed` при отключении.
+С помощью `createModule(parent?)` из `@xmob/core/modules` можно загрузить плагин по запросу и отключить его позже. Для доступа к общим сервисам передайте [инжектор](create-injector.md) приложения в `parent`.
 
 ```ts
 import { createModule } from '@xmob/core/modules';

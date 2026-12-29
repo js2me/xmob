@@ -1,6 +1,6 @@
 # toJS
 
-`toJS(value)` copies observable data into plain JavaScript objects and collections. After you take a snapshot of this cart, renaming the product and adding an ID leave the snapshot untouched.
+`toJS(value)` copies observable data into plain JavaScript objects and collections.
 
 ```ts
 import { observable, toJS } from '@xmob/core';

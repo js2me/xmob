@@ -1,8 +1,8 @@
 # Computed values
 
-To decide when to show “No files”, check `files.length === 0`. A separate flag would need updating every time the list changed. A [computed value](api/computed.md) tracks the fields it reads and runs the calculation on demand.
+A [computed value](api/computed.md) tracks the observable fields it reads and recalculates on demand. Use it when you can derive a value from existing state.
 
-## Why two removals produce one update {#derive-a-value}
+## When subscribers get notified {#derive-a-value}
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
@@ -16,7 +16,7 @@ files.pop(); // true
 stop();
 ```
 
-`autorun` prints `false` at startup. Removing the first file leaves one in the list, so `empty` is still `false` and the console stays quiet. Removing the last file changes `empty` to `true`. In a class, [`makeAutoObservable`](stores.md#give-a-class-behavior) gives getters this behavior automatically.
+If the result stays the same, subscribers skip the update even when an input changes. [`makeAutoObservable`](stores.md#give-a-class-behavior) applies this behavior to class getters.
 
 ## When reads share a cached result {#when-the-cache-is-shared}
 
@@ -37,7 +37,7 @@ runInAction(() => {
 });
 ```
 
-In the example, the first two reads share an object with `size: 128`. After `compact.set(true)` you get a new one with `size: 64`. This also works for `@computed` and getters set up by `makeAutoObservable`. One getter can read another twice and reuse its result during that calculation.
+This also works for `@computed` and getters set up by `makeAutoObservable`. One getter can read another twice and reuse its result during that calculation.
 
 A component or reaction keeps the result cached while it subscribes to it. Once the outermost action or transaction ends, xmob releases unused results and dependencies. A temporary read alone won’t open a subscription to an external source.
 
@@ -80,7 +80,7 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-`filter` creates a new array every time. Add a PNG file and the list of TypeScript files still has exactly the same names in the same order. `comparer.shallow` lets subscribers skip that update.
+`filter` always returns a new array. With `comparer.shallow`, subscribers skip the update if the elements and their order stay the same.
 
 | Comparer              | What counts as equal            |
 | --------------------- | ------------------------------- |
@@ -105,6 +105,6 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-Reading `kib` converts bytes to KiB. Writing `2` converts back to `2048` bytes. The setter runs as an action. Keep the getter free of writes and use a [reaction](reactions.md) for work such as saving to disk.
+The setter runs as an action. Keep the getter free of writes and use a [reaction](reactions.md) for work such as saving to disk.
 
 A getter that reads itself causes [xmob 3](errors/3.md). Calling `set` without a setter causes [xmob 4](errors/4.md).

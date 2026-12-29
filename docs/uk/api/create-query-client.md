@@ -2,8 +2,6 @@
 
 Функція `createQueryClient(options?)` з `@xmob/queries` повертає `QueryClient`. Щоб запис в одному місці оновлював кешовані дані в іншому, передайте той самий клієнт [запитам](query.md), [спискам із розбиттям на сторінки](infinite-query.md) й [мутаціям](mutation.md).
 
-Тут клієнт кешує назву проєкту `42`. Виклик `invalidateQueries` із префіксом `['project']` позначає як застарілі дані цього й усіх інших проєктів із таким префіксом ключа.
-
 ```ts
 import { createQueryClient } from '@xmob/queries';
 

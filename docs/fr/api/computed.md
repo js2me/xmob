@@ -2,8 +2,6 @@
 
 `computed(read, options?)` calcule une valeur à la demande et suit les champs lus pendant le calcul. Les abonnés sont avertis quand le résultat change.
 
-Pour indiquer si un produit est épuisé, peu importe qu’il reste deux articles ou un seul. Ici, `autorun` affiche `false` une seule fois, puis attend que le stock tombe à zéro pour afficher `true`.
-
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
 
@@ -44,7 +42,7 @@ Pour un calcul autonome, passez `IComputedValueOptions<T>` après `read`.
 
 ## Écrire avec un setter {#writable-values}
 
-Le setter reconvertit les heures en minutes. Après `hours.set(1.5)`, la valeur enregistrée est `90`. La lecture de `hours` garde la même formule.
+Le setter modifie les données sources. La valeur calculée n’a pas besoin de son propre champ de stockage.
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -64,7 +62,7 @@ Un getter qui se lit lui-même déclenche l’erreur [xmob 3](/fr/errors/3.md). 
 
 Annotez le getter de la classe avec `computed` ou laissez [`makeAutoObservable`](make-auto-observable.md) le détecter. Lisez ensuite la propriété directement.
 
-Si le getter crée un nouvel objet à chaque exécution, utilisez `computed.struct` (aussi exporté sous le nom `computedStruct`) pour comparer les valeurs imbriquées. Ici, `0` et `0.2` s’arrondissent tous deux à `0` pixel. Le deuxième objet ne déclenche donc aucune mise à jour.
+Si le getter crée un nouvel objet à chaque exécution, utilisez `computed.struct` (aussi exporté sous le nom `computedStruct`) pour comparer les valeurs imbriquées.
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';

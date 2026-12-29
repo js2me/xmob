@@ -2,7 +2,7 @@
 
 `@xmob/core/model` の `createModel(Model, initialProps, options?)` を使うと、テストでモデルを実行したり、独自のレンダラーと組み合わせたりできます。
 
-ここでは `deferred: true` によって `autorun` の初回実行を遅らせています。モデルを有効にする時点では `Draft` がすでに `Review` に変わっているので、ログには `Review`、`Published` の順に出力されます。
+`deferred: true` を使うと、マウント前に props が変わった場合に購読者が受け取る値をテストできます。
 
 ```ts
 import { autorun } from '@xmob/core';
@@ -23,7 +23,7 @@ scope.destroy();
 
 ## 引数 {#parameters}
 
-[`component`](component.md#parameters-and-result) に渡すのと同じモデルクラスと初期 props を順に渡します。第 3 引数の `providers` にローカルサービスを、`injector` に親インジェクターを指定します。
+[`component`](component.md#parameters-and-result) と同じモデルクラスと初期 props を順に渡します。`ModelOptions` で 1 つのインスタンスだけ [`@inject.model`](inject.md#model) の設定を上書きできます。`injector` で親インジェクターを差し替えます。`providers` には追加または変更する登録だけを指定します。
 
 既定ではモデルの作成時に購読を開始し、`onMount` を呼びます。`deferred: true` を指定してもコンストラクターはすぐに実行されます。購読と `onMount` を開始するには `scope.injector.activate()` を呼びます。有効化しなかった場合も、使い終わったら必ず `destroy()` を呼んでください。
 

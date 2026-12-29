@@ -41,7 +41,7 @@ description: Look up an xmob function by package, check its arguments and return
 
 ### Check what xmob tracks {#inspect-a-value}
 
-After `const order = observable({ price: 4 })`, [`isObservable(order)`](api/is-observable.md) returns `true`. Passing `order.price` tests the number `4`, so you get `false`. To check the property itself, call [`isObservableProp(order, 'price')`](api/is-observable.md#properties).
+[`isObservable(value)`](api/is-observable.md) checks the value itself. A primitive carries no information about the field it came from. Check the field with [`isObservableProp(object, key)`](api/is-observable.md#properties).
 
 | Check                     | Functions                                                                                                          |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -62,8 +62,10 @@ After `const order = observable({ price: 4 })`, [`isObservable(order)`](api/is-o
 
 ### Dependency injection
 
-- Register services with [`createInjector` and `Injector`](api/create-injector.md). Use [`DestroyRef`](api/create-injector.md#destroyref) to get an abort signal and register cleanup callbacks.
-- Ask for a service with [`inject`](api/inject.md). Use [`InjectionToken` and `Injectable`](api/inject.md#injectiontoken-and-injectable) to name a dependency or register a service class.
+- [`inject(Class, ...args)`](api/inject.md#models) creates a new instance on every call. Use `inject.scoped` for one instance per injector and `inject.singleton` for one per root.
+- `inject.factory` captures the current injector for later calls. [`inject.lazy`](api/inject.md#lazy) also defers loading the class until the first call.
+- Register services with [`createInjector` and `Injector`](api/create-injector.md). Use [`inject.get(Injector)`](api/create-injector.md#lifetime) to get an abort signal and register cleanup callbacks.
+- [`inject.get`](api/inject.md) resolves the nearest provider. If none is found, `inject.optional` returns `null`. Use [`inject.token` and `Injectable`](api/inject.md#injectiontoken-and-injectable) to define a token or register a class.
 - Read the current injector or run a function with another one using [`getCurrentInjector` and `runInInjectionContext`](api/inject.md#injection-context). The same exports are available from `@xmob/core/di`.
 
 ### TypeScript types
@@ -76,7 +78,7 @@ Import these types with `import type` from `@xmob/core`. Follow a link to see ho
 - **Effects** · [`IAutorunOptions`](api/autorun.md#options) · [`IReactionOptions`](api/reaction.md#options) · [`IWhenOptions`](api/when.md#options-and-cancellation) · [`CancellablePromise`](api/flow.md)
 - **Tracking** · [`IReactionDisposer`, `IReactionContext`](api/autorun.md#callback-and-return-value) · [`IReactionPublic`](api/reaction.md#parameters-and-return-value) · [`IAtom`, `Lambda`](api/create-atom.md#iatom)
 - **Views** · [`ComponentOptions`, `ModelType`](api/component.md#parameters-and-result) · [`OnMount`](api/component.md#lifetime)
-- **Injection** · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
+- **Injection** · [`ModelDependencies`](api/inject.md#model) · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
 
 ## @xmob/core/model
 

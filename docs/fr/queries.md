@@ -1,14 +1,14 @@
 # Requêtes et mutations {#queries-and-mutations}
 
-Le nom d’un projet peut figurer dans l’en-tête et sur une carte. Si les deux composants demandent ce projet en même temps, `@xmob/queries` peut envoyer une seule requête et leur donner le résultat. Ils doivent utiliser la même clé de requête et le même `QueryClient`. Chaque client a son propre cache.
+Avec `@xmob/queries`, les requêtes qui ont la même clé et le même `QueryClient` partagent une entrée de cache et la requête en cours. Chaque client a son propre cache.
 
 ```sh
 npm install @xmob/core @xmob/queries
 ```
 
-## Charger et archiver un projet {#load-a-project}
+## Requêtes et mutations dans un modèle de composant {#load-a-project}
 
-La carte ci-dessous charge un projet avec `query` et envoie un `PATCH` avec `mutation`. Dans un [modèle de composant](models.md), les deux fonctions demandent le client à l’injecteur le plus proche. Par défaut, la racine le crée à la première demande. Pour partager le cache entre arbres de composants, donnez-leur le même [injecteur parent](models.md#component-options). Le [plugin Vite](vite.md) suit les lectures du JSX dans React et Solid.
+Dans un [modèle de composant](models.md), `query` et `mutation` utilisent le client le plus proche. Par défaut, la racine en fournit un. Pour partager le cache entre plusieurs arbres de composants, donnez-leur le même [injecteur parent](models.md#component-options). Activez le [plugin Vite](vite.md) pour suivre les lectures dans le JSX.
 
 ```tsx
 import { component } from '@xmob/core';
@@ -70,15 +70,15 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 ));
 ```
 
-Affichez `<ProjectCard id={42} />` et cliquez sur **Archive**. Supposons que vous ouvriez le projet 43 avant la réponse du serveur. La carte lit désormais `['project', 43]`. Comme `onSuccess` utilise l’identifiant transmis à `mutate`, il met à jour le projet 42 et demande l’actualisation de la liste des projets.
+Dans `onSuccess`, construisez la clé de cache avec l’`id` passé à `mutate`. À l’arrivée de la réponse, `props.id` peut déjà désigner une autre entrée.
 
-Utilisez un tableau de valeurs JSON comme clé. Incluez tout ce qui détermine les données reçues, par exemple le compte, l’identifiant du projet et les filtres. L’ordre des champs d’un objet est sans importance. Gardez les secrets d’authentification hors des clés.
+La clé est un tableau de valeurs JSON. Incluez tous les paramètres dont dépend le résultat. L’ordre des champs d’un objet est sans importance. N’incluez aucun secret d’authentification.
 
 ## Chargement et actualisation des données {#control-loading}
 
 - Pour une clé fixe, passez les options dans un objet. Si elle dépend des props, passez une fonction. Renvoyez `null` tant qu’il manque des entrées ou utilisez `enabled: false` pour suspendre le chargement d’une clé déjà connue.
 - Passez `signal` à `fetch`. Le client peut alors annuler la requête au départ du dernier abonné. Une réponse tardive à une requête annulée n’écrase pas les nouvelles données.
-- `staleTime` indique combien de temps un résultat reste à jour. Ici, ce sont 30 secondes. La valeur par défaut est `0`. `gcTime` détermine combien de temps une entrée inutilisée reste en cache, cinq minutes par défaut. Les deux durées sont en millisecondes.
+- `staleTime` définit la durée de fraîcheur des données (`0` ms par défaut) et `gcTime` la durée de conservation d’une entrée sans abonnés (`300000` ms par défaut).
 - Utilisez `isLoading` pour l’écran de chargement initial et `isFetching` pour un indicateur qui couvre aussi les requêtes en arrière-plan. `refetch()` demande de nouvelles données et `invalidate()` marque l’entrée courante comme périmée.
 - Remplacez les données du cache avec `setData(next)` ou `setData(previous => next)`. Gardez les modifications non enregistrées dans des [champs observables](stores.md).
 
@@ -128,7 +128,7 @@ Si votre serveur fournit une spécification OpenAPI, vous pouvez [générer le c
 
 ## Lancer des requêtes sans injecteur {#use-an-explicit-client}
 
-Passez `client` directement à `query` et à `mutation`. Un client explicite est prioritaire même dans un modèle. Cet exemple fonctionne sans serveur. L’ajout de Lin invalide la liste des utilisateurs et les deux noms apparaissent dans le prochain affichage.
+Passez `client` directement à `query` et à `mutation`. Un client explicite est prioritaire même dans un modèle. Cet exemple fonctionne sans serveur.
 
 ```ts
 import { createQueryClient, mutation, query } from '@xmob/queries';

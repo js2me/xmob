@@ -1,6 +1,6 @@
 # Chrome DevTools
 
-Pourquoi un fichier a-t-il disparu de la liste ? Ouvrez **xmob** dans Chrome pour voir l’action exécutée, les champs modifiés et les composants démontés. En développement, vous pouvez examiner les [modèles de composants](models.md), les stores et les [services injectés](di.md) même si vous ouvrez DevTools après le démarrage de l’application. Les composants React et Solid de la page apparaissent ensemble.
+L’extension **xmob** pour Chrome affiche les actions, les modifications de champs et les démontages de composants. En développement, vous pouvez examiner les [modèles de composants](models.md), les stores et les [services injectés](di.md) même si vous ouvrez DevTools après le démarrage de l’application. Les composants React et Solid de la page apparaissent dans le même arbre.
 
 ![Inspection de Review et des champs qui réagissent à pendingOnly](/devtools.png)
 
@@ -10,13 +10,13 @@ Pourquoi un fichier a-t-il disparu de la liste ? Ouvrez **xmob** dans Chrome p
 2. Dans Chrome 116 ou une version ultérieure, ouvrez `chrome://extensions`. Activez **Developer mode**, cliquez sur **Load unpacked** et sélectionnez le dossier qui contient `manifest.json`. Pour une compilation locale, choisissez `packages/chrome-extension/dist`.
 3. Démarrez l’application en mode développement. Ouvrez l’onglet **xmob** de DevTools ou cliquez sur l’icône xmob épinglée dans Chrome pour ouvrir le panneau latéral.
 
-Pour suivre l’exemple, lancez `pnpm dev:react` ou `pnpm dev:solid` dans le dépôt xmob. Ouvrez la [liste de fichiers](examples.md#file-review) à l’adresse indiquée dans le terminal. L’extension inspecte la page principale. Les démos intégrées ici exécutent des versions de production dans des iframes.
+Lancez `pnpm dev:react` ou `pnpm dev:solid` dans le dépôt xmob et ouvrez [`FileList`](examples.md#file-review) à l’adresse indiquée dans le terminal. L’extension inspecte la page principale. Les exemples intégrés à ce site utilisent des versions de production dans des iframes.
 
 Depuis la version 0.1.1, **Settings** affiche la version installée dans les deux panneaux. Cliquez sur **Release notes** pour ouvrir la page GitHub de cette version dans un nouvel onglet.
 
-## Suivre un clic sur le filtre de fichiers {#follow-a-change}
+## Suivre la modification d’un champ {#follow-a-change}
 
-Dans **Components**, sélectionnez **Review**. L’arbre regroupe les modèles par portée d’injection. Chaque **Row** affiche le nom du fichier reçu dans ses props et un numéro d’instance stable jusqu’au démontage. Avec **Ctrl+F** ou **Cmd+F**, cherchez par nom, numéro d’instance, prop, champ ou méthode.
+Dans **Components**, sélectionnez **Review**. L’arbre regroupe les modèles par portée d’injection. Chaque **Row** affiche `props.file` et un numéro d’instance qui reste stable jusqu’au démontage. Appuyez sur **Ctrl+F** ou **Cmd+F** pour chercher par nom, numéro, prop, champ ou méthode.
 
 1. Survolez `pendingOnly` ou placez-y le focus au clavier. Cliquez sur **Watch**, puis **Show reactive links**. Vous verrez la version du champ et les éléments qui le lisent. Pour les champs calculés, l’inspecteur utilise les atomes déjà suivis par xmob. **Visible dependencies** liste les entrées qu’il peut associer aux champs affichés.
 2. Cochez un fichier dans l’application et cliquez sur **Pending only**. La ligne cochée disparaît. Dans **Activity**, suivez l’action, les mises à jour des champs et les réactions jusqu’au démontage de la ligne. Filtrez par type d’événement ou par modèle. Cliquez sur le lien d’un modèle pour examiner une instance encore montée.

@@ -1,6 +1,6 @@
 # makeObservable
 
-`makeObservable(target, annotations?, options?)` змінює лише вказані члени й повертає той самий об’єкт. У таймері поле `seconds` стає спостережуваним, з нього обчислюється `minutes`, а метод `tick` залишається прив’язаним до таймера. Поле `label` залишається звичайним рядком.
+`makeObservable(target, annotations?, options?)` змінює лише вказані члени й повертає той самий об’єкт.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';

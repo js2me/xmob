@@ -40,7 +40,7 @@ test('separately bundled modules share tracking and scoped tokens, without shari
     selected: new Set<string>(),
   });
   const total = shell.computed(() => workspace.id + workspace.rows.get('a')!);
-  const token = shell.InjectionToken.shared<typeof workspace>('example/v1/workspace');
+  const token = shell.inject.token.shared<typeof workspace>('example/v1/workspace');
   const root = shell.createInjector([{ provide: token, useValue: workspace }]);
   const host = shell.createModule(root);
   const relative = remote.observable.box(0);
@@ -49,9 +49,9 @@ test('separately bundled modules share tracking and scoped tokens, without shari
   const stop = shell.autorun(() => totals.push(total.get() + relative.get()));
   const load = () => ({
     mount() {
-      const scope = remote.inject(remote.DestroyRef);
-      const state = remote.inject(
-        remote.InjectionToken.shared<typeof workspace>('example/v1/workspace'),
+      const scope = remote.inject.get(remote.Injector);
+      const state = remote.inject.get(
+        remote.inject.token.shared<typeof workspace>('example/v1/workspace'),
       );
       expect(scope).not.toBe(root);
       expect(remote.isObservableProp(state, 'id')).toBe(true);
@@ -61,7 +61,7 @@ test('separately bundled modules share tracking and scoped tokens, without shari
       expect(remote.observable(state)).toBe(workspace);
       expect(remote.toJS(total)).toBe(total.get());
       remote.autorun(() => {
-        expect(remote.inject(remote.DestroyRef)).toBe(scope);
+        expect(remote.inject.get(remote.Injector)).toBe(scope);
         events.push(total.get());
       });
       return () => events.push(-1);
@@ -102,7 +102,7 @@ test('model preparation defers subscriptions declared by independently bundled s
     }
   }
   class Panel {
-    shared = remote.inject(Service);
+    shared = remote.inject.get(Service);
     constructor() {
       shell.autorun(() => {
         log.push(-count.get());
@@ -129,24 +129,30 @@ test('model preparation defers subscriptions declared by independently bundled s
 test('a separately built model can register work in its host and inject across mount', async () => {
   const [host, feature] = await Promise.all([bundle(false), bundle(true)]);
   const events: string[] = [];
-  const shared = feature.InjectionToken.shared<string>('example/v1/name');
+  const shared = feature.inject.token.shared<string>('example/v1/name');
   const root = host.createInjector([{ provide: shared, useValue: 'Ada' }]);
+  const local = feature.inject.token<string>('local');
+  @feature.inject.model({
+    injector: root,
+    providers: [{ provide: local, useExisting: shared }],
+  })
   class Panel {
     constructor() {
       feature.mountFetch((wrap) =>
         wrap(async (_url, init) => {
-          events.push('request ' + feature.inject(shared));
+          events.push('request ' + feature.inject.get(local));
           init?.signal?.addEventListener('abort', () => events.push('abort'));
           return new Response();
         })('/data'),
       );
     }
     onMount() {
-      events.push('mount ' + feature.inject(shared));
+      events.push('mount ' + feature.inject.get(shared));
       return () => events.push('stop');
     }
   }
-  const panel = host.createModel(Panel, {}, { injector: root, deferred: true });
+  const panel = host.createModel(Panel, {}, { deferred: true });
+  expect(panel.injector.parent).toBe(root);
   expect(events).toEqual([]);
   panel.injector.activate();
   expect(events).toEqual(['request Ada', 'mount Ada']);
@@ -198,7 +204,7 @@ test('a remote router shares the host history and releases it on module disconne
         { provide: remote.ROUTER, useFactory: () => remote.createRouter({ history }) },
       ],
       async mount() {
-        const router = remote.inject(remote.ROUTER);
+        const router = remote.inject.get(remote.ROUTER);
         const file = router.route('/files/:id');
         remote.autorun(() => {
           if (file.params) seen.push(file.params.id);
@@ -298,17 +304,17 @@ test.each([
   check(6, 'Already observable', () => api.extendObservable(state, { n: 2 }));
 
   class Service {}
-  const circular = new api.InjectionToken<number>('loop');
+  const circular = api.inject.token<number>('loop');
   const root = api.createInjector([
     Service,
-    { provide: circular, useFactory: () => api.inject(circular) },
+    { provide: circular, useFactory: () => api.inject.get(circular) },
   ]);
   try {
-    check(8, 'No context', () => api.inject(Service));
+    check(8, 'No context', () => api.inject.get(Service));
     root.get(Service);
     check(9, 'Already resolved Service', () => root.provide([Service]));
     check(10, 'Circular loop', () => root.get(circular));
-    check(11, 'No provider data', () => root.get(new api.InjectionToken('data')));
+    check(11, 'No provider data', () => root.get(api.inject.token('data')));
   } finally {
     root.destroy();
   }
@@ -403,4 +409,25 @@ test('independent bundles track fields and repeated set reads on a class instanc
   stop();
   queue.paths.clear();
   expect(seen).toEqual([['a', 'b'], [], ['a']]);
+});
+
+test('remote factories attach models to the host scope and share the host root', async () => {
+  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
+  using root = host.createInjector();
+  const page = root.createChild();
+  class Session {}
+  class Form {
+    session = remote.inject.singleton(Session);
+    cart = remote.inject.get(Cart);
+    owner = remote.inject.get(remote.Injector);
+  }
+  class Cart {}
+  const cart = page.run(() => remote.inject.scoped(Cart));
+  const create = page.run(() => remote.inject.lazy(async () => Form));
+  const form = await create();
+  expect(form.owner.parent).toBe(page);
+  expect(form.session).toBe(root.get(Session));
+  expect(form.cart).toBe(cart);
+  page.destroy();
+  expect(form.owner.destroyed).toBe(true);
 });

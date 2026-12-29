@@ -2,8 +2,6 @@
 
 `runInAction<T>(fn: () => T): T` сразу выполняет `fn` как [действие](action.md) и возвращает её результат.
 
-В примере заголовок приходит после `await`. Когда подписчик увидит статус `ready`, на странице уже будет новый заголовок. Сам вызов `runInAction` вернёт длину строки.
-
 ```ts
 import { autorun, observable, runInAction } from '@xmob/core';
 

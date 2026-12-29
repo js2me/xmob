@@ -9,13 +9,11 @@ import ReactTables from './components/ReactTables.vue'
 
 <Examples />
 
-## How the file list works {#file-review}
+## Shared JSX for React and Solid {#file-review}
 
 React and Solid both use this [JSX](../examples/file-list.tsx) and these [models](../examples/review.ts). Only the entry point changes.
 
-When you check a file, its row adds the path to `ReviewedFiles.paths`. Unchecking it removes the path. The list’s `pending` getter returns the files whose paths are missing from that set. The `pendingOnly` flag decides whether you see those files or the whole list.
-
-Why do the rows and the counter agree? `Review` declares `static providers = [ReviewedFiles]`, so the list and its rows share one service. `Remaining` calls `inject(Review)` to read the closest list’s count. Mount a second list and it gets a separate set of paths.
+Each `Row` gets [the same `ReviewedFiles` instance](scopes.md#dependency-injection) from its parent `Review`. Filtering can unmount `Row` without resetting the service.
 
 ::: code-group
 
@@ -31,15 +29,15 @@ Why do the rows and the counter agree? `Review` declares `static providers = [Re
 
 :::
 
-To edit the example, run `pnpm dev:react` or `pnpm dev:solid`. [Component models](models.md) explains how a row receives new props and finds its parent.
+Run `pnpm dev:react` or `pnpm dev:solid` to try this locally. See [component models](models.md) for prop updates and access to parent models.
 
 <div id="connect-a-microfrontend"></div>
 
-## A panel with its own counter {#connect-a-module}
+## Module state after reconnection {#connect-a-module}
 
-On the **Modules** tab, click **Review next file** once. Check **Connect progress panel**. The app has counted one file, but the panel starts at zero.
+On the **Modules** tab, click **Review next file** once. Check **Connect progress panel**.
 
-Review two more files. The app now shows three and the panel shows two. Disconnect the panel and connect it again. The app still shows three. The new panel counts only files reviewed since it connected.
+Click **Review next file** twice more, then disconnect and reconnect the module. The shared value stays at 3. The new `Progress` instance starts at 0.
 
 ::: code-group
 
@@ -53,17 +51,17 @@ Review two more files. The app now shows three and the panel shows two. Disconne
 
 :::
 
-Run `pnpm dev:modules` to change the [app](../examples/modules/main.ts) or the [panel](../examples/modules/progress.ts) locally. [Loading and unloading modules](modules.md) shows how to cancel a pending load and free resources when a panel closes.
+Run `pnpm dev:modules` to try the [host](../examples/modules/main.ts) and [module](../examples/modules/progress.ts) locally. See [loading and unloading modules](modules.md) for cancellation and cleanup.
 
 ## React with 10,000 rows — MobX 7 vs xmob {#react-table}
 
-Drag the slider quickly. Switch libraries and repeat. Each bar counts products below the threshold. For each day, an `observer` component scans an `observable.map` of 10,000 products. Each threshold change reads 600,000 values. This compares full map scans. Editing a single row skips that work.
+Drag the slider, then switch between **MobX 7** and **xmob**. Each change to `threshold` triggers a full scan of 60 `ObservableMap` instances with 10,000 entries each. The chart reads 600,000 values per update.
 
 <ReactTables />
 
-Select **Table** to try editing. Edit a name, quantity or checkbox and scroll to the last row. Switch between MobX 7 and xmob to repeat the same steps. Switching resets the data. The selected library keeps all 10,000 records in memory. The virtualized table renders only the visible rows and up to six extra rows on each side. Each row uses its library’s `observer`.
+Select **Table** and edit a cell. Each `Row` has its own `observer`. The table keeps 10,000 entries in memory and renders only the visible rows plus up to six on either side. Switching libraries resets the data.
 
-Insert a row at the start or end. The table scrolls to the new row and selects its name for editing. Drag a row by ⠿ to another position or move it one step with ↑ and ↓.
+Use **Insert at start** or **Insert at end** to add a row. Drag it by ⠿ or move it one position with ↑ and ↓.
 
 ::: code-group
 

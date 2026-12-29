@@ -3,16 +3,16 @@ import { ui } from '../locale';
 import { Reviewed, Target } from './contracts';
 
 class Progress {
-  count = inject(Reviewed);
+  count = inject.get(Reviewed);
   startedAt = this.count();
 }
 
 export const providers = [Progress];
 
 export function mount() {
-  const progress = inject(Progress);
+  const progress = inject.get(Progress);
   const label = document.createElement('output');
-  inject(Target).append(label);
+  inject.get(Target).append(label);
 
   autorun(() => {
     const reviewed = progress.count() - progress.startedAt;

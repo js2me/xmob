@@ -1,6 +1,6 @@
 # when
 
-`when` は同期的に判定できる条件が一度成立するのを待ちます。コールバックを呼ぶ前、または Promise を解決する前に監視を止めます。例では 1 秒間だけ接続を待ちます。
+`when` は同期的に判定できる条件が一度成立するのを待ちます。コールバックを呼ぶ前、または Promise を解決する前に監視を止めます。
 
 ```ts
 import { observable, when } from '@xmob/core';
@@ -18,7 +18,7 @@ console.log('Connected');
 - `when(predicate, options?)` は `CancellablePromise<void>` を返します。条件の成立を `await` で待ちます。`cancel()` を呼ぶと Promise が拒否されます。
 - `when(predicate, effect, options?)` は `IReactionDisposer` を返します。これを呼ぶとエフェクトを実行せずに待機を終了します。
 
-`predicate: () => boolean` は開始時に実行され、読み取ったフィールドを購読します。最初から条件を満たしていればすぐに待機が終わります。`effect: () => void` は[アクション](action.md)内で 1 回だけ実行されます。このカウンターで `All done` が出るのは最初に 0 になったときだけです。
+`predicate: () => boolean` は開始時に実行され、読み取ったフィールドを購読します。最初から条件を満たしていればすぐに待機が終わります。`effect: () => void` は[アクション](action.md)内で 1 回だけ実行されます。
 
 ```ts
 import { observable, when } from '@xmob/core';

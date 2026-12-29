@@ -4,7 +4,7 @@ You can test how a model handles new props or cancels a subscription without mou
 
 For a bug you can reproduce in the browser, open [xmob in Chrome DevTools](devtools.md). Pick the mounted model, pin the field and repeat the steps that change it.
 
-## Check that a row closes the old file {#test-a-model-without-a-renderer}
+## Testing prop updates and cleanup without a renderer {#test-a-model-without-a-renderer}
 
 ```ts
 import { createModel } from '@xmob/core/model';
@@ -38,13 +38,13 @@ test('updates the same model and stops the subscription on destroy', () => {
 });
 ```
 
-`row.update({ file: 'b.ts' })` replaces the entire set of props in one batch. It leaves the props object in place and removes `prefix` because the call omitted it. That’s why the log says `open b.ts` and never `open src/b.ts`. The final `close b.ts` confirms that `destroy()` stopped the subscription.
+`update` replaces all props in one batch and preserves the props object. Check that omitted keys disappear before the next effect runs and that `destroy()` stops the last subscription.
 
 If the model needs services, pass `providers` or a parent `injector` in the third argument to `createModel`.
 
 ## Check that a discarded render never starts work {#test-preparation-and-activation}
 
-By default `createModel` calls `onMount` right away. With `{ deferred: true }` you can test both paths a custom renderer takes. If it discards the model, it calls `destroy()` before activation. If it commits the view, it calls `injector.activate()` and later `destroy()` on unmount. Only the second model should call `start` and `stop`.
+Use `deferred: true` to test a render that might be discarded. Neither startup nor cleanup should run for a discarded view. A committed view should run both once. By default `createModel` calls `onMount` immediately.
 
 ```ts
 import { createModel } from '@xmob/core/model';
@@ -125,11 +125,11 @@ The first command runs in Node.js. The second starts headless Chrome with a temp
 
 The [runner](../scripts/mobx/bench.mjs) uses esbuild to create a production bundle for each library. It compares two equal native maps using `comparer.structural` in MobX 6 and `compareStructural` in xmob and MobX 7. It tries all six possible orders for the three libraries, with a fresh process for each measurement. After at least 120 ms of warmup per case, it times seven batches and takes their median. The table reports the median of those six medians in nanoseconds per operation. Smaller numbers mean faster runs.
 
-Each time includes the synchronous work an update triggers. Updating one map key runs its subscriber. The batch test writes to one box 20 times and runs its subscriber once. The file test toggles a path in an observable set and filters 100 filenames.
+Timings include synchronous subscriber work. Updating a map key triggers its subscriber. In a batch, 20 writes to one box trigger one run. The filter benchmark toggles a value in an observable set and checks 100 strings for membership.
 
 The map traversal test overwrites one existing value and sums all 100 values in a `computed`. For `findIndex`, `findLast`, `findLastIndex`, `some` and `every`, the predicate visits all 100 entries. The decisive element is either at the far end or absent.
 
-The benchmarks also cover direct reads of `computed` values with and without `keepAlive`, repeated and reordered dependencies, and array operations. In the price test, a getter sums all 100 prices after one changes. In two other tests, one `autorun` sums 100 or 1,000 independent boxes on every run.
+The benchmarks also cover direct `computed` reads with and without `keepAlive`, repeated and reordered dependencies, and array operations. One getter sums `price` across 100 objects after one field changes. Two other tests use one `autorun` to sum 100 or 1,000 independent boxes per run.
 
 Why does read order matter? Each reaction keeps a list of sources and their versions. If the next run reads them in the same order, xmob reuses the subscriptions and updates only the versions that changed. The sum still visits every item. The list costs memory per dependency, and changing the order can reduce the time saved.
 
@@ -151,12 +151,12 @@ We ran the local xmob build (graph protocol 4), MobX 6.16.1 and MobX 7.1.7 on Li
 | Batch 20 box writes                                     |       227 |       1,126 |         486 |         237 |         1,109 |           365 |
 | Update one of 100 map keys                              |       230 |         707 |         383 |         237 |           609 |           385 |
 | Recompute the sum of 100 items                          |       991 |       2,543 |       1,864 |         912 |         2,541 |         1,943 |
-| Toggle a path and filter 100 files                      |     1,871 |       2,773 |       2,335 |       1,411 |         2,111 |         1,833 |
+| Update a `Set` and filter 100 strings                   |     1,871 |       2,773 |       2,335 |       1,411 |         2,111 |         1,833 |
 | Map 100 items                                           |     1,189 |       2,346 |       2,058 |       1,048 |         2,259 |         1,713 |
 | Filter 100 items                                        |     1,734 |       3,308 |       2,521 |       1,427 |         2,645 |         2,374 |
 | Use `find` to match item 100                            |     1,487 |       2,711 |       2,294 |       1,230 |         2,415 |         2,106 |
 | Run `forEach` on 100 items                              |     1,529 |       3,114 |       2,344 |       1,384 |         2,395 |         2,160 |
-| Change and sum 100 product prices                       |     9,055 |      14,136 |      11,160 |       6,770 |        13,550 |         9,944 |
+| Update one field and sum `price` across 100 objects     |     9,055 |      14,136 |      11,160 |       6,770 |        13,550 |         9,944 |
 | Read 100 boxes in one `autorun`                         |     1,547 |       4,758 |       3,162 |       1,634 |         4,276 |         2,866 |
 | Read 1,000 boxes in one `autorun`                       |    19,280 |      39,995 |      29,444 |      16,081 |        35,146 |        25,688 |
 | Read `computed` without subscribers                     |        28 |         100 |          61 |          19 |           100 |            52 |

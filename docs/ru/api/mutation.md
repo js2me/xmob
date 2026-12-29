@@ -2,7 +2,7 @@
 
 `mutation(fn, options?)` из `@xmob/queries` возвращает `Mutation<TData, TVariables, TError>`. Каждый вызов `mutate(variables)` запускает запись и возвращает отдельный промис.
 
-В примере `save.mutate('Docs')` сохраняет заголовок. После успешной записи `onSuccess` кладёт полученный объект в кеш, и подписчики сразу видят новый заголовок.
+Если сервер возвращает сохранённую запись, обновите кеш без повторного запроса. Если в ответе только подтверждение, [пометьте нужные данные как устаревшие](create-query-client.md).
 
 ```ts
 import { createQueryClient, mutation } from '@xmob/queries';

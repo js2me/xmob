@@ -2,8 +2,6 @@
 
 `createAtom(name, onObserved?, onUnobserved?)` renvoie un `IAtom` qui relie une valeur externe à xmob. Votre code conserve la valeur. L’atome mémorise les fonctions qui la lisent et les avertit quand elle change.
 
-Ici, `width` est une variable ordinaire. `readWidth()` enregistre la lecture et `size.reportChanged()` signale à `autorun` qu’il faut relire la largeur.
-
 ```ts
 import { autorun, createAtom } from '@xmob/core';
 

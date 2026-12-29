@@ -2,7 +2,7 @@
 
 `autorun(view, options?)` exécute `view` une fois puis surveille ce qu’elle a lu. Chaque exécution remplace la liste des dépendances.
 
-La première exécution affiche `Offline` sans lire `user.name`. Changer le nom n’a aucun effet tant que `user.online` ne passe pas à `true`. Ensuite, une modification de l’un ou l’autre champ peut relancer la fonction.
+Une branche ignorée ne crée pas de dépendance. Modifier `user.name` ne relance la réaction que si elle a lu ce champ lors de sa dernière exécution.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,7 +25,7 @@ Le rappel reçoit un `IReactionContext` avec deux méthodes.
 - `onCleanup(fn)` exécute `fn` avant le prochain appel à `view` et à l’arrêt de l’abonnement. Si vous enregistrez plusieurs rappels, xmob les exécute de façon synchrone dans l’ordre inverse sans suivre leurs lectures.
 - Avec `dispose()`, `view` peut s’arrêter elle-même dès la première exécution.
 
-Pour arrêter de l’extérieur, appelez le `IReactionDisposer` renvoyé par `autorun` (`stop` ci-dessus). Si votre environnement accepte `Symbol.dispose`, vous pouvez écrire `using stop = autorun(...)`. Détruire un [injecteur](create-injector.md) arrête normalement les abonnements créés dans son contexte.
+Pour vous désabonner plus tôt, appelez le `IReactionDisposer` renvoyé par `autorun`. Si votre environnement accepte `Symbol.dispose`, vous pouvez écrire `using stop = autorun(...)`. Par défaut, la destruction de l’[injecteur](create-injector.md) arrête ses abonnements.
 
 ## Options
 
@@ -40,7 +40,7 @@ Par défaut, `autorun` s’exécute de façon synchrone à la fin du groupe de m
 | `onError(error)` | Traite les erreurs synchrones. Sans gestionnaire, xmob arrête l’abonnement et relance l’exception.                    |
 | `manualCleanup`  | Avec `true`, vous gérez l’arrêt à la destruction de l’injecteur. L’activation différée et `signal` restent effectifs. |
 
-## Quitter une salle avant d’entrer dans la suivante {#cleanup-example}
+## Nettoyage avant la prochaine exécution {#cleanup-example}
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -56,6 +56,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-`onCleanup` mémorise la salle de chaque exécution. Le passage à `Docs` fait d’abord quitter `Lobby`. L’appel à `stop()` fait quitter `Docs`.
+Conservez la valeur de chaque exécution. Au moment du nettoyage, `room.get()` peut déjà renvoyer la nouvelle valeur.
 
 Utilisez [`reaction`](reaction.md) pour comparer une valeur avant d’exécuter un effet et [`when`](when.md) pour arrêter dès que la condition est satisfaite.

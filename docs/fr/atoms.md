@@ -24,7 +24,7 @@ export function watchWidth(element: HTMLElement) {
 }
 ```
 
-Après le montage de l’élément, exécutez `const stop = watchWidth(element)`. Le premier appel suivi à `read()` démarre `ResizeObserver`. Quand le navigateur signale un redimensionnement, `reportChanged()` invite `autorun` à relire la largeur. Appelez `stop()` pour arrêter. L’observateur se déconnecte au départ du dernier abonné. Hors d’une lecture suivie, `reportObserved()` renvoie `false`.
+Après le montage, appelez `const stop = watchWidth(element)`, puis `stop()` au retrait de l’élément. Un seul `ResizeObserver` peut servir tous les abonnés et se déconnecte au départ du dernier. Hors suivi, `reportObserved()` renvoie `false` sans démarrer l’observation.
 
 Pour une valeur déjà observable, utilisez `getAtom(target, key)` pour un champ ou `getAtom(target)` pour une boîte ou une valeur calculée. L’absence d’atome provoque [xmob 5](errors/5.md). Pour un simple oui ou non, utilisez `isObservable`, `isObservableProp` ou `isComputedProp`.
 
@@ -42,11 +42,11 @@ offStart();
 offEnd();
 ```
 
-`stop()` retire l’abonné, donc le second rappel affiche `last reader left`. Les deux fonctions `off` retirent les rappels eux-mêmes.
+Les rappels restent enregistrés après le départ du dernier abonné. Retirez-les séparément si les prochains abonnements ne vous intéressent plus.
 
 ## Planifier soi-même le rendu {#drive-tracking-manually}
 
-Si vous écrivez un moteur de rendu, `Reaction` vous laisse choisir quand redessiner. Ici, le rappel programme `render` comme microtâche. À chaque rendu, rappelez `track` pour que xmob sache quelles valeurs la dernière image a utilisées.
+Avec `Reaction`, le moteur de rendu décide du moment où redessiner. Appelez `track` à chaque rendu, car l’image suivante peut dépendre d’autres données.
 
 ```ts
 import { observable, Reaction } from '@xmob/core';

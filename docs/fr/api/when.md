@@ -1,6 +1,6 @@
 # when
 
-`when` attend qu’une condition synchrone devienne vraie une fois. Le suivi s’arrête avant l’appel du rappel ou la résolution de la promesse. Ici, la connexion a une seconde pour s’ouvrir.
+`when` attend qu’une condition synchrone devienne vraie une fois. Le suivi s’arrête avant l’appel du rappel ou la résolution de la promesse.
 
 ```ts
 import { observable, when } from '@xmob/core';
@@ -18,7 +18,7 @@ console.log('Connected');
 - `when(predicate, options?)` renvoie une `CancellablePromise<void>`. Attendez que la condition soit remplie avec `await`. L’appel à `cancel()` rejette la promesse.
 - `when(predicate, effect, options?)` renvoie un `IReactionDisposer`. Appelez-le pour arrêter l’attente sans exécuter l’effet.
 
-`predicate: () => boolean` s’exécute au démarrage et s’abonne aux champs lus. Si le premier test réussit, l’attente est déjà terminée. Le rappel `effect: () => void` s’exécute une seule fois dans une [action](action.md). Ce compteur affiche `All done` seulement au premier passage à zéro.
+`predicate: () => boolean` s’exécute au démarrage et s’abonne aux champs lus. Si le premier test réussit, l’attente est déjà terminée. Le rappel `effect: () => void` s’exécute une seule fois dans une [action](action.md).
 
 ```ts
 import { observable, when } from '@xmob/core';

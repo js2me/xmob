@@ -1,6 +1,6 @@
 # Chrome DevTools
 
-Why did a file disappear from the list? In Chrome, open **xmob** to see which action ran, which fields changed and which components unmounted. You can inspect [component models](models.md), stores and [injected services](di.md) in a running development build, even if you opened DevTools after the app started. React and Solid components on the same page appear together.
+The **xmob** Chrome extension shows actions, field changes and component unmounts. In a development build, you can inspect [component models](models.md), stores and [injected services](di.md) even if you opened DevTools after the app started. React and Solid components on the same page appear in one tree.
 
 ![Inspecting Review and the fields that react to pendingOnly](/devtools.png)
 
@@ -10,13 +10,13 @@ Why did a file disappear from the list? In Chrome, open **xmob** to see which ac
 2. Open `chrome://extensions` in Chrome 116 or later. Turn on **Developer mode** and click **Load unpacked**. Select the folder that contains `manifest.json`. For a local build, choose `packages/chrome-extension/dist`.
 3. Start your app in development mode. Open the **xmob** tab in DevTools or click the pinned xmob icon in Chrome to open the side panel.
 
-To follow along, run `pnpm dev:react` or `pnpm dev:solid` in the xmob repository. Open the [file list](examples.md#file-review) at the address printed in the terminal. The extension inspects the main page. The demos embedded here run production builds in iframes.
+Run `pnpm dev:react` or `pnpm dev:solid` in the xmob repository and open [`FileList`](examples.md#file-review) at the URL printed in the terminal. The extension inspects the main page. The demos embedded here run production builds in iframes.
 
 In version 0.1.1 and later, **Settings** in either panel shows the installed version. Click **Release notes** to open that release on GitHub in a new tab.
 
-## Trace a click on the file filter {#follow-a-change}
+## Tracing a field change {#follow-a-change}
 
-Under **Components**, select **Review**. The tree groups models by injection scope. Each **Row** shows a filename from its props and an instance number that stays the same until unmount. Press **Ctrl+F** or **Cmd+F** to search by name, instance number, prop, field or method.
+Select **Review** in **Components**. The tree groups models by injection scope. Each **Row** shows `props.file` and an instance number that stays the same until unmount. Press **Ctrl+F** or **Cmd+F** to search by name, instance number, prop, field or method.
 
 1. Hover over `pendingOnly` or focus it with the keyboard. Click **Watch**, then **Show reactive links**. You’ll see the field’s version and who reads it. For computed fields, the inspector uses atoms that xmob already tracks. **Visible dependencies** lists the inputs it can match to fields on screen.
 2. Check a file and click **Pending only** in the app. The checked row disappears. In **Activity**, follow the action through the field updates and reactions to the row’s unmount. Filter by event type or model. Click a model link to inspect an instance that’s still mounted.

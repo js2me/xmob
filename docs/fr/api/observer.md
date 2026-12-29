@@ -12,7 +12,7 @@ export const Inbox = observer(() => (
 ));
 ```
 
-Affichez deux instances de `Inbox` et cliquez sur l’un des boutons. Les deux passent de `Unread 2` à `Unread 0`, car ils partagent la boîte `unread` du module. Pour donner à chaque instance son propre état, utilisez [`component`](component.md).
+Toutes les instances de `Inbox` partagent la valeur `unread` définie dans le module. Pour un état propre à chaque instance, utilisez [`component`](component.md).
 
 ## React
 
@@ -22,4 +22,4 @@ Le plugin détecte automatiquement la plupart des fonctions qui contiennent du J
 
 ## Solid
 
-Le plugin laisse la fonction telle quelle. Solid suit `unread.get()` dans l’[expression JSX](/fr/solid.md#keep-reads-inside-reactive-expressions) du bouton. Si vous lisez le compteur une seule fois à l’initialisation, le bouton garde la valeur initiale. Lisez-le dans le JSX ou dans une fonction appelée par le JSX.
+Pour Solid, le plugin laisse la fonction intacte. Lisez les données dans les [expressions JSX réactives](/fr/solid.md#keep-reads-inside-reactive-expressions) ou dans les fonctions qu’elles appellent. Une primitive lue à l’initialisation conserve sa valeur initiale.

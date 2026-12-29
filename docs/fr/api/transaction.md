@@ -18,9 +18,9 @@ transaction(() => {
 stop();
 ```
 
-## Pourquoi la somme change une seule fois {#tracking-and-timing}
+## Suivi des lectures et exécution des réactions {#tracking-and-timing}
 
-La première transaction lit `x` et `y` pour le [`autorun`](autorun.md) qui l’entoure. La seconde modifie les deux coordonnées. La somme passe directement de `0` à `5`.
+Un [`autorun`](autorun.md) englobant suit les lectures dans `transaction`. Les lectures dans `action` ne créent pas de dépendances pour cet `autorun`.
 
 Les transactions imbriquées forment un seul groupe. Les réactions démarrent à la fin de la transaction la plus externe. Dans ce groupe, les [valeurs calculées](computed.md#cache-lifetime) peuvent réutiliser les résultats précédents.
 

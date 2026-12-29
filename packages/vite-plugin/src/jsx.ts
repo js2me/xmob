@@ -5,7 +5,9 @@ import type {
   FunctionExpression,
   Identifier,
   JSXIdentifier,
+  MemberExpression,
   Node,
+  OptionalMemberExpression,
   Program,
 } from '@babel/types';
 import type MagicString from 'magic-string';
@@ -28,6 +30,12 @@ const listMethods = new Set([
   'toSorted',
 ]);
 
+function memberName({ property, computed }: MemberExpression | OptionalMemberExpression) {
+  return computed
+    ? property.type === 'StringLiteral' && property.value
+    : property.type === 'Identifier' && property.name;
+}
+
 function isImportedCall(
   callee: NodePath,
   names: string[],
@@ -48,10 +56,7 @@ function isImportedCall(
   }
   if (!callee.isMemberExpression()) return false;
   const object = callee.get('object');
-  const property = callee.get('property');
-  const name = callee.node.computed
-    ? property.isStringLiteral() && property.node.value
-    : property.isIdentifier() && property.node.name;
+  const name = memberName(callee.node);
   if (!name || !names.includes(name) || !object.isIdentifier()) return false;
   const binding = object.scope.getBinding(object.node.name)?.path;
   return (
@@ -128,10 +133,7 @@ function mapCall(value: NodePath) {
     return;
   const callee = parent.get('callee') as NodePath;
   if (!callee.isMemberExpression() && !callee.isOptionalMemberExpression()) return;
-  const { property, computed } = callee.node;
-  const method = computed
-    ? property.type === 'StringLiteral' && property.value
-    : property.type === 'Identifier' && property.name;
+  const method = memberName(callee.node);
   if (value.key === 0) {
     if (method === 'map' || method === 'flatMap') return parent.node;
     return;
@@ -163,10 +165,34 @@ function helperCall(value: NodePath) {
   return mapCall(value);
 }
 
+// A fallback is mounted by the renderer as its own component. Only treat the
+// property as a view when the options belong to xmob's component() call.
+function isComponentFallback(value: NodePath) {
+  const field = value.parentPath;
+  if (value.key !== 'value' || !field?.isObjectProperty()) return false;
+  const key = field.get('key');
+  if (
+    !key.isStringLiteral({ value: 'fallback' }) &&
+    (field.node.computed || !key.isIdentifier({ name: 'fallback' }))
+  )
+    return false;
+  let options: NodePath = field.parentPath;
+  while (options.parentPath && isTransparent(options.parentPath.node))
+    options = options.parentPath;
+  const call = options.parentPath;
+  return (
+    options.key === 2 &&
+    options.listKey === 'arguments' &&
+    call?.isCallExpression() &&
+    isImportedCall(call.get('callee'), ['component'], coreModules, false)
+  );
+}
+
 function isElementType(value: NodePath, react: boolean) {
   const parent = value.parentPath;
   return (
     (value.isJSXIdentifier() && parent?.isJSXOpeningElement()) ||
+    isComponentFallback(value) ||
     (react &&
       value.listKey === 'arguments' &&
       value.key === 0 &&
@@ -196,6 +222,7 @@ function componentRole(
   if (path.node.async || path.node.generator) return false;
   const { value, kind } = enclosingWrapper(path);
   if (kind === 'observed') return kind;
+  if (isComponentFallback(value)) return 'confirmed';
   const map = mapCall(value);
   if (map) return { calls: [map] };
 
@@ -365,6 +392,15 @@ export function componentAnalysis(
       while (isTransparent(callee.node)) callee = callee.get('expression') as NodePath;
       if (isImportedCall(callee, ['inject'], injectionModules, false)) {
         current.injections.push(callee.node);
+      } else if (
+        callee.isMemberExpression() &&
+        // Declaring a token or configuring a model needs no current injector.
+        !['token', 'model'].includes(memberName(callee.node) || '') &&
+        isImportedCall(callee.get('object'), ['inject'], injectionModules, false)
+      ) {
+        // Retain the method (get, optional, scoped, ...), replacing only the
+        // imported binding. Namespace imports and aliases use the same bridge.
+        current.injections.push(callee.node.object);
       } else if (!current.observed && framework === 'react') {
         current.observed =
           isImportedCall(callee, ['useObserver'], observerModules) ||

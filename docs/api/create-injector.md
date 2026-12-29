@@ -2,13 +2,11 @@
 
 `createInjector(providers?, parent?)` returns an `Injector`. Omit `parent` to create an independent root. An injector creates each service on first use and keeps it until you destroy the injector.
 
-The tab below asks for `Session` first, but the root registered it. Closing the tab leaves the session alive. Closing the root ends the session.
-
 ```ts
-import { createInjector, DestroyRef, inject } from '@xmob/core';
+import { createInjector, Injector, inject } from '@xmob/core';
 
 class Session {
-  lifetime = inject(DestroyRef);
+  lifetime = inject.get(Injector);
 }
 
 const root = createInjector([Session]);
@@ -37,14 +35,14 @@ Finish registration before the first lookup. Trying to replace a provider after 
 
 ## Injector methods
 
-- `get(token, options?)` looks up a service. It accepts the same [options as `inject`](inject.md#parameters-and-return-value).
+- `get(token, options?)` looks up a service. It accepts the same [options as `inject.get`](inject.md#parameters-and-return-value).
 - `run(fn)` makes this injector current while `fn` runs synchronously and returns the result of `fn`.
 - `provide(providers)` adds providers here. `createChild(providers?)` creates a child injector with its own registrations.
 - `destroy()` closes the injector once. A later lookup throws [xmob 7](/errors/7.md). `Symbol.dispose` also calls `destroy()`.
 
-## DestroyRef
+## signal · onDestroy {#lifetime}
 
-Call `inject(DestroyRef)` to find out when a service should stop work. At the start of shutdown, `signal` (an `AbortSignal`) fires and `destroyed` becomes `true`.
+Call `inject.get(Injector)` to find out when a service should stop work. At the start of shutdown, `signal` (an `AbortSignal`) fires and `destroyed` becomes `true`.
 
 Register a cleanup function with `onDestroy(fn)`. It returns a function you can call to unregister `fn`. If shutdown has already started, `onDestroy` runs `fn` immediately.
 

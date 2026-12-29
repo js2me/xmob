@@ -1,12 +1,20 @@
-import type { ComponentOptions, ModelType, inject, Injector } from '@xmob/core';
-import { createModel, prepareView, renderStatic, type ModelScope } from '@xmob/core/model';
+import type { ModelType, inject, Injector } from '@xmob/core';
+import {
+  createModel,
+  getModelDependencies,
+  prepareView,
+  renderStatic,
+  type ModelScope,
+} from '@xmob/core/model';
 import { isServer } from 'solid-js/web';
 import {
   createComponent,
   createComputed,
   createContext,
+  createSignal,
   onCleanup,
   onMount,
+  Show,
   untrack,
   useContext,
   type JSX,
@@ -16,7 +24,7 @@ const Context = /* @__PURE__ */ createContext<Injector>();
 
 /** @internal Capture the owner once, including for lazy JSX expressions. */
 export function useInjection<T>(render: (read: typeof inject) => T): T {
-  const view = prepareView(useContext(Context));
+  const view = prepareView(useContext(Context), onCleanup);
   onMount(view.activate);
   return isServer ? renderStatic(() => render(view.inject)) : render(view.inject);
 }
@@ -25,10 +33,11 @@ export function useInjection<T>(render: (read: typeof inject) => T): T {
 export function renderComponent<P extends object, M extends object>(
   Model: ModelType<P, M>,
   view: (model: M) => JSX.Element,
-  options: ComponentOptions = {},
+  { fallback }: { fallback?: string | null | ((props: NoInfer<P>) => JSX.Element) } = {},
 ) {
-  return function Component(props: P): JSX.Element {
-    const injector = options.injector ?? useContext(Context);
+  const explicit = getModelDependencies(Model)?.injector;
+  function Component(props: P): JSX.Element {
+    const injector = explicit ?? useContext(Context);
     if (injector?.destroyed) return null;
     let binding!: ModelScope<P, M>;
     createComputed(() => {
@@ -41,8 +50,7 @@ export function renderComponent<P extends object, M extends object>(
       }
       untrack(() => {
         if (binding) binding.update(next);
-        else
-          binding = createModel(Model, next, { ...options, injector, deferred: true }, 'Solid');
+        else binding = createModel(Model, next, { injector, deferred: true }, 'Solid');
       });
     });
     onCleanup(binding.destroy);
@@ -53,5 +61,26 @@ export function renderComponent<P extends object, M extends object>(
         return isServer ? renderStatic(() => view(binding.model)) : view(binding.model);
       },
     });
+  }
+  if (fallback === undefined) return Component;
+
+  return function ClientOnly(props: P): JSX.Element {
+    const [ready, mount] = createSignal(false);
+    // Both branches stay lazy and have independent Solid cleanup scopes.
+    const content = createComponent(Show, {
+      keyed: true,
+      get when() {
+        return ready();
+      },
+      get fallback() {
+        return typeof fallback === 'function' ? createComponent(fallback, props) : fallback;
+      },
+      get children() {
+        return createComponent(Component, props);
+      },
+    });
+    // Register after the placeholder so its own mount hooks can run first.
+    onMount(() => mount(true));
+    return content;
   };
 }

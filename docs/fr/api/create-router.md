@@ -1,8 +1,8 @@
 # createRouter
 
-`createRouter(options?)`, dans `@xmob/routing`, renvoie un `Router`. Enregistrez vos routes, puis attendez la fin de `start()` avant d’en ouvrir une. Avec l’[injection de dépendances](create-injector.md), `inject(ROUTER)` fournit un routeur par injecteur racine.
+`createRouter(options?)`, dans `@xmob/routing`, renvoie un `Router`. Enregistrez vos routes, puis attendez la fin de `start()` avant d’en ouvrir une. Avec l’[injection de dépendances](create-injector.md), `inject.get(ROUTER)` fournit un routeur par injecteur racine.
 
-Cet exemple ouvre `/users/42` en mémoire. L’adresse affichée par le navigateur reste inchangée.
+Dans les tests, utilisez un historique en mémoire pour préserver l’adresse du navigateur.
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';
@@ -33,7 +33,7 @@ try {
 ## Définir des routes et des groupes {#routes}
 
 - `route(path, options?)` renvoie une `Route`. `InputParams` décrit les paramètres acceptés par `open` et `createUrl`. `PathParams` décrit les chaînes extraites de l’URL. Utilisez [`extend` pour les chemins imbriqués](/fr/routing.md#matching-and-nested-paths).
-- Utilisez `virtual(options?)` pour créer une [`VirtualRoute`](/fr/routing.md#virtual-routes) pour un panneau ou une boîte de dialogue.
+- `virtual(options?)` crée une [`VirtualRoute`](/fr/routing.md#virtual-routes) sans chemin propre.
 - `group(routes, options?)` crée un `RouteGroup`. Pour choisir la route à ouvrir par défaut, passez `{ index: route }`.
 
 ## Naviguer et vérifier le résultat {#navigation}

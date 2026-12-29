@@ -1,10 +1,10 @@
 # Modèles de composants {#component-models}
 
-Dans une application de notes, plusieurs éditeurs peuvent être ouverts en même temps. Chacun a son propre brouillon, mais tous peuvent lire le même profil. Gardez le brouillon dans un modèle de composant. Pour le profil commun, vous pouvez [lire un store directement dans le JSX](react.md). React et Solid utilisent le [plugin Vite](vite.md) pour charger leurs adaptateurs.
+Conservez l’état local dans le modèle du composant. Plusieurs composants peuvent [lire un store partagé directement dans le JSX](react.md). Le [plugin Vite](vite.md) charge l’adaptateur React ou Solid.
 
-## Un brouillon par éditeur {#one-instance-per-mount}
+## Une instance par montage {#one-instance-per-mount}
 
-Définissez `component(Model, view, options?)` une seule fois au niveau du module. Le constructeur du modèle détermine les props acceptées par le composant. La fonction qui produit le JSX reçoit l’instance du modèle.
+Définissez `component(Model, view)` une seule fois au niveau du module. Le constructeur du modèle détermine les props acceptées par le composant. La fonction qui produit le JSX reçoit l’instance du modèle.
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -30,15 +30,14 @@ export const Note = component(Editor, (editor) => (
 ));
 ```
 
-Affichez deux fois `<Note title="Review" />`. Saisissez du texte dans le premier éditeur. Le second reste vide. Si le parent modifie le titre du premier éditeur, le libellé change et le brouillon reste intact.
+Chaque `Note` monté a sa propre instance d’`Editor`. Une mise à jour des props conserve l’instance et les valeurs de ses champs.
 
 - Pour voir les modifications ultérieures, lisez `editor.props.title` dans le JSX, un getter ou la fonction passée à `autorun`. Une chaîne copiée dans le constructeur garde sa valeur initiale.
 - xmob suit les props au premier niveau. Il détecte le remplacement d’une prop. Pour qu’une modification à l’intérieur d’un objet imbriqué déclenche une mise à jour, cet objet doit lui-même être observable.
-- Le parent fournit `title`. L’éditeur possède `draft`, donc la saisie met à jour un champ du modèle.
 
-## Accéder au modèle parent avec inject {#inject-a-parent-model}
+## Accéder au modèle parent avec inject.get {#inject-a-parent-model}
 
-Si la page contient deux panneaux, quelle sélection le bouton **Clear selection** doit-il effacer ? Chaque `Panel` enregistre son modèle sous la classe `Selection`. Une fois [`xmob()` activé dans Vite](vite.md#tracking-jsx), la fonction imbriquée `Clear` peut appeler `inject(Selection)` pour récupérer le modèle du panneau le plus proche.
+Avec [`xmob()` dans Vite](vite.md#tracking-jsx), `inject.get(Selection)` dans `Clear` renvoie le modèle du `Panel` le plus proche. Les composants intermédiaires n’ont pas besoin de props supplémentaires.
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -48,7 +47,7 @@ class Selection {
 }
 
 function Clear() {
-  const selection = inject(Selection);
+  const selection = inject.get(Selection);
   return (
     <button disabled={!selection.files.size} onClick={() => selection.files.clear()}>
       Clear selection
@@ -65,13 +64,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-`Clear` utilise l’injecteur du panneau avec ses fournisseurs, ses jetons et son `DestroyRef`. Masquer le bouton conserve la sélection. Récupérez le modèle au rendu, lisez ses champs dans le JSX et réutilisez le même objet dans le gestionnaire de clic.
+Le démontage de `Clear` conserve l’instance de `Selection`. Récupérez le modèle pendant le rendu, car les gestionnaires d’événements s’exécutent hors du contexte d’injection.
 
-Si l’enfant a besoin de son propre état ou d’un nettoyage, définissez-le avec `component`. Dans son modèle, vous pouvez écrire `selection = inject(Selection)` directement à l’initialisation d’un champ. Dans [l’exemple de revue des fichiers](examples.md#file-review), le compteur lit le modèle parent et chaque ligne utilise le service de la liste.
+Si un enfant a besoin de son propre état ou de ses propres abonnements, définissez-le avec `component`. Son modèle peut [résoudre ses dépendances à l’initialisation des champs](examples.md#file-review).
 
-## Faut-il partager la fabrique entre composants ? {#choose-a-factory-lifetime}
+## Durée de vie d’une fabrique {#choose-a-factory-lifetime}
 
-L’URL d’un avatar dépend de l’identifiant du compte et de la taille de l’image. La classe `Images` construit l’URL. Une fabrique `ImagesFactory` crée une instance de `Images` pour la taille demandée. Le modèle utilise toujours `inject(ImagesFactory)` pour obtenir la fabrique. Son lieu d’enregistrement détermine si deux avatars partagent la même instance.
+Une même fabrique peut recevoir des arguments différents à chaque appel. Créez des instances distinctes pour isoler les caches ou la configuration.
 
 ```ts
 // images.ts
@@ -87,9 +86,9 @@ export class Images {
 }
 ```
 
-### Une fabrique par avatar {#one-factory-per-mount}
+### Une fabrique par composant {#one-factory-per-mount}
 
-Ajoutez `ImagesFactory` à `Avatar.providers`. Avant l’initialisation des champs du modèle, chaque `Photo` reçoit un injecteur avec cet enregistrement. Le premier appel à `inject(ImagesFactory)` crée la fabrique.
+Chaque `Avatar` a sa propre instance de `ImagesFactory`. Elle est disponible dès l’initialisation des champs, avant l’exécution du corps du constructeur.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -103,10 +102,9 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
+@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  static providers = [ImagesFactory];
-
-  private factory = inject(ImagesFactory);
+  private factory = inject.get(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -123,15 +121,15 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Un enfant peut utiliser `inject(ImagesFactory)` pour créer des images de toute taille. Pour réutiliser la taille actuelle de l’avatar, écrivez `const avatar = inject(Avatar)` et lisez `avatar.images` dans le JSX.
+Un enfant peut récupérer la fabrique avec `inject.get(ImagesFactory)` ou réutiliser le résultat du parent avec `inject.get(Avatar).images`.
 
-Modifier `id` change l’URL. Modifier `compact` crée une nouvelle instance de `Images` à la lecture suivante. Jusque-là, les lectures dans une action ou [tant que le getter a des abonnés](computed.md#when-the-cache-is-shared) réutilisent l’instance en cache. Pour la garder entre deux lectures indépendantes, [`@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) maintient aussi les abonnements aux entrées.
+Une modification de `props.id` n’invalide pas le [cache du getter](computed.md#when-the-cache-is-shared) `images`. Seule la prop `compact` intervient. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) conserve le résultat et les abonnements entre deux lectures indépendantes.
 
-L’injecteur gère la fabrique. Elle peut survivre à plusieurs objets `Images`. React peut appeler `create()` pendant l’hydratation, puis à nouveau en s’abonnant au getter. Faites en sorte que `create()` renvoie des objets sans nettoyage explicite. Lancez les requêtes [là où vous pouvez les annuler](reactions.md#restart-work-when-inputs-change).
+React peut évaluer un getter plusieurs fois lors de l’hydratation. Évitez d’y créer des objets à libérer explicitement. Lancez les requêtes [là où vous pouvez les annuler](reactions.md#restart-work-when-inputs-change).
 
 ### Une fabrique partagée {#one-factory-per-root}
 
-Retirez `static providers` de `Avatar` et ajoutez `@Injectable({ providedIn: 'root' })` à la fabrique. Gardez les champs, les getters et le JSX tels quels.
+Une fabrique sans état peut servir toute l’application. Retirez `@inject.model({ providers: [ImagesFactory] })` de `Avatar` pour que le fournisseur local ne masque pas le fournisseur partagé.
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -145,15 +143,17 @@ class ImagesFactory {
 }
 ```
 
-Les modèles qui ont le même injecteur racine partagent la fabrique. Deux composants de premier niveau ont généralement des racines distinctes. Pour en partager une, passez le même `injector` aux deux ou placez-les sous un modèle commun. Un fournisseur local est prioritaire dans sa branche. Sur le serveur, [créez une racine par requête](ssr.md#per-request-state).
+Deux composants de premier niveau ont par défaut des injecteurs racines distincts. Pour partager une instance de `ImagesFactory`, déclarez `@inject.model({ injector: root })` sur les deux modèles ou placez les composants sous un modèle commun.
 
-## Options du composant {#component-options}
+## Injecteur parent et fournisseurs locaux {#component-options}
 
-| Option      | Valeur à fournir                                                                                                                                                                   |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `providers` | Des [fournisseurs](di.md#register-providers) supplémentaires. À jeton égal, ils remplacent l’enregistrement statique du modèle.                                                    |
-| `injector`  | Un injecteur parent existant, par exemple celui de la requête ou du module. Celui qui l’a créé reste responsable de sa destruction.                                                |
-| `fallback`  | Dans React, le contenu à afficher en attendant de pouvoir créer côté client un modèle qui dépend du navigateur. Omettez cette option pour rendre tout le composant sur le serveur. |
+Le champ `injector` de [`@inject.model`](api/inject.md#model) a priorité sur l’injecteur du composant parent. À chaque montage, xmob crée un injecteur enfant et y enregistre les `providers`.
+
+<<< ../../examples/models/app.tsx
+
+Deux montages du même `App` ont chacun leur `Cart` et partagent une instance de `Session`. Démonter un `App` libère son `Cart`. Appelez `destroy()` à la fermeture de l’application pour libérer `root` et `Session`.
+
+`createApp('/api')` et `createApp('/test')` créent deux injecteurs racines indépendants. Chacun a sa propre valeur de `API_URL` et sa propre instance de `Session`. Pour le [SSR](ssr.md#per-request-state), créez une racine par requête.
 
 ## Quand démarrer et arrêter les abonnements {#startup-and-cleanup}
 

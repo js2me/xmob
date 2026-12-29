@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` recognizes observable objects, collections, boxes, computed values and atoms.
 
-The difference between a field and its current value matters. `isObservable(order.price)` checks the number `4`. To check how xmob tracks the price, pass the object and the field name to `isObservableProp`.
+A primitive value carries no information about its source. To inspect a field, pass the object and key to `isObservableProp`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -23,8 +23,8 @@ console.log(isComputedProp(order, 'cents')); // true
 
 ## Check a property without reading it {#properties}
 
-- `isObservableProp(target, key)` returns `true` for both `price` (a stored field) and `cents` (a computed getter).
-- `isComputedProp(target, key)` returns `true` only for the computed getter, `cents`.
+- `isObservableProp(target, key)` recognizes stored observable fields and computed getters.
+- `isComputedProp(target, key)` matches only computed getters.
 
 Pass an object and a `PropertyKey`. Both checks return `false` for a missing property and neither invokes the getter. To get the field’s atom, call [`getAtom(target, key)`](create-atom.md#getatom).
 

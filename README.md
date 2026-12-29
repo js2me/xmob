@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
-xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](docs/migration.md#compatibility-boundary). The full core, including dependency injection, fits in **6.52 KiB gzip** and has no runtime dependencies.
+xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](docs/migration.md#compatibility-boundary). The full core, including dependency injection, fits in **7.27 KiB gzip** and has no runtime dependencies.
 
 The [GitHome migration](https://github.com/js2me/githome/pull/3) changed imports and enabled [Vite aliases](docs/migration.md#mobx-imports) for third-party packages. The business logic stayed the same. [All 1,153 tests and 628 browser checks passed](https://github.com/js2me/githome/actions/runs/52121918402/job/161169275563).
 
@@ -45,7 +45,7 @@ Mutate observable state in place. Assign fields, edit nested objects, push to ar
 
 ## A model per component
 
-Use `component` when a view needs its own instance. Keep dependencies in the model. The view receives a ready instance and returns JSX.
+Each mounted `Panel` has its own `Review` instance. A child can [access the nearest instance](docs/models.md#inject-a-parent-model) without passing it through intermediate components.
 
 ```tsx
 import { component, inject, makeAutoObservable } from '@xmob/core';
@@ -63,7 +63,7 @@ class Review {
 }
 
 function Next() {
-  const review = inject(Review);
+  const review = inject.get(Review);
   return <button onClick={review.advance}>Next</button>;
 }
 
@@ -76,17 +76,40 @@ export const Panel = component(Review, (review) => (
 ));
 ```
 
-Each `<Panel title="Files" />` gets its own model. Props update in place. A nested function such as `Next` can [inject the nearest model](docs/models.md#inject-a-parent-model) directly. Unmounting releases the scope and its subscriptions.
+Updating props preserves the model and its state. Unmounting the component releases the model and its subscriptions.
 
-### Local and shared services
+Set the [parent injector and local providers](docs/models.md#component-options) with [`@inject.model({ injector: root, providers: [Cart] })`](examples/models/app.tsx) above the class. Both fields are optional. The third argument of `component` accepts only `fallback`.
 
-Declare `static providers = [ImagesFactory]` on the model for a factory per mount. To share one factory across models with the same root injector, decorate the factory with `@Injectable({ providedIn: 'root' })` and omit the local registration. In both cases the model reads `private factory = inject(ImagesFactory)` and the view stays `component(Avatar, view)`.
+### Creating and sharing models
 
-See [how to build an avatar from live props](docs/models.md#choose-a-factory-lifetime) and [how a list shares a service with its rows](examples/review.ts).
+`inject(Product, { id })` creates a new instance with its own subscriptions. Capture `inject.factory(Product)` to create one later, even after `await`. A [lazy factory](docs/api/inject.md#lazy) also waits to load the class until its first call.
+
+```ts
+import { inject } from '@xmob/core';
+
+class ProductPage {
+  createForm = inject.lazy(() => import('./product-form'));
+
+  async openForm(id: number) {
+    using form = await this.createForm({ id });
+    return await form.open();
+  }
+}
+```
+
+Concurrent calls share the import and return independent [`ProductForm` instances](examples/models/product-form.ts). Keep `return await` so `using` disposes of the instance only after `form.open()` settles.
+
+`inject.scoped(Cart)` creates one `Cart` per injector. Descendants can [access the same instance](examples/review.ts) with `inject.get(Cart)` or use `inject.optional(Cart)` to get `null` if no provider exists. `inject.singleton(Session)` creates one `Session` per root injector. Use a separate root for each SSR request.
+
+For a value such as a URL, declare `const API_URL = inject.token<string>('API_URL')` once at module scope. A [provider](docs/api/inject.md#injectiontoken-and-injectable) supplies the string returned by `inject.get(API_URL)`.
+
+When upgrading, change service lookups from `inject(Token)` to `inject.get(Token)` and replace `inject(DestroyRef)` with `inject.get(Injector)`. Upgrade the core, renderer and Vite plugin together.
 
 ### Client work and SSR
 
 React and Solid render the full view on the server. With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in a model constructor start when the view mounts in the browser. Unmounting aborts pending requests and clears timers.
+
+If the constructor needs `window`, use [`component(Model, View, { fallback: Loader })`](examples/models/viewport.tsx). Both frameworks pass the view’s props to `Loader` and create the model after client mount.
 
 ```tsx
 import { component, inject, makeAutoObservable } from '@xmob/core';
@@ -117,7 +140,7 @@ class Status {
 }
 
 function Subcomp() {
-  const status = inject(Status);
+  const status = inject.get(Status);
   return (
     <>
       {status.label} · {status.seconds}s
@@ -131,8 +154,6 @@ export const Badge = component(Status, () => (
   </output>
 ));
 ```
-
-`Subcomp` reads the `Status` instance owned by the closest `Badge`. Reading the label and timer in JSX keeps them reactive in React and Solid.
 
 Use the optional `onMount()` method for custom clients, browser APIs and calls whose return value you need. It can return a cleanup function. Use [`autorun` with `onCleanup`](docs/reactions.md#restart-work-when-inputs-change) for work that should restart when props change.
 
@@ -149,9 +170,9 @@ pnpm dev:react
 
 | Run                | Example                                                                        |
 | ------------------ | ------------------------------------------------------------------------------ |
-| `pnpm dev:react`   | [File review mounted in React](examples/react/main.tsx)                        |
-| `pnpm dev:solid`   | [File review mounted in Solid](examples/solid/main.tsx)                        |
-| `pnpm dev:modules` | [Connect and disconnect a lazy panel](examples/modules/main.ts)                |
+| `pnpm dev:react`   | [Mount `FileList` in React](examples/react/main.tsx)                           |
+| `pnpm dev:solid`   | [Mount `FileList` in Solid](examples/solid/main.tsx)                           |
+| `pnpm dev:modules` | [Connect and disconnect a lazy module](examples/modules/main.ts)               |
 | `pnpm example:api` | [Generate a typed API client and run it offline](examples/queries-api/main.ts) |
 
 The React and Solid examples share [the same JSX](examples/file-list.tsx) and [the same models](examples/review.ts).
@@ -166,7 +187,7 @@ Keep translations under `docs/<lang>/` with the same paths and heading IDs as th
 
 Edit menu and search labels in [docs/locales.ts](docs/locales.ts), tooltips and screen reader labels in [docs/controls.ts](docs/controls.ts), and the text inside each demo in [examples/locale.ts](examples/locale.ts).
 
-The [examples page](docs/examples.md) includes the React and Solid demos and a lazy progress panel, each with its source code. Run the command again after changing an example to refresh its embedded build.
+The [examples page](docs/examples.md) includes the React, Solid and lazy module demos with their source code. Run the command again after changing an example to refresh its embedded build.
 
 `pnpm docs:build` checks the TypeScript snippets and builds the site in `docs/.vitepress/dist`. Preview it with `pnpm docs:serve`. Successful [CI builds on main](https://github.com/js2me/xmob/actions/workflows/main.yml?query=branch%3Amain) keep a downloadable `xmob-docs` artifact for seven days. Serve the extracted files under `/xmob/`.
 
@@ -250,22 +271,22 @@ Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node
 
 ## Size and checks
 
-`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 6,676-byte gzip budget. Each framework has a separate 6,144-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The internal reference box has a 1,024-byte budget.
+`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 7,444-byte gzip budget. Each framework has a separate 6,912-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The DI exports alone have a 2,048-byte budget, the class store has a 4,352-byte budget and the internal reference box has a 1,024-byte budget.
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 66 `@xmob/core` exports including DI, before UI binding     |         18,201 |      6,672 |
+| All 65 `@xmob/core` exports including DI, before UI binding     |         20,106 |      7,427 |
 | `makeAutoObservable` and `autorun`                              |         11,148 |      4,347 |
 | [GitHome](https://github.com/js2me/githome) direct core imports |         12,865 |      4,941 |
-| DI exports alone                                                |          2,722 |      1,264 |
-| Scoped model including DI                                       |          6,180 |      2,641 |
-| React runtime with tracking, model and child DI                 |          9,767 |      3,953 |
-| Solid runtime with tracking, model and child DI                 |          8,729 |      3,537 |
-| React class model with `makeAutoObservable` and `inject`        |         15,374 |      5,794 |
-| Solid class model with `makeAutoObservable` and `inject`        |         14,414 |      5,400 |
-| React class model including fetch and timers                    |         15,810 |      5,966 |
-| Solid class model including fetch and timers                    |         14,850 |      5,568 |
-| React class model with fetch, timers and child DI               |         16,291 |      6,133 |
-| Solid class model with fetch, timers and child DI               |         15,250 |      5,713 |
+| DI exports alone                                                |          4,606 |      2,024 |
+| Scoped model including DI                                       |          6,478 |      2,758 |
+| React runtime with tracking, model and child DI                 |         11,419 |      4,602 |
+| Solid runtime with tracking, model and child DI                 |         10,357 |      4,183 |
+| React class model with `makeAutoObservable` and `inject`        |         16,959 |      6,404 |
+| Solid class model with `makeAutoObservable` and `inject`        |         15,970 |      5,990 |
+| React class model including fetch and timers                    |         17,374 |      6,559 |
+| Solid class model including fetch and timers                    |         16,385 |      6,148 |
+| React class model with fetch, timers and child DI               |         17,930 |      6,767 |
+| Solid class model with fetch, timers and child DI               |         16,863 |      6,336 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

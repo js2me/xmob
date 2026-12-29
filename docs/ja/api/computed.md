@@ -2,8 +2,6 @@
 
 `computed(read, options?)` は値を読み取るときに計算を行い、その中で使ったフィールドを追跡します。計算結果が変わると購読者に通知します。
 
-売り切れかどうかを表示するだけなら、在庫が 2 個から 1 個になっても表示は変わりません。ここでは `autorun` が最初に `false` を 1 回出力し、在庫がゼロになったときに初めて `true` を出力します。
-
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
 
@@ -44,7 +42,7 @@ stop();
 
 ## セッター経由で書き込む {#writable-values}
 
-セッターは時間を分に戻します。`hours.set(1.5)` の後に保存されている値は `90` です。`hours` を読み取るときの計算式は変わりません。
+セッターで元のデータを更新します。計算結果を別のフィールドに保存する必要はありません。
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -64,7 +62,7 @@ console.log(minutes.get(), hours.get()); // 90 1.5
 
 クラスのゲッターに `computed` を指定するか、[`makeAutoObservable`](make-auto-observable.md) に自動判定させます。値はプロパティから直接読み取れます。
 
-ゲッターが毎回新しいオブジェクトを作るなら `computed.struct`（別名 `computedStruct`）でネストした値まで比較できます。この例では `0` も `0.2` も丸めると `0` ピクセルになるので、2 つ目のオブジェクトでは更新が起きません。
+ゲッターが毎回新しいオブジェクトを作るなら `computed.struct`（別名 `computedStruct`）でネストした値まで比較できます。
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';

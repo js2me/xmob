@@ -1,6 +1,6 @@
 # observable.set
 
-`observable.set<T>(initial?, options?)` создаёт `ObservableSet<T>`. Можно передать любой итерируемый объект (`IObservableSetInitialValues<T>`) или начать с пустого множества. Каждый элемент встречается только один раз. Повторное добавление `'a'` не изменит выбор.
+`observable.set<T>(initial?, options?)` создаёт `ObservableSet<T>`. Можно передать любой итерируемый объект (`IObservableSetInitialValues<T>`) или начать с пустого множества.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -16,7 +16,7 @@ stop();
 
 ## Когда срабатывает подписка {#methods-and-tracking}
 
-`ObservableSet` наследует обычные методы `Set`, включая `add`, `delete` и `clear`. Чтобы заменить всё выделение за одно действие, вызовите `replace(iterable)`. Метод вернёт то же множество.
+`ObservableSet` поддерживает методы `Set`, включая `add`, `delete` и `clear`. Метод `replace(iterable)` заменяет содержимое за одно действие и возвращает то же множество.
 
 `has(value)`, `size` и перебор элементов создают подписку на всё множество. Если добавить `'b'`, функция с `selected.has('a')` может выполниться снова. Для подписок на отдельные ключи подойдёт [`observable.map`](observable-map.md).
 

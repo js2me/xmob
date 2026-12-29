@@ -42,7 +42,7 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
-## Try two counters {#create-a-counter}
+## One model per component instance {#create-a-counter}
 
 Save this as `CounterButton.tsx`. The same file works in both React and Solid.
 
@@ -62,11 +62,9 @@ export const CounterButton = component(Counter, (counter) => (
 ));
 ```
 
-Import `CounterButton` and render `<CounterButton />` twice, side by side. Click one button a few times. Its number goes up and the other stays at zero.
+Mounting `CounterButton` twice creates two independent `Counter` instances. Rerendering preserves each instance.
 
-Each button gets its own `Counter`. The call to `makeAutoObservable(this)` lets xmob track `count`. The button reads it in JSX and writes to it in the click handler.
-
-Want both buttons to show the same number? Put the count in a common parent and [inject the parent model](models.md#inject-a-parent-model). If you already have a MobX store, see [Migrating from MobX](migration.md).
+To share one instance, [get the model from a common parent](models.md#inject-a-parent-model). For existing MobX stores, see the [migration guide](migration.md).
 
 <div id="run-the-repository-examples"></div>
 
@@ -76,7 +74,7 @@ Want both buttons to show the same number? Put the count in a common parent and 
 - [Stores](stores.md) hold data that several components need. You can also use them in plain TypeScript.
 - [Component models](models.md) keep state local to a component and let children access it.
 - [Queries and mutations](queries.md) cache responses and keep the cache up to date after a save.
-- [Modules](modules.md) let you load a plugin or panel on demand and disconnect it later.
-- [Routing](routing.md) shows how to put filters in the URL and read them back as typed values.
+- [Modules](modules.md) support lazy loading and release local services and subscriptions on disconnect.
+- [Routing](routing.md) covers reading and writing typed URL parameters.
 - [Server rendering](ssr.md) covers the first HTML response and the code that runs once the component mounts in the browser.
 - The [API reference](api.md) lists function signatures, options and return types.

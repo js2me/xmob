@@ -1,6 +1,6 @@
 # Робота з колекціями {#collection-helpers}
 
-Функції з `@xmob/core` дають змогу однаково читати й змінювати об’єкти, масиви, Map і Set. Якщо колекція спостережувана, xmob [відстежує читання](/uk/collections.md). Перший виклик `set` додає бали двох гравців, а другий оновлює результат Ади.
+Функції з `@xmob/core` дають змогу однаково читати й змінювати об’єкти, масиви, Map і Set. Якщо колекція спостережувана, xmob [відстежує читання](/uk/collections.md).
 
 ```ts
 import { entries, get, has, keys, observable, remove, set, values } from '@xmob/core';

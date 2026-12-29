@@ -2,8 +2,6 @@
 
 `createQueryClient(options?)` из `@xmob/queries` возвращает `QueryClient`. Передайте один клиент [запросам](query.md), [постраничным спискам](infinite-query.md) и [мутациям](mutation.md), чтобы все они работали с одним кешем.
 
-В примере клиент сохраняет заголовок проекта `42`. Вызов `invalidateQueries(['project'])` пометит запись этого проекта и все остальные записи с таким префиксом как устаревшие.
-
 ```ts
 import { createQueryClient } from '@xmob/queries';
 

@@ -203,8 +203,8 @@ test('keeps React component evidence and ignores calls to shadowed names', async
 
 test('does not inject React context in helpers or change Solid injection', async () => {
   const source = `import { inject } from '@xmob/core';
-    export const Format = (id: number) => <b>{inject(Store).get(id)}</b>;
-    const Badge = data => <span>{inject(Store).label(data)}</span>;
+    export const Format = (id: number) => <b>{inject.get(Store).get(id)}</b>;
+    const Badge = data => <span>{inject.get(Store).label(data)}</span>;
     export const label = Badge(data);`;
   expect(await transform(source)).toBeUndefined();
   const solid = await transform(source, 'View.tsx', xmob({ framework: 'solid' }));
@@ -339,18 +339,18 @@ test('follows mapped results declared later without capturing calls in callbacks
     export function Rows() { return children; }
     const children = rows.flatMap(row => {
       if (row.hidden) return [];
-      return row.items.map(item => { return <span>{inject(Label).text(item)}</span> });
+      return row.items.map(item => { return <span>{inject.get(Label).text(item)}</span> });
     });
-    export function View(p = inject(Defaults)) {
-      const read = () => inject(Label);
-      class Local { value = inject(Label); }
-      function Inner() { return <b>{inject(Label).text(p)}</b> }
-      return <Inner title={inject(Title).text} />;
+    export function View(p = inject.get(Defaults)) {
+      const read = () => inject.get(Label);
+      class Local { value = inject.get(Label); }
+      function Inner() { return <b>{inject.get(Label).text(p)}</b> }
+      return <Inner title={inject.get(Title).text} />;
     }`;
   const result = (await transform(source))!;
   expect(result.code).toContain('function Rows() {\nreturn useXmobObserver');
   expect(result.code.match(/useXmobInjectedObserver\(__xmobInject =>/g)).toHaveLength(2);
-  expect(result.code.match(/\binject\(/g)).toHaveLength(4);
+  expect(result.code.match(/\binject\.get\(/g)).toHaveLength(4);
   expect(await transform(result.code)).toBeUndefined();
 });
 
@@ -965,7 +965,7 @@ test('dynamic lookups in a MobX compatibility namespace keep DI out of a store b
 });
 
 test.each(['react', 'solid'] as const)(
-  'binds direct inject calls in %s views with aliases, namespaces and conditional reads',
+  'binds inject methods in %s views with aliases, namespaces and conditional reads',
   async (framework) => {
     const source = `'use client';
       import { component, inject as read, observer } from '@xmob/core';
@@ -974,30 +974,98 @@ test.each(['react', 'solid'] as const)(
       export function Subcomp(props) {
         'use strict';
         if (!props.show) return null;
-        const model = read(Status, { self: true });
-        return <button onClick={() => model.reset()}>{model.label}{di.inject(Time).seconds}</button>;
+        const model = read.get(Status, { self: true });
+        const parent = di.inject.optional(Status, { skipSelf: true });
+        const cart = read.scoped(Cart);
+        const session = read.singleton(Session);
+        const create = read.factory(Product);
+        const open = read.lazy(() => import('./dialog'));
+        return <button onClick={() => model.reset()}>{model.label}{di.inject.get(Time).seconds}</button>;
       }
-      export const Inline = () => <>{di['inject'](Status).label}</>;
-      export const Wrapped = observer(() => <p>{read(Status).seconds}</p>);
-      export const Badge = component(Status, () => <output>{read(Status).label}<Subcomp /></output>);
-      export default () => <b>{(read)(Status).seconds}</b>;`;
+      export const Inline = () => <>{di['inject'].get(Status).label}</>;
+      export const Wrapped = observer(() => <p>{read.get(Status).seconds}</p>);
+      export const Badge = component(Status, () => <output>{read.get(Status).label}<Subcomp /></output>);
+      export default () => <b>{(read.get)(Status).seconds}</b>;`;
     const plugin = xmob({ framework });
     const result = (await transform(source, 'Badge.tsx', plugin))!;
     expect(result.code).toMatch(/^'use client';/);
     const helper = framework === 'react' ? 'useXmobInjectedObserver1' : 'useXmobInjection1';
     expect(result.code).toContain('return ' + helper + '(__xmobInject1 => {');
-    expect(result.code).toContain('const model = __xmobInject1(Status, { self: true })');
-    expect(result.code).toContain('__xmobInject1(Time).seconds');
+    expect(result.code).toContain('const model = __xmobInject1.get(Status, { self: true })');
+    expect(result.code).toContain('__xmobInject1.get(Time).seconds');
+    expect(result.code).toContain('__xmobInject1.optional(Status, { skipSelf: true })');
+    expect(result.code).toContain('__xmobInject1.scoped(Cart)');
+    expect(result.code).toContain('__xmobInject1.singleton(Session)');
+    expect(result.code).toContain('__xmobInject1.factory(Product)');
+    expect(result.code).toContain("__xmobInject1.lazy(() => import('./dialog'))");
     expect(result.code).toContain('observer(() => useXmobInjection1(');
     expect(result.code).toContain('component(Status, () => useXmobInjection1(');
-    expect(result.code).toContain('(__xmobInject1)(Status).seconds');
-    expect(result.code).toContain('<>{__xmobInject1(Status).label}</>');
+    expect(result.code).toContain('(__xmobInject1.get)(Status).seconds');
+    expect(result.code).toContain('<>{__xmobInject1.get(Status).label}</>');
     expect(result.code).not.toContain('useXmobObserver(');
     expect(result.code.match(/from '@xmob\/(?:react|solid)\/runtime'/g)).toHaveLength(1);
     expect(result.code).toContain("from '@xmob/" + framework + "/runtime'");
     expect(result.map.sourcesContent).toEqual([source]);
     expect(await transform(result.code, 'Badge.tsx', plugin)).toBeUndefined();
     await compile(result.code, { loader: 'tsx', jsx: 'automatic' });
+  },
+);
+
+test.each(['react', 'solid'] as const)(
+  'binds inline and named fallback views only in xmob components for %s',
+  async (framework) => {
+    const source = `import { component as bind, inject } from '@xmob/core';
+      import * as core from '@xmob/core';
+      const Loader = () => inject.get(Label);
+      export const Page = bind(PageModel, view, { fallback: Loader });
+      export const Inline = core.component(PageModel, view, {
+        ['fallback']: props => <b>{props.id}{inject.get(Title)}</b>
+      } as const);
+      export const Other = external(PageModel, view, {
+        fallback: () => <i>{inject.get(OtherTitle)}</i>
+      });`;
+    const plugin = xmob({ framework });
+    const result = (await transform(source, 'App.tsx', plugin))!;
+    expect(result.code).toContain('__xmobInject.get(Label)');
+    expect(result.code).toContain('__xmobInject.get(Title)');
+    expect(result.code).toContain('fallback: () => <i>{inject.get(OtherTitle)}</i>');
+    expect(await transform(result.code, 'App.tsx', plugin)).toBeUndefined();
+  },
+);
+
+test('React tracks inline component fallbacks without any dependency reads', async () => {
+  const source = `import { component } from '@xmob/core';
+    export const Page = component(Model, render, { fallback: () => <i>{status.text}</i> });`;
+  const result = (await transform(source))!;
+  expect(result.code).toContain('fallback: () => useXmobObserver(() => <i>{status.text}</i>)');
+  expect(await transform(result.code)).toBeUndefined();
+});
+
+test.each(['react', 'solid'] as const)(
+  'declaring tokens and model decorators in a %s view needs no injection hook',
+  async (framework) => {
+    const source = `import { inject as read } from '@xmob/core';
+      import * as di from '@xmob/core/di';
+      export function View() {
+        const key = read.token<string>('API_URL');
+        const other = read['token']('other');
+        const shared = di.inject.token.shared<string>('example/v1/url');
+        const configure = read.model({ providers: [Cart] });
+        const withRoot = di.inject['model']({ injector: root });
+        return <span>{key.description}</span>;
+      }`;
+    const plugin = xmob({ framework });
+    const result = await transform(source, 'View.tsx', plugin);
+    expect(result?.code ?? source).not.toMatch(/useXmobInject|__xmobInject|useInjection/);
+
+    const mixed = source.replace('key.description', 'di.inject.get(shared)');
+    const code = (await transform(mixed, 'View.tsx', plugin))!.code;
+    expect(code).toContain("read.token<string>('API_URL')");
+    expect(code).toContain("read['token']('other')");
+    expect(code).toContain("di.inject.token.shared<string>('example/v1/url')");
+    expect(code).toContain('read.model({ providers: [Cart] })');
+    expect(code).toContain("di.inject['model']({ injector: root })");
+    expect(code).toContain('__xmobInject.get(shared)');
   },
 );
 
@@ -1044,13 +1112,47 @@ test('binds React memo and forwardRef and keeps the original hook order', async 
     export const Row = memo(forwardRef((props, ref) => {
       const [show] = useState(true);
       if (!show) return null;
-      return <span ref={ref}>{inject(Store).value}</span>;
+      return <span ref={ref}>{inject.get(Store).value}</span>;
     }));`;
   const result = (await transform(source))!;
   expect(result.code).toMatch(
     /return useXmobInjectedObserver\(__xmobInject => \{\s*const \[show\]/,
   );
   expect(result.code).toContain('if (!show) return null;');
-  expect(result.code).toContain('ref={ref}>{__xmobInject(Store).value}');
+  expect(result.code).toContain('ref={ref}>{__xmobInject.get(Store).value}');
   expect(await transform(result.code)).toBeUndefined();
+});
+
+test.each(['react', 'solid'] as const)(
+  'binds direct %s model creation including parameters in the render body',
+  async (framework) => {
+    const source = `import { inject as make } from '@xmob/core/di';
+      export function CartView() { return <span>{make(Cart, { id: 1 }).total}</span>; }`;
+    const result = await transform(source, 'Cart.tsx', xmob({ framework }));
+    expect(result!.code).toContain('__xmobInject(Cart, { id: 1 }).total');
+  },
+);
+
+test('Vite preserves the product form as a separate dynamic import', async () => {
+  const entry = resolve('examples/models/product-page.ts');
+  const form = resolve('examples/models/product-form.ts');
+  const result = await build({
+    configFile: false,
+    plugins: [xmob()],
+    logLevel: 'silent',
+    build: {
+      write: false,
+      lib: { entry, formats: ['es'] },
+      target: 'es2022',
+    },
+  });
+  const built = Array.isArray(result) ? result[0] : result;
+  if (!('output' in built)) throw Error('No output');
+  const chunks = built.output.filter((chunk) => chunk.type === 'chunk');
+  const page = chunks.find((chunk) => entry in chunk.modules)!;
+  const lazy = chunks.find((chunk) => form in chunk.modules)!;
+  expect(lazy.isDynamicEntry).toBe(true);
+  expect(page.dynamicImports).toContain(lazy.fileName);
+  expect(page.imports).not.toContain(lazy.fileName);
+  expect(form in page.modules).toBe(false);
 });

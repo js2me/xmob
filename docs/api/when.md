@@ -1,6 +1,6 @@
 # when
 
-`when` waits for a synchronous condition to become true once. It stops watching before it runs your callback or resolves the promise. Here the connection has one second to open.
+`when` waits for a synchronous condition to become true once. It stops watching before it runs your callback or resolves the promise.
 
 ```ts
 import { observable, when } from '@xmob/core';
@@ -18,7 +18,7 @@ console.log('Connected');
 - `when(predicate, options?)` returns a `CancellablePromise<void>`. Use `await` to wait for the match. Calling `cancel()` rejects the promise.
 - `when(predicate, effect, options?)` returns an `IReactionDisposer`. Call it to stop waiting and skip the effect.
 
-`predicate: () => boolean` runs at startup and subscribes to the fields it reads. If the first check passes, the wait is already over. The callback `effect: () => void` runs once inside an [action](action.md). In this counter, only the first zero prints `All done`.
+`predicate: () => boolean` runs at startup and subscribes to the fields it reads. If the first check passes, the wait is already over. The callback `effect: () => void` runs once inside an [action](action.md).
 
 ```ts
 import { observable, when } from '@xmob/core';

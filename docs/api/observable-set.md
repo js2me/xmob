@@ -1,6 +1,6 @@
 # observable.set
 
-`observable.set<T>(initial?, options?)` creates an `ObservableSet<T>`. Start with any iterable (`IObservableSetInitialValues<T>`) or leave it empty. An item can appear only once. Adding `'a'` a second time leaves the selection unchanged.
+`observable.set<T>(initial?, options?)` creates an `ObservableSet<T>`. Start with any iterable (`IObservableSetInitialValues<T>`) or leave it empty.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -16,7 +16,7 @@ stop();
 
 ## Which changes trigger an update {#methods-and-tracking}
 
-`ObservableSet` extends `Set`, so `add`, `delete` and `clear` work as usual. To change the whole selection in one action, call `replace(iterable)`. It returns the same set.
+`ObservableSet` supports the standard `Set` methods, including `add`, `delete` and `clear`. `replace(iterable)` replaces the contents in one action and returns the same set.
 
 `has(value)`, `size` and iteration all track the whole set. A function that checks `selected.has('a')` can run again when you add `'b'`. For a subscription per key, use [`observable.map`](observable-map.md).
 

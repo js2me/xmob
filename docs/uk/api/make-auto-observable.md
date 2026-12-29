@@ -2,8 +2,6 @@
 
 `makeAutoObservable(target, overrides?, options?)` вмикає відстеження для наявного об’єкта й повертає той самий об’єкт. Викликайте функцію після ініціалізації полів.
 
-У цьому кошику xmob відстежує `items`, обчислює на цій основі `count` і прив’язує `add` до кошика. Завдяки `client: false` об’єкт `AbortController` залишається без змін.
-
 ```ts
 import { makeAutoObservable } from '@xmob/core';
 

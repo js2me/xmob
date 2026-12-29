@@ -18,9 +18,9 @@ transaction(() => {
 stop();
 ```
 
-## Why the sum updates once {#tracking-and-timing}
+## Tracking and reaction timing {#tracking-and-timing}
 
-The first transaction reads `x` and `y` for the enclosing [`autorun`](autorun.md). The second changes both coordinates. The sum jumps from `0` to `5`.
+An outer [`autorun`](autorun.md) tracks reads inside `transaction`. Wrapping those reads in `action` would exclude them from tracking.
 
 Nested transactions share a batch. Reactions run after the outermost transaction ends. Inside the batch, [computed values](computed.md#cache-lifetime) can reuse earlier results.
 

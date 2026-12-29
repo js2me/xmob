@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` reconnaît les objets et collections observables, les boîtes, les valeurs calculées et les atomes.
 
-Distinguez le champ de sa valeur actuelle. `isObservable(order.price)` teste le nombre `4`. Pour savoir si xmob suit le prix, passez l’objet et le nom du champ à `isObservableProp`.
+Une valeur primitive ne permet pas de savoir si sa propriété est observable. Passez l’objet et la clé à `isObservableProp`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -23,8 +23,8 @@ console.log(isComputedProp(order, 'cents')); // true
 
 ## Tester une propriété sans la lire {#properties}
 
-- `isObservableProp(target, key)` renvoie `true` pour `price`, le champ stocké, et pour `cents`, le getter calculé.
-- `isComputedProp(target, key)` renvoie `true` uniquement pour le getter calculé `cents`.
+- `isObservableProp(target, key)` reconnaît les champs observables et les getters calculés.
+- `isComputedProp(target, key)` reconnaît uniquement les getters calculés.
 
 Passez un objet et une clé de type `PropertyKey`. Les deux fonctions renvoient `false` si la propriété est absente et aucune n’appelle le getter. Pour obtenir l’atome du champ, appelez [`getAtom(target, key)`](create-atom.md#getatom).
 

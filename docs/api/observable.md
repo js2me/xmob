@@ -1,6 +1,6 @@
 # observable
 
-`observable(value)` lets xmob track what changes in an object or a collection. For a primitive, it returns a box. In this order, `autorun` reads both `price` and `quantity`. Changing either one updates the total.
+`observable(value)` lets xmob track what changes in an object or a collection. For a primitive, it returns a box.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -44,7 +44,7 @@ Keep the value exactly as supplied and track when the field gets a different one
 
 ### observable.shallow
 
-Track the container and leave its items alone. In the example, xmob can track the length of `table.rows`. The row inside the array and the selected row both point to the original object.
+xmob tracks the collection and keeps the original item references. Mutating a plain item won’t notify subscribers.
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

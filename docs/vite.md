@@ -4,11 +4,11 @@ Install `@xmob/vite-plugin` as a development dependency for Vite 6, 7 or 8. Star
 
 ## Plugin options {#options}
 
-| Option             | Default | How it works                                                                                                 |
-| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------ |
-| `framework`        | Auto    | Picks Solid if it finds the Solid plugin, otherwise React. Pass `'react'` or `'solid'` to choose explicitly. |
-| `framework: false` | —       | Applies import aliases only. Skips JSX tracking, model binding and constructor transforms.                   |
-| `compat`           | `false` | Pass a list of package names to redirect those imports, or `true` for all three aliases below.               |
+| Option             | Default | How it works                                                                                                                                      |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `framework`        | Auto    | Detects Solid or Vue from the installed Vite plugins and defaults to React. Set `'react'`, `'solid'` or `'vue'` explicitly to override detection. |
+| `framework: false` | —       | Applies import aliases only. Skips JSX tracking, model binding and constructor transforms.                                                        |
+| `compat`           | `false` | Pass a list of package names to redirect those imports, or `true` for all three aliases below.                                                    |
 
 For example, a TypeScript library without JSX can redirect just `mobx`.
 
@@ -53,7 +53,9 @@ A static import of `component` or `observer` from `@xmob/core` binds to the rend
 
 ### Calling inject from JSX {#injection-in-jsx-functions}
 
-In a synchronous `.tsx` or `.jsx` component, [`const model = inject(Model)`](models.md#inject-a-parent-model) starts the search in the closest enclosing `component`. Import `inject` from `@xmob/core` or `@xmob/core/di`. A renamed import or a namespace works too. The plugin handles direct calls in ordinary JSX functions and in `observer` and `component` views. It reads the framework context once per render, so a conditional lookup keeps React hooks in the same order.
+In a synchronous `.tsx` or `.jsx` component, [`const model = inject.get(Model)`](models.md#inject-a-parent-model) starts the search in the closest enclosing `component`. Import `inject` from `@xmob/core` or `@xmob/core/di`. A renamed import or a namespace works too. The plugin handles direct calls in ordinary JSX functions and in `observer` and `component` views. It reads the framework context once per render, so a conditional lookup keeps React hooks in the same order.
+
+Each `inject(Class, ...args)` call creates an instance. In JSX it lasts until React replaces that render or Solid disposes the expression. Keep the instance in a model field for state that should survive renders. To create one on click, capture `inject.factory(Class)` or [`inject.lazy`](api/inject.md#lazy) in the component body and call it in the handler.
 
 Get the service in the component body and pass it to your event handler. A call to `inject` inside a separate helper, event handler or async callback follows the [usual rules for dependency injection](di.md#resolve-dependencies).
 

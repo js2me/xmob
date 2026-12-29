@@ -2,8 +2,6 @@
 
 `reaction(expression, effect, options?)` watches the result of `expression`. When it changes, xmob runs `effect` inside an action.
 
-Here only `doc.id` decides when to print. Editing the title alone produces no output. Switching to document `2` prints both IDs and the latest title.
-
 ```ts
 import { observable, reaction } from '@xmob/core';
 
@@ -33,9 +31,9 @@ stop();
 
 Once the owner is active, the first read runs at the end of the current batch. `delay` and `scheduler` affect only later reads.
 
-## Watch the name even if the user object changes {#select-individual-fields}
+## Track individual fields {#select-individual-fields}
 
-`() => state.user` tracks replacement of the user object. To react to name edits, read `first` and `last` instead. The example builds a new array on every read, so `comparer.shallow` compares the two names. Replacing the user with another Ada Lovelace produces no output.
+`() => state.user` tracks replacement of the object. To track changes to its fields, read them in the expression. When returning an array of fields, use `comparer.shallow` to compare its elements.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

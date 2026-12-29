@@ -41,7 +41,7 @@ description: Retrouvez une fonction xmob par paquet, consultez ses arguments et 
 
 ### Vérifier ce que xmob suit {#inspect-a-value}
 
-Après `const order = observable({ price: 4 })`, [`isObservable(order)`](api/is-observable.md) renvoie `true`. Passer `order.price` teste le nombre `4`, ce qui donne `false`. Pour tester la propriété elle-même, appelez [`isObservableProp(order, 'price')`](api/is-observable.md#properties).
+[`isObservable(value)`](api/is-observable.md) vérifie la valeur elle-même. Une primitive ne permet pas de savoir si le champ dont elle provient est observable. Pour vérifier le champ, utilisez [`isObservableProp(object, key)`](api/is-observable.md#properties).
 
 | Élément à vérifier         | Fonctions                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -62,8 +62,10 @@ Après `const order = observable({ price: 4 })`, [`isObservable(order)`](api/is-
 
 ### Injection de dépendances {#dependency-injection}
 
-- Enregistrez les services avec [`createInjector` et `Injector`](api/create-injector.md). Utilisez [`DestroyRef`](api/create-injector.md#destroyref) pour obtenir un signal d’annulation et enregistrer des fonctions de nettoyage.
-- Demandez un service avec [`inject`](api/inject.md). Utilisez [`InjectionToken` et `Injectable`](api/inject.md#injectiontoken-and-injectable) pour nommer une dépendance ou enregistrer une classe de service.
+- [`inject(Class, ...args)`](api/inject.md#models) crée une instance à chaque appel. Utilisez `inject.scoped` pour une instance par injecteur et `inject.singleton` pour une instance par injecteur racine.
+- `inject.factory` conserve l’injecteur courant pour les appels ultérieurs. [`inject.lazy`](api/inject.md#lazy) reporte aussi le chargement de la classe au premier appel de la fabrique.
+- Enregistrez les services avec [`createInjector` et `Injector`](api/create-injector.md). Utilisez [`inject.get(Injector)`](api/create-injector.md#lifetime) pour obtenir un signal d’annulation et enregistrer des fonctions de nettoyage.
+- [`inject.get`](api/inject.md) renvoie la valeur du fournisseur le plus proche. En l’absence de fournisseur, `inject.optional` renvoie `null`. Utilisez [`inject.token` et `Injectable`](api/inject.md#injectiontoken-and-injectable) pour définir un jeton ou enregistrer une classe.
 - Consultez l’injecteur courant ou exécutez une fonction avec un autre injecteur grâce à [`getCurrentInjector` et `runInInjectionContext`](api/inject.md#injection-context). Les mêmes fonctions sont disponibles depuis `@xmob/core/di`.
 
 ### Types TypeScript {#typescript-types}
@@ -76,7 +78,7 @@ Importez ces types depuis `@xmob/core` avec `import type`. Chaque lien montre co
 - **Effets** · [`IAutorunOptions`](api/autorun.md#options) · [`IReactionOptions`](api/reaction.md#options) · [`IWhenOptions`](api/when.md#options-and-cancellation) · [`CancellablePromise`](api/flow.md)
 - **Suivi** · [`IReactionDisposer`, `IReactionContext`](api/autorun.md#callback-and-return-value) · [`IReactionPublic`](api/reaction.md#parameters-and-return-value) · [`IAtom`, `Lambda`](api/create-atom.md#iatom)
 - **Vues** · [`ComponentOptions`, `ModelType`](api/component.md#parameters-and-result) · [`OnMount`](api/component.md#lifetime)
-- **Injection** · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
+- **Injection** · [`ModelDependencies`](api/inject.md#model) · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
 
 ## @xmob/core/model
 

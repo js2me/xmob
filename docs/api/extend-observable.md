@@ -2,8 +2,6 @@
 
 `extendObservable(target, props, annotations?, options?)` adds fields and methods to an existing object. It returns that object with the TypeScript type `T & P`, where `P` describes `props`.
 
-Here `profile` and `user` are the same object. Only the new `name` field becomes observable.
-
 ```ts
 import { extendObservable, isObservableProp } from '@xmob/core';
 
@@ -24,4 +22,4 @@ profile.name = 'Lin';
 
 ## When a field already exists {#updating-an-existing-key}
 
-To rename this user, assign `profile.name` directly. Calling `extendObservable` again with an already observable key throws [xmob 6](/errors/6.md). If you need to subscribe before a key exists, use [`observable.object`](observable.md#observable-object) or [`observable.map`](observable-map.md).
+Assign directly to existing fields such as `profile.name`. Passing an observable key to `extendObservable` throws [xmob 6](/errors/6.md). To subscribe before a key exists, use [`observable.object`](observable.md#observable-object) or [`observable.map`](observable-map.md).

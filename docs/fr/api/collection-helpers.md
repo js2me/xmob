@@ -1,6 +1,6 @@
 # Manipuler les collections {#collection-helpers}
 
-Les fonctions de `@xmob/core` permettent de lire et de modifier des objets, des tableaux, des Map et des Set de la même façon. Si la collection est observable, xmob [suit les lectures](/fr/collections.md). Ici, le premier appel à `set` ajoute deux scores et le second met à jour celui d’Ada.
+Les fonctions de `@xmob/core` permettent de lire et de modifier des objets, des tableaux, des Map et des Set de la même façon. Si la collection est observable, xmob [suit les lectures](/fr/collections.md).
 
 ```ts
 import { entries, get, has, keys, observable, remove, set, values } from '@xmob/core';

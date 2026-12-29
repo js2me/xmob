@@ -2,8 +2,6 @@
 
 `runInAction<T>(fn: () => T): T` は `fn` を[アクション](action.md)としてその場で一度呼び、`fn` の結果を返します。
 
-タイトルは `await` の後に届きます。ページが `ready` に変わる時点で新しいタイトルも反映されます。呼び出し元はタイトルの長さを受け取ります。
-
 ```ts
 import { autorun, observable, runInAction } from '@xmob/core';
 

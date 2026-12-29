@@ -1,10 +1,10 @@
 # Loading and unloading modules {#modular-architecture}
 
-When you close a progress panel, its subscriptions should stop, but the app should keep counting files. `createModule()` gives the panel its own services and subscriptions so you can disconnect it in one call. The same API works for a background task, a plugin or a [microfrontend](#microfrontends).
+`createModule()` manages connections to plugins, background tasks and [microfrontends](#microfrontends). Each connection has its own injector. Disconnecting releases its services and subscriptions.
 
-## A plugin that logs progress {#connect-a-local-plugin}
+## Connecting a local plugin {#connect-a-local-plugin}
 
-Start with a plugin in the same file. It prints the number of reviewed files each time that number changes. You can run it without a UI or a separate build.
+A local plugin can run without a UI or a separate build.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,17 +25,17 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-The log shows `0` and `1`. After `log.disconnect()` the count reaches `2` in the app, but the console stays quiet. The plugin created its [subscription](reactions.md) in `mount`, so the connection’s [injector](di.md) stopped it on disconnect. The app still owns `reviewed`.
+The module’s [injector](di.md) owns the [subscription](reactions.md) created in `mount`. Disconnecting stops that subscription and leaves the external `reviewed` value intact.
 
-## Load a panel only when it opens {#load-a-feature-on-demand}
+## Loading a module on demand {#load-a-feature-on-demand}
 
-A `ModuleLoader` can return a module immediately, as the logger does, or return a promise. With `import()` you can keep the panel in a separate file. Export `mount` and, if the panel needs its own services, `providers`.
+A `ModuleLoader` can return a module or a promise. Use `import()` to defer loading until `connect`. Export `mount` and any local `providers` from the module.
 
-Try the **Modules** tab in the [live examples](examples.md) or run `pnpm dev:modules` locally. You can also read the [progress panel code](examples.md#connect-a-module).
+Try the **Modules** tab in the [live examples](examples.md), read the [module source](examples.md#connect-a-module) or run `pnpm dev:modules` locally.
 
-### Open and close the panel from the app {#connect-from-the-host}
+### Connecting from the host application {#connect-from-the-host}
 
-The app registers `Workspace` once in its root injector. The app and panel both import the class from `workspace.ts`, so they use the same key to look up the current workspace.
+The host and module must use the same constructor as the `Workspace` token. Importing it from the same file in a single build gives both access to the instance registered in the root injector.
 
 ```ts
 // workspace.ts
@@ -68,9 +68,9 @@ export function shutdown() {
 
 <div id="mount-the-remote"></div>
 
-### Give the panel its own service {#mount-the-module}
+### Module-local providers {#mount-the-module}
 
-Call `await openReview()` to show the project name and `closeReview()` to remove the panel. Open it again and you’ll get a new `Review` with the same `Workspace`.
+Reconnecting creates a new `Review` and reuses the root `Workspace` instance.
 
 ```ts
 // review.ts
@@ -79,22 +79,22 @@ import type { ModuleContext } from '@xmob/core/modules';
 import { Workspace } from './workspace.js';
 
 class Review {
-  workspace = inject(Workspace);
+  workspace = inject.get(Workspace);
 }
 
 export const providers = [Review];
 
 export function mount({ onDestroy }: ModuleContext) {
   const view = document.createElement('section');
-  view.textContent = inject(Review).workspace.name;
+  view.textContent = inject.get(Review).workspace.name;
   document.body.append(view);
   onDestroy(() => view.remove());
 }
 ```
 
-To open the panel with a route, connect it in [`afterOpen`](routing.md#load-data-or-connect-a-module). The module can [reuse the app’s query cache](queries.md#choose-the-cache-lifetime) or register a client of its own.
+To tie a connection to a route, connect the module in [`afterOpen`](routing.md#load-data-or-connect-a-module) and return `connection.disconnect`. The module can [reuse the app’s query cache](queries.md#choose-the-cache-lifetime) or register its own client.
 
-## What if the user closes the panel while it loads? {#readiness-and-cancellation}
+## Connection readiness and cancellation {#readiness-and-cancellation}
 
 `connect(id, load, providers?)` returns a `ModuleConnection` immediately. You can disconnect it before the loader finishes. Connecting the same ID twice gives you the pending or active connection. To load a new version, disconnect the old one first.
 
@@ -106,9 +106,9 @@ If `mount` is async, check `signal.aborted` after each `await` before touching t
 
 Use `disconnect(id)` or `connection.disconnect()` to close one connection. `modules.destroy()` closes them all and keeps the parent injector alive. Destroying the parent also closes its connections.
 
-## Render the panel in React {#attach-a-component}
+## Mounting a React component {#attach-a-component}
 
-Rename `review.ts` to `review.tsx` and replace its contents with the code below. Add `<div id="review"></div>` to the host page. Passing the module’s injector to [`component`](models.md) lets `Panel` find the app’s `Workspace`.
+Rename `review.ts` to `review.tsx` and replace its contents with the code below. Add `<div id="review"></div>` to the host page. Declare `Panel` inside `mount` so each connection has its own [parent injector](models.md#component-options).
 
 ```tsx
 import { component, inject } from '@xmob/core';
@@ -116,42 +116,41 @@ import type { ModuleContext } from '@xmob/core/modules';
 import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
-class Panel {
-  workspace = inject(Workspace);
-}
-
 export function mount({ injector }: ModuleContext) {
-  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>, { injector });
+  @inject.model({ injector })
+  class Panel {
+    workspace = inject.get(Workspace);
+  }
+
+  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>);
   const root = createRoot(document.getElementById('review')!);
   root.render(<Page />);
   return () => root.unmount();
 }
 ```
 
-The cleanup function calls `root.unmount()` when you disconnect this panel. Other modules keep running.
-
 ## Microfrontends
 
-A separately deployed panel still connects through `connect` and exports `mount`. The app can load it through a module federation runtime or its own registry. The app chooses the URL, decides what to cache and handles retries.
+An independently deployed module also exports `mount` and connects through `connect`. The host can use Module Federation or its own registry. It controls the URL, caching and retries.
 
 ### Share a service across separate builds {#independent-bundles}
 
-If each build includes its own `Workspace` class, the two constructors are different [injection tokens](di.md#resolve-dependencies). Two calls to `new InjectionToken('name')` also give you different keys. Agree on a versioned string and a value type so both builds can declare the same shared token.
+If each build includes its own `Workspace` class, the constructors are different [injection tokens](di.md#resolve-dependencies). Two calls to `inject.token('name')` also give different tokens. Use the same versioned string and value type with `inject.token.shared` in both builds.
 
 ```ts
-import { InjectionToken } from '@xmob/core';
+import { inject } from '@xmob/core';
 
-export const SharedWorkspace = InjectionToken.shared<{ name: string }>('review/v1/workspace');
-export const Target = InjectionToken.shared<HTMLElement>('review/v1/target');
+export const SharedWorkspace = inject.token.shared<{ name: string }>('review/v1/workspace');
+export const Target = inject.token.shared<HTMLElement>('review/v1/target');
 ```
 
-Use the third argument of `connect` to pass the app’s existing workspace and the DOM element where the panel should render.
+The third argument of `connect` accepts providers for the existing `Workspace` instance and the target DOM element.
 
-- Register `{ provide: SharedWorkspace, useExisting: Workspace }`. In the panel, read it with `workspace = inject(SharedWorkspace)`.
-- Register `{ provide: Target, useValue: container }`. In `mount`, call `createRoot(inject(Target))`.
+- Use `{ provide: SharedWorkspace, useExisting: Workspace }` to expose the same instance through `inject.get(SharedWorkspace)`.
+- Register `{ provide: Target, useValue: container }`. In `mount`, call `createRoot(inject.get(Target))`.
 
 Share a single copy of the core and of each framework and adapter where possible. Compatible copies of xmob in one JavaScript realm use versioned symbols to share tracking and the current synchronous injection context. Each root injector remains separate. Across windows, workers or incompatible versions, exchange messages or data snapshots.
 
 The current core uses version 4 of the dependency graph protocol. It keeps field metadata on each instance and reuses dependency maps across reads. Older protocols use separate reaction queues and injection contexts. If the builds share observables or injectors, [rebuild and deploy them together](migration.md#upgrading-independent-bundles).
 
-The [integration test](../tests/microfrontends.test.ts) builds the [React app](../tests/fixtures/host.tsx) and [Solid panel](../tests/fixtures/remote.tsx) separately. Increment the shared counter from either side and reconnect the panel. The shared count survives, while the panel’s own count starts at zero.
+The [integration test](../tests/microfrontends.test.ts) builds the [React host](../tests/fixtures/host.tsx) and [Solid module](../tests/fixtures/remote.tsx) separately. Reconnecting resets module-local state and preserves shared state.

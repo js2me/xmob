@@ -2,8 +2,6 @@
 
 `untracked<T>(fn: () => T): T` exécute `fn` de façon synchrone et renvoie son résultat sans abonner l’appelant aux valeurs lues par `fn`.
 
-Ici, on veut une ligne de journal par révision. Renommer le fichier seul n’affiche rien. Quand la révision change, la ligne suivante inclut le nom actuel.
-
 ```ts
 import { autorun, observable, untracked } from '@xmob/core';
 

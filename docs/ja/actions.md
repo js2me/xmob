@@ -1,6 +1,6 @@
 # アクションと非同期処理 {#actions-and-async-work}
 
-この進捗表示を更新するには、総数を 4 にしてから 4 件すべてを確認済みにします。2 つの書き込みを 1 つの[アクション](api/action.md)にまとめると、画面は 0/0 から 4/4 に直接切り替わります。
+関連する書き込みを [アクション](api/action.md)にまとめると、リアクションに途中の値が渡りません。
 
 ## リアクションから見える値 {#batch-writes}
 
@@ -20,7 +20,7 @@ runInAction(() => {
 stop();
 ```
 
-`autorun` が出力するのは `0 0` と `4 4` です。`finish` の中で `review.total` はすでに `4` ですが、リアクションは外側の `runInAction` が終わるまで待ちます。途中で例外が発生しても、それまでの書き込みは残ります。
+アクション内では書き込んだ値をすぐに読めます。リアクションは一番外側のアクションが終わるまで待ちます。例外が発生しても、それまでの変更は残ります。
 
 アクションの中で[計算値](computed.md#when-the-cache-is-shared)を何度も読み取ると、結果を再利用できます。入力の 1 つを変更すれば、次の読み取りですぐに新しい結果が得られます。
 
@@ -36,7 +36,7 @@ stop();
 
 ## await の後で変わること {#update-after-an-await}
 
-非同期関数は `await` に達すると Promise を返します。ここで現在のアクションが終わります。`loadFiles` ではまず `loading` を表示し、レスポンスが届いたら一覧とステータス `ready` をまとめて更新できます。
+非同期アクションは最初の `await` で終了します。各 `await` の後の書き込みは `runInAction` でまとめます。
 
 ```ts
 import { observable, runInAction } from '@xmob/core';
@@ -62,7 +62,7 @@ export async function loadFiles(load: () => Promise<string[]>) {
 }
 ```
 
-ファイル一覧が props に依存すると、古いリクエストが後から完了することがあります。[props が変わったら前のリクエストを取り消し](reactions.md#restart-work-when-inputs-change)、結果を書き込む直前にもシグナルを確認します。
+先に送ったリクエストが後から完了する場合があります。[props の変更時にキャンセル](reactions.md#restart-work-when-inputs-change)し、結果を書き込む前にシグナルを確認します。
 
 ## flow でリクエストを取り消す {#cancel-a-flow}
 

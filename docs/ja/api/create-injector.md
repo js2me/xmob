@@ -2,13 +2,11 @@
 
 `createInjector(providers?, parent?)` は `Injector` を返します。`parent` を省略すると独立したルートができます。インジェクターは各サービスが初めて使われるときにインスタンスを作り、自身が破棄されるまで保持します。
 
-次の例では最初に `Session` を要求するのはタブですが、登録先はルートです。タブを閉じてもセッションは残り、ルートを閉じると終了します。
-
 ```ts
-import { createInjector, DestroyRef, inject } from '@xmob/core';
+import { createInjector, Injector, inject } from '@xmob/core';
 
 class Session {
-  lifetime = inject(DestroyRef);
+  lifetime = inject.get(Injector);
 }
 
 const root = createInjector([Session]);
@@ -37,14 +35,14 @@ console.log(session.lifetime.destroyed); // true
 
 ## インジェクターのメソッド {#injector-methods}
 
-- `get(token, options?)` はサービスを検索します。[`inject` と同じオプション](inject.md#parameters-and-return-value)を指定できます。
+- `get(token, options?)` はサービスを検索します。[`inject.get` と同じオプション](inject.md#parameters-and-return-value)を指定できます。
 - `run(fn)` は `fn` が同期的に実行されている間、このインジェクターを現在のインジェクターに設定し、`fn` の結果を返します。
 - `provide(providers)` はこのインジェクターにプロバイダーを追加します。`createChild(providers?)` は独自の登録を持つ子インジェクターを作ります。
 - `destroy()` はインジェクターを一度だけ破棄します。その後に検索すると [xmob 7](/ja/errors/7.md) が発生します。`Symbol.dispose` も `destroy()` を呼びます。
 
-## DestroyRef
+## signal · onDestroy {#lifetime}
 
-サービスがいつ処理を止めるべきかを知るには `inject(DestroyRef)` を呼びます。終了処理が始まると `signal`（`AbortSignal`）が発火し、`destroyed` が `true` になります。
+サービスがいつ処理を止めるべきかを知るには `inject.get(Injector)` を呼びます。終了処理が始まると `signal`（`AbortSignal`）が発火し、`destroyed` が `true` になります。
 
 `onDestroy(fn)` で後処理の関数を登録します。戻り値の関数を呼ぶと `fn` の登録を解除できます。すでに終了処理が始まっていれば `onDestroy` はすぐに `fn` を実行します。
 

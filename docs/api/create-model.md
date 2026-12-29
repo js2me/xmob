@@ -2,7 +2,7 @@
 
 `createModel(Model, initialProps, options?)` from `@xmob/core/model` lets you run a model in a test or supply your own renderer.
 
-Here `deferred: true` delays the first `autorun`. By the time the model starts, `Draft` has already changed to `Review`. The log shows `Review` and then `Published`.
+Use `deferred: true` to test what happens when props change before the first render commits.
 
 ```ts
 import { autorun } from '@xmob/core';
@@ -23,7 +23,7 @@ scope.destroy();
 
 ## Parameters
 
-Pass the same model class you would use with [`component`](component.md#parameters-and-result), followed by the initial props. In the third argument, set `providers` for local services and `injector` for a parent injector.
+Pass the same model class as for [`component`](component.md#parameters-and-result), followed by the initial props. `ModelOptions` overrides [`@inject.model`](inject.md#model) for one instance. `injector` replaces the parent. Entries in `providers` replace only the bindings with matching tokens.
 
 By default, subscriptions and `onMount` start as you create the model. With `deferred: true`, the constructor still runs immediately. Call `scope.injector.activate()` to start the subscriptions and `onMount`. Always call `destroy()` when you’re done, even if you skipped activation.
 

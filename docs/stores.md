@@ -23,8 +23,6 @@ review.files.push('test.ts');
 stop();
 ```
 
-`autorun` first prints `Ada 0 1`. Each of the next three lines changes something it read, so it prints `Ada 1 1`, `Lin 1 1` and finally `Lin 1 2`. After `stop()` it prints nothing more.
-
 Use the object that `observable` returns. Writing through a reference to the original object bypasses tracking. By default xmob also wraps nested plain objects, arrays, maps and sets.
 
 You can assign to `review.done` directly. For a number that lives on its own, create a [box](api/observable-box.md) with `const count = observable.box(0)`. Read it with `count.get()` and change it with `count.set(1)`.
@@ -42,7 +40,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## A store with methods and getters {#give-a-class-behavior}
 
-Suppose you want to mark files as reviewed and list the ones left to check. A class can hold the data, the `mark` method and the `remaining` getter. [`makeAutoObservable(this)`](api/make-auto-observable.md) sets up tracking on that instance.
+[`makeAutoObservable`](api/make-auto-observable.md) turns getters into computed values. This lets you derive data without keeping a second field in sync.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -70,13 +68,13 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-`files` and `reviewed` are observable. `remaining` is a computed value. `mark` is an auto action, and `autoBind` lets you call it as `mark('index.ts')` without losing `this`. An arrow function field would keep `this` too. Synchronous generator methods become flows.
+Use `autoBind` when passing a method as a callback so it keeps `this`. An arrow function field also keeps `this`. See [how xmob infers annotations](api/make-auto-observable.md#inference) for methods, getters and generators.
 
 Initialize fields before calling `makeAutoObservable`. Call it before `Object.preventExtensions`, `Object.seal` or `Object.freeze` because xmob adds a non-enumerable symbol property. A nested instance of another class stays intact and can set up its own tracking.
 
 ## Which changes matter? {#choose-what-to-observe}
 
-In this queue we want to track items entering and leaving the array and the replacement of the request controller. [`makeObservable`](api/make-observable.md) lets us list those fields and specify what each one tracks. If most defaults already suit you, pass just the exceptions to `makeAutoObservable`.
+Use [`makeObservable`](api/make-observable.md) to specify which fields to track and how deeply. If most defaults suit you, pass just the exceptions to `makeAutoObservable`.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -114,7 +112,7 @@ class Queue {
 
 Deep conversion expects data without cycles. Use `observable.ref` for a client from another library or for data with circular references.
 
-When keys come from user input, try an [observable object or map](collections.md). To add a known field to an existing instance, call [`extendObservable(target, { enabled: true })`](api/extend-observable.md). It returns `target`. If the key is already observable you’ll get [xmob 6](errors/6.md).
+For dynamic keys, use an [observable object or map](collections.md). [`extendObservable`](api/extend-observable.md) adds known fields to an existing instance and returns it. An already observable key causes [xmob 6](errors/6.md).
 
 ## Standard decorators
 

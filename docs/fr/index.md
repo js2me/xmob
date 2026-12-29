@@ -20,12 +20,12 @@ hero:
 
 features:
   - title: Suivre les changements dans un store
-    details: Regroupez les fichiers et leur état de vérification dans une classe. Un getter donne la liste des fichiers qui restent à vérifier.
+    details: Stockez les données observables dans des champs et calculez les valeurs dérivées dans des getters.
     link: /fr/stores
   - title: Un composant pour React et Solid
     details: Écrivez le modèle et le JSX une seule fois. Le plugin Vite choisit l’adaptateur React ou Solid pour votre application.
     link: /fr/models
   - title: Où conserver l’état ?
-    details: Pourquoi les cases restent-elles cochées après un filtrage ? Voyez comment garder les coches aussi quand vous changez d’onglet.
+    details: Choisissez le composant dont le démontage doit réinitialiser l’état partagé.
     link: /fr/scopes
 ---

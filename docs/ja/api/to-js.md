@@ -1,6 +1,6 @@
 # toJS
 
-`toJS(value)` は監視対象のデータを通常の JavaScript オブジェクトやコレクションにコピーします。次の例では、カートのコピーを取った後で商品名を変えて ID を追加しても、コピーの中身は変わりません。
+`toJS(value)` は監視対象のデータを通常の JavaScript オブジェクトやコレクションにコピーします。
 
 ```ts
 import { observable, toJS } from '@xmob/core';

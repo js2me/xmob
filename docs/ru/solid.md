@@ -2,7 +2,7 @@
 
 Для Solid 1.9 [установите](getting-started.md#solid) `@xmob/core`, `@xmob/solid` и `@xmob/vite-plugin`. Оставьте `vite-plugin-solid` в конфигурации Vite. Плагин xmob подключит отслеживание до запуска JSX-модулей.
 
-## Где читать число файлов {#keep-reads-inside-reactive-expressions}
+## Чтение наблюдаемых значений в JSX {#keep-reads-inside-reactive-expressions}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -13,9 +13,9 @@ export function FileCount() {
 }
 ```
 
-Solid выполняет тело `FileCount` один раз для каждого экземпляра компонента. У каждой кнопки свой массив. Когда вы добавляете файл, Solid заново вычисляет выражение `files.length` в JSX.
+Solid выполняет тело компонента один раз при монтировании. У каждого экземпляра `FileCount` свой массив. При его изменении обновляются только те выражения JSX, которые его читают.
 
-Если вынести `const total = files.length` перед `return` и вывести `total`, на кнопке останется единица. Чтобы вынести вычисление и сохранить обновления, напишите `const total = () => files.length` и вызовите `total()` в JSX.
+Если в теле компонента записать `const total = files.length`, в `total` останется начальное значение. Читайте `files.length` в JSX напрямую или через функцию `const total = () => files.length`.
 
 Функция `obs` устарела и осталась для совместимости с `mobx-solid`. С плагином `xmob()` читайте поля прямо в JSX. Чтобы кешировать результат вычисления, используйте [`createMemo`](#combine-solid-signals-with-xmob). Если работаете без плагина, вызовите `enableObservableTracking()` из `@xmob/solid` до создания реактивных вычислений.
 
@@ -40,13 +40,13 @@ export function FileSearch() {
 }
 ```
 
-Введите `model` в поле фильтра и нажмите **Add model**. Файл появится в результатах, потому что `createMemo` отслеживает и `query()`, и массив xmob. Вычисления, которые зависят от сигналов Solid, оставляйте в Solid. Сама по себе реакция xmob на эти сигналы не подпишется.
+Вычисления, которые зависят от сигналов Solid, оставляйте в Solid. Сама по себе реакция xmob на эти сигналы не подпишется.
 
 ## Когда пересоздавать модель {#component-lifetime}
 
 [Модель компонента](models.md) существует, пока Solid не освободит её владельца. При обновлении пропсов экземпляр сохраняется. Чтобы при смене идентификатора создавалась новая модель, оберните компонент в `<Show keyed when={id()}>` и передайте дочерний элемент в виде функции.
 
-Во вложенной функции достаточно один раз вызвать [`const model = inject(Model)`](models.md#inject-a-parent-model), а поля модели читать в JSX.
+Во вложенной функции достаточно один раз вызвать [`const model = inject.get(Model)`](models.md#inject-a-parent-model), а поля модели читать в JSX.
 
 ## Гидратация HTML с сервера {#hydrate-server-html}
 
@@ -73,4 +73,4 @@ export function attachPage(container: HTMLElement, project: string) {
 
 На сервере вызовите `renderPage`. В браузере передайте в `attachPage` контейнер с полученным HTML. Сохраните функцию, которую вернёт `attachPage`, и вызовите её при удалении корневого компонента. [Подписки модели](ssr.md) запустятся после монтирования в браузере.
 
-[Попробуйте список файлов](examples.md) или откройте [код запуска на Solid](../examples/solid/main.tsx).
+[Интерактивный пример](examples.md) · [Точка входа для Solid](../examples/solid/main.tsx)

@@ -12,7 +12,7 @@ export const Inbox = observer(() => (
 ));
 ```
 
-Render two copies of `Inbox` and click either button. Both go from `Unread 2` to `Unread 0` because they share the module’s `unread` box. To give each copy its own state, use [`component`](component.md).
+All instances of `Inbox` share the module-level `unread` value. Use [`component`](component.md) for state local to each instance.
 
 ## React
 
@@ -22,4 +22,4 @@ The plugin recognizes most JSX functions automatically. Use [`observer` explicit
 
 ## Solid
 
-The plugin leaves the function unchanged. Solid tracks `unread.get()` in the [JSX expression](/solid.md#keep-reads-inside-reactive-expressions) inside the button. If you read the count once during setup, the button keeps that initial number. Read it in JSX or in a function that JSX calls.
+In Solid the plugin leaves the function unchanged. Read observable values in [reactive JSX expressions](/solid.md#keep-reads-inside-reactive-expressions) or functions they call. A primitive read once during setup keeps its initial value.

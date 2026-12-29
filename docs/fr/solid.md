@@ -2,7 +2,7 @@
 
 Pour Solid 1.9, [installez](getting-started.md#solid) `@xmob/core`, `@xmob/solid` et `@xmob/vite-plugin`. Gardez `vite-plugin-solid` dans la configuration Vite. Le plugin xmob active le suivi avant l’exécution des modules JSX.
 
-## Où lire le nombre de fichiers {#keep-reads-inside-reactive-expressions}
+## Lire des valeurs observables dans le JSX {#keep-reads-inside-reactive-expressions}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -13,9 +13,9 @@ export function FileCount() {
 }
 ```
 
-Solid exécute le corps de `FileCount` une fois par instance du composant. Chaque bouton a son propre tableau. À l’ajout d’un fichier, l’expression JSX `files.length` est réévaluée.
+Solid exécute le corps du composant une fois par montage. Chaque instance de `FileCount` a son propre tableau. Seules les expressions JSX qui le lisent sont actualisées quand il change.
 
-Si vous déplacez la lecture dans `const total = files.length` avant le return, le bouton continuera d’afficher 1. Définissez plutôt `const total = () => files.length` et appelez `total()` dans le JSX pour lire la longueur actuelle.
+Dans le corps du composant, `const total = files.length` conserve la valeur initiale. Lisez `files.length` dans le JSX directement ou via une fonction comme `const total = () => files.length`.
 
 La fonction `obs` est obsolète. Elle reste disponible pour assurer la compatibilité avec `mobx-solid`. Avec `xmob()`, lisez les champs observables directement dans le JSX ou utilisez [`createMemo`](#combine-solid-signals-with-xmob) pour mettre un résultat en cache. Sans le plugin, appelez `enableObservableTracking()` depuis `@xmob/solid` avant de créer les calculs réactifs.
 
@@ -40,13 +40,13 @@ export function FileSearch() {
 }
 ```
 
-Saisissez `model` dans le filtre et cliquez sur **Add model**. Le fichier apparaît car `createMemo` suit à la fois `query()` et le tableau xmob. Faites les calculs qui lisent des signaux Solid dans un contexte réactif de Solid. Une réaction xmob seule ne s’abonne pas à ces signaux.
+Faites les calculs qui lisent des signaux Solid dans un contexte réactif de Solid. Une réaction xmob seule ne s’abonne pas à ces signaux.
 
 ## Conserver ou recréer un modèle {#component-lifetime}
 
 Un [modèle de composant](models.md) existe aussi longtemps que son propriétaire Solid. Modifier les props conserve l’instance. Pour repartir de zéro quand un identifiant change, entourez le composant de `<Show keyed when={id()}>` et passez une fonction comme enfant.
 
-Une fonction imbriquée peut exécuter [`const model = inject(Model)`](models.md#inject-a-parent-model) une fois et lire les champs du modèle dans le JSX.
+Une fonction imbriquée peut exécuter [`const model = inject.get(Model)`](models.md#inject-a-parent-model) une fois et lire les champs du modèle dans le JSX.
 
 ## Rattacher Solid au HTML produit sur le serveur {#hydrate-server-html}
 
@@ -73,4 +73,4 @@ export function attachPage(container: HTMLElement, project: string) {
 
 Appelez `renderPage` sur le serveur. Dans le navigateur, appelez `attachPage` sur le conteneur de ce HTML. Gardez la fonction renvoyée et appelez-la quand vous retirez la racine. Les [abonnements du modèle](ssr.md) démarrent après le montage du composant côté client.
 
-[Essayez la liste de fichiers](examples.md) ou ouvrez son [point d’entrée Solid](../examples/solid/main.tsx).
+[Exemple interactif](examples.md) · [Point d’entrée Solid](../examples/solid/main.tsx)

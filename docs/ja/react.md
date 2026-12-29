@@ -2,7 +2,7 @@
 
 React 18 または 19 では `@xmob/core` と `@xmob/react` をアプリに[インストール](getting-started.md#react)し、Vite に `@xmob/vite-plugin` を追加します。コードでは `@xmob/core` からインポートします。JSX のビルド時にプラグインが React アダプターのインポートを追加します。
 
-## 次のファイルを表示するボタン {#read-a-store-during-render}
+## レンダリング中の読み取りの追跡 {#read-a-store-during-render}
 
 ```tsx
 import { observable } from '@xmob/core';
@@ -18,13 +18,13 @@ export function NextFile() {
 }
 ```
 
-`NextFile` はレンダリング中に一覧の長さと先頭の項目を読み取ります。プラグインは両方を追跡します。クリックすると `index.ts` が削除され、ボタンの表示が `test.ts` に変わります。もう一度クリックすると **All done** と表示され、押せなくなります。
+レンダリング中に読み取った監視対象の値が変わると、props が同じでも再レンダリングが起こります。イベントハンドラー内の読み取りだけでは購読されません。
 
-ストアはモジュールに定義しているので、ブラウザーでボタンを 2 つ表示すると同じ一覧を共有します。サーバーでユーザー固有のデータを扱う場合は[リクエストごとにストアを作ります](ssr.md#per-request-state)。
+ブラウザーではすべての `NextFile` がモジュールで定義したストアを共有します。SSR では[リクエストごとにストアを作成](ssr.md#per-request-state)します。
 
-## 下書きをいつリセットするか {#keep-local-state}
+## モデルのライフサイクルとコンポーネントのキー {#keep-local-state}
 
-React の関数コンポーネントの中で直接ストアを作ると、再レンダリングのたびに初期状態に戻ります。エディターの下書きを残すには、関数の外で[コンポーネントのモデル](models.md)を定義します。
+コンポーネントの関数本体でストアを作ると、レンダリングのたびに新しいインスタンスになります。ローカルな状態を維持するには、モジュールで[コンポーネントのモデル](models.md)を定義します。
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -46,9 +46,9 @@ export function Review({ file }: { file: string }) {
 }
 ```
 
-`key={file}` を指定すると、別のファイルを開くたびに空の下書きで新しいエディターがマウントされます。`file` が変わってもテキストを残すには `key` を外します。React はブラウザーの描画前にモデルの既存の props オブジェクトを更新します。再マウントや Fast Refresh でモデルが入れ替わることはあります。
+`key` が変わると React は `Editor` を再マウントし、新しい `Draft` を作ります。props だけが変わる場合は画面の描画前に既存の props オブジェクトを更新します。Fast Refresh でもモデルが置き換わる場合があります。
 
-文字数カウンターなどの子コンポーネントは [`inject(Draft)`](models.md#inject-a-parent-model) で現在のエディターを取得できます。JSX で `draft.text.get()` を読み取れば、入力するたびに React がカウンターを更新します。
+子コンポーネントは [`inject.get(Draft)`](models.md#inject-a-parent-model) で最も近い `Draft` を取得できます。JSX で `draft.text.get()` を読むと子が変更を購読します。
 
 ## observer で関数をラップする場合 {#explicit-tracking}
 
@@ -67,6 +67,6 @@ export const FileCount = observer(() => String(count.get()));
 
 React はレンダリングを途中で破棄してやり直すことがあります。モデルのコンストラクターは試行ごとに呼ばれ得ますが、購読が始まるのは React が結果を反映した後です。ブラウザーで行う処理は [`onMount` またはプラグインが管理するコンストラクター内の呼び出し](ssr.md#choose-when-code-runs)にまとめます。
 
-[ファイル一覧を試す](examples.md)か、[React のエントリーポイント](../examples/react/main.tsx)を確認してください。
+[実例](examples.md) · [React のエントリーポイント](../examples/react/main.tsx)
 
 [10,000 行の編集で MobX 7 と xmob を比較する](examples.md#react-table)。

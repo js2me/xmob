@@ -1,4 +1,5 @@
 import { autorun, component, inject, makeAutoObservable, type OnMount } from '@xmob/core';
+import { Viewport } from '../../examples/models/viewport';
 
 export const events: string[] = [];
 
@@ -8,10 +9,10 @@ class Feed {
   }
 }
 
+@inject.model({ providers: [Feed] })
 class Results implements OnMount {
-  static providers = [Feed];
   title = 'ready';
-  feed = inject(Feed);
+  feed = inject.get(Feed);
 
   constructor(readonly props: { id: string }) {
     makeAutoObservable(this);
@@ -31,23 +32,49 @@ class Results implements OnMount {
   }
 
   onMount(signal: AbortSignal) {
-    if (this.feed !== inject(Feed)) throw new Error('Lost injection context');
+    if (this.feed !== inject.get(Feed)) throw new Error('Lost injection context');
     events.push('mount ' + document.querySelector('output')?.textContent);
     return () => events.push(signal.aborted ? 'stopped' : 'still running');
   }
 }
 
 function Subcomp() {
-  const status = inject(Results);
-  if (inject(Feed) !== status.feed) throw new Error('Expected the nearest feed');
+  const status = inject.get(Results);
+  if (inject.get(Feed) !== status.feed) throw new Error('Expected the nearest feed');
   // SSR and hydration must agree on object identity within a single render.
   return <>{status.result === status.result ? status.result.title : 'uncached'}</>;
 }
 
+type Props = { id: string };
+class BrowserOnly {
+  constructor(readonly props: Props) {
+    if (typeof window === 'undefined') throw Error('Created a client model on the server');
+  }
+}
+
+function Loader(props: Props) {
+  return <i>{'loader ' + props.id}</i>;
+}
+
+const content = (model: BrowserOnly) => <b>{model.props.id}</b>;
+const Inline = component(BrowserOnly, content, {
+  fallback: () => <Loader id={'parent ' + inject.get(Results).props.id} />,
+});
+const Text = component(BrowserOnly, content, { fallback: 'waiting' });
+const Empty = component(BrowserOnly, content, { fallback: null });
+
 const Page = component(Results, () => (
-  <output>
-    <Subcomp />
-  </output>
+  <section>
+    <output>
+      <Subcomp />
+    </output>
+    <aside>
+      <Viewport id={42} />
+      <Inline id="inline" />
+      <Text id="text" />
+      <Empty id="empty" />
+    </aside>
+  </section>
 ));
 
 export const view = () => <Page id="one" />;

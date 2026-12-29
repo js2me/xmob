@@ -12,7 +12,7 @@ export const Inbox = observer(() => (
 ));
 ```
 
-`Inbox` を 2 つ表示して、どちらかのボタンを押してみてください。モジュールのボックス `unread` を共有しているので、両方の表示が `Unread 2` から `Unread 0` に変わります。個別に状態を持たせるには [`component`](component.md) を使います。
+すべての `Inbox` インスタンスがモジュールで定義した `unread` を共有します。インスタンスごとに状態を分けるには [`component`](component.md) を使います。
 
 ## React
 
@@ -22,4 +22,4 @@ export const Inbox = observer(() => (
 
 ## Solid
 
-プラグインは関数を変更しません。Solid はボタン内の [JSX 式](/ja/solid.md#keep-reads-inside-reactive-expressions)で `unread.get()` を追跡します。初期化時に一度だけ数を読むと、ボタンには最初の数が表示され続けます。JSX 内か、JSX から呼ぶ関数内で読み取ってください。
+Solid ではプラグインは関数を変更しません。[リアクティブな JSX 式](/ja/solid.md#keep-reads-inside-reactive-expressions)か、そこから呼ばれる関数内で値を読みます。初期化時に読み取ったプリミティブ値は更新されません。

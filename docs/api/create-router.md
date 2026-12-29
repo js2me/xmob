@@ -1,8 +1,8 @@
 # createRouter
 
-`createRouter(options?)` from `@xmob/routing` returns a `Router`. Register your routes, then wait for `start()` before opening one. With [dependency injection](create-injector.md), `inject(ROUTER)` gives you one router per root.
+`createRouter(options?)` from `@xmob/routing` returns a `Router`. Register your routes, then wait for `start()` before opening one. With [dependency injection](create-injector.md), `inject.get(ROUTER)` gives you one router per root.
 
-This example opens `/users/42` in memory. It leaves the browser address bar alone.
+Use in-memory history in tests to keep the browser URL intact.
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';
@@ -33,7 +33,7 @@ try {
 ## Define routes and groups {#routes}
 
 - `route(path, options?)` returns a `Route`. `InputParams` describes what `open` and `createUrl` accept. `PathParams` describes the strings parsed from the URL. Use [`extend` for nested paths](/routing.md#matching-and-nested-paths).
-- Use `virtual(options?)` to create a [`VirtualRoute`](/routing.md#virtual-routes) for a panel or dialog.
+- `virtual(options?)` creates a [`VirtualRoute`](/routing.md#virtual-routes) without a path of its own.
 - `group(routes, options?)` creates a `RouteGroup`. To choose which route opens by default, pass `{ index: route }`.
 
 ## Navigate and check the result {#navigation}

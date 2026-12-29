@@ -1,4 +1,4 @@
-import { ScopeKey } from './shared.js';
+import { isFunction, ScopeKey } from './shared.js';
 import { getCurrentInjector } from './context.js';
 import type { OnMount } from './component.js';
 import type { Injector } from './di.js';
@@ -19,14 +19,14 @@ export function mountModel(owner: Injector, model: object) {
   if (!('onMount' in model)) return;
   afterMount(owner, () => {
     const mount = (model as Partial<OnMount>).onMount;
-    if (typeof mount !== 'function') return;
+    if (!isFunction(mount)) return;
     const result = mount.call(model, owner.signal);
-    if (typeof result === 'function') owner.onDestroy(result);
+    if (isFunction(result)) owner.onDestroy(result);
     else if (result) {
       // onDestroy also runs a late disposer if the model closed during await.
       Promise.resolve(result).then(
         (stop) => {
-          if (typeof stop === 'function') owner.onDestroy(stop);
+          if (isFunction(stop)) owner.onDestroy(stop);
         },
         (error) => checkAbort(owner.signal, error),
       );
@@ -40,7 +40,7 @@ export function mountTimer(
   interval = false,
 ) {
   const owner = getCurrentInjector();
-  if (!owner?.[ScopeKey.Pending]) return void start();
+  if (!owner) return void start();
   afterMount(owner, () => {
     const id = start();
     owner.onDestroy(() => (interval ? clearInterval(id) : clearTimeout(id)));
@@ -52,7 +52,7 @@ export function mountFetch(
   run: (wrap: (request: typeof fetch) => typeof fetch) => Promise<unknown>,
 ) {
   const owner = getCurrentInjector();
-  if (!owner?.[ScopeKey.Pending]) return void run((request) => request);
+  if (!owner) return void run((request) => request);
   afterMount(owner, () => {
     let signal = owner.signal;
     run((request) => (input, init) => {

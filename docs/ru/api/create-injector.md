@@ -2,13 +2,11 @@
 
 `createInjector(providers?, parent?)` возвращает `Injector`. Без `parent` вы получите независимый корневой инжектор. Инжектор создаёт сервис при первом запросе и хранит его до своего уничтожения.
 
-В примере первой запрашивает `Session` вкладка, а зарегистрирован сервис в корневом инжекторе. При закрытии вкладки сессия сохранится. Она завершится вместе с корневым инжектором.
-
 ```ts
-import { createInjector, DestroyRef, inject } from '@xmob/core';
+import { createInjector, Injector, inject } from '@xmob/core';
 
 class Session {
-  lifetime = inject(DestroyRef);
+  lifetime = inject.get(Injector);
 }
 
 const root = createInjector([Session]);
@@ -37,14 +35,14 @@ console.log(session.lifetime.destroyed); // true
 
 ## Методы инжектора {#injector-methods}
 
-- `get(token, options?)` ищет сервис. У него те же [параметры, что и у `inject`](inject.md#parameters-and-return-value).
+- `get(token, options?)` ищет сервис. У него те же [параметры, что и у `inject.get`](inject.md#parameters-and-return-value).
 - `run(fn)` делает инжектор текущим на время синхронного вызова `fn` и возвращает её результат.
 - `provide(providers)` добавляет провайдеры в этот инжектор. `createChild(providers?)` создаёт дочерний инжектор со своими провайдерами.
 - `destroy()` закрывает инжектор. Повторный вызов безопасен, но поиск сервиса после закрытия вызовет ошибку [xmob 7](/ru/errors/7.md). Метод `Symbol.dispose` тоже вызывает `destroy()`.
 
-## DestroyRef
+## signal · onDestroy {#lifetime}
 
-Вызовите `inject(DestroyRef)`, чтобы узнать, когда сервису пора завершить работу. В начале закрытия инжектора срабатывает `signal` типа `AbortSignal`, а `destroyed` становится `true`.
+Вызовите `inject.get(Injector)`, чтобы узнать, когда сервису пора завершить работу. В начале закрытия инжектора срабатывает `signal` типа `AbortSignal`, а `destroyed` становится `true`.
 
 Зарегистрируйте функцию очистки через `onDestroy(fn)`. В ответ вы получите функцию для отмены регистрации. Если закрытие уже началось, `onDestroy` сразу вызовет `fn`.
 

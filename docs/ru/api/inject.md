@@ -1,26 +1,85 @@
 # inject
 
-`inject(token, options?)` ищет ближайший провайдер, начиная с [текущего инжектора](create-injector.md). Функцию можно импортировать из `@xmob/core` или `@xmob/core/di`.
+За [модели, созданные через `inject`](/ru/di.md#owned-models), отвечает текущий инжектор. При уничтожении он освобождает эти экземпляры, их подписки и запросы.
 
-В примере у страницы свой язык. Вызов `inject(Locale)` вернёт `fr`. С `skipSelf: true` поиск пропустит страницу и вернёт `en` из корневого инжектора.
+## Варианты вызова inject {#models}
+
+| Вызов                                              | Результат                                            |
+| -------------------------------------------------- | ---------------------------------------------------- |
+| `inject(Cart)`                                     | Новый экземпляр модели `Cart` при каждом вызове      |
+| `inject(Product, { id })`                          | Новый экземпляр `Product` даже при том же `id`       |
+| `inject.singleton(Session)`                        | Один экземпляр `Session` на корневой инжектор        |
+| `inject.scoped(Cart)`                              | Один экземпляр `Cart` на текущий инжектор            |
+| `inject.factory(Product)`                          | Синхронная фабрика новых экземпляров `Product`       |
+| `inject.lazy(() => import('./product-form'))`      | Асинхронная фабрика новых экземпляров `ProductForm`  |
+| `inject.get(token, options?)`                      | Значение ближайшего провайдера для `token`           |
+| `inject.optional(token, options?)`                 | Результат `get` или `null`, если провайдер не найден |
+| `inject.token<string>('API_URL')`                  | Новый ключ для значения типа `string`                |
+| `inject.token.shared<string>(id)`                  | Общий ключ для одинакового `id` в разных сборках     |
+| [`@inject.model({ injector, providers })`](#model) | Локальные провайдеры модели и родительский инжектор  |
+
+## Ленивая загрузка модели {#lazy}
+
+Первый вызов фабрики загружает модуль. Параллельные вызовы используют один импорт, но каждый получает свой экземпляр `ProductForm`.
+
+<<< ../../../examples/models/product-page.ts
+
+С `return await` конструкция `using` освободит экземпляр после завершения `form.open()`. Без `await` очистка произойдёт сразу при возврате промиса.
+
+После ошибки импорта следующий вызов повторит попытку. При уничтожении инжектора во время загрузки ожидающие вызовы завершатся с `AbortError`. Конструктор не запустится.
+
+Для именованного экспорта используйте `inject.lazy(() => import('./product-form').then(m => m.ProductForm))`.
+
+::: details Код `ProductForm` и `showDialog`
+
+<<< ../../../examples/models/product-form.ts
+
+<<< ../../../examples/models/dialog.ts
+
+:::
+
+## @inject.model {#model}
+
+Оба поля `ModelDependencies` необязательны. Если модель не требует настройки, декоратор можно пропустить. Для объявления `@inject.model` не нужен активный инжектор.
 
 ```ts
-import { createInjector, inject, InjectionToken } from '@xmob/core';
+import { inject } from '@xmob/core';
 
-const Locale = new InjectionToken<string>('locale');
+class Cart {}
+
+@inject.model({ providers: [Cart] })
+class Page {
+  cart = inject.get(Cart);
+}
+```
+
+`providers` задаёт зависимости, доступные уже при инициализации полей. У каждого экземпляра `Page` свой `Cart`. Вложенные компоненты получают тот же экземпляр через `inject.get(Cart)`.
+
+`injector` задаёт [родительский инжектор](/ru/models.md#component-options) для `component` и `createModel`. У `inject` родителем остаётся текущий инжектор, у `inject.factory` и `inject.lazy` — инжектор, в котором создали фабрику. Во всех случаях действуют локальные `providers`.
+
+Подкласс наследует настройки, которые вы не указали в его декораторе. Если задать `providers`, новый список целиком заменит список базового класса.
+
+## Поиск провайдера {#lookup}
+
+Локальный провайдер имеет приоритет над родительским. С `skipSelf` поиск начинается с родительского инжектора.
+
+```ts
+import { createInjector, inject } from '@xmob/core';
+
+const Locale = inject.token<string>('locale');
 const root = createInjector([{ provide: Locale, useValue: 'en' }]);
 const page = root.createChild([{ provide: Locale, useValue: 'fr' }]);
 
 page.run(() => {
-  console.log(inject(Locale)); // fr
-  console.log(inject(Locale, { skipSelf: true })); // en
+  console.log(inject.get(Locale)); // fr
+  console.log(inject.get(Locale, { skipSelf: true })); // en
 });
 root.destroy();
 ```
 
-## Где искать провайдер {#parameters-and-return-value}
+## Параметры поиска {#parameters-and-return-value}
 
-Для `Token<T>` подойдёт класс, типизированный токен или общий символ. По умолчанию `inject` возвращает `T`, а все три параметра `InjectOptions` равны `false`.
+Для `Token<T>` подойдёт класс, типизированный токен или общий символ. По умолчанию `inject.get` возвращает `T`, а все три параметра `InjectOptions` равны `false`.
 
 | Параметр   | Назначение                                                                  |
 | ---------- | --------------------------------------------------------------------------- |
@@ -28,16 +87,43 @@ root.destroy();
 | `self`     | Ограничивает поиск тем инжектором, с которого он начался.                   |
 | `skipSelf` | Начинает поиск с родителя. Вместе с `self` проверяет только этого родителя. |
 
-Даже с `optional: true` нужен активный инжектор. Без него возникнет ошибка [xmob 8](/ru/errors/8.md). Если обязательный провайдер не найден, вы увидите [xmob 11](/ru/errors/11.md), а при цикле зависимостей — [xmob 10](/ru/errors/10.md).
+`inject.optional` также принимает `self` и `skipSelf`. Если провайдер не найден, вместо [ошибки xmob 11](/ru/errors/11.md) вы получите `null`. Явно заданное значение `undefined` сохранится. Ошибки провайдера, отсутствие контекста ([xmob 8](/ru/errors/8.md)) и циклы зависимостей ([xmob 10](/ru/errors/10.md)) по-прежнему приводят к исключению.
 
-## InjectionToken и Injectable {#injectiontoken-and-injectable}
+## inject.token и Injectable {#injectiontoken-and-injectable}
 
-- `new InjectionToken<T>(description, { factory })` задаёт типизированный токен со значением по умолчанию. Корневой инжектор создаст его при первом запросе. Без второго аргумента понадобится провайдер. Два токена с одинаковым описанием остаются разными.
-- `InjectionToken.shared<T>(id)` возвращает [общий символ для независимых сборок](/ru/modules.md#independent-bundles) с одним и тем же `id`.
+Объявите ключ один раз на уровне модуля. Для `inject.token` не нужен активный инжектор. Два вызова с одинаковым именем создадут разные ключи.
+
+```ts
+import { inject } from '@xmob/core';
+
+export const API_URL = inject.token<string>('API_URL');
+
+class Client {
+  url = inject.get(API_URL);
+}
+
+@inject.model({ providers: [{ provide: API_URL, useValue: '/api' }] })
+class Page {
+  client = inject(Client);
+}
+```
+
+Если провайдера нет, можно задать значение по умолчанию через `inject.token('API_URL', { factory: () => '/api' })`. TypeScript выведет тип `string`. Каждый корневой инжектор вызовет фабрику при первом обращении и сохранит результат.
+
+- При одинаковом `id` вызов `inject.token.shared<T>(id)` вернёт [один и тот же символ в независимых сборках](/ru/modules.md#independent-bundles).
 - С `@Injectable({ providedIn: 'root' })` у каждого корневого инжектора при первом запросе появится свой экземпляр класса. Ближайший локальный провайдер может его переопределить.
 
 ## Где можно вызвать inject {#injection-context}
 
-`getCurrentInjector()` возвращает активный `Injector` или `undefined`. Чтобы выполнить `fn` с нужным инжектором, используйте `runInInjectionContext(injector, fn)` или `injector.run(fn)`. Оба вызова возвращают результат `fn` и восстанавливают прежний инжектор после завершения синхронного вызова.
+Импортируйте `inject` из `@xmob/core` или `@xmob/core/di`.
 
-Вызывайте `inject` при инициализации поля модели или сервиса, в конструкторе или во [вложенном JSX-компоненте](/ru/models.md#inject-a-parent-model). Получите зависимость до `await`. Если она понадобится позже, вызовите `injector.get(token)`, пока инжектор ещё активен.
+[Текущий инжектор](create-injector.md) доступен только во время синхронного вызова. Чтобы создавать модели по клику или после `await`, сохраните фабрику `inject.factory` или `inject.lazy` в поле или конструкторе. Типы аргументов и результата TypeScript определит по конструктору.
+
+Если позже понадобится уже зарегистрированный сервис, сохраните сам инжектор и вызовите `injector.get(token)`, пока он активен.
+
+Во [вложенном JSX-компоненте](/ru/models.md#inject-a-parent-model) получайте зависимости при рендеринге. В обычном TypeScript `injector.run(fn)` и `runInInjectionContext(injector, fn)` восстанавливают прежний контекст при выходе из `fn`. Вне контекста `getCurrentInjector()` вернёт `undefined`.
+
+## Требования к классам {#class-requirements}
+
+- Для `inject(Class, ...args)` подойдёт обычный класс. Экземпляр должен позволять добавление свойства `Symbol.dispose` для `using`. Каждый экземпляр получает свой [дочерний инжектор](/ru/di.md#owned-models).
+- Для `scoped` и `singleton` нужен класс без обязательных аргументов. Если в выбранном инжекторе уже есть провайдер, он имеет приоритет. При [SSR](/ru/ssr.md#per-request-state) создавайте отдельный корневой инжектор для каждого запроса.

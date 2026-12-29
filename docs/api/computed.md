@@ -2,8 +2,6 @@
 
 `computed(read, options?)` calculates a value when you ask for it and tracks the fields used in the calculation. Its subscribers update when the result changes.
 
-If you only need to show whether an item is sold out, the difference between two items and one doesn’t matter. Here `autorun` prints `false` once and waits until the stock reaches zero to print `true`.
-
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
 
@@ -44,7 +42,7 @@ For a standalone calculation, pass `IComputedValueOptions<T>` after `read`.
 
 ## Write through a setter {#writable-values}
 
-The setter converts hours back to minutes. After `hours.set(1.5)`, the stored value is `90`. Reading `hours` still uses the same formula.
+A setter writes back to the source. The computed value needs no separate storage.
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -64,7 +62,7 @@ A getter that reads itself throws [xmob 3](/errors/3.md). Writing to a computed 
 
 Annotate a class getter with `computed` or let [`makeAutoObservable`](make-auto-observable.md) infer it. Read the property directly.
 
-Use `computed.struct` (also exported as `computedStruct`) if the getter creates a new object on every run. It compares nested values. Here both `0` and `0.2` round to pixel `0`, so the second object causes no update.
+Use `computed.struct` (also exported as `computedStruct`) if the getter creates a new object on every run. It compares nested values.
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';

@@ -1,8 +1,8 @@
 # 計算値 {#computed-values}
 
-「ファイルがありません」と表示するかどうかは `files.length === 0` で判断できます。別のフラグに保存すると一覧が変わるたびに更新が必要です。[計算値](api/computed.md)は読み取ったフィールドを追跡し、必要なときに計算します。
+[計算値](api/computed.md)は読み取った監視対象のフィールドを追跡し、必要に応じて再計算されます。既存の状態から値を導ける場合に使います。
 
-## 2 回削除しても更新は 1 回だけになる理由 {#derive-a-value}
+## 購読者に通知するタイミング {#derive-a-value}
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';
@@ -16,7 +16,7 @@ files.pop(); // true
 stop();
 ```
 
-最初に `autorun` が `false` を出力します。最初のファイルを削除してもまだ 1 件あるので、`empty` は `false` のままで何も出力されません。最後の 1 件を削除すると `empty` が `true` に変わります。クラスでは [`makeAutoObservable`](stores.md#give-a-class-behavior) が自動でゲッターをこのように設定します。
+入力が変わっても結果が同じなら購読者に通知は届きません。[`makeAutoObservable`](stores.md#give-a-class-behavior) はこの動作をクラスのゲッターに適用します。
 
 ## キャッシュした結果を再利用できるとき {#when-the-cache-is-shared}
 
@@ -37,7 +37,7 @@ runInAction(() => {
 });
 ```
 
-例では最初の 2 回は `size: 128` を持つ同じオブジェクトが返り、`compact.set(true)` の後は `size: 64` を持つ新しいオブジェクトが返ります。`@computed` や `makeAutoObservable` で設定したゲッターも同じです。あるゲッターが計算中に別のゲッターを 2 回読む場合も、結果を再利用できます。
+`@computed` や `makeAutoObservable` で設定したゲッターも同じです。あるゲッターが計算中に別のゲッターを 2 回読む場合も、結果を再利用できます。
 
 コンポーネントやリアクションが購読している間は結果がキャッシュされます。最も外側のアクションやトランザクションが終わると、xmob は使われていない結果と依存関係を解放します。一時的な読み取りだけで外部データの購読が始まることはありません。
 
@@ -80,7 +80,7 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-`filter` は毎回新しい配列を作ります。PNG ファイルを追加しても、TypeScript ファイルの名前と順序は同じです。`comparer.shallow` を使うと購読者はこの更新を省けます。
+`filter` は常に新しい配列を返します。`comparer.shallow` を使うと、要素とその順序が同じなら購読者に通知は届きません。
 
 | 比較関数              | 等しいと判定する条件             |
 | --------------------- | -------------------------------- |
@@ -105,6 +105,6 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-`kib` を読むとバイトが KiB に変換され、`2` を代入すると `2048` バイトに戻ります。セッターはアクションとして実行されます。ゲッターには書き込みを含めず、ディスクへの保存などは[リアクション](reactions.md)で行います。
+セッターはアクションとして実行されます。ゲッターには書き込みを含めず、ディスクへの保存などは[リアクション](reactions.md)で行います。
 
 ゲッターが自分自身を読むと [xmob 3](errors/3.md)、セッターがないのに `set` を呼ぶと [xmob 4](errors/4.md) が発生します。

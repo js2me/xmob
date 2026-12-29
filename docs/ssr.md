@@ -1,17 +1,17 @@
 # Server rendering and hydration
 
-A status badge can show `Ready · 0s` in the HTML the server sends. In the browser, React or Solid starts from that same text, attaches the component to the existing HTML and starts the timer. This step is called hydration. The server can render the badge before it has a live connection.
+During hydration, React or Solid attaches the component to server-rendered HTML. Use the same initial data on the server and in the browser so the first render matches.
 
 ## What can run on the server? {#choose-when-code-runs}
 
 | Task                                                             | Where to put it                                                                                 |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Set the initial state or calculate a label                       | A field, constructor or getter that works on the server                                         |
+| Initialize state or compute a derived value                      | A field, constructor or getter that works on the server                                         |
 | Start one request or timer at mount                              | With `xmob()`, a standalone `fetch`, `setTimeout` or `setInterval` statement in the constructor |
 | Start a custom client, listen for a DOM event or keep a timer ID | The model’s `onMount(signal)` method                                                            |
 | Restart a request when a prop changes                            | [`autorun` with cleanup](reactions.md#restart-work-when-inputs-change)                          |
 
-## How the badge starts its timer and request {#automatic-requests-and-timers}
+## Deferred requests and timers {#automatic-requests-and-timers}
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -44,13 +44,13 @@ export const Badge = component(Status, (status) => (
 ));
 ```
 
-The constructor runs on the server, but the [Vite plugin](vite.md#constructor-calls) defers the entire `fetch` chain and the `setInterval` call. They start when the component mounts in the browser. If you remove the badge, xmob clears the timer and aborts the request if it’s still pending.
+The constructor runs on the server. The [Vite plugin](vite.md#constructor-calls) defers the entire `fetch` chain and the `setInterval` call until the component mounts in the browser. Unmounting clears the timer and aborts any pending request.
 
 If you pass your own signal to `fetch`, xmob combines it with the injector’s signal using `AbortSignal.any`. Either signal can cancel the request. Your `.catch()` and `.finally()` handlers still run. Check for cancellation before updating state after any further async work.
 
 ## Open a connection in onMount {#custom-startup-with-onmount}
 
-For a browser API such as `EventSource`, define `onMount()` or `onMount(signal: AbortSignal)` on the model. A plain method is enough. The optional `OnMount` interface lets TypeScript check its signature. If you need a service, call `inject()` before the first `await`.
+For a browser API such as `EventSource`, define `onMount()` or `onMount(signal: AbortSignal)` on the model. A plain method is enough. The optional `OnMount` interface lets TypeScript check its signature. If you need a service, call `inject.get(token)` before the first `await`.
 
 ```tsx
 import { component, observable, type OnMount } from '@xmob/core';
@@ -72,7 +72,7 @@ export const PeopleOnline = component(Presence, (model) => (
 ));
 ```
 
-When the component unmounts, xmob aborts the signal first. That removes the event listener. Then it calls the function you returned, which closes the connection.
+Unmount aborts the signal before cleanup runs. Passing it to `addEventListener` prevents events from arriving while you close the connection.
 
 An async `onMount` may return a cleanup function too. If the component unmounted while you were waiting, xmob runs that function immediately. Check `signal.aborted` before using a late result.
 
@@ -80,22 +80,24 @@ Put `onMount` on the component model itself. It can use services from providers.
 
 ## Keep requests separate {#per-request-state}
 
-Two people can request different projects at the same time. Give each request its own root injector so one person’s project name can’t end up in the other’s header. Both the server and browser can call `createPage` with the project name from the route loader.
+Create `root` and declare `Header` inside `createPage`. Each request gets its own `Project` value. A root created at module scope would be shared across requests.
 
 ```tsx
 // page.tsx
-import { InjectionToken, component, createInjector, inject } from '@xmob/core';
+import { component, createInjector, inject } from '@xmob/core';
 
-const Project = new InjectionToken<string>('project');
-
-class Header {
-  project = inject(Project);
-}
+const Project = inject.token<string>('project');
 
 export function createPage(project: string) {
-  const injector = createInjector([{ provide: Project, useValue: project }]);
-  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector });
-  return { Page, destroy: () => injector.destroy() };
+  const root = createInjector([{ provide: Project, useValue: project }]);
+
+  @inject.model({ injector: root })
+  class Header {
+    project = inject.get(Project);
+  }
+
+  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  return { Page, destroy: () => root.destroy() };
 }
 ```
 
@@ -131,7 +133,7 @@ export function attachPage(container: HTMLElement, project: string) {
 }
 ```
 
-Pass the same project name to `renderPage` and `attachPage` using your framework’s usual data transfer mechanism. With streaming, `renderToString`’s `finally` would run too early. Keep the injector through the last Suspense retry and destroy it when the response finishes or aborts. [Solid uses a different pair of entry points](solid.md#hydrate-server-html).
+Pass the same initial data to `renderPage` and `attachPage`. With streaming, keep the injector through the last Suspense retry. Call `destroy()` when the response finishes or aborts. [Solid uses different rendering and hydration functions](solid.md#hydrate-server-html).
 
 ## What if the framework renders twice? {#render-retries}
 
@@ -139,4 +141,4 @@ Two reads of a [computed getter](computed.md#when-the-cache-is-shared) in one sy
 
 Constructors, getters and provider factories may run on each attempt. Both adapters wait to start `autorun`, `reaction` and `when` created while preparing a model or service. If the framework discards the render, those subscriptions never start. Once a component using a shared service mounts, the service activates once in the injector that registered it.
 
-If an older React model needs the DOM in its constructor, pass `fallback` to build the model only in the browser. Even `fallback: null` selects this behavior. Leave the option out to get the full component HTML from the server.
+If the constructor needs the DOM, specify a [`fallback`](api/component.md#fallback). React and Solid render the placeholder on the server. With `fallback: null` the output stays empty until client mount.

@@ -24,7 +24,7 @@ export function watchWidth(element: HTMLElement) {
 }
 ```
 
-After the element mounts, call `const stop = watchWidth(element)`. The first tracked call to `read()` starts `ResizeObserver`. When the browser reports a resize, `reportChanged()` tells `autorun` to read the width again. Call `stop()` when you’re done. The observer disconnects when the last subscriber leaves. Outside a tracked read, `reportObserved()` returns `false`.
+After mount, call `const stop = watchWidth(element)`. One observer can serve all subscribers until the last one leaves. Call `stop()` when removing the element. An untracked read returns `false` from `reportObserved()` and won’t start the observer.
 
 If the value is already observable, use `getAtom(target, key)` for a field or `getAtom(target)` for a box or computed value. If there’s no atom, you’ll get [xmob 5](errors/5.md). For a yes or no answer, use `isObservable`, `isObservableProp` or `isComputedProp`.
 
@@ -42,11 +42,11 @@ offStart();
 offEnd();
 ```
 
-`stop()` removes the reader, so the second callback logs `last reader left`. The two `off` functions remove the callbacks themselves.
+Stopping a reader leaves the lifecycle callbacks registered. Remove those separately if you no longer need to know when another subscriber arrives.
 
 ## Schedule a render yourself {#drive-tracking-manually}
 
-If you’re writing a renderer, `Reaction` lets you decide when to draw again. Here the callback queues `render` as a microtask. Every render must call `track` again so xmob knows which values the latest frame used.
+Use `Reaction` when the renderer controls the timing of each frame. Call `track` on every render because the new frame may depend on different data.
 
 ```ts
 import { observable, Reaction } from '@xmob/core';

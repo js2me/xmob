@@ -2,8 +2,6 @@
 
 `runInAction<T>(fn: () => T): T` calls `fn` once, right away, as an [action](action.md). It returns whatever `fn` returns.
 
-Here the title arrives after `await`. The page switches to `ready` with the new title already in place. The caller gets the title length.
-
 ```ts
 import { autorun, observable, runInAction } from '@xmob/core';
 

@@ -24,7 +24,7 @@ export function watchWidth(element: HTMLElement) {
 }
 ```
 
-マウント後に `const stop = watchWidth(element)` を実行します。追跡中に初めて `read()` を呼ぶと `ResizeObserver` が起動します。ブラウザーがサイズの変更を知らせると、`reportChanged()` が `autorun` に幅の再読み取りを促します。不要になったら `stop()` を呼びます。最後の購読者が離れると監視が止まります。追跡外では `reportObserved()` は `false` を返します。
+マウント後に `const stop = watchWidth(element)` を呼び、要素を取り除くときに `stop()` を呼びます。1 つの `ResizeObserver` を複数の購読者で共有でき、最後の購読者が離れると監視が終了します。追跡の外では `reportObserved()` は `false` を返し、監視は開始されません。
 
 すでに監視可能な値なら、フィールドには `getAtom(target, key)`、ボックスや計算値には `getAtom(target)` を使います。アトムがなければ [xmob 5](errors/5.md) が発生します。真偽値だけが必要なら `isObservable`、`isObservableProp`、`isComputedProp` を使います。
 
@@ -42,11 +42,11 @@ offStart();
 offEnd();
 ```
 
-`stop()` で購読を解除すると、2 番目のコールバックが `last reader left` を出力します。2 つの `off` 関数はコールバック自体を解除します。
+最後の購読者が離れてもコールバックは登録されたままです。次の購読を検知する必要がなければ、別途解除してください。
 
 ## 描画のタイミングを自分で決める {#drive-tracking-manually}
 
-独自のレンダラーを作るときは `Reaction` で再描画のタイミングを決められます。ここではコールバックが `render` をマイクロタスクとして登録します。最新のフレームで使った値を xmob が把握できるように、描画のたびに `track` を呼んでください。
+`Reaction` を使うとレンダラーが再描画のタイミングを決められます。フレームごとに必要なデータが変わるため、描画のたびに `track` を呼びます。
 
 ```ts
 import { observable, Reaction } from '@xmob/core';

@@ -2,8 +2,6 @@
 
 `createQueryClient(options?)` from `@xmob/queries` returns a `QueryClient`. Give [queries](query.md), [paginated lists](infinite-query.md) and [mutations](mutation.md) the same client when a write in one place should update cached data elsewhere.
 
-Here the client caches the title of project `42`. Invalidating the prefix `['project']` marks that project and every other matching entry stale.
-
 ```ts
 import { createQueryClient } from '@xmob/queries';
 

@@ -2,7 +2,7 @@
 
 `action(fn)` enveloppe une fonction que vous pouvez rappeler. Chaque appel regroupe les écritures et exclut ses lectures des dépendances de l’appelant.
 
-Ici, `move(2)` déplace les deux bornes d’un intervalle. L’abonné voit `0 5` puis `2 7`. Il ne voit jamais l’état intermédiaire `2 5`.
+Déplacez les deux bornes dans une seule action pour éviter de montrer aux abonnés un intervalle de longueur incorrecte.
 
 ```ts
 import { action, autorun, observable } from '@xmob/core';
@@ -31,7 +31,7 @@ Le premier `await` termine la partie synchrone de l’appel. Regroupez les écri
 
 ## action.bound
 
-Par défaut, `this` dépend de la façon dont vous appelez la méthode. Pour la passer à une autre fonction, utilisez `action.bound` ou son export nommé `actionBound`. Ici, même appelé seul, `increment()` met encore à jour `counter`.
+Par défaut, `this` dépend de la façon dont vous appelez la méthode. Pour la passer à une autre fonction, utilisez `action.bound` ou son export nommé `actionBound`.
 
 ```ts
 import { action, makeObservable, observable } from '@xmob/core';

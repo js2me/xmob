@@ -2,7 +2,7 @@
 
 `observable.map<K, V>(initial?, options?)` crée une `ObservableMap<K, V>`. Commencez à vide ou passez un objet à clés textuelles ou un itérable de paires clé-valeur (`IObservableMapInitialValues<K, V>`).
 
-Ici, `stock.get('tea')` crée un abonnement avant même que la clé existe. L’ajout de la clé `coffee` ne déclenche rien. L’ajout de la clé `tea` affiche `3` et sa suppression affiche `undefined`.
+Vous pouvez vous abonner à une clé avant même qu’elle existe. Les changements sur d’autres clés ne déclenchent pas cet abonnement.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -33,4 +33,4 @@ stop();
 - Pour une mise à jour partielle, `merge(input)` ajoute les nouvelles clés et actualise celles que vous fournissez. Les autres restent en place.
 - Pour une liste complète, utilisez `replace(input)`. Les clés absentes de `input` sont supprimées et l’ordre de parcours suit celui de l’entrée.
 
-Les deux méthodes acceptent les mêmes entrées que `observable.map`, regroupent les écritures et renvoient la même Map. Ici, `replace` change seulement l’ordre. Les abonnés à `get('tea')` et `has('tea')` restent donc inactifs. Pour un simple ensemble de valeurs, consultez [`observable.set`](observable-set.md).
+Les deux méthodes acceptent les mêmes entrées que `observable.map`, regroupent les écritures et renvoient la même Map. Pour un simple ensemble de valeurs, consultez [`observable.set`](observable-set.md).

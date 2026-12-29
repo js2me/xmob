@@ -1,6 +1,6 @@
 # Générer un client API {#generating-an-api-client}
 
-À partir d’un fichier OpenAPI ou Swagger, `@xmob/queries-api` génère une fonction TypeScript par opération. Nous allons générer `getUser`, l’appeler une première fois pour lire la réponse HTTP, puis l’utiliser dans un modèle qui [met le résultat en cache et l’actualise](queries.md).
+`@xmob/queries-api` génère une fonction TypeScript par opération OpenAPI ou Swagger. Appelez-la directement pour une requête ponctuelle ou [mettez le résultat en cache](queries.md) si plusieurs composants en ont besoin.
 
 ## Générer un client à partir d’un fichier {#install-and-generate}
 
@@ -37,9 +37,9 @@ pnpm exec xmob generate api --config services/users/api.config.ts
 pnpm exec xmob generate --help
 ```
 
-## Charger un utilisateur et modifier son nom {#use-the-generated-endpoints}
+## Appeler les fonctions générées {#use-the-generated-endpoints}
 
-Dans le schéma, l’identifiant de l’utilisateur fait partie du chemin. Appelez donc `getUser({ id: 1 })`. Placez le nouveau nom dans `body`, les paramètres d’URL dans `query`, les en-têtes dans `headers` et les options de Fetch comme `signal` dans `requestParams`. Remplacez `https://api.example.com` par l’URL de votre serveur.
+Passez les paramètres de chemin au premier niveau. Utilisez `body` pour le corps, `query` pour les paramètres d’URL, `headers` pour les en-têtes et `requestParams` pour les options de Fetch comme `signal`. Remplacez `https://api.example.com` par l’URL de votre serveur.
 
 ```ts
 import { createInjector } from '@xmob/core';
@@ -66,13 +66,15 @@ try {
 }
 ```
 
-`getUser(params)` et `getUser.request(params)` renvoient une promesse de `HttpResponse`. Lisez `data` pour l’utilisateur, `status` et `headers` pour les détails HTTP ou `originalResponse` pour la réponse Fetch d’origine. En cas de statut d’échec, la promesse est rejetée avec un `HttpResponse` contenant `error`. Dans le bloc catch, `isHttpBadResponse(error, 404)` distingue un utilisateur introuvable d’une erreur réseau ou de validation.
+`getUser(params)` et `getUser.request(params)` renvoient une promesse qui se résout en `HttpResponse`. Le corps de la réponse est dans `data`, le statut HTTP et les en-têtes dans `status` et `headers`, et la réponse Fetch d’origine dans `originalResponse`.
+
+Un statut HTTP d’erreur entraîne le rejet de la promesse avec une `HttpResponse` contenant `error`. Dans `catch`, `isHttpBadResponse(error, 404)` distingue un statut HTTP 404 des erreurs réseau ou de validation.
 
 Sans fournisseur `HTTP_CLIENT`, un appel direct utilise le `fetch` de la plateforme. Configurez `HttpClient` pour partager `baseUrl`, `baseApiParams` ou votre propre `fetch`. Une fonction asynchrone `interceptor(params)` peut renvoyer des options de requête modifiées. Le `baseUrl` de la requête prime sur l’URL du client et celle du serveur déclarée dans le schéma.
 
-## Suivre l’identifiant de l’utilisateur dans un modèle {#reactive-reads-and-writes}
+## Paramètres réactifs et mutations {#reactive-reads-and-writes}
 
-`Profile` attend `props.id` et expose uniquement le nom de l’utilisateur. À sa création, chaque requête ou mutation mémorise le client HTTP et le `QUERY_CLIENT` le plus proche. Les actualisations réutilisent ces clients. Hors d’un injecteur, fournissez `client` ou `queryClient` et, si nécessaire, `httpClient`. Appelez `destroy()` sur chaque requête ou mutation autonome après utilisation.
+Les requêtes et les mutations conservent le client HTTP et le `QUERY_CLIENT` le plus proche au moment de leur création, même lors des actualisations. Hors injecteur, fournissez `client` ou `queryClient` et éventuellement `httpClient`. À la fin, appelez `destroy()` sur chaque requête ou mutation autonome.
 
 ```ts
 import { getUser, updateUser } from './api';
@@ -96,17 +98,17 @@ export class Profile {
 
 **Partager une entrée du cache.** Par défaut, chaque fonction `transform` a sa propre entrée. Donnez le même `uniqKey`, par exemple `'name'`, aux transformations équivalentes pour partager l’entrée. La clé devient aussi prévisible pour le SSR.
 
-Pour des données propres à un compte, incluez son identifiant. Une fonction peut composer la clé à partir de champs observables. Utilisez des valeurs compatibles JSON et gardez les secrets dans les réglages de transport. Dans `requestParams`, seule l’URL de base effective influe sur la clé.
+Une fonction peut calculer la clé à partir de champs observables. Incluez tous les paramètres dont dépend le résultat sous forme de valeurs compatibles JSON. Parmi les options de `requestParams`, seule l’URL de base effective entre dans la clé. Conservez les identifiants dans les réglages du client HTTP.
 
-**Après un enregistrement.** Une mutation réussie exécute `invalidateEndpoints`. Ici, les requêtes portant le tag `Users` sont marquées comme périmées. Filtrez par `endpoint`, `operationId`, `namespace`, `group`, `tag` ou `predicate`. Pour les noms, utilisez une chaîne, un tableau ou une expression régulière. `'by-tag'` et `'by-group'` sélectionnent les opérations associées dans le même espace de noms. `true` essaie le groupe puis les tags.
+**Après un enregistrement.** Une mutation réussie exécute `invalidateEndpoints`. Filtrez par `endpoint`, `operationId`, `namespace`, `group`, `tag` ou `predicate`. Pour les noms, utilisez une chaîne, un tableau ou une expression régulière. `'by-tag'` et `'by-group'` sélectionnent les opérations associées dans le même espace de noms. `true` essaie le groupe puis les tags.
 
 **Annulation.** Le client annule les lectures devenues inutiles. Détruire une mutation interrompt ses requêtes en cours. Vous pouvez aussi fournir `requestParams.signal`.
 
-Pour le SSR, créez un injecteur par requête. Dans cet injecteur, appelez `client.setQueryData(getUser.toQueryKey({ id: 1 }), user)` pour fournir la fiche utilisateur complète. Le composant la lit pendant le rendu et s’y abonne au montage. Utilisez la même URL de base et la même clé dans le navigateur. Un résultat transformé, comme le nom ci-dessus, a besoin de sa propre clé.
+En SSR, créez un injecteur par requête. Préremplissez le cache avec `client.setQueryData(getUser.toQueryKey({ id: 1 }), user)`. Le composant lit l’entrée pendant le rendu et s’abonne au montage. Utilisez la même URL de base et la même clé dans le navigateur. Le résultat de `transform` exige une clé distincte.
 
-## Ajouter un bouton « Charger la suite » {#load-more-pages}
+## Pagination avec `toInfiniteQuery` {#load-more-pages}
 
-`toInfiniteQuery` s’appuie sur [`infiniteQuery`](queries.md#load-pages). Les pages ayant les mêmes filtres partagent une entrée du cache. Dans cet annuaire, `offset` indique au serveur où commence la page suivante.
+`toInfiniteQuery` s’appuie sur [`infiniteQuery`](queries.md#load-pages). Les pages ayant les mêmes filtres partagent une entrée du cache.
 
 ```ts
 import { getUsers } from './api';
@@ -160,7 +162,7 @@ Si vous migrez depuis `mobx-tanstack-query-api`, importez la configuration depui
 
 ## Tester une requête sans serveur {#test-endpoints}
 
-Installez `vitest` et `msw` comme dépendances de développement. Le test suivant utilise `@xmob/queries-api/testing` pour renvoyer Ada pour une seule requête.
+Installez `vitest` et `msw` comme dépendances de développement. Utilisez `@xmob/queries-api/testing` pour tester le client sans contacter de serveur réel.
 
 ```ts
 import { mockEndpointRequestOnce } from '@xmob/queries-api/testing';

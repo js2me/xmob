@@ -1,6 +1,6 @@
 # makeObservable
 
-`makeObservable(target, annotations?, options?)` は指定したメンバーだけを変更し、元のオブジェクトを返します。このタイマーでは `seconds` を監視し、そこから `minutes` を計算します。`tick` はタイマーにバインドされ、`label` は通常の文字列のままです。
+`makeObservable(target, annotations?, options?)` は指定したメンバーだけを変更し、元のオブジェクトを返します。
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';

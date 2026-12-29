@@ -39,6 +39,10 @@ test.each(['react', 'solid'])(
       }
       await Promise.resolve();
       expect(markup).toMatch(/<output[^>]*>ready<\/output>/);
+      expect(markup).toMatch(/<span[^>]*>#42…<\/span>/);
+      expect(markup).toMatch(/<i[^>]*>loader parent one<\/i>/);
+      expect(markup).toContain('waiting');
+      expect(markup).not.toMatch(/<b[ >]/);
       expect(events).toEqual([]);
     } finally {
       await server.close();
@@ -78,7 +82,8 @@ test.each(['react', 'solid'])(
     });
     const { window } = dom;
     const container = window.document.querySelector('main')!;
-    const output = container.firstChild;
+    const output = container.querySelector('output');
+    const aside = container.querySelector('aside');
     const request = vi.fn(
       async (_input: RequestInfo | URL, _options?: RequestInit) => new Response('loaded'),
     );
@@ -95,7 +100,14 @@ test.each(['react', 'solid'])(
       };
       const unmount = app.start(container);
       await vi.waitFor(() => expect(output?.textContent).toBe('loaded'));
-      expect(container.firstChild).toBe(output);
+      expect(container.querySelector('output')).toBe(output);
+      expect(container.querySelector('aside')).toBe(aside);
+      expect(aside?.querySelector('output')?.textContent).toBe(`#42 · ${window.innerWidth}px`);
+      expect(Array.from(aside!.querySelectorAll('b'), (item) => item.textContent)).toEqual([
+        'inline',
+        'text',
+        'empty',
+      ]);
       expect(app.events).toEqual(['mount ready', 'effect']);
       expect(window.fetch).toBe(request);
       expect(request).toHaveBeenCalledOnce();

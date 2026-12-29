@@ -1,11 +1,5 @@
-import {
-  runInAction,
-  type ComponentOptions,
-  type ModelType,
-  type inject,
-  type Injector,
-} from '@xmob/core';
-import { createModel, prepareView } from '@xmob/core/model';
+import { runInAction, type ModelType, type inject, type Injector } from '@xmob/core';
+import { createModel, getModelDependencies, prepareView } from '@xmob/core/model';
 import {
   createContext,
   createElement,
@@ -16,6 +10,7 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
 } from 'react';
 import { useTrackedRender } from './tracking.js';
@@ -46,15 +41,17 @@ function createRevision() {
 
 // Wait through Strict Mode's passive replay before starting a surviving view.
 function useActivation(
-  scope: { activate(): void; readonly needsActivation?: boolean } | undefined,
+  scope: { activate(): void; release?(): void; readonly needsActivation?: boolean } | undefined,
 ) {
   const [, update] = useState(0);
   useEffect(() => {
     // Resolving an already active model needs no scheduled work on updates.
     if (!scope || scope.needsActivation === false) return;
     let current = true;
+    let started = false;
     queueMicrotask(() => {
       if (!current) return;
+      started = true;
       try {
         runInAction(() => scope.activate());
       } catch (error) {
@@ -66,6 +63,7 @@ function useActivation(
     });
     return () => {
       current = false;
+      if (started) scope.release?.();
     };
   }, [scope, update]);
 }
@@ -91,15 +89,16 @@ export function useInjectedObserver<T>(render: (read: typeof inject) => T): T {
 export function renderComponent<P extends object, M extends object>(
   Model: ModelType<P, M>,
   view: (model: M) => ReactNode,
-  options: ComponentOptions = {},
+  { fallback }: { fallback?: ReactNode | ComponentType<NoInfer<P>> } = {},
 ) {
+  const explicit = getModelDependencies(Model)?.injector;
   const View = memo(({ model }: { model: M }) =>
     useTrackedRender(() => view(model), Model.name, true),
   );
 
   function Component(props: P) {
     const inherited = useContext(Context);
-    const parent = options.injector ?? inherited;
+    const parent = explicit ?? inherited;
     const [revision] = useState(createRevision);
     const generation = useSyncExternalStore(revision.subscribe, revision.get, revision.get);
     // Render a detached model immediately, including during SSR and hydration.
@@ -108,12 +107,7 @@ export function renderComponent<P extends object, M extends object>(
       () =>
         parent?.destroyed
           ? undefined
-          : createModel(
-              Model,
-              props,
-              { ...options, injector: parent, deferred: true },
-              'React',
-            ),
+          : createModel(Model, props, { injector: parent, deferred: true }, 'React'),
       [Model, parent, generation],
     );
 
@@ -125,7 +119,7 @@ export function renderComponent<P extends object, M extends object>(
         return;
       }
       // The host can close its injector without unmounting the React root.
-      const unlink = options.injector?.onDestroy(revision.retry);
+      const unlink = explicit?.onDestroy(revision.retry);
       return () => {
         unlink?.();
         scope.destroy();
@@ -146,12 +140,22 @@ export function renderComponent<P extends object, M extends object>(
     );
   }
   Component.displayName = Model.name;
-  if (options.fallback === undefined) return Component;
+  if (fallback === undefined) return Component;
 
-  // Explicit compatibility option for constructors which require a browser.
+  // Render component references through React so hooks and refs work normally.
+  // memo, forwardRef and lazy return objects, distinct from ready-made elements.
+  const tag = (fallback as { $$typeof?: symbol } | null)?.$$typeof;
+  const isComponent =
+    typeof fallback === 'function' ||
+    tag === Symbol.for('react.memo') ||
+    tag === Symbol.for('react.forward_ref') ||
+    tag === Symbol.for('react.lazy');
   return function ClientOnly(props: P): ReactNode {
     const [ready, mount] = useState(false);
     useCommit(() => mount(true), []);
-    return ready ? createElement(Component, props) : (options.fallback as ReactNode);
+    if (ready) return createElement(Component, props);
+    return isComponent
+      ? createElement(fallback as ComponentType<P>, props)
+      : (fallback as ReactNode);
   };
 }

@@ -1,6 +1,6 @@
 # コレクションの操作 {#collection-helpers}
 
-`@xmob/core` の関数を使うと、オブジェクト、配列、Map、Set を同じ書き方で読み書きできます。監視対象のコレクションでは xmob が[読み取りを追跡します](/ja/collections.md)。次の例では、最初の `set` で 2 人分の得点を追加し、次の呼び出しで Ada の得点を更新します。
+`@xmob/core` の関数を使うと、オブジェクト、配列、Map、Set を同じ書き方で読み書きできます。監視対象のコレクションでは xmob が[読み取りを追跡します](/ja/collections.md)。
 
 ```ts
 import { entries, get, has, keys, observable, remove, set, values } from '@xmob/core';

@@ -2,8 +2,6 @@
 
 `createQueryClient(options?)`, dans `@xmob/queries`, renvoie un `QueryClient`. Pour qu’une écriture mette à jour les données en cache utilisées ailleurs, donnez le même client aux [requêtes](query.md), aux [listes paginées](infinite-query.md) et aux [mutations](mutation.md).
 
-Ici, le client met en cache le titre du projet `42`. Invalider le préfixe `['project']` marque les données de ce projet et de toutes les autres entrées correspondantes comme périmées.
-
 ```ts
 import { createQueryClient } from '@xmob/queries';
 

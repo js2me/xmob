@@ -2,15 +2,15 @@
 
 まず、**どのコンポーネントがデータを使うか**、**いつデータをリセットしてよいか**を考えます。複数のコンポーネントが同じデータを使う場合は、データが必要な間ずっとマウントされている共通の親のうち、最も近いものを選びます。
 
-| 目的                                   | データの保存先                       |
-| -------------------------------------- | ------------------------------------ |
-| ファイル一覧ごとに絞り込み条件を変える | 一覧のモデル                         |
-| 絞り込んでもチェックを残す             | 一覧に登録したサービス               |
-| タブを切り替えてもチェックを残す       | プロジェクトページに登録したサービス |
+| 目的                                           | データの保存先                                 |
+| ---------------------------------------------- | ---------------------------------------------- |
+| コンポーネントのインスタンスごとに状態を分ける | モデルのフィールド                             |
+| 子孫と状態を共有する                           | コンポーネントのモデルに登録したサービス       |
+| 再マウント後も状態を維持する                   | マウントされたままの共通の親に登録したサービス |
 
 ## コンポーネントごとに持つ状態 {#views-and-models}
 
-ファイル一覧はフィルターの設定をモデル `Review` の `pendingOnly` フィールドに保存します。xmob は一覧がマウントされるたびに `Review` のインスタンスを作ります。同じページに一覧が 2 つあっても、それぞれ別の条件で絞り込めます。
+`Review` の各インスタンスは独自の `pendingOnly` フィールドを持ちます。再マウント時にフィールドは初期値に戻ります。
 
 `src/router.ts` にチェックを入れて **未確認のみ** を押すと、行が消えます。フィルターを解除すると、チェックが付いたまま行が戻ってきます。次に **リセット** を押すと、チェックが外れます。
 
@@ -20,53 +20,42 @@ import Examples from '../components/Examples.vue'
 
 <Examples review-only />
 
-::: details フィルターボタンと一覧のモデルの関係
-
-`component(Review, view)` でコンポーネント `FileList` を作成します。xmob は関数 `view` に一覧のモデルを渡します。ボタンを押すと `review.toggleFilter` が `pendingOnly` を切り替え、一覧には `review.visible` に含まれるファイルが表示されます。
+::: details `FileList` の JSX
 
 <<< ../../examples/file-list.tsx
 
 :::
 
-## 一覧と各行で共有するサービス {#dependency-injection}
+## 子孫と共有するサービス {#dependency-injection}
 
-フィルターで行がコンポーネントツリーから外れます。フィルターを解除すると、xmob はその行のモデル `Row` を新しく作ります。チェックの状態を以前の `Row` に保存していたら、この時点で失われます。
+絞り込みによって一部の `FileRow` がアンマウントされます。再マウント時に xmob は新しいモデルを作るため、以前のインスタンスの状態は失われます。
 
-一覧はマウントされたままです。`Review` にチェックの状態を保存し、各行が `inject(Review)` で一覧のモデルを取得する方法もあります。この例では、後で一覧がなくなってもチェックを残せるように、専用のサービス `ReviewedFiles` を使います。
+`ReviewedFiles` を `Review` に登録すると、`Row` の再マウント後も同じサービスを取得できます。`Review` ごとに `ReviewedFiles` のインスタンスは異なります。
 
-一覧のモデルに `static providers = [ReviewedFiles]` と宣言すると、一覧ごとに専用のサービスが用意されます。一覧とその中の各行は `inject(ReviewedFiles)` で同じインスタンスを取得します。
-
-チェックを入れると、行がファイルのパスを `reviewed.paths` に追加します。フィルターはこの集合に含まれるファイルを非表示にします。行が再び表示されるとき、ゲッター `checked` は同じ集合にパスがあることを確認して `true` を返します。
-
-**リセット** を押すか、React と Solid を切り替えると、実例が最初からやり直しになります。新しい一覧のサービスにはまだパスが登録されていないので、すべてのチェックが外れます。
-
-::: details 一覧と行のモデル、サービスのコード
+::: details `Review`、`Row` と `ReviewedFiles`
 
 <<< ../../examples/review.ts
 
 :::
 
-## ページに状態を持たせる場合 {#project-state}
+## 共通の親へのサービスの登録 {#project-state}
 
-プロジェクトのページに「ファイル」と「履歴」の 2 つのタブがあるとします。「履歴」に切り替えたときに一覧がアンマウントされると、チェックは消えます。CSS で一覧を隠すだけなら、チェックは残ります。
+`Review` をアンマウントすると、ローカルの `ReviewedFiles` も解放されます。CSS でコンポーネントを非表示にすると両方のインスタンスが残ります。
 
-一覧がアンマウントされてもチェックを残すには、`ReviewedFiles` の登録先をプロジェクトページのモデル `Project` に移します。タブを切り替えてもページはマウントされたままです。
+`Review` を再マウントしても `ReviewedFiles` を維持するには、マウントされたままの親モデル `Project` にサービスを登録します。
 
 ```diff
  class Project {
-+  static providers = [ReviewedFiles];
++  reviewed = inject.scoped(ReviewedFiles);
  }
 
  export class Review {
--  static providers = [ReviewedFiles];
-
-   private reviewed = inject(ReviewedFiles);
+-  private reviewed = inject.scoped(ReviewedFiles);
++  private reviewed = inject.get(ReviewedFiles);
    pendingOnly = false;
 ```
 
-`inject(ReviewedFiles)` の呼び出しはそのままです。検索は現在のモデルから親へと進みます。`Review` にも登録を残すと、`Project` にたどり着く前に一覧専用のサービスが見つかります。
-
-これで「ファイル」に戻ってもチェックが残ります。同じ `Project` 配下の一覧はすべてチェックの状態を共有します。`pendingOnly` は引き続き一覧ごとに持つため、一覧が再びマウントされるとフィルターは初期状態に戻ります。
+`Review` に `inject.scoped` を残すと、`Row` からも親のサービスが隠れます。`inject.get` なら両方のモデルが `Project` のインスタンスを使います。
 
 <div id="subscriptions"></div>
 <div id="server-rendering-and-client-work"></div>

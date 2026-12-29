@@ -2,8 +2,6 @@
 
 `untracked<T>(fn: () => T): T` runs `fn` synchronously and returns its result without subscribing the caller to what `fn` reads.
 
-Here the log should print once per revision. Renaming the file alone does nothing. When the revision changes, the next line includes the latest filename.
-
 ```ts
 import { autorun, observable, untracked } from '@xmob/core';
 

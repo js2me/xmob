@@ -2,7 +2,7 @@
 
 Pour choisir les changements qui déclenchent une mise à jour, passez une fonction de comparaison dans l’option `equals` de [`computed`](computed.md), [`reaction`](reaction.md) ou [`observable.box`](observable-box.md).
 
-Cette réaction suit le produit et sa disponibilité. À chaque exécution, l’expression renvoie un nouveau tableau. `comparer.shallow` compare ses deux éléments. Quand le stock passe de `1` à `2`, l’effet reste inactif. À `0`, le produit devient indisponible et l’effet s’exécute.
+Utilisez `comparer.shallow` si chaque lecture produit un nouveau tableau. Un changement de référence ne déclenche pas l’effet si les éléments restent identiques.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

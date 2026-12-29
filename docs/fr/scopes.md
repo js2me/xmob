@@ -2,15 +2,15 @@
 
 Déterminez **qui utilise les données** et **quand vous pouvez les réinitialiser**. Si plusieurs composants utilisent les mêmes données, cherchez leur parent commun le plus proche qui reste monté aussi longtemps que nécessaire.
 
-| Objectif                                        | Où conserver les données             |
-| ----------------------------------------------- | ------------------------------------ |
-| Filtrer chaque liste de fichiers indépendamment | Dans le modèle de la liste           |
-| Conserver les coches pendant le filtrage        | Dans un service de la liste          |
-| Conserver les coches en changeant d’onglet      | Dans un service de la page du projet |
+| Objectif                                      | Où conserver les données                          |
+| --------------------------------------------- | ------------------------------------------------- |
+| Isoler l’état de chaque instance du composant | Un champ de son modèle                            |
+| Partager l’état avec les descendants          | Un service enregistré dans le modèle du composant |
+| Conserver l’état entre deux montages          | Un service sur un parent commun qui reste monté   |
 
 ## L’état propre à un composant {#views-and-models}
 
-La liste de fichiers conserve le réglage du filtre dans le champ `pendingOnly` de son modèle `Review`. À chaque montage d’une liste, xmob crée une instance de `Review`. Deux listes sur la même page peuvent donc avoir des filtres différents.
+Chaque instance de `Review` a son propre champ `pendingOnly`. Au prochain montage, le champ reprend sa valeur initiale.
 
 Cochez `src/router.ts` et cliquez sur **À vérifier uniquement**. La ligne disparaît. Désactivez le filtre et elle revient, toujours cochée. Cliquez sur **Réinitialiser** et la case se décoche.
 
@@ -20,53 +20,42 @@ import Examples from '../components/Examples.vue'
 
 <Examples review-only />
 
-::: details Comment le bouton du filtre utilise le modèle de la liste
-
-L’appel à `component(Review, view)` crée le composant `FileList`. xmob transmet le modèle de la liste à la fonction `view`. Quand vous cliquez sur le bouton, `review.toggleFilter` modifie `pendingOnly` et la liste affiche les fichiers de `review.visible`.
+::: details JSX de `FileList`
 
 <<< ../../examples/file-list.tsx
 
 :::
 
-## Un service commun à la liste et à ses lignes {#dependency-injection}
+## Un service partagé avec les descendants {#dependency-injection}
 
-Le filtre retire la ligne de l’arbre des composants. Quand vous désactivez le filtre, xmob crée un nouveau modèle `Row` pour cette ligne. Une coche conservée dans l’ancien modèle serait perdue.
+Le filtrage démonte certains composants `FileRow`. Au montage suivant, xmob crée de nouveaux modèles. Les valeurs des champs des anciennes instances sont perdues.
 
-La liste reste montée. Vous pourriez conserver les coches dans `Review` et récupérer le modèle de la liste dans chaque ligne avec `inject(Review)`. L’exemple utilise un service distinct, `ReviewedFiles`, pour pouvoir déplacer facilement les coches au niveau de la page.
+Enregistrez `ReviewedFiles` dans `Review` pour que les nouvelles instances de `Row` retrouvent le même service. Chaque `Review` dispose de sa propre instance de `ReviewedFiles`.
 
-Le modèle de la liste déclare `static providers = [ReviewedFiles]`. Chaque liste a donc son propre service. La liste et toutes ses lignes obtiennent la même instance en appelant `inject(ReviewedFiles)`.
-
-Quand vous cochez un fichier, la ligne ajoute son chemin à `reviewed.paths`. Le filtre masque les fichiers de cet ensemble. Quand la ligne réapparaît, son getter `checked` retrouve le chemin dans le même ensemble et renvoie `true`.
-
-Cliquer sur **Réinitialiser** ou passer de React à Solid et inversement relance l’exemple. La nouvelle liste reçoit un service dont l’ensemble de chemins est vide. Toutes les cases sont donc décochées.
-
-::: details Code des modèles et du service
+::: details Modèles `Review` et `Row` et service `ReviewedFiles`
 
 <<< ../../examples/review.ts
 
 :::
 
-## Quand conserver l’état au niveau de la page ? {#project-state}
+## Enregistrer un service sur un parent commun {#project-state}
 
-Imaginons une page de projet avec deux onglets, Fichiers et Historique. Si le passage à l’historique démonte la liste, les coches disparaissent. Si l’application masque simplement la liste en CSS, les coches restent.
+Le démontage de `Review` libère aussi son instance locale de `ReviewedFiles`. Masquer le composant avec CSS conserve les deux instances.
 
-Pour garder les coches après le démontage de la liste, déplacez l’enregistrement de `ReviewedFiles` dans le modèle `Project` de la page du projet. Cette page reste montée quand vous changez d’onglet.
+Pour conserver `ReviewedFiles` entre deux montages de `Review`, enregistrez le service dans le modèle parent `Project` qui reste monté.
 
 ```diff
  class Project {
-+  static providers = [ReviewedFiles];
++  reviewed = inject.scoped(ReviewedFiles);
  }
 
  export class Review {
--  static providers = [ReviewedFiles];
-
-   private reviewed = inject(ReviewedFiles);
+-  private reviewed = inject.scoped(ReviewedFiles);
++  private reviewed = inject.get(ReviewedFiles);
    pendingOnly = false;
 ```
 
-Les appels à `inject(ReviewedFiles)` restent les mêmes. La recherche part du modèle courant et remonte l’arbre. Si vous laissez aussi un enregistrement dans `Review`, la liste trouvera son propre service avant d’atteindre `Project`.
-
-Au retour dans l’onglet Fichiers, vous retrouvez les coches. Toutes les listes d’un même `Project` les partagent. Chaque liste conserve son propre champ `pendingOnly`, donc son filtre revient à sa valeur initiale à chaque montage.
+Garder `inject.scoped` dans `Review` masquerait le service parent pour `Row`. Avec `inject.get`, les deux modèles utilisent l’instance de `Project`.
 
 <div id="subscriptions"></div>
 <div id="server-rendering-and-client-work"></div>

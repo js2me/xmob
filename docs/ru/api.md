@@ -41,7 +41,7 @@ description: Функции xmob по пакетам. Для каждой фун
 
 ### Как проверить, за чем следит xmob {#inspect-a-value}
 
-Пусть `const order = observable({ price: 4 })`. Вызов [`isObservable(order)`](api/is-observable.md) вернёт `true`. Если передать `order.price`, функция проверит число `4` и вернёт `false`. Само поле можно проверить так — [`isObservableProp(order, 'price')`](api/is-observable.md#properties).
+[`isObservable(value)`](api/is-observable.md) проверяет само значение. По примитиву нельзя определить, наблюдаемо ли поле, из которого его прочитали. Для проверки поля используйте [`isObservableProp(object, key)`](api/is-observable.md#properties).
 
 | Что проверяем                            | Функции                                                                                                            |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -62,8 +62,10 @@ description: Функции xmob по пакетам. Для каждой фун
 
 ### Внедрение зависимостей {#dependency-injection}
 
-- Зарегистрируйте сервисы с помощью [`createInjector` и `Injector`](api/create-injector.md). Через [`DestroyRef`](api/create-injector.md#destroyref) можно получить сигнал отмены и указать, что сделать при уничтожении инжектора.
-- Запрашивайте сервисы через [`inject`](api/inject.md). Чтобы задать токен зависимости или зарегистрировать класс сервиса, используйте [`InjectionToken` и `Injectable`](api/inject.md#injectiontoken-and-injectable).
+- [`inject(Class, ...args)`](api/inject.md#models) создаёт новый экземпляр при каждом вызове. Для одного экземпляра на инжектор используйте `inject.scoped`, на корневой инжектор — `inject.singleton`.
+- `inject.factory` сохраняет текущий инжектор для последующих вызовов. [`inject.lazy`](api/inject.md#lazy) также откладывает загрузку класса до первого вызова фабрики.
+- Зарегистрируйте сервисы с помощью [`createInjector` и `Injector`](api/create-injector.md). Через [`inject.get(Injector)`](api/create-injector.md#lifetime) можно получить сигнал отмены и указать, что сделать при уничтожении инжектора.
+- [`inject.get`](api/inject.md) возвращает значение ближайшего провайдера. Если провайдера нет, `inject.optional` вернёт `null`. Для создания токена и регистрации класса есть [`inject.token` и `Injectable`](api/inject.md#injectiontoken-and-injectable).
 - [`getCurrentInjector` и `runInInjectionContext`](api/inject.md#injection-context) позволяют узнать текущий инжектор или выполнить функцию с другим инжектором. Всё для работы с DI также можно импортировать из `@xmob/core/di`.
 
 ### Типы TypeScript {#typescript-types}
@@ -76,7 +78,7 @@ description: Функции xmob по пакетам. Для каждой фун
 - **Эффекты** · [`IAutorunOptions`](api/autorun.md#options) · [`IReactionOptions`](api/reaction.md#options) · [`IWhenOptions`](api/when.md#options-and-cancellation) · [`CancellablePromise`](api/flow.md)
 - **Отслеживание** · [`IReactionDisposer`, `IReactionContext`](api/autorun.md#callback-and-return-value) · [`IReactionPublic`](api/reaction.md#parameters-and-return-value) · [`IAtom`, `Lambda`](api/create-atom.md#iatom)
 - **Представления** · [`ComponentOptions`, `ModelType`](api/component.md#parameters-and-result) · [`OnMount`](api/component.md#lifetime)
-- **Внедрение зависимостей** · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
+- **Внедрение зависимостей** · [`ModelDependencies`](api/inject.md#model) · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
 
 ## @xmob/core/model
 

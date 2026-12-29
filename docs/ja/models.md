@@ -1,10 +1,10 @@
 # コンポーネントのモデル {#component-models}
 
-メモアプリでは複数のエディターを同時に開けます。下書きはエディターごとに必要ですが、ユーザープロフィールは共通です。下書きはコンポーネントのモデルに持たせ、プロフィールは [JSX でストアから直接読み取れます](react.md)。React と Solid はどちらも [Vite プラグイン](vite.md)でアダプターを読み込みます。
+ローカルな状態はコンポーネントのモデルに保持します。複数のコンポーネントが [JSX から共通のストアを直接参照](react.md)できます。[Vite プラグイン](vite.md)が React または Solid のアダプターを読み込みます。
 
-## エディターごとに下書きを持たせる {#one-instance-per-mount}
+## マウントごとに 1 インスタンス {#one-instance-per-mount}
 
-`component(Model, view, options?)` はモジュールのトップレベルで一度だけ定義します。モデルのコンストラクターでコンポーネントが受け取る props が決まります。JSX を返す関数にはモデルのインスタンスが渡ります。
+`component(Model, view)` はモジュールのトップレベルで一度だけ定義します。モデルのコンストラクターでコンポーネントが受け取る props が決まります。JSX を返す関数にはモデルのインスタンスが渡ります。
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -30,15 +30,14 @@ export const Note = component(Editor, (editor) => (
 ));
 ```
 
-`<Note title="Review" />` を 2 つ表示し、最初のエディターに入力してみてください。もう一方は空のままです。親が最初のエディターのタイトルを変更すると、ラベルが変わっても下書きは残ります。
+`Note` をマウントするたびに専用の `Editor` インスタンスが作られます。props を更新してもインスタンスとフィールドの値は維持されます。
 
 - 以降の変更を反映するには JSX、ゲッター、`autorun` のコールバック内で `editor.props.title` を読み取ります。コンストラクターでコピーした文字列は初期値のままです。
 - props の追跡は 1 階層だけです。xmob は prop の置き換えを検知します。ネストしたオブジェクトの内部の変更で更新するには、そのオブジェクト自体を監視可能にします。
-- `title` は親が渡します。`draft` はエディターが持つので、入力するとモデルのフィールドが更新されます。
 
-## inject で親のモデルを取得する {#inject-a-parent-model}
+## inject.get で親のモデルを取得する {#inject-a-parent-model}
 
-同じページにパネルが 2 つあるとき、**Clear selection** はどちらの選択を解除するのでしょうか。各 `Panel` は `Selection` クラスをキーに自分のモデルを登録します。[Vite で `xmob()` を有効にする](vite.md#tracking-jsx)と、内側の関数 `Clear` が `inject(Selection)` で最も近いパネルのモデルを取得できます。
+[Vite で `xmob()` を有効にすると](vite.md#tracking-jsx)、`Clear` 内の `inject.get(Selection)` は最も近い `Panel` のモデルを返します。途中のコンポーネントに props で渡す必要はありません。
 
 ```tsx
 import { component, inject, observable } from '@xmob/core';
@@ -48,7 +47,7 @@ class Selection {
 }
 
 function Clear() {
-  const selection = inject(Selection);
+  const selection = inject.get(Selection);
   return (
     <button disabled={!selection.files.size} onClick={() => selection.files.clear()}>
       Clear selection
@@ -65,13 +64,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-`Clear` はパネルのインジェクターとそのプロバイダー、トークン、`DestroyRef` を使います。ボタンを隠しても選択は残ります。レンダリング時にモデルを取得し、JSX でフィールドを読み、クリックハンドラーでも同じオブジェクトを使います。
+`Clear` をアンマウントしても `Selection` は残ります。イベントハンドラーの実行時には注入コンテキストがないため、レンダリング中にモデルを取得します。
 
-子に専用の状態や終了処理が必要なら、子も `component` で定義します。子のモデルではフィールドの初期化時に `selection = inject(Selection)` と書けます。[ファイル確認の例](examples.md#file-review)では、カウンターは親モデルを読み取り、各行は一覧のサービスを使っています。
+子に独自の状態や購読が必要なら `component` で定義します。子のモデルでは[フィールドの初期化時に依存関係を解決](examples.md#file-review)できます。
 
-## ファクトリーを共有するかどうか {#choose-a-factory-lifetime}
+## ファクトリーのライフサイクル {#choose-a-factory-lifetime}
 
-アバターの URL はアカウント ID と画像サイズで決まります。URL を組み立てるのは `Images` クラスです。`ImagesFactory` は指定サイズの `Images` インスタンスを作ります。モデルがファクトリーを取得するコードは常に `inject(ImagesFactory)` です。2 つのアバターがファクトリーを共有するかどうかは登録先で決まります。
+同じファクトリーでも呼び出しごとに異なる引数を渡せます。キャッシュや設定を分けたい場合は、ファクトリーのインスタンスを分けます。
 
 ```ts
 // images.ts
@@ -87,9 +86,9 @@ export class Images {
 }
 ```
 
-### アバターごとにファクトリーを作る {#one-factory-per-mount}
+### コンポーネントごとのファクトリー {#one-factory-per-mount}
 
-`ImagesFactory` を `Avatar.providers` に追加します。各 `Photo` は、モデルのフィールドを初期化する前にその登録を持つインジェクターを受け取ります。最初の `inject(ImagesFactory)` でファクトリーが作られます。
+`Avatar` のインスタンスごとに専用の `ImagesFactory` が用意されます。コンストラクター本体の実行前に、フィールドの初期化時から取得できます。
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -103,10 +102,9 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
+@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  static providers = [ImagesFactory];
-
-  private factory = inject(ImagesFactory);
+  private factory = inject.get(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -123,15 +121,15 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-子は `inject(ImagesFactory)` で任意のサイズの画像を作れます。アバターと同じサイズを使うには `const avatar = inject(Avatar)` でモデルを取得し、JSX で `avatar.images` を読みます。
+子は `inject.get(ImagesFactory)` でファクトリーを取得するか、`inject.get(Avatar).images` で親の結果を再利用できます。
 
-`id` を変えると URL が変わります。`compact` を変えると次の読み取りで新しい `Images` が作られます。それまではアクションの中や[ゲッターに購読者がいる間](computed.md#when-the-cache-is-shared)はキャッシュを再利用します。独立した読み取りの間も保持したい場合は [`@computed({ keepAlive: true })`](computed.md#keep-a-result-between-independent-reads) を使えますが、入力の購読も継続します。
+`images` が参照する props は `compact` だけなので、`props.id` を変更しても[ゲッターのキャッシュ](computed.md#when-the-cache-is-shared)は有効です。[`keepAlive`](computed.md#keep-a-result-between-independent-reads) は独立した読み取りの間も結果と購読を保持します。
 
-ファクトリーはインジェクターが管理し、複数の `Images` が入れ替わっても残ります。React はハイドレーション中に `create()` を呼び、ゲッターを購読するときにもう一度呼ぶことがあります。`create()` では明示的な破棄が不要なオブジェクトを返します。リクエストは[キャンセルできる場所](reactions.md#restart-work-when-inputs-change)で開始します。
+ハイドレーション時に React がゲッターを何度も呼ぶことがあります。明示的に解放する必要があるオブジェクトはゲッター内で作らず、リクエストは[キャンセルできる場所](reactions.md#restart-work-when-inputs-change)で開始します。
 
 ### ファクトリーを共有する {#one-factory-per-root}
 
-`Avatar` から `static providers` を削除し、ファクトリーに `@Injectable({ providedIn: 'root' })` を追加します。フィールド、ゲッター、JSX はそのままです。
+状態を持たないファクトリーはアプリ全体で共有できます。ローカルの登録が優先されないように、`Avatar` から `@inject.model({ providers: [ImagesFactory] })` を削除します。
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -145,15 +143,17 @@ class ImagesFactory {
 }
 ```
 
-同じルートインジェクターを使うモデルはファクトリーを共有します。通常、最上位のコンポーネントにはそれぞれ別のルートがあります。共有するには両方に同じ `injector` を渡すか、共通のモデルの下で描画します。ローカルに登録したプロバイダーはその配下で優先されます。サーバーでは[リクエストごとにルートを作ってください](ssr.md#per-request-state)。
+最上位のコンポーネントは既定でそれぞれ別のルートインジェクターを使います。`ImagesFactory` のインスタンスを共有するには、両方のモデルに `@inject.model({ injector: root })` を設定するか、共通のモデルの下に配置します。
 
-## コンポーネントのオプション {#component-options}
+## 親インジェクターとローカルプロバイダー {#component-options}
 
-| オプション  | 指定する値                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `providers` | 追加の[プロバイダー](di.md#register-providers)。同じトークンがあればモデルの静的な登録を上書きします。                         |
-| `injector`  | リクエストやモジュールなど、既存の親インジェクター。破棄は作成した側が行います。                                               |
-| `fallback`  | React でブラウザーを必要とするモデルをクライアントで作るまで表示する内容。省略するとサーバーでコンポーネント全体を描画します。 |
+[`@inject.model`](api/inject.md#model) の `injector` は親コンポーネントのインジェクターよりも優先されます。マウントのたびに xmob は子インジェクターを作成し、そこに `providers` を登録します。
+
+<<< ../../examples/models/app.tsx
+
+同じ `App` を 2 つマウントすると、`Cart` はそれぞれ別のインスタンスになり、`Session` は共有されます。一方の `App` をアンマウントすると、その `Cart` が解放されます。アプリの終了時に `destroy()` を呼ぶと `root` と `Session` が解放されます。
+
+`createApp('/api')` と `createApp('/test')` は別々のルートインジェクターを作ります。それぞれに固有の `API_URL` と `Session` があります。[SSR](ssr.md#per-request-state) では、リクエストごとにルートインジェクターを作成してください。
 
 ## 購読の開始と解除 {#startup-and-cleanup}
 

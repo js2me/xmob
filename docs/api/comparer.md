@@ -2,7 +2,7 @@
 
 Pass a comparison function as `equals` to [`computed`](computed.md), [`reaction`](reaction.md) or [`observable.box`](observable-box.md) to decide which changes matter.
 
-This reaction watches the item and whether it’s available. The expression returns a new array on each run. `comparer.shallow` compares its two entries, so changing the count from `1` to `2` skips the effect. At `0`, availability changes and the effect runs.
+Use `comparer.shallow` when each read returns a new array. A new reference alone won’t trigger the effect if the elements are unchanged.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';

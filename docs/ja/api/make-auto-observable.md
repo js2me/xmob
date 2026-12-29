@@ -2,8 +2,6 @@
 
 `makeAutoObservable(target, overrides?, options?)` は既存のオブジェクトに追跡を設定し、同じオブジェクトを返します。フィールドを初期化してから呼び出してください。
 
-このカートでは xmob が `items` を追跡し、そこから `count` を計算して、`add` をカートにバインドします。`client: false` と指定したので `AbortController` はそのままです。
-
 ```ts
 import { makeAutoObservable } from '@xmob/core';
 

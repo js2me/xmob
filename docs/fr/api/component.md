@@ -1,6 +1,6 @@
 # component
 
-`component(Model, view, options?)` définit un composant React ou Solid. Appelez la fonction une fois au niveau du module. Chaque instance montée reçoit son propre modèle et son propre [injecteur](create-injector.md).
+`component(Model, view)` définit un composant React ou Solid. Appelez la fonction une fois au niveau du module. Chaque instance montée reçoit son propre modèle et son propre [injecteur](create-injector.md).
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -18,19 +18,23 @@ export const Button = component(Counter, ({ props, count }) => (
 ));
 ```
 
-Configurez [`xmob()` dans Vite](/fr/vite.md) et affichez `<Button label="Votes" />`. Cliquez deux fois, puis changez le libellé. Le compteur reste à deux. Montez un deuxième bouton et son compteur démarre à zéro.
+Activez [`xmob()` dans Vite](/fr/vite.md). Modifier les props conserve l’instance du modèle. Un nouveau montage crée une nouvelle instance.
 
 ## Comment le modèle et la vue reçoivent les données {#parameters-and-result}
 
 - `Model: ModelType<P, M>` est une classe. Son constructeur reçoit un objet de props que xmob met à jour sur place. Lisez une prop dans le JSX ou dans un [getter calculé](computed.md) pour suivre les modifications de cette propriété de premier niveau.
 - `view(model)` reçoit l’instance de `M`. Le composant accepte les mêmes props `P` que le constructeur et affiche ce que renvoie `view`.
-- Utilisez `options: ComponentOptions` pour fournir des services ou modifier le montage du composant.
+- Le troisième argument facultatif, `ComponentOptions<P>`, accepte uniquement `fallback`. Configurez les dépendances du modèle avec [`@inject.model`](/fr/models.md#component-options).
 
-| Option      | Comportement                                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `providers` | Enregistre les fournisseurs locaux après `Model.providers`. Pour chaque jeton, le dernier enregistrement avant la première recherche l’emporte. |
-| `injector`  | Utilise l’injecteur parent fourni. Vous décidez quand le détruire.                                                                              |
-| `fallback`  | Dans React, affiche un contenu provisoire et attend le montage côté client pour construire le modèle.                                           |
+## Contenu provisoire avant le montage dans le navigateur {#fallback}
+
+Par défaut, le constructeur du modèle s’exécute aussi sur le serveur. S’il accède à `window`, passez `{ fallback: Loader }`. React et Solid affichent `Loader` sur le serveur et pendant l’hydratation, puis créent le modèle après le montage dans le navigateur.
+
+<<< ../../../examples/models/viewport.tsx
+
+Avec `<Viewport id={42} />`, `Loader` reçoit `id={42}`. TypeScript déduit les props du constructeur de `ViewportModel`. Le framework démonte le contenu provisoire quand la vue le remplace.
+
+Les deux frameworks acceptent `fallback: () => <Loader id={0} />`, une chaîne de caractères ou `null` pour un affichage vide. React accepte aussi un élément JSX tel que `fallback: <Loader id={0} />`.
 
 ## Montage et démontage {#lifetime}
 

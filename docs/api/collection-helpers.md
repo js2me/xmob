@@ -1,6 +1,6 @@
 # Working with collections {#collection-helpers}
 
-Use the same functions from `@xmob/core` to read and update objects, arrays, maps and sets. When the collection is observable, xmob [tracks the reads](/collections.md). Here a single call to `set` adds two scores, then another updates Ada’s score.
+Use the same functions from `@xmob/core` to read and update objects, arrays, maps and sets. When the collection is observable, xmob [tracks the reads](/collections.md).
 
 ```ts
 import { entries, get, has, keys, observable, remove, set, values } from '@xmob/core';

@@ -2,7 +2,7 @@
 
 `action(fn)` は繰り返し呼べる関数を返します。呼び出しごとに書き込みをまとめ、内部の読み取りを呼び出し側の依存関係から外します。
 
-例では `move(2)` が範囲の両端を変更します。購読者に見えるのは `0 5` と `2 7` で、途中の `2 5` は見えません。
+範囲の長さが一時的に変わって見えないように、両端を 1 つのアクションで移動します。
 
 ```ts
 import { action, autorun, observable } from '@xmob/core';
@@ -31,7 +31,7 @@ stop();
 
 ## action.bound
 
-通常、`this` はメソッドの呼び方で決まります。メソッドをほかの関数に渡す場合は `action.bound` か名前付きエクスポートの `actionBound` を使います。下の例では `increment()` だけで呼んでも `counter` が更新されます。
+通常、`this` はメソッドの呼び方で決まります。メソッドをほかの関数に渡す場合は `action.bound` か名前付きエクスポートの `actionBound` を使います。
 
 ```ts
 import { action, makeObservable, observable } from '@xmob/core';

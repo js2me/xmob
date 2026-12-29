@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createInjector } from '@xmob/core/di';
+import { createInjector, inject } from '@xmob/core/di';
 import { QUERY_CLIENT, query } from '@xmob/queries';
 import { disableObservableTracking, enableObservableTracking } from '@xmob/solid';
 import { renderComponent } from '@xmob/solid/runtime';
@@ -15,6 +15,7 @@ test('Solid follows the account prop, replaces old results and releases the quer
   const client = injector.get(QUERY_CLIENT);
   const [account, change] = createSignal('one');
   const requests = new Map<string, { signal: AbortSignal; finish: (value: string) => void }>();
+  @inject.model({ injector })
   class Avatar {
     constructor(readonly props: { account: string }) {}
     url = query(() => {
@@ -29,16 +30,12 @@ test('Solid follows the account prop, replaces old results and releases the quer
     });
   }
   const element = document.createElement('output');
-  const View = renderComponent(
-    Avatar,
-    ({ url }) => {
-      createRenderEffect(() => {
-        element.textContent = url.data ?? 'loading';
-      });
-      return element;
-    },
-    { injector },
-  );
+  const View = renderComponent(Avatar, ({ url }) => {
+    createRenderEffect(() => {
+      element.textContent = url.data ?? 'loading';
+    });
+    return element;
+  });
   const dispose = createRoot((stop) => {
     createComponent(View, {
       get account() {

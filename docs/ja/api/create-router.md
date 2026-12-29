@@ -1,8 +1,8 @@
 # createRouter
 
-`@xmob/routing` の `createRouter(options?)` は `Router` を返します。ルートを登録し、`start()` の完了を待ってから開きます。[依存性の注入](create-injector.md)を使う場合は `inject(ROUTER)` でルートインジェクターごとに 1 つのルーターを取得できます。
+`@xmob/routing` の `createRouter(options?)` は `Router` を返します。ルートを登録し、`start()` の完了を待ってから開きます。[依存性の注入](create-injector.md)を使う場合は `inject.get(ROUTER)` でルートインジェクターごとに 1 つのルーターを取得できます。
 
-この例はメモリ上で `/users/42` を開きます。ブラウザーのアドレスバーは変わりません。
+テストではメモリ内の履歴を使うとブラウザーの URL が変わりません。
 
 ```ts
 import { createMemoryHistory, createRouter } from '@xmob/routing';
@@ -33,7 +33,7 @@ try {
 ## ルートとグループを定義する {#routes}
 
 - `route(path, options?)` は `Route` を返します。`InputParams` は `open` と `createUrl` が受け取る値の型、`PathParams` は URL から読み取った文字列の型です。[ネストしたパスには `extend` を使います](/ja/routing.md#matching-and-nested-paths)。
-- パネルやダイアログ用の [`VirtualRoute`](/ja/routing.md#virtual-routes) を作るには `virtual(options?)` を使います。
+- `virtual(options?)` は専用のパスを持たない [`VirtualRoute`](/ja/routing.md#virtual-routes) を作成します。
 - `group(routes, options?)` は `RouteGroup` を作ります。既定で開くルートを選ぶには `{ index: route }` を渡します。
 
 ## 画面を遷移して結果を確認する {#navigation}

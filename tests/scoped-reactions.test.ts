@@ -45,7 +45,7 @@ test('autorun shares the model owner, tracks computed values and cleans up exact
   const log: number[] = [];
   const stop = scope.run(() =>
     autorun(({ onCleanup }) => {
-      expect(inject(Injector)).toBe(scope);
+      expect(inject.get(Injector)).toBe(scope);
       const value = product.get();
       log.push(value);
       onCleanup(() => log.push(-value));
@@ -85,7 +85,7 @@ test('cleanup belongs to the last reaction effect, even across equal selector re
     reaction(
       source.get,
       (n, _, { onCleanup }) => {
-        expect(inject(Injector)).toBe(scope);
+        expect(inject.get(Injector)).toBe(scope);
         log.push(n);
         onCleanup(() => log.push(-n));
         onCleanup(() => log.push(other.get()));

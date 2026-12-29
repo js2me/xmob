@@ -2,8 +2,6 @@
 
 `extendObservable(target, props, annotations?, options?)` は既存のオブジェクトにフィールドとメソッドを追加し、同じオブジェクトを返します。TypeScript での戻り値の型は `T & P` で、`P` は `props` の型です。
 
-この例では `profile` と `user` が同じオブジェクトを指します。監視対象になるのは新しいフィールド `name` だけです。
-
 ```ts
 import { extendObservable, isObservableProp } from '@xmob/core';
 
@@ -24,4 +22,4 @@ profile.name = 'Lin';
 
 ## フィールドがすでにある場合 {#updating-an-existing-key}
 
-このユーザーの名前を変更するには `profile.name` に直接代入します。すでに監視対象のキーで再び `extendObservable` を呼ぶと [xmob 6](/ja/errors/6.md) が発生します。キーができる前に購読するには [`observable.object`](observable.md#observable-object) または [`observable.map`](observable-map.md) を使います。
+`profile.name` などの既存のフィールドには直接代入します。すでに監視対象のキーを `extendObservable` に渡すと [xmob 6](/ja/errors/6.md) が発生します。キーの作成前から購読するには [`observable.object`](observable.md#observable-object) または [`observable.map`](observable-map.md) を使います。

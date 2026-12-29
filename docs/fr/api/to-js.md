@@ -1,6 +1,6 @@
 # toJS
 
-`toJS(value)` copie les données observables dans des objets et des collections JavaScript ordinaires. Une fois le panier copié, vous pouvez renommer le produit et ajouter un identifiant sans modifier la copie.
+`toJS(value)` copie les données observables dans des objets et des collections JavaScript ordinaires.
 
 ```ts
 import { observable, toJS } from '@xmob/core';

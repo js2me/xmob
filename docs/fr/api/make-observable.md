@@ -1,6 +1,6 @@
 # makeObservable
 
-`makeObservable(target, annotations?, options?)` modifie uniquement les membres indiqués et renvoie le même objet. Dans ce minuteur, `seconds` est observable, `minutes` est calculé à partir de ce champ et `tick` reste lié au minuteur. Le champ `label` reste une simple chaîne.
+`makeObservable(target, annotations?, options?)` modifie uniquement les membres indiqués et renvoie le même objet.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';

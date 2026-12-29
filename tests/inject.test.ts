@@ -1,0 +1,530 @@
+import { execFileSync } from 'node:child_process';
+import { expect, expectTypeOf, test, vi } from 'vitest';
+import {
+  autorun,
+  createInjector,
+  getCurrentInjector,
+  inject,
+  Injector,
+  observable,
+  reaction,
+  when,
+} from '@xmob/core';
+import { createModel } from '@xmob/core/model';
+import { query, type QueryContext } from '@xmob/queries';
+import { showDialog } from '../examples/models/dialog';
+import { ProductPage } from '../examples/models/product-page';
+import type { ProductForm } from '../examples/models/product-form';
+
+class Cart {
+  items: string[] = [];
+  owner = inject.get(Injector);
+}
+
+class Product {
+  cart = inject.get(Cart);
+  owner = inject.get(Injector);
+  constructor(
+    readonly props: { id: number },
+    readonly currency = 'EUR',
+  ) {}
+}
+
+test('direct creation is fresh even with a registration and keeps providers local', () => {
+  const root = createInjector([Cart]);
+  @inject.model({ providers: [Cart] })
+  class Order {
+    item = inject(Product, { id: 42 });
+    cart = inject.get(Cart);
+    self?: Order;
+    onMount() {
+      this.self = inject.get(Order);
+    }
+  }
+  root.run(() => {
+    const a = inject(Cart);
+    const b = inject(Cart);
+    expect(a).not.toBe(b);
+    expect(a).not.toBe(inject.get(Cart));
+    expect(a.owner.get(Cart)).toBe(a);
+    expect(a.owner.get(Cart, { skipSelf: true })).toBe(inject.get(Cart));
+    const order = inject(Order);
+    expect(order.self).toBe(order);
+    expect(order.item.cart).toBe(order.cart);
+    expect(order.cart).not.toBe(inject.get(Cart));
+    expect(order.item.props.id).toBe(42);
+    expect(inject.optional(Order)).toBeNull();
+    expect(inject.optional(Product)).toBeNull();
+    order[Symbol.dispose]();
+    expect(order.item.owner.destroyed).toBe(true);
+    expect(order.cart.owner.destroyed).toBe(true);
+    expect(a.owner.destroyed).toBe(false);
+  });
+  root.destroy();
+});
+
+test('inject.model registers local providers for fresh instances and keeps their owner', async () => {
+  using external = createInjector();
+  using owner = createInjector([Cart]);
+  @inject.model({ injector: external, providers: [Cart] })
+  class Details extends Product {}
+
+  const select = vi.fn(() => Details);
+  const { direct, factory, lazy } = owner.run(() => ({
+    direct: inject(Details, { id: 1 }),
+    factory: inject.factory(Details),
+    lazy: inject.lazy(async () => ({
+      get default() {
+        return select();
+      },
+    })),
+  }));
+  await Promise.resolve();
+  const models = [direct, factory({ id: 2 }), await lazy({ id: 3 }), await lazy({ id: 4 })];
+  expect(select).toHaveBeenCalledOnce();
+  expect(new Set(models.map((model) => model.cart)).size).toBe(models.length);
+  for (const model of models) {
+    expect(model.owner.parent).toBe(owner);
+    expect(model.cart.owner).toBe(model.owner);
+    expect(model.cart).not.toBe(owner.get(Cart));
+  }
+  owner.destroy();
+  for (const model of models) expect(model.cart.owner.destroyed).toBe(true);
+  expect(external.destroyed).toBe(false);
+});
+
+test('scoped registers locally and singleton ignores child overrides and isolates roots', () => {
+  using app = createInjector();
+  using otherApp = createInjector();
+  const page = app.createChild();
+  const nested = page.createChild();
+  const first = page.run(() => inject.scoped(Cart));
+  const session = nested.run(() => inject.singleton(Cart));
+  expect(session.owner).toBe(app);
+  expect(first.owner).toBe(page);
+  expect(first).not.toBe(session);
+  expect(app.get(Cart)).toBe(session);
+  expect(page.run(() => inject.scoped(Cart))).toBe(first);
+  nested.run(() => {
+    expect(inject.get(Cart)).toBe(first);
+    expect(inject.optional(Cart, { self: true })).toBeNull();
+    const own = inject.scoped(Cart);
+    expect(own).not.toBe(first);
+    expect(own.owner).toBe(nested);
+    expect(inject.get(Cart)).toBe(own);
+    expect(inject.optional(Cart, { self: true, skipSelf: true })).toBe(first);
+    expect(inject.singleton(Cart)).toBe(session);
+  });
+  expect(otherApp.run(() => inject.singleton(Cart))).not.toBe(session);
+  page.destroy();
+  expect(first.owner.destroyed).toBe(true);
+  expect(session.owner.destroyed).toBe(false);
+});
+
+test('existing aliases, values and factories take precedence and optional preserves errors', () => {
+  const dispose = vi.fn();
+  class Session {
+    [Symbol.dispose] = dispose;
+  }
+  class Alias extends Session {}
+  const external = new Session();
+  const broken = inject.token('broken', {
+    factory() {
+      throw Error('offline');
+    },
+  });
+  const missing = inject.token<undefined>('missing');
+  const app = createInjector([Session, { provide: Alias, useExisting: Session }]);
+  const child = app.createChild([
+    { provide: Alias, useValue: external },
+    { provide: missing, useValue: undefined },
+  ]);
+  child.run(() => {
+    expect(inject.scoped(Alias)).toBe(external);
+    expect(inject.singleton(Alias)).toBe(inject.get(Session));
+    expect(inject.optional(missing)).toBeUndefined();
+    expect(() => inject.optional(broken)).toThrow('offline');
+  });
+  child.destroy();
+  expect(dispose).not.toHaveBeenCalled();
+  app.destroy();
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(() => inject.optional(missing)).toThrow('context');
+});
+
+test('factories retain their declaring scope across await and calls in another scope', async () => {
+  const page = createInjector([Cart]);
+  using other = createInjector([Cart]);
+  const create = page.run(() => inject.factory(Product));
+  await Promise.resolve();
+  expect(getCurrentInjector()).toBeUndefined();
+  const a = create({ id: 1 });
+  const b = other.run(() => create({ id: 2 }, 'GBP'));
+  expect(a.cart).toBe(page.get(Cart));
+  expect(b.cart).toBe(a.cart);
+  expect(b.owner.parent).toBe(page);
+  expect(a.owner).not.toBe(b.owner);
+  expect(a.currency).toBe('EUR');
+  expect(b.currency).toBe('GBP');
+  page.destroy();
+  expect(a.owner.destroyed).toBe(true);
+  expect(b.owner.destroyed).toBe(true);
+  expect(() => create({ id: 3 })).toThrow(/destroyed/);
+  expect(() => inject.factory(Product)).toThrow('context');
+});
+
+test('using cleans up original hooks, reactions, pending when and queries once', async () => {
+  const root = createInjector();
+  const value = observable.box(1);
+  const log: number[] = [];
+  const changed = vi.fn();
+  const disposed = vi.fn();
+  const stopped = vi.fn();
+  const request = vi.fn(
+    ({ signal }: QueryContext) =>
+      new Promise<void>(() => {
+        expect(signal.aborted).toBe(false);
+      }),
+  );
+  class Live {
+    result = query({ key: ['product'], fn: request });
+    ready = when(() => value.get() === 3);
+    constructor() {
+      autorun(() => log.push(value.get()));
+      reaction(() => value.get(), changed);
+    }
+    onMount(signal: AbortSignal) {
+      expect(inject.get(Live)).toBe(this);
+      return () => stopped(signal.aborted);
+    }
+    [Symbol.dispose]() {
+      disposed(this);
+    }
+  }
+  const live = root.run(() => inject(Live));
+  const aborted = expect(live.ready).rejects.toThrow('WHEN_ABORTED');
+  {
+    using item = live;
+    expect(item.result.isFetching).toBe(true);
+    expect(Object.keys(item)).toEqual(['result', 'ready']);
+    value.set(2);
+  }
+  await aborted;
+  expect(request.mock.calls[0][0].signal.aborted).toBe(true);
+  await expect(live.result.refetch()).rejects.toThrow('destroyed');
+  value.set(3);
+  expect(log).toEqual([1, 2]);
+  expect(changed).toHaveBeenCalledOnce();
+  expect(stopped).toHaveBeenCalledExactlyOnceWith(true);
+  expect(disposed).toHaveBeenCalledExactlyOnceWith(live);
+  expect(root.destroyed).toBe(false);
+  live[Symbol.dispose]();
+  root.destroy();
+  expect(disposed).toHaveBeenCalledOnce();
+  expect(stopped).toHaveBeenCalledOnce();
+});
+
+test('failed construction and mount close the partial model and leave its parent usable', () => {
+  using root = createInjector([Cart]);
+  const closed = vi.fn();
+  class Broken {
+    constructor(throwEarly: boolean) {
+      inject.get(Injector).onDestroy(closed);
+      if (throwEarly) throw Error('constructor');
+    }
+    onMount() {
+      throw Error('mount');
+    }
+  }
+  const create = root.run(() => inject.factory(Broken));
+  expect(() => create(true)).toThrow('constructor');
+  expect(() => create(false)).toThrow('mount');
+  expect(closed).toHaveBeenCalledTimes(2);
+  expect(root.get(Cart)).toBeInstanceOf(Cart);
+  expect(getCurrentInjector()).toBeUndefined();
+});
+
+test('nested models and shared services wait for a commit and follow their own lifetimes', () => {
+  const log: string[] = [];
+  class Form {
+    constructor(readonly name: string) {
+      autorun(() => log.push('watch ' + name));
+    }
+    onMount() {
+      log.push('start ' + this.name);
+      return () => log.push('stop ' + this.name);
+    }
+  }
+  class Session {
+    form = inject(Form, 'shared');
+    onMount() {
+      expect(inject.get(Session)).toBe(this);
+      log.push('session');
+    }
+  }
+  class Page {
+    form = inject(Form, 'page');
+    session = inject.singleton(Session);
+    constructor() {
+      using gone = inject(Form, 'closed');
+      expect(gone.name).toBe('closed');
+    }
+  }
+  const root = createInjector();
+  const prepare = () => createModel(Page, {}, { injector: root, deferred: true });
+  const first = prepare();
+  first.destroy();
+  const next = prepare();
+  expect(next.model.session).toBe(first.model.session);
+  expect(log).toEqual([]);
+  next.injector.activate();
+  expect(log).toEqual(['watch page', 'start page', 'watch shared', 'start shared', 'session']);
+  next.destroy();
+  expect(log.at(-1)).toBe('stop page');
+  root.destroy();
+  expect(log.at(-1)).toBe('stop shared');
+});
+
+test('a lazy dialog gets a blank draft each time and closes on success, cancel or failure', async () => {
+  const signals: AbortSignal[] = [];
+  const page = createModel(
+    ProductPage,
+    {},
+    {
+      providers: [
+        {
+          provide: showDialog,
+          async useValue(form: ProductForm, signal: AbortSignal) {
+            signals.push(signal);
+            expect(form.draft).toBe('');
+            form.draft = 'Тест';
+            await Promise.resolve();
+            expect(signal.aborted).toBe(false);
+            if (form.product.id === 3) throw Error('offline');
+            return form.product.id === 1;
+          },
+        },
+      ],
+    },
+  );
+  await expect(page.model.openForm(1)).resolves.toBe('Тест');
+  await expect(page.model.openForm(2)).resolves.toBeNull();
+  await expect(page.model.openForm(3)).rejects.toThrow('offline');
+  expect(signals.map((s) => s.aborted)).toEqual([true, true, true]);
+  page.destroy();
+});
+
+test('lazy shares an in-flight named export and caches only its constructor', async () => {
+  using root = createInjector([{ provide: showDialog, useValue: async () => true }]);
+  const load = vi.fn(() =>
+    import('../examples/models/product-form').then((m) => m.ProductForm),
+  );
+  const create = root.run(() => inject.lazy(load));
+  expect(load).not.toHaveBeenCalled();
+  const [first, second] = await Promise.all([create({ id: 1 }), create({ id: 2 })]);
+  expect(first).not.toBe(second);
+  first.draft = 'test';
+  expect(second.draft).toBe('');
+  expect(second.product.id).toBe(2);
+  expect((await create({ id: 1 })).draft).toBe('');
+  expect(load).toHaveBeenCalledOnce();
+});
+
+test('a rejected lazy load can retry and a failed constructor does not invalidate the module', async () => {
+  using root = createInjector();
+  class Form {
+    constructor(valid: boolean) {
+      if (!valid) throw Error('invalid');
+    }
+  }
+  const load = vi
+    .fn(async () => Form)
+    .mockImplementationOnce(() => {
+      throw Error('sync');
+    })
+    .mockRejectedValueOnce(Error('network'));
+  const create = root.run(() => inject.lazy(load));
+  await expect(create(true)).rejects.toThrow('sync');
+  const failed = await Promise.allSettled([create(true), create(false)]);
+  expect(failed.map((item) => item.status)).toEqual(['rejected', 'rejected']);
+  await expect(create(false)).rejects.toThrow('invalid');
+  await expect(create(true)).resolves.toBeInstanceOf(Form);
+  expect(load).toHaveBeenCalledTimes(3);
+});
+
+test.each(['resolve', 'reject'])(
+  'destroy cancels all lazy callers before a late %s',
+  async (outcome) => {
+    const root = createInjector();
+    const built = vi.fn();
+    class Form {
+      constructor() {
+        built();
+      }
+    }
+    let finish!: () => void;
+    const load = vi.fn(
+      () =>
+        new Promise<typeof Form>((resolve, reject) => {
+          finish = () => (outcome === 'resolve' ? resolve(Form) : reject(Error('late')));
+        }),
+    );
+    const create = root.run(() => inject.lazy(load));
+    const pending = Promise.allSettled([create(), create()]);
+    root.destroy();
+    expect(await pending).toEqual(
+      Array(2).fill({ status: 'rejected', reason: root.signal.reason }),
+    );
+    finish();
+    await expect(create()).rejects.toThrow('destroyed');
+    expect(load).toHaveBeenCalledOnce();
+    expect(built).not.toHaveBeenCalled();
+  },
+);
+
+test('constructor tuples and return types survive both factories and module shapes', async () => {
+  using root = createInjector([Cart, { provide: showDialog, useValue: async () => true }]);
+  const { direct, sync, lazy, named, optional } = root.run(() => ({
+    direct: inject(Product, { id: 1 }),
+    sync: inject.factory(Product),
+    lazy: inject.lazy(() => import('../examples/models/product-form')),
+    named: inject.lazy(() =>
+      import('../examples/models/product-form').then((m) => m.ProductForm),
+    ),
+    optional: inject.optional(Cart),
+  }));
+  expectTypeOf(direct).toEqualTypeOf<Product & Disposable>();
+  expectTypeOf(sync).parameters.toEqualTypeOf<ConstructorParameters<typeof Product>>();
+  expectTypeOf(lazy).parameters.toEqualTypeOf<[{ id: number }]>();
+  expectTypeOf(named).toEqualTypeOf(lazy);
+  expectTypeOf(await lazy({ id: 1 })).toEqualTypeOf<ProductForm & Disposable>();
+  expectTypeOf(optional).toEqualTypeOf<Cart | null>();
+  if (false) {
+    // @ts-expect-error Missing required parameter.
+    inject(Product);
+    // @ts-expect-error Shared services have no per-call parameters.
+    inject.scoped(Product);
+    // @ts-expect-error Product has a required parameter.
+    inject.singleton(Product);
+    // @ts-expect-error A lookup token cannot be constructed.
+    inject(showDialog);
+    // @ts-expect-error The field is numeric.
+    sync({ id: '1' });
+    // @ts-expect-error A class or a module with a default class is required.
+    inject.lazy(() => import('../examples/models/dialog'));
+    // @ts-expect-error A lazy call requires the same parameter as the constructor.
+    lazy();
+  }
+});
+
+test('a failed shared service rolls back its own work and can retry without closing dependencies', () => {
+  const root = createInjector();
+  const dispose = vi.fn();
+  const released = vi.fn();
+  const sharedCleanup = vi.fn();
+  root.onDestroy(sharedCleanup);
+  const source = observable.box(0);
+  const events: number[] = [];
+  const forms: Cart[] = [];
+  let ready = false;
+  class Session {
+    ngOnDestroy = released;
+  }
+  class Service {
+    session = inject.singleton(Session);
+    ngOnDestroy = dispose;
+    constructor() {
+      forms.push(inject(Cart));
+      inject.get(Injector).onDestroy(sharedCleanup);
+      autorun(() => events.push(source.get()));
+    }
+    onMount() {
+      if (!ready) throw Error('not ready');
+    }
+  }
+  const start = () => root.run(() => inject.scoped(Service));
+  expect(start).toThrow('not ready');
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(forms[0].owner.destroyed).toBe(true);
+  expect(released).not.toHaveBeenCalled();
+  expect(sharedCleanup).not.toHaveBeenCalled();
+  source.set(1);
+  expect(events).toEqual([0]);
+  ready = true;
+  expect(start().session).toBe(root.get(Session));
+  source.set(2);
+  root.destroy();
+  expect(events).toEqual([0, 1, 2]);
+  expect(dispose).toHaveBeenCalledTimes(2);
+  expect(released).toHaveBeenCalledOnce();
+  expect(sharedCleanup).toHaveBeenCalledOnce();
+});
+
+test('no-argument cycles fail at the repeated constructor while parameterized trees can recurse', () => {
+  using root = createInjector();
+  class Parent {
+    child: Child = inject(Child);
+  }
+  class Child {
+    parent: Parent = inject(Parent);
+  }
+  class Branch {
+    child?: Branch;
+    constructor(depth: number) {
+      if (depth) this.child = inject(Branch, depth - 1);
+    }
+  }
+  expect(() => root.run(() => inject(Parent))).toThrow(/Circular Parent/);
+  expect(root.run(() => inject(Branch, 2)).child?.child).toBeInstanceOf(Branch);
+});
+
+test('a stalled import and live parents do not keep released models or owners reachable', () => {
+  execFileSync(process.execPath, ['--expose-gc', 'tests/fixtures/model-gc.mjs']);
+});
+
+test('a shared service can retry a failed deferred mount from another view', () => {
+  using root = createInjector();
+  const events: number[] = [];
+  const source = observable.box(0);
+  let ready = false;
+  class Session {
+    constructor() {
+      autorun(() => events.push(source.get()));
+    }
+    onMount() {
+      if (!ready) throw Error('mount failed');
+    }
+  }
+  class Page {
+    session = inject.singleton(Session);
+  }
+  const render = () => createModel(Page, {}, { injector: root, deferred: true });
+  const first = render();
+  expect(() => first.injector.activate()).toThrow('mount failed');
+  expect(first.injector.destroyed).toBe(true);
+  source.set(1);
+  expect(events).toEqual([0]);
+  ready = true;
+  const second = render();
+  second.injector.activate();
+  expect(second.model.session).not.toBe(first.model.session);
+  expect(root.get(Session)).toBe(second.model.session);
+  expect(events).toEqual([0, 1]);
+});
+
+test('the default dialog opens with an empty draft even when editing the same product twice', async () => {
+  const prompt = vi.fn().mockReturnValueOnce('Тест').mockReturnValueOnce(null);
+  vi.stubGlobal('window', { prompt });
+  try {
+    using root = createInjector();
+    const page = root.run(() => inject(ProductPage));
+    await expect(page.openForm(7)).resolves.toBe('Тест');
+    await expect(page.openForm(7)).resolves.toBeNull();
+    expect(prompt.mock.calls).toEqual([
+      ['#7', ''],
+      ['#7', ''],
+    ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

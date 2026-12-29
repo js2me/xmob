@@ -1,6 +1,6 @@
 # Réactions {#reactions}
 
-Une réaction peut charger l’aperçu du fichier sélectionné. Si l’utilisateur change de fichier avant la fin de la requête, [`onCleanup`](#restart-work-when-inputs-change) permet de l’annuler. Pour obtenir une valeur comme le nombre de fichiers sélectionnés, utilisez [`computed`](computed.md).
+Utilisez les réactions pour les effets de bord et [`computed`](computed.md) pour les valeurs dérivées. Enregistrez [`onCleanup`](#restart-work-when-inputs-change) pour annuler une requête en cours avant l’exécution suivante ou à la fin de l’abonnement.
 
 ## Ce qu’autorun suit à chaque exécution {#track-synchronous-reads-with-autorun}
 
@@ -23,7 +23,7 @@ review.count++; // count is no longer read
 stop();
 ```
 
-Par défaut, [`autorun`](api/autorun.md) s’exécute immédiatement. Tant que `compact` est vrai, il lit `count` et ignore `title`. Dès que `compact` devient faux, il lit `title` à la place. Incrémenter `count` n’affiche alors plus rien. Avec `untracked`, on peut afficher `debug` sans s’y abonner.
+Par défaut, [`autorun`](api/autorun.md) s’exécute immédiatement et suit uniquement les branches empruntées lors de sa dernière exécution. Utilisez `untracked` pour les données de débogage qui ne doivent pas déclencher de mise à jour.
 
 Seules les lectures synchrones comptent. Celles qui suivent `await`, se font dans un minuteur ou dans une action explicite n’ajoutent aucune dépendance. Un abonnement créé pendant un groupe de mises à jour démarre à la fin du groupe.
 
@@ -44,7 +44,7 @@ review.file = 'test.ts';
 stop();
 ```
 
-Ici, [`reaction`](api/reaction.md) surveille `review.file`. Modifier seulement `user` n’affiche rien. Dès que `file` change, l’effet affiche l’ancien fichier, le nouveau et l’utilisateur actuel, `Lin`.
+Si seul l’effet lit `review.user`, modifier ce champ ne déclenche pas [`reaction`](api/reaction.md).
 
 Seule la première fonction collecte les dépendances. La seconde s’exécute comme une action et attend par défaut le premier changement. Avec `fireImmediately: true`, elle s’exécute aussi au démarrage et reçoit `undefined` comme valeur précédente.
 
@@ -61,13 +61,13 @@ connected.set(true);
 await ready;
 ```
 
-Ici, `ready` se résout dès que `connected` devient vrai. Pendant l’attente, la promesse est rejetée avec `WHEN_CANCELLED` si vous appelez `ready.cancel()`, `WHEN_ABORTED` si le signal d’annulation se déclenche ou `WHEN_TIMEOUT` si le délai expire.
+Pendant l’attente, la promesse est rejetée avec `WHEN_CANCELLED` si vous appelez `ready.cancel()`, `WHEN_ABORTED` si le signal d’annulation se déclenche ou `WHEN_TIMEOUT` si le délai expire.
 
 Si vous préférez un rappel, [`when(predicate, effect)`](api/when.md) exécute l’effet une seule fois et renvoie une fonction pour arrêter l’attente.
 
-## Annuler la requête au changement de fichier {#restart-work-when-inputs-change}
+## Annuler une requête quand les paramètres changent {#restart-work-when-inputs-change}
 
-Lisez `props.id` avant de lancer la requête pour que `autorun` puisse le suivre. Chaque exécution a son propre `AbortController`. Quand l’utilisateur sélectionne un autre fichier, `onCleanup` interrompt la requête précédente. Fermer l’aperçu interrompt la dernière requête.
+Lisez `props.id` de manière synchrone pour que `autorun` puisse le suivre. Annulez la requête si `id` change ou au démontage. Vérifiez le signal avant d’écrire le résultat au cas où la requête serait déjà terminée.
 
 ```tsx
 import { autorun, component, makeAutoObservable } from '@xmob/core';
@@ -102,7 +102,7 @@ class Preview {
 export const FilePreview = component(Preview, (model) => <pre>{model.text}</pre>);
 ```
 
-Vous pouvez enregistrer plusieurs fonctions de nettoyage par exécution. xmob les appelle dans l’ordre inverse et ignore les champs qu’elles lisent. L’effet de `reaction` reçoit `onCleanup` dans son troisième argument. Ici, la connexion reste ouverte tant que l’URL sélectionnée ne change pas.
+Vous pouvez enregistrer plusieurs fonctions de nettoyage par exécution. xmob les appelle dans l’ordre inverse et ignore les champs qu’elles lisent. L’effet de `reaction` reçoit `onCleanup` dans son troisième argument.
 
 ```ts
 import { observable, reaction } from '@xmob/core';
