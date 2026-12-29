@@ -216,12 +216,9 @@ export class Atom implements IAtom {
   [AtomKey.Read](observer?: Reaction) {
     if (!observer) {
       // Repeated reads such as Set.has in a filter need only one subscription.
-      if (
-        !(observer = state[GraphKey.Active]) ||
-        observer.disposed ||
-        state[GraphKey.LastRead] === this
-      )
-        return;
+      if (state[GraphKey.LastRead] === this) return;
+      observer = state[GraphKey.Active];
+      if (!observer || observer.disposed) return;
       if (!this[AtomKey.Live] || observer.capture) return this.reportObserved();
     }
     // The shortcut lasts only until a write, a nested track or a detach.

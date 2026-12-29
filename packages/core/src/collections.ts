@@ -111,7 +111,7 @@ export class ObservableMap<K, V> extends Map<K, V> {
         let moved: boolean | undefined;
         for (let [key, value] of next) {
           this.set(key, value);
-          if ((moved ||= order.next().value !== key)) {
+          if ((moved ||= key !== order.next().value)) {
             // Reinsert the enhanced value, preserving its identity.
             value = super.get(key)!;
             super.delete(key);
@@ -273,9 +273,9 @@ export function array<T = any>(
               value.apply(
                 target.length &&
                   value === nativeMethods.shift &&
+                  receiver === result &&
                   nativePrototype === Object.getPrototypeOf(target) &&
-                  Object.isExtensible(target) &&
-                  receiver === result
+                  Object.isExtensible(target)
                   ? (atom.reportChanged(), target)
                   : receiver,
                 arguments,
@@ -297,14 +297,14 @@ export function array<T = any>(
               (key === 'reduce' ? arguments.length > 1 : arg === undefined)
             ) {
               atom[AtomKey.Read]();
-              return value.call(
-                target,
-                (first: unknown, second: T | number, index: number) =>
-                  key === 'reduce'
-                    ? callback(first, second, index, result)
-                    : callback(first, second, result),
-                arg,
-              );
+              // Select the callback signature once, before iterating.
+              if (key === 'reduce')
+                return value.call(
+                  target,
+                  (acc: unknown, item: T, i: number) => callback(acc, item, i, result),
+                  arg,
+                );
+              return value.call(target, (item: T, i: number) => callback(item, i, result));
             }
             return value.apply(this, arguments);
           });
