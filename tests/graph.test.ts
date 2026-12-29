@@ -12,6 +12,7 @@ import {
   autorun,
   computed,
   runInAction,
+  untracked,
 } from '@xmob/core';
 
 test('computed filters equivalent values, detaches and reattaches on demand', () => {
@@ -248,6 +249,27 @@ test('a staged keepAlive read stays temporary until the view commits', () => {
   expect(leave).not.toHaveBeenCalled();
 });
 
+test('nested untracked actions keep a speculative keepAlive read temporary', () => {
+  const source = observable.box(3);
+  const start = vi.fn();
+  const read = vi.fn(() => source.get());
+  const value = computed(read, { keepAlive: true });
+  const preview = new Reaction('preview', vi.fn());
+  preview.capture = [];
+  const off = onBecomeObserved(source, start);
+  const render = () => runInAction(() => untracked(() => value.get() + value.get()));
+  try {
+    expect(preview.track(render)).toBe(6);
+    expect(preview.track(render)).toBe(6);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(preview.capture).toEqual([]);
+    expect(start).not.toHaveBeenCalled();
+  } finally {
+    preview.dispose();
+    off();
+  }
+});
+
 test('replaying a caught error notices recovery even when the next answer is undefined', () => {
   let failed = true;
   const value = computed(() => {
@@ -378,6 +400,28 @@ test('a repeated read after a write keeps the newest version of a matched input'
     expect(invalidate).not.toHaveBeenCalled();
     expect(reader.changed()).toBe(false);
     first.set(4);
+    expect(invalidate).toHaveBeenCalledOnce();
+  } finally {
+    reader.dispose();
+  }
+});
+
+test('a nonconsecutive read after a write updates the version of the earlier input', () => {
+  const first = observable.box(1);
+  const last = observable.box(2);
+  const invalidate = vi.fn();
+  const reader = new Reaction('reader', invalidate);
+  try {
+    reader.track(() => first.get() + last.get());
+    reader.track(() => {
+      first.get();
+      first.set(3);
+      last.get();
+      expect(first.get()).toBe(3);
+    });
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(reader.changed()).toBe(false);
+    last.set(4);
     expect(invalidate).toHaveBeenCalledOnce();
   } finally {
     reader.dispose();

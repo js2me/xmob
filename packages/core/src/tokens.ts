@@ -5,6 +5,9 @@ export const provider = Symbol.for('@xmob/4/di');
 export const dispose: typeof Symbol.dispose =
   Symbol.dispose ?? /* @__PURE__ */ Symbol.for('Symbol.dispose');
 
+// Keep the property lookup outside the class so bundlers can drop unused tokens.
+const sharedSymbol = Symbol.for;
+
 export class InjectionToken<T> {
   declare readonly type: T;
   declare readonly description: string;
@@ -15,7 +18,7 @@ export class InjectionToken<T> {
     if (options) this[provider] = { useFactory: options.factory };
   }
 
-  static shared = Symbol.for as <T>(id: string) => symbol & { readonly type: T };
+  static shared = sharedSymbol as <T>(id: string) => symbol & { readonly type: T };
 
   toString() {
     return this.description;

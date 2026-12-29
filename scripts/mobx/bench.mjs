@@ -13,9 +13,10 @@ const packages = ['@xmob/core', 'mobx6', 'mobx7'];
 function prepare(pkg) {
   const { version } = JSON.parse(readFileSync(`node_modules/${pkg}/package.json`, 'utf8'));
   const label = pkg === '@xmob/core' ? 'xmob (local)' : 'MobX ' + version;
+  const comparison = pkg === 'mobx6' ? 'comparer' : 'compareStructural';
   const { outputFiles } = buildSync({
     stdin: {
-      contents: `export {makeAutoObservable, autorun, computed, observable, runInAction} from '${pkg}'`,
+      contents: `export {makeAutoObservable, autorun, computed, observable, runInAction, ${comparison}} from '${pkg}'`,
       resolveDir: process.cwd(),
     },
     bundle: true,

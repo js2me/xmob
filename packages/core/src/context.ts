@@ -32,7 +32,10 @@ export function disposeAll(resources: Resources) {
   if (errors.length) throw AggregateError(errors);
 }
 
-export function failInitialization(owner: Injector | Resources, error: unknown): never {
+export const failInitialization: (owner: Injector | Resources, error: unknown) => never = (
+  owner,
+  error,
+) => {
   try {
     if (Array.isArray(owner)) disposeAll(owner);
     else owner.destroy();
@@ -40,4 +43,4 @@ export function failInitialization(owner: Injector | Resources, error: unknown):
     throw AggregateError([error, cleanupError]);
   }
   throw error;
-}
+};

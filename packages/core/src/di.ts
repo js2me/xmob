@@ -1,6 +1,6 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
-import { DEV, fail, GraphKey, ScopeKey, state } from './shared.js';
+import { isFunction, DEV, fail, GraphKey, ScopeKey, state } from './shared.js';
 import {
   type Lookup,
   assertAlive,
@@ -98,7 +98,7 @@ export class Injector implements Disposable {
   provide(providers: readonly Provider[]) {
     assertAlive(this);
     const batch = providers.map((provider) =>
-      typeof provider !== 'function' ? provider : { useClass: provider, provide: provider },
+      !isFunction(provider) ? provider : { useClass: provider, provide: provider },
     );
     for (const item of batch) {
       if (this.#definitions.get(item.provide)?.[ScopeKey.Recipe] === null)
@@ -200,7 +200,7 @@ export class Injector implements Disposable {
           if ('useExisting' in factory) return this.get(factory.useExisting);
           const value = 'useClass' in factory ? new factory.useClass() : factory.useFactory();
           const close = value?.[dispose] ?? value?.ngOnDestroy;
-          if (typeof close === 'function') this.onDestroy(close.bind(value));
+          if (isFunction(close)) this.onDestroy(close.bind(value));
           return value;
         });
         // Publish before the hook so a service can look itself up in onMount.

@@ -204,3 +204,100 @@ test('direct reads before a scheduled autorun never leave part of a chain stale'
     stop();
   }
 });
+
+test('one reaction can enqueue two readers followed by another single update', () => {
+  const start = observable.box(0);
+  const middle = observable.box(0);
+  const end = observable.box(0);
+  const order: string[] = [];
+  const stops = [
+    reaction(
+      () => start.get(),
+      (value) => {
+        order.push('start');
+        middle.set(value);
+      },
+    ),
+    reaction(
+      () => middle.get(),
+      (value) => {
+        order.push('left');
+        end.set(value);
+      },
+    ),
+    reaction(
+      () => middle.get(),
+      () => order.push('right'),
+    ),
+    reaction(
+      () => end.get(),
+      (value) => order.push('end ' + value),
+    ),
+  ];
+  try {
+    runInAction(() => {
+      start.set(1);
+      start.set(2);
+    });
+    expect(order).toEqual(['start', 'left', 'right', 'end 2']);
+    stops[2]();
+    order.length = 0;
+    start.set(3);
+    expect(order).toEqual(['start', 'left', 'end 3']);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('a reader can dispose a queued sibling without skipping the following reader', () => {
+  const source = observable.box(0);
+  const seen: string[] = [];
+  const stopFirst = reaction(
+    () => source.get(),
+    () => stopMiddle(),
+  );
+  const stopMiddle = autorun(() => seen.push('middle ' + source.get()));
+  const stopLast = autorun(() => seen.push('last ' + source.get()));
+  try {
+    source.set(1);
+    source.set(2);
+    expect(seen).toEqual(['middle 0', 'last 0', 'last 1', 'last 2']);
+  } finally {
+    stopFirst();
+    stopMiddle();
+    stopLast();
+  }
+});
+
+test('delay defers an autorun but a reaction reads its initial value synchronously', () => {
+  vi.useFakeTimers();
+  const source = observable.box(0);
+  const seen: number[] = [];
+  const pairs: [number, number][] = [];
+  const read = vi.fn(() => source.get());
+  const stopView = autorun(() => seen.push(source.get()), { delay: 10 });
+  const stopEffect = reaction(read, (next, previous) => pairs.push([previous, next]), {
+    delay: 10,
+  });
+  try {
+    expect(read).toHaveBeenCalledOnce();
+    source.set(1);
+    source.set(2);
+    vi.advanceTimersByTime(9);
+    expect(seen).toEqual([]);
+    expect(pairs).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(seen).toEqual([2]);
+    expect(pairs).toEqual([[0, 2]]);
+    source.set(3);
+    stopEffect();
+    stopView();
+    vi.advanceTimersByTime(10);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(seen).toEqual([2]);
+  } finally {
+    stopEffect();
+    stopView();
+    vi.useRealTimers();
+  }
+});

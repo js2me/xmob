@@ -80,6 +80,8 @@ export interface Graph {
   // Older v4 bundles cache a set here instead of its atom.
   [GraphKey.LastRead]?: Atom | Set<unknown>;
 }
+
+export const isFunction = (value: unknown): value is Function => typeof value === 'function';
 export const $mobx = Symbol.for('@xmob/4/a');
 // A new graph protocol must not reuse the queue of an incompatible bundle.
 export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/4')] ??= {

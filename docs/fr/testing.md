@@ -123,9 +123,11 @@ CHROME_BIN=google-chrome pnpm bench
 
 La première commande s’exécute dans Node.js. La seconde lance Chrome sans interface avec un profil temporaire. Donnez à `CHROME_BIN` le nom ou le chemin de l’exécutable Chrome.
 
-Le [script de mesure](../scripts/mobx/bench.mjs) compile les mêmes imports avec esbuild en mode production. Il teste les six ordres possibles pour les trois bibliothèques dans un nouveau processus par mesure. Après au moins 120 ms de préchauffage par cas, il chronomètre sept séries et prend leur médiane. Le tableau donne la médiane de ces six médianes en nanosecondes par opération. Plus elle est basse, plus l’exécution est rapide.
+Le [script de mesure](../scripts/mobx/bench.mjs) compile chaque bibliothèque avec esbuild en mode production. Pour comparer deux instances de `Map` de contenu identique, il utilise `comparer.structural` dans MobX 6 et `compareStructural` dans xmob et MobX 7. Il teste les six ordres possibles pour les trois bibliothèques dans un nouveau processus par mesure. Après au moins 120 ms de préchauffage par cas, il chronomètre sept séries et prend leur médiane. Le tableau donne la médiane de ces six médianes en nanosecondes par opération. Plus elle est basse, plus l’exécution est rapide.
 
 Les durées incluent le travail synchrone déclenché par la mise à jour. Modifier une clé de Map exécute son abonné. Le test groupé écrit 20 fois dans une boîte et exécute son abonné une seule fois. Le test des fichiers ajoute ou retire un chemin d’un Set observable et filtre 100 noms de fichiers.
+
+Le test de parcours d’une Map met à jour une clé existante, puis un `computed` additionne les 100 valeurs. Pour `findIndex`, `findLast`, `findLastIndex`, `some` et `every`, le prédicat examine les 100 éléments. L’élément qui permet de conclure se trouve à la fin du parcours ou est absent.
 
 Les mesures couvrent aussi la lecture directe de `computed` avec et sans `keepAlive`, la lecture répétée des dépendances, leur changement d’ordre et les opérations sur les tableaux. Dans le test des prix, un getter additionne les 100 prix après chaque changement. Dans deux autres tests, un seul `autorun` additionne 100 ou 1 000 boîtes indépendantes à chaque exécution.
 
@@ -137,36 +139,42 @@ Comparez les résultats d’une même exécution sur une machine au repos. Si le
 
 ### Résultats d’une exécution {#example-results}
 
-Nous avons comparé la compilation locale de xmob (protocole de graphe 4), MobX 6.16.1 et MobX 7.1.7 sous Linux sur un Intel Core i9-10900. Node.js 24.15.0 et Chrome 158.0.8127.107 sans interface utilisent tous deux V8. Chaque cellule donne le temps médian en nanosecondes pour une opération, réactions synchrones comprises.
+Nous avons comparé la compilation locale de xmob (protocole de graphe 4), MobX 6.16.1 et MobX 7.1.7 sous Linux sur un Intel Core i9-10900. Node.js 24.15.0 et Chrome 158.0.8127.107 sans interface utilisent tous deux V8. Chaque cellule donne le temps médian en nanosecondes pour une opération, réactions synchrones comprises. D’autres tâches utilisaient le processeur pendant les mesures. Cette charge peut expliquer de petits écarts.
 
-| Opération                                                      | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
-| -------------------------------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
-| Créer un store et lire un champ                                |     1,731 |       1,854 |       1,687 |       1,200 |         1,308 |         1,136 |
-| Incrémenter sans abonné                                        |       171 |         268 |         217 |         116 |           215 |           154 |
-| Incrémenter avec un `autorun`                                  |       355 |         579 |         441 |         267 |           405 |           333 |
-| Incrémenter avec `computed` et `autorun`                       |       533 |         973 |         693 |         435 |           651 |           566 |
-| Incrémenter avec 100 abonnés                                   |    12,052 |      25,953 |      17,551 |       9,472 |        19,609 |        14,782 |
-| Grouper 20 écritures dans une boîte                            |       265 |         939 |         451 |         237 |           855 |           320 |
-| Modifier 1 clé de Map sur 100                                  |       265 |         484 |         351 |         250 |           403 |           301 |
-| Recalculer la somme de 100 valeurs                             |       907 |       2,136 |       1,805 |         684 |         1,631 |         1,476 |
-| Basculer un chemin et filtrer 100 fichiers                     |     1,599 |       2,301 |       2,070 |       1,258 |         1,620 |         1,539 |
-| Appliquer map à 100 éléments                                   |     1,106 |       2,062 |       1,752 |         984 |         1,612 |         1,444 |
-| Filtrer 100 éléments                                           |     1,603 |       2,766 |       2,341 |       1,352 |         2,175 |         2,097 |
-| Trouver le dernier élément sur 100                             |     1,422 |       2,456 |       2,121 |       1,181 |         1,939 |         1,816 |
-| Exécuter `forEach` sur 100 éléments                            |     1,502 |       2,495 |       2,134 |       1,280 |         2,029 |         1,889 |
-| Modifier un prix et sommer 100 prix                            |     8,011 |      11,577 |      11,290 |       6,522 |         9,150 |         8,593 |
-| Lire 100 boîtes dans un `autorun`                              |     1,567 |       3,094 |       2,920 |       1,542 |         2,778 |         2,552 |
-| Lire 1 000 boîtes dans un `autorun`                            |    18,161 |      28,127 |      27,145 |      15,189 |        24,984 |        23,287 |
-| Lire un `computed` sans abonné                                 |        23 |          76 |          55 |          21 |            70 |            53 |
-| Lire la somme de 100 boîtes sans abonné                        |       503 |       2,931 |       1,794 |         466 |         3,128 |         1,513 |
-| Lire un `computed` avec `keepAlive`                            |         6 |          14 |           8 |           6 |            12 |             9 |
-| Inverser l’ordre de lecture de 100 boîtes                      |     4,601 |       3,201 |       3,008 |       4,503 |         2,880 |         2,672 |
-| Relire la même boîte après chacune des 100 lectures            |     8,851 |       3,921 |       3,783 |       8,845 |         3,439 |         3,243 |
-| Remplacer les 100 éléments d’un tableau                        |    32,468 |       3,759 |       2,061 |      23,353 |         3,261 |         1,750 |
-| Exécuter `push` puis `shift` sur 100 éléments                  |    38,629 |       1,765 |       1,065 |      30,425 |         1,192 |           807 |
-| Modifier un élément et lancer `findLastIndex` sur 100 éléments |     1,954 |       2,458 |       2,108 |       1,672 |         1,921 |         1,781 |
+| Opération                                                       | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
+| --------------------------------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
+| Créer un store et lire un champ                                 |     1,880 |       2,389 |       1,842 |       1,637 |         1,874 |         1,429 |
+| Incrémenter sans abonné                                         |       171 |         310 |         233 |         181 |           304 |           195 |
+| Incrémenter avec un `autorun`                                   |       309 |         731 |         471 |         321 |           591 |           379 |
+| Incrémenter avec `computed` et `autorun`                        |       522 |       1,199 |         761 |         581 |           958 |           641 |
+| Incrémenter avec 100 abonnés                                    |    14,804 |      30,772 |      18,524 |      12,778 |        23,587 |        17,574 |
+| Grouper 20 écritures dans une boîte                             |       227 |       1,126 |         486 |         237 |         1,109 |           365 |
+| Modifier 1 clé de Map sur 100                                   |       230 |         707 |         383 |         237 |           609 |           385 |
+| Recalculer la somme de 100 valeurs                              |       991 |       2,543 |       1,864 |         912 |         2,541 |         1,943 |
+| Basculer un chemin et filtrer 100 fichiers                      |     1,871 |       2,773 |       2,335 |       1,411 |         2,111 |         1,833 |
+| Appliquer map à 100 éléments                                    |     1,189 |       2,346 |       2,058 |       1,048 |         2,259 |         1,713 |
+| Filtrer 100 éléments                                            |     1,734 |       3,308 |       2,521 |       1,427 |         2,645 |         2,374 |
+| Trouver le 100ᵉ élément avec `find`                             |     1,487 |       2,711 |       2,294 |       1,230 |         2,415 |         2,106 |
+| Exécuter `forEach` sur 100 éléments                             |     1,529 |       3,114 |       2,344 |       1,384 |         2,395 |         2,160 |
+| Modifier un prix et sommer 100 prix                             |     9,055 |      14,136 |      11,160 |       6,770 |        13,550 |         9,944 |
+| Lire 100 boîtes dans un `autorun`                               |     1,547 |       4,758 |       3,162 |       1,634 |         4,276 |         2,866 |
+| Lire 1 000 boîtes dans un `autorun`                             |    19,280 |      39,995 |      29,444 |      16,081 |        35,146 |        25,688 |
+| Lire un `computed` sans abonné                                  |        28 |         100 |          61 |          19 |           100 |            52 |
+| Lire la somme de 100 boîtes sans abonné                         |       557 |       3,504 |       1,972 |         532 |         4,933 |         1,931 |
+| Lire un `computed` avec `keepAlive`                             |         7 |          16 |           8 |           7 |            18 |             9 |
+| Inverser l’ordre de lecture de 100 boîtes                       |     5,082 |       3,530 |       3,411 |       6,985 |         4,068 |         2,937 |
+| Relire la même boîte après chacune des 100 lectures             |     9,685 |       4,517 |       4,024 |      11,048 |         4,592 |         3,915 |
+| Remplacer les 100 éléments d’un tableau                         |    36,897 |       4,260 |       2,229 |      30,081 |         4,481 |         2,574 |
+| Exécuter `push` puis `shift` sur 100 éléments                   |     1,545 |       1,994 |       1,151 |       1,123 |         1,362 |         1,245 |
+| Modifier un élément et lancer `findLastIndex` sur 100 éléments  |     2,053 |       2,768 |       2,254 |       1,856 |         2,256 |         2,302 |
+| Modifier un élément et lancer `findIndex` sur 100 éléments      |     1,565 |       2,754 |       2,383 |       1,315 |         2,347 |         2,574 |
+| Modifier un élément et lancer `findLast` sur 100 éléments       |     2,154 |       2,835 |       2,465 |       1,968 |         2,255 |         2,467 |
+| Modifier un élément et lancer `some` sur 100 éléments           |     1,470 |       2,824 |       2,297 |       1,608 |         2,349 |         2,508 |
+| Modifier un élément et lancer `every` sur 100 éléments          |     1,536 |       2,729 |       2,399 |       1,358 |         2,348 |         2,238 |
+| Modifier une valeur et sommer les 100 valeurs de `Map.values()` |       665 |      11,287 |      10,592 |         730 |         9,854 |         9,770 |
+| Comparer la structure de deux Map identiques de 100 entrées     |     2,598 |      24,717 |      25,011 |       2,966 |        21,821 |        24,251 |
 
-Dans les deux environnements, xmob a lu la somme de 100 boîtes sans abonné plus vite que les deux versions de MobX. Inverser l’ordre des lectures ou relire plusieurs fois la même boîte a pris plus de temps avec xmob. MobX a pris le plus d’avance lors des modifications de tableaux, surtout pour `push` suivi de `shift`.
+Dans les deux environnements, xmob a mis moins de temps que les deux versions de MobX pour modifier une Map et additionner ses valeurs. MobX a été plus rapide pour remplacer les 100 éléments d’un tableau et pour relire la même boîte entre deux autres lectures. Sur les tableaux extensibles ordinaires, xmob déplace les éléments en un seul appel à la méthode native `shift()`.
 
 ## Vérifier vos modifications en local {#check-the-repository}
 

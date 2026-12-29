@@ -123,6 +123,29 @@ test('readers can reorder and release shared inputs independently', () => {
   expect(selection.values).toEqual([100, 101, 101, 50, 51, 103, 104]);
 });
 
+test('a repeated input stays local to each reader as its position changes', () => {
+  const a = observable.box(1);
+  const b = observable.box(2);
+  const c = observable.box(3);
+  const compact = observable.box(false);
+  const left = computed(() =>
+    compact.get() ? b.get() : a.get() + b.get() + a.get() + c.get(),
+  );
+  const right = computed(() => c.get() + a.get() + c.get());
+  const first = record(() => left.get());
+  const second = record(() => right.get());
+  a.set(4);
+  c.set(5);
+  compact.set(true);
+  a.set(6);
+  second.stop();
+  compact.set(false);
+  b.set(7);
+  a.set(8);
+  expect(first.values).toEqual([7, 13, 15, 2, 19, 24, 28]);
+  expect(second.values).toEqual([7, 10, 14, 16]);
+});
+
 test('a conditional graph stays in sync with direct evaluation across batches', () => {
   const plan = observable({ first: 0, second: 1, includeSecond: true });
   const data = [3, 1, 4, 1, 5];

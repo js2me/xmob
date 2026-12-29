@@ -1,3 +1,4 @@
+import { isArray } from './compare.js';
 import { transaction, isAtom, Atom, type KeyedAtom, type IAtom, type Lambda } from './graph.js';
 import { AtomKey, fail } from './shared.js';
 
@@ -47,40 +48,42 @@ export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda
 }
 
 // Object membership and map.has share a lazy index, separate from value reads.
-// Notify the old value, membership and enumeration together in the caller’s batch.
-export function changeKey(atom: Atom, key: unknown, previous?: Atom) {
-  previous?.reportChanged();
+// Notify membership and enumeration together in the caller’s batch.
+export const changeKey = (atom: Atom, key: unknown) => {
   lookup(atom)?.get(key)?.reportChanged();
   atom.reportChanged();
-}
+};
 
 export function trackKeys<T extends object>(
   source: T,
   atom: KeyedAtom,
   handlers: ProxyHandler<T>,
 ): T {
+  const fields = administration(source);
+  fields.root = atom;
   const proxy = new Proxy(source, {
     ...handlers,
     deleteProperty(target, key) {
       if (!Object.hasOwn(target, key)) return true;
-      if (!Reflect.deleteProperty(target, key)) return false;
-      transaction(() => {
-        const old = fields.get(key);
-        fields.delete(key);
-        changeKey(atom, key, old);
-      });
-      return true;
+      return (
+        Reflect.deleteProperty(target, key) &&
+        transaction(() => {
+          fields.get(key)?.reportChanged();
+          fields.delete(key);
+          changeKey(atom, key);
+          return true;
+        })
+      );
     },
     ownKeys(target) {
-      atom.reportObserved();
+      atom[AtomKey.Read]();
       return Reflect.ownKeys(target);
     },
     has(target, key) {
-      atom.reportObserved(Array.isArray(target) ? undefined : administration(atom), key);
+      if (isArray(source)) atom[AtomKey.Read]();
+      else atom.reportObserved(administration(atom), key);
       return key in target;
     },
   });
-  const fields = administration(source);
-  fields.root = atom;
   return proxy;
 }

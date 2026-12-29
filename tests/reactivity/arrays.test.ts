@@ -60,6 +60,24 @@ test('replace, remove and clear publish snapshots and return the removed element
   expect(view.values).toEqual(['1,2,1', '2,1', '5,6', '']);
 });
 
+test('shift and replace invalidate an already read computed inside the same action', () => {
+  const rows = observable.array([{ n: 1 }, { n: 2 }, { n: 3 }]);
+  const sum = computed(() => rows.reduce((total, row) => total + row.n, 0));
+  const view = record(() => sum.get());
+  const last = rows[2];
+  runInAction(() => {
+    expect(rows.shift()!.n).toBe(1);
+    expect(sum.get()).toBe(5);
+    expect(rows.replace([last, { n: 4 }])[1]).toBe(last);
+    expect(sum.get()).toBe(7);
+    expect(rows.shift()).toBe(last);
+    expect(sum.get()).toBe(4);
+  });
+  last.n++;
+  rows[0].n++;
+  expect(view.values).toEqual([6, 4, 5]);
+});
+
 test('a shallow array leaves both initial and replacement objects untouched', () => {
   const first = { n: 1 };
   const second = { n: 2 };
@@ -187,6 +205,14 @@ test('array indices use strict equality for signed zero and NaN', () => {
   expect(view.values).toEqual([0, NaN, NaN]);
 });
 
+test('shift moves the sign of zero with each element', () => {
+  const rows = observable.array([0, -0, 0]);
+  const view = record(() => rows[0]);
+  expect(rows.shift()).toBe(0);
+  expect(rows.shift()).toBe(-0);
+  expect(view.values).toEqual([0, -0, 0]);
+});
+
 test('front edits and replacement enhance inserted rows and release the removed rows', () => {
   const rows = observable.array([{ n: 1 }, { n: 2 }]);
   const first = computed(() => rows[0]?.n);
@@ -219,6 +245,45 @@ test('short-circuiting methods drop fields after an earlier match appears', () =
   expect(read).toHaveBeenCalledTimes(2);
   rows[0].ok = false;
   expect(view.values).toEqual([1, 0, 2]);
+});
+
+test.each(['some', 'every'] as const)('%s tracks only the visited prefix', (method) => {
+  const rows = observable.array([{ ok: false }, { ok: true }, { ok: false }]);
+  const read = vi.fn(() =>
+    rows[method]((row, index, all) => {
+      expect(all).toBe(rows);
+      expect(row).toBe(all[index]);
+      return method === 'some' ? row.ok : !row.ok;
+    }),
+  );
+  const match = computed(read);
+  const view = record(() => match.get());
+  rows[2].ok = true;
+  expect(read).toHaveBeenCalledOnce();
+  rows[1].ok = false;
+  rows[2].ok = false;
+  rows[0].ok = true;
+  rows[1].ok = true;
+  expect(read).toHaveBeenCalledTimes(4);
+  const first = method === 'some';
+  expect(view.values).toEqual([first, !first, first]);
+});
+
+test('findLast tracks the visited suffix and releases a removed match', () => {
+  const rows = observable.array([
+    { id: 1, ok: false },
+    { id: 2, ok: true },
+  ]);
+  const read = vi.fn(() => rows.findLast((row) => row.ok)?.id);
+  const match = computed(read);
+  const view = record(() => match.get());
+  rows[0].ok = true;
+  expect(read).toHaveBeenCalledOnce();
+  const removed = rows.pop()!;
+  removed.ok = false;
+  rows[0].ok = false;
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(view.values).toEqual([2, 1, undefined]);
 });
 
 test('reverse traversal passes the proxy to every callback and tracks mutations', () => {
