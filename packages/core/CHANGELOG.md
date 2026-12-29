@@ -1,5 +1,28 @@
 # @xmob/core
 
+## 0.1.8
+
+### Patch Changes
+
+- 8544390: Speed up `shift()` on ordinary observable arrays by moving existing values in one operation. Keep custom array factories, index getters and overridden methods on the proxy so moved objects stay observable. Track a single array read for `some`, `every`, `findIndex` and `findLast` while keeping individual observable fields read by callbacks reactive.
+
+  Speed up structural and shallow comparisons by checking keys and values in a single loop. Skip cycle tracking for primitives and identical references.
+
+  Run synchronous reactions directly and avoid copying the pending queue when it contains just one reaction.
+
+  Raise the full core gzip budget by 20 bytes to 6,676 bytes. Framework and internal reference box budgets stay unchanged.
+
+- 91669f2: Preserve enumerable callback fields when spreading observable objects or copying them with `Object.assign`. Prototype methods and fields explicitly annotated as actions or flows stay out of the copy.
+- 793625f: Breaking change. `inject(Class, ...args)` now creates a fresh model owned by the current injector. Capture `inject.factory(Class)` or `inject.lazy(() => import('./form'))` to create models later, including after `await`. Each call has its own lifetime and supports early cleanup with `using`.
+
+  Use `inject.scoped(Class)` for one service per injector and `inject.singleton(Class)` for one per application root. Migrate existing lookups to `inject.get(token)` or `inject.optional(token)`, including in nested React and Solid views. Replace `inject(DestroyRef)` with `inject.get(Injector)` for manual cleanup. Upgrade the core, renderer and Vite plugin together.
+
+  Declare typed keys with `inject.token<T>(description)` or share a key across independent bundles with `inject.token.shared<T>(id)`. Both work with existing providers and require no active injector.
+
+  Configure model dependencies with `@inject.model({ injector: root, providers: [Cart] })`. Editors suggest both fields, and you can omit either one. Each instance gets its own local providers. Tests can override either option with `createModel`.
+
+  The third argument of `component` accepts only `fallback`. React and Solid support `component(Model, view, { fallback: Loader })`. The placeholder receives the component props during SSR and hydration. The model starts after client mount.
+
 ## 0.1.7
 
 ### Patch Changes
