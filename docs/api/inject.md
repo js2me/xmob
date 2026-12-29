@@ -1,6 +1,6 @@
 # inject
 
-## Create a model or share a service {#models}
+## Ways to call inject {#models}
 
 | Call                                          | Result                                               |
 | --------------------------------------------- | ---------------------------------------------------- |
