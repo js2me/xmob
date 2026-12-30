@@ -3,7 +3,7 @@ export const isArray = Array.isArray;
 export const compareDefault = Object.is;
 
 const equal = (a: any, b: any, depth: number, seen?: Map<object, object>): boolean => {
-  if (Object.is(a, b)) return true;
+  if (compareDefault(a, b)) return true;
   if (!(a && b && typeof a === 'object' && typeof b === 'object' && depth)) return false;
   if (isArray(a) !== isArray(b) || (isArray(a) && a.length !== b.length)) return false;
   for (const Type of [Map, Set, Date, RegExp]) {
@@ -27,7 +27,7 @@ const equal = (a: any, b: any, depth: number, seen?: Map<object, object>): boole
       keys.length === other.length &&
       keys.every(
         (k: any, i: number) =>
-          (map ? Object.is(k, other[i]) : Object.hasOwn(b, k)) &&
+          (map ? compareDefault(k, other[i]) : Object.hasOwn(b, k)) &&
           equal(map ? a.get(k) : a[k], map ? b.get(k) : b[k], depth - 1, seen),
       )
     );

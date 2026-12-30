@@ -216,7 +216,7 @@ const mutators = new Set([
 
 // Save the original functions once. A later prototype override must receive the proxy.
 const prototype = Array.prototype;
-const nativeMethods = new Map<PropertyKey, unknown>(
+const nativeMethods = new Map<PropertyKey, Function>(
   [
     'forEach',
     'reduce',
@@ -230,7 +230,7 @@ const nativeMethods = new Map<PropertyKey, unknown>(
     'filter',
     'shift',
     'push',
-  ].map((key) => [key, prototype[key as keyof typeof prototype]]),
+  ].map((key) => [key, prototype[key as keyof typeof prototype] as Function]),
 );
 
 export function array<T = any>(
@@ -259,18 +259,20 @@ export function array<T = any>(
       const next = [...values];
       let count: number;
       for (count = 0; count < next.length; count++) next[count] = convert(next[count]);
-      // Exotic arrays must use the proxy to report writes if an index rejects
-      // a later assignment. Recheck even when the method was saved earlier.
+      const prev = prototype.slice.call(
+        nativePrototype === Object.getPrototypeOf(items) && !prototype.length ? items : result,
+      );
+      // A species hook in slice can lock an index. Recheck so the proxy
+      // reports partial writes even when a later assignment fails.
       const rows =
         nativePrototype === Object.getPrototypeOf(items) &&
         !prototype.length &&
         Object.isExtensible(items)
           ? items
           : result;
-      const prev = prototype.slice.call(rows);
       rows.length = count;
       for (count = 0; count < next.length; count++) rows[count] = next[count];
-      if (prev.length || count) atom.reportChanged();
+      if (count || prev.length) atom.reportChanged();
       return prev;
     });
   const result = trackKeys(items, atom, {
@@ -293,17 +295,15 @@ export function array<T = any>(
               value &&
               value === nativeMethods.get(key) &&
               receiver === result &&
-              (key === 'push' ? args.length : target.length)
+              (key === 'push'
+                ? (args = nativeMethods.get('map')!.call(args, convert)).length
+                : target.length) &&
+              nativePrototype === Object.getPrototypeOf(items) &&
+              !prototype.length &&
+              Object.isExtensible(items)
             ) {
-              if (key === 'push') args = args.map(convert);
-              if (
-                nativePrototype === Object.getPrototypeOf(items) &&
-                !prototype.length &&
-                Object.isExtensible(items)
-              ) {
-                atom.reportChanged();
-                return value.apply(target, args);
-              }
+              atom.reportChanged();
+              return value.apply(target, args);
             }
             return value.apply(receiver, args);
           });

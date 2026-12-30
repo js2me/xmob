@@ -951,6 +951,30 @@ test('a saved push converts its arguments before deciding whether it can write d
   }
 });
 
+test('a saved push still converts each item after Array.prototype.map changes', () => {
+  const rows = observable.array<{ n: number }>();
+  const push = rows.push;
+  const { map } = Array.prototype;
+  try {
+    Array.prototype.map = function () {
+      return this;
+    };
+    push({ n: 1 }, { n: 2 });
+  } finally {
+    Array.prototype.map = map;
+  }
+  expect(isObservableObject(rows[0])).toBe(true);
+  expect(isObservableObject(rows[1])).toBe(true);
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(rows[0].n));
+  try {
+    rows[0].n++;
+    expect(seen).toEqual([1, 2]);
+  } finally {
+    stop();
+  }
+});
+
 test('replace reads the complete input before mutating or notifying the array', () => {
   const rows = observable.array([1, 2]);
   const snapshots: number[][] = [];
@@ -969,6 +993,27 @@ test('replace reads the complete input before mutating or notifying the array', 
     expect(snapshots).toEqual([
       [1, 2],
       [3, 1],
+    ]);
+  } finally {
+    stop();
+  }
+});
+
+test('replace publishes partial writes when the snapshot species locks an index', () => {
+  const rows = observable.array([1, 2], { deep: false });
+  Reflect.set(rows, 'constructor', {
+    get [Symbol.species]() {
+      Object.defineProperty(rows, 1, { writable: false });
+      return Array;
+    },
+  });
+  const snapshots: number[][] = [];
+  const stop = autorun(() => snapshots.push([rows[0], rows[1]]));
+  try {
+    expect(() => rows.replace([3, 4])).toThrow(TypeError);
+    expect(snapshots).toEqual([
+      [1, 2],
+      [3, 2],
     ]);
   } finally {
     stop();

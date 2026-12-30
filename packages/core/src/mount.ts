@@ -10,10 +10,10 @@ export function afterMount(owner: Injector, start: () => void) {
   else owner.run(start);
 }
 
-function checkAbort(signal: AbortSignal, error: unknown) {
+const checkAbort = (signal: AbortSignal) => (error: unknown) => {
   if (!signal.aborted || (error !== signal.reason && (error as Error)?.name !== 'AbortError'))
     throw error;
-}
+};
 
 export function mountModel(owner: Injector, model: object) {
   if (!('onMount' in model)) return;
@@ -26,7 +26,7 @@ export function mountModel(owner: Injector, model: object) {
     };
     const result = mount.call(model, owner.signal);
     if (isFunction(result)) attach(result);
-    else result?.then?.(attach, (e) => checkAbort(owner.signal, e));
+    else result?.then?.(attach, checkAbort(owner.signal));
   });
 }
 
@@ -50,6 +50,8 @@ export function mountFetch(
   const owner = getCurrentInjector();
   if (!owner) return void run((request) => request);
   afterMount(owner, () => {
+    // A delayed request may compose a new signal after run() returns.
+    // Read it when the rejection arrives.
     let signal = owner.signal;
     run((request) => (input, init) => {
       const previous =
@@ -58,6 +60,6 @@ export function mountFetch(
           : init?.signal;
       if (previous && previous !== signal) signal = AbortSignal.any([signal, previous]);
       return request(input, { ...init, signal });
-    }).catch((error) => checkAbort(signal, error));
+    }).catch((error) => checkAbort(signal)(error));
   });
 }
