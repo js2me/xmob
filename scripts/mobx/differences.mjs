@@ -53,23 +53,6 @@ function branch({ observable, computed, runInAction, autorun }) {
   return calls;
 }
 
-function entry(early) {
-  return ({ observable, autorun, onBecomeObserved, onBecomeUnobserved }) => {
-    const data = observable.map({ a: 1 });
-    const events = [];
-    const first = early ? undefined : autorun(() => data.get('a'));
-    try {
-      onBecomeObserved(data, 'a', () => events.push('+'));
-      onBecomeUnobserved(data, 'a', () => events.push('-'));
-    } finally {
-      first?.();
-    }
-    autorun(() => data.get('a'))();
-    autorun(() => data.get('a'))();
-    return events.join('');
-  };
-}
-
 const probes = {
   'Input passed to a deep box comparer'({ observable, isObservable }) {
     const candidates = [];
@@ -112,8 +95,6 @@ const probes = {
     }
     return calls;
   },
-  'Map entry hooks before first read': entry(true),
-  'Map entry hooks across subscriptions': entry(false),
   'Structural equality of distinct object keys'(api) {
     // xmob intentionally uses key identity, even in a structural comparison.
     const compare = api.compareStructural ?? api.comparer.structural;
@@ -205,20 +186,11 @@ const probes = {
   },
 };
 
-function run(probe, api) {
-  try {
-    return probe(api);
-  } catch (error) {
-    if (error.message?.includes('/xmob/errors/5.html')) return error.message.split('\n')[0];
-    throw error;
-  }
-}
-
 // console.table truncates nested arrays. Format those without quoting scalars.
 const display = (value) => (Array.isArray(value) ? inspect(value) : value);
 const results = {};
 for (const [name, probe] of Object.entries(probes)) {
-  const xmob = run(probe, local);
+  const xmob = probe(local);
   const expected = probe(v6);
   const other = probe(v7);
   deepStrictEqual(other, expected, name);
