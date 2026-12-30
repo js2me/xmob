@@ -171,14 +171,6 @@ const probes = {
     const key = Symbol();
     return toJS(observable({ [key]: 1 }))[key] === 1;
   },
-  'Keys after extending in place'(api) {
-    const data = api.extendObservable({}, { a: 1 });
-    return readings(
-      api,
-      () => api.keys(data),
-      () => api.extendObservable(data, { b: 2 }),
-    );
-  },
   'Write-only class setter'(api) {
     class Range {
       start = 0;

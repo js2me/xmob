@@ -1,7 +1,16 @@
 import { isArray } from './compare.js';
-import { isObservable } from './metadata.js';
+import { isObservable, lookup } from './metadata.js';
 import type { IComputedValue } from './computed.js';
-import { isAtom, runInAction } from './graph.js';
+import { Atom, isAtom, runInAction } from './graph.js';
+import { AtomKey, GraphKey, state } from './shared.js';
+
+// Only objects annotated in place need an explicit read. Proxies already
+// track enumeration through ownKeys, including during a speculative render.
+function observeKeys<T>(target: T): T {
+  const fields = state[GraphKey.Active] && lookup(target);
+  if (fields && !fields.proxy) (fields.root ??= new Atom())[AtomKey.Read]();
+  return target;
+}
 
 export function keys<K>(target: Map<K, unknown>): K[];
 export function keys<T>(target: Set<T>): T[];
@@ -10,7 +19,7 @@ export function keys(target: object): string[];
 export function keys(target: any) {
   return target instanceof Map || target instanceof Set || isArray(target)
     ? [...target.keys()]
-    : Object.keys(target);
+    : Object.keys(observeKeys(target));
 }
 
 export function values<T>(
@@ -18,7 +27,7 @@ export function values<T>(
 ): T[] {
   return target instanceof Map || target instanceof Set
     ? [...target.values()]
-    : Object.values(target);
+    : Object.values(observeKeys(target));
 }
 
 export function entries<K, V>(target: Map<K, V>): [K, V][];
@@ -28,7 +37,7 @@ export function entries<T>(target: Record<string, T>): [string, T][];
 export function entries(target: any) {
   return target instanceof Map || target instanceof Set || isArray(target)
     ? [...target.entries()]
-    : Object.entries(target);
+    : Object.entries(observeKeys(target));
 }
 
 export function has(target: any, key: any) {
