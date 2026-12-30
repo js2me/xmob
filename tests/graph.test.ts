@@ -428,6 +428,32 @@ test('a nonconsecutive read after a write updates the version of the earlier inp
   }
 });
 
+test('direct atom reads and box reads share the latest version in either order', () => {
+  const box = observable.box(0);
+  const atom = getAtom(box);
+  const invalidate = vi.fn();
+  const reader = new Reaction('box', invalidate);
+  try {
+    reader.track(() => box.get());
+    reader.track(() => {
+      box.get();
+      box.set(1);
+      atom.reportObserved();
+    });
+    reader.track(() => {
+      atom.reportObserved();
+      box.set(2);
+      box.get();
+    });
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(reader.changed()).toBe(false);
+    box.set(3);
+    expect(invalidate).toHaveBeenCalledOnce();
+  } finally {
+    reader.dispose();
+  }
+});
+
 test('nested set readers subscribe independently, including after a write and a branch switch', () => {
   const paths = observable.set(['a']);
   const other = observable.set<string>();
@@ -452,4 +478,37 @@ test('nested set readers subscribe independently, including after a write and a 
   stop();
   expect(first).toEqual([true, true, false, true]);
   expect(second).toEqual([false, true, false, false]);
+});
+
+test('nested readers can reuse the same inputs at different positions and drop old branches', () => {
+  const a = observable.box(1);
+  const b = observable.box(2);
+  const c = observable.box(3);
+  const outerChange = vi.fn();
+  const innerChange = vi.fn();
+  const outer = new Reaction('outer', outerChange);
+  const inner = new Reaction('inner', innerChange);
+  try {
+    outer.track(() => a.get() + b.get());
+    outer.track(() => {
+      a.get();
+      inner.track(() => b.get() + a.get());
+      a.set(4);
+      b.get();
+      a.get();
+    });
+    expect(outer.changed()).toBe(false);
+    expect(outerChange).not.toHaveBeenCalled();
+    expect(innerChange).toHaveBeenCalledOnce();
+    inner.track(() => c.get() + b.get());
+    outer.track(() => a.get() + a.get());
+    b.set(5);
+    expect(outerChange).not.toHaveBeenCalled();
+    expect(innerChange).toHaveBeenCalledTimes(2);
+    a.set(6);
+    expect(outerChange).toHaveBeenCalledOnce();
+  } finally {
+    inner.dispose();
+    outer.dispose();
+  }
 });

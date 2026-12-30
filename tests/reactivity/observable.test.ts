@@ -5,6 +5,8 @@ import {
   extendObservable,
   get,
   has,
+  isAction,
+  isFlow,
   isObservable,
   isObservableProp,
   keys,
@@ -17,6 +19,26 @@ import {
 } from '@xmob/core';
 import { expect, test, vi } from 'vitest';
 import { record } from './record';
+
+test('a deep box infers actions and flows on initial and subsequent values', () => {
+  const callback = observable.box<() => unknown>(() => 1);
+  expect(isAction(callback.get())).toBe(true);
+  callback.set(function* () {});
+  expect(isFlow(callback.get())).toBe(true);
+});
+
+test('deep collections convert callbacks on creation and insertion', () => {
+  const fn = () => 1;
+  const rows = observable.array([fn]);
+  const map = observable.map({ a: fn });
+  const set = observable.set([fn]);
+  rows.push(fn);
+  map.set('b', fn);
+  set.add(() => 2);
+  const callbacks = [...rows, ...map.values(), ...set];
+  expect(callbacks).toHaveLength(6);
+  for (const callback of callbacks) expect(isAction(callback)).toBe(true);
+});
 
 test('a box distinguishes the absence of a value from falsy values', () => {
   const box = observable.box<number | null>();

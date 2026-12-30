@@ -120,9 +120,9 @@ const probes = {
     const snapshot = () => new Map([[{ id: 1 }, 'row']]);
     return compare(snapshot(), snapshot());
   },
-  'Stable array method references'({ observable }) {
+  'Stable push and shift references'({ observable }) {
     const rows = observable.array([]);
-    return ['push', 'shift', 'replace'].map((method) => rows[method] === rows[method]);
+    return ['push', 'shift'].map((method) => rows[method] === rows[method]);
   },
   'Snapshots during fill'(api) {
     const rows = api.observable.array([1, 2]);
@@ -147,22 +147,16 @@ const probes = {
       return result;
     });
   },
-  'Runs after same-value replace, splice, sort'(api) {
+  'Runs after same-value splice and sort'(api) {
     const rows = api.observable.array([1, 2]);
     return readings(
       api,
       () => rows.slice(),
       () => {
-        rows.replace(rows);
         rows.splice(1, 1, 2);
         rows.sort();
       },
     ).length;
-  },
-  'Length after replacing with 150k values'({ observable }) {
-    const rows = observable.array([1]);
-    rows.replace(Array.from({ length: 150_000 }, (_, i) => i));
-    return rows.length;
   },
   'Box and computed coercion'(api) {
     const item = api.observable.box(2);
@@ -184,50 +178,6 @@ const probes = {
       () => api.keys(data),
       () => api.extendObservable(data, { b: 2 }),
     );
-  },
-  'Replaced method in an observable record'(api) {
-    const data = api.observable({
-      format() {
-        return 'a';
-      },
-      get text() {
-        return this.format();
-      },
-    });
-    return readings(
-      api,
-      () => data.text,
-      () => {
-        data.format = () => 'b';
-      },
-    );
-  },
-  'Replaced function field in a class'(api) {
-    class Row {
-      render = () => 'a';
-    }
-    const data = api.makeAutoObservable(new Row());
-    return readings(
-      api,
-      () => data.render(),
-      () => {
-        data.render = () => 'b';
-      },
-    );
-  },
-  'Action and flow inference in a box'({ observable, isAction, isFlow }) {
-    const callback = observable.box(() => 1);
-    const action = isAction(callback.get());
-    callback.set(function* () {});
-    return [action, isFlow(callback.get())];
-  },
-  'Action inference in array, map and set'({ observable, isAction }) {
-    const fn = () => 1;
-    return [
-      observable.array([fn])[0],
-      observable.map({ a: fn }).get('a'),
-      ...observable.set([fn]),
-    ].map(isAction);
   },
   'Write-only class setter'(api) {
     class Range {
@@ -267,8 +217,7 @@ function run(probe, api) {
   try {
     return probe(api);
   } catch (error) {
-    if (error instanceof RangeError || error.message?.includes('/xmob/errors/5.html'))
-      return error.message.split('\n')[0];
+    if (error.message?.includes('/xmob/errors/5.html')) return error.message.split('\n')[0];
     throw error;
   }
 }

@@ -60,6 +60,52 @@ test('replace, remove and clear publish snapshots and return the removed element
   expect(view.values).toEqual(['1,2,1', '2,1', '5,6', '']);
 });
 
+test('replace handles large arrays in both directions and publishes one snapshot per call', () => {
+  const rows = observable.array([-1, -2]);
+  const input = Array.from({ length: 150_000 }, (_, i) => i);
+  const view = record(() => [rows.length, rows[0], rows[rows.length - 1]]);
+  expect(rows.replace(input)).toEqual([-1, -2]);
+  input[0] = -1;
+  expect(rows[0]).toBe(0);
+  const removed = rows.replace([7]);
+  expect(removed).toHaveLength(150_000);
+  expect(removed.every((value, index) => value === index)).toBe(true);
+  expect(view.values).toEqual([
+    [2, -1, -2],
+    [150_000, 0, 149_999],
+    [1, 7, 7],
+  ]);
+});
+
+test('replace snapshots its own input and reports nonempty replacements even when equal', () => {
+  const rows = observable.array([1, 2]);
+  const view = record(() => rows.slice());
+  const replace = rows.replace;
+  const removed = rows.replace(rows);
+  expect(removed).toEqual([1, 2]);
+  expect(removed).not.toBe(rows);
+  expect(rows.replace).toBe(replace);
+  removed[0] = 0;
+  rows.replace([1, 2]);
+  rows.replace([]);
+  rows.replace([]);
+  expect(view.values).toEqual([[1, 2], [1, 2], [1, 2], []]);
+});
+
+test('replace preserves shallow values and converts deep objects before publishing', () => {
+  const source = { n: 1 };
+  const deep = observable.array<{ n: number }>();
+  const shallow = observable.array<{ n: number }>([], { deep: false });
+  const view = record(() => deep[0]?.n);
+  shallow.replace([source]);
+  deep.replace([source]);
+  expect(shallow[0]).toBe(source);
+  expect(isObservable(deep[0])).toBe(true);
+  expect(deep[0]).not.toBe(source);
+  deep[0].n++;
+  expect(view.values).toEqual([undefined, 1, 2]);
+});
+
 test('shift and replace invalidate an already read computed inside the same action', () => {
   const rows = observable.array([{ n: 1 }, { n: 2 }, { n: 3 }]);
   const sum = computed(() => rows.reduce((total, row) => total + row.n, 0));

@@ -49,7 +49,7 @@ type Recipe =
 // Keep the recipe until resolution starts. A null recipe without an own value
 // means the factory is on the stack. A cached undefined is still a value.
 interface Binding {
-  start?: () => void;
+  [ScopeKey.Start]?: () => void;
   [ScopeKey.Recipe]: Recipe | null;
   value?: any;
 }
@@ -110,10 +110,10 @@ export class Injector implements Disposable {
   }
 
   destroy() {
+    if (this.destroyed) return;
     this.parent?.[ScopeKey.Scopes].delete(this);
     this.#definitions.clear();
     this[ScopeKey.Pending] = undefined;
-    if (this.destroyed) return;
     this.#controller.abort();
     const resources = [...this.#cleanups, ...this[ScopeKey.Scopes]];
     this.#cleanups.clear();
@@ -146,29 +146,27 @@ export class Injector implements Disposable {
     register?: Type<T>,
   ): T | null {
     assertAlive(this);
-    const { optional, self, skipSelf } = options;
+    const { self, optional, skipSelf } = options;
     if (!skipSelf) {
       const use = (token as any)[provider] as Recipe | true | undefined;
       if (use === true) return this as unknown as T;
       let entry = this.#definitions.get(token);
-      if (!entry && !this.parent && use && Object.hasOwn(token, provider))
+      if (!entry && use && !this.parent && Object.hasOwn(token, provider))
         this.#definitions.set(token, (entry = { [ScopeKey.Recipe]: use }));
       // scoped() and singleton() supply a class only when this owner has no binding.
       if (!entry && register)
         this.#definitions.set(token, (entry = { [ScopeKey.Recipe]: { useClass: register } }));
       if (entry) {
-        if (entry[ScopeKey.Recipe]) this.#resolve(entry, entry[ScopeKey.Recipe], queue);
-        if (!('value' in entry)) fail(10, token);
-        if (entry.start) {
-          if (queue) queue.add(entry.start);
-          else entry.start();
-        }
+        if (!('value' in entry))
+          this.#resolve(entry, entry[ScopeKey.Recipe] || fail(10, token), queue);
+        if (queue && entry[ScopeKey.Start]) queue.add(entry[ScopeKey.Start]);
+        else entry[ScopeKey.Start]?.();
 
         return entry.value;
       }
     }
     if ((!self || skipSelf) && this.parent)
-      return (this.parent.get as Lookup)(token, { optional, self }, queue);
+      return (this.parent.get as Lookup)(token, { self, optional }, queue);
     return optional ? null : fail(11, token);
   }
 
@@ -177,8 +175,7 @@ export class Injector implements Disposable {
     // Construction and deferred startup own the same resources. If either fails,
     // undo only this service, preserving successfully resolved nested providers.
     const resources: Resources = [];
-    const attempt = (work: () => void) => {
-      const outer = this.#rollback;
+    const attempt = (work: () => void, outer = this.#rollback) => {
       this.#rollback = resources;
       try {
         work();
@@ -213,12 +210,11 @@ export class Injector implements Disposable {
     }
     // Another view may commit the same service after its first requester was discarded.
     if (tasks?.size) {
-      const start = () => {
-        if (entry.start !== start) return;
-        entry.start = undefined;
+      const start = (entry[ScopeKey.Start] = () => {
+        if (entry[ScopeKey.Start] !== start) return;
+        entry[ScopeKey.Start] = undefined;
         attempt(() => this.#start(tasks));
-      };
-      entry.start = start;
+      });
     }
   }
 

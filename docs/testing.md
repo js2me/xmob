@@ -131,7 +131,7 @@ The map traversal test overwrites one existing value and sums all 100 values in 
 
 The benchmarks also cover direct `computed` reads with and without `keepAlive`, repeated and reordered dependencies, and array operations. One getter sums `price` across 100 objects after one field changes. Two other tests use one `autorun` to sum 100 or 1,000 independent boxes per run.
 
-Why does read order matter? Each reaction keeps a list of sources and their versions. If the next run reads them in the same order, xmob reuses the subscriptions and updates only the versions that changed. The sum still visits every item. The list costs memory per dependency, and changing the order can reduce the time saved.
+Each reaction records which sources it reads and their versions. Repeated reads of the same source share one subscription, even when other reads occur in between. Reading the same sources in reverse order reuses the subscriptions. Summing a list still visits every item.
 
 The timer excludes setup, cleanup and assertions. Each case checks both the result and how often subscribers ran, so missing an update fails the test.
 
@@ -139,42 +139,42 @@ Compare results from the same run on an idle machine. Repeat the run if the numb
 
 ### Results from one run {#example-results}
 
-We ran the local xmob build (graph protocol 4), MobX 6.16.1 and MobX 7.1.7 on Linux with an Intel Core i9-10900. Node.js 24.15.0 and headless Chrome 158.0.8127.107 both use V8. Each cell gives the median time in nanoseconds for one operation, including synchronous reactions. Other processes were using the CPU during these runs. Small differences can be due to background load.
+We ran the local xmob build (graph protocol 4), MobX 6.16.1 and MobX 7.1.11 on Linux with an Intel Core i9-10900. Node.js 24.15.0 and headless Chrome 158.0.8127.107 both use V8. Each cell gives the median time in nanoseconds for one operation, including synchronous reactions. Other processes were using the CPU during these runs. Small differences can be due to background load.
 
 | Operation                                               | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
 | ------------------------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
-| Create a store and read one field                       |     1,880 |       2,389 |       1,842 |       1,637 |         1,874 |         1,429 |
-| Increment without subscribers                           |       171 |         310 |         233 |         181 |           304 |           195 |
-| Increment with one `autorun`                            |       309 |         731 |         471 |         321 |           591 |           379 |
-| Increment with `computed` and `autorun`                 |       522 |       1,199 |         761 |         581 |           958 |           641 |
-| Increment with 100 subscribers                          |    14,804 |      30,772 |      18,524 |      12,778 |        23,587 |        17,574 |
-| Batch 20 box writes                                     |       227 |       1,126 |         486 |         237 |         1,109 |           365 |
-| Update one of 100 map keys                              |       230 |         707 |         383 |         237 |           609 |           385 |
-| Recompute the sum of 100 items                          |       991 |       2,543 |       1,864 |         912 |         2,541 |         1,943 |
-| Update a `Set` and filter 100 strings                   |     1,871 |       2,773 |       2,335 |       1,411 |         2,111 |         1,833 |
-| Map 100 items                                           |     1,189 |       2,346 |       2,058 |       1,048 |         2,259 |         1,713 |
-| Filter 100 items                                        |     1,734 |       3,308 |       2,521 |       1,427 |         2,645 |         2,374 |
-| Use `find` to match item 100                            |     1,487 |       2,711 |       2,294 |       1,230 |         2,415 |         2,106 |
-| Run `forEach` on 100 items                              |     1,529 |       3,114 |       2,344 |       1,384 |         2,395 |         2,160 |
-| Update one field and sum `price` across 100 objects     |     9,055 |      14,136 |      11,160 |       6,770 |        13,550 |         9,944 |
-| Read 100 boxes in one `autorun`                         |     1,547 |       4,758 |       3,162 |       1,634 |         4,276 |         2,866 |
-| Read 1,000 boxes in one `autorun`                       |    19,280 |      39,995 |      29,444 |      16,081 |        35,146 |        25,688 |
-| Read `computed` without subscribers                     |        28 |         100 |          61 |          19 |           100 |            52 |
-| Read the sum of 100 boxes without subscribers           |       557 |       3,504 |       1,972 |         532 |         4,933 |         1,931 |
-| Read `computed` with `keepAlive`                        |         7 |          16 |           8 |           7 |            18 |             9 |
-| Reverse the order of 100 box reads                      |     5,082 |       3,530 |       3,411 |       6,985 |         4,068 |         2,937 |
-| Read the same box after each of 100 reads               |     9,685 |       4,517 |       4,024 |      11,048 |         4,592 |         3,915 |
-| Replace 100 array items                                 |    36,897 |       4,260 |       2,229 |      30,081 |         4,481 |         2,574 |
-| Run `push` and `shift` on 100 items                     |     1,545 |       1,994 |       1,151 |       1,123 |         1,362 |         1,245 |
-| Change an item and run `findLastIndex` on 100 items     |     2,053 |       2,768 |       2,254 |       1,856 |         2,256 |         2,302 |
-| Change an item and run `findIndex` on 100 items         |     1,565 |       2,754 |       2,383 |       1,315 |         2,347 |         2,574 |
-| Change an item and run `findLast` on 100 items          |     2,154 |       2,835 |       2,465 |       1,968 |         2,255 |         2,467 |
-| Change an item and run `some` on 100 items              |     1,470 |       2,824 |       2,297 |       1,608 |         2,349 |         2,508 |
-| Change an item and run `every` on 100 items             |     1,536 |       2,729 |       2,399 |       1,358 |         2,348 |         2,238 |
-| Change one value and sum 100 entries via `Map.values()` |       665 |      11,287 |      10,592 |         730 |         9,854 |         9,770 |
-| Structurally compare two equal 100-entry maps           |     2,598 |      24,717 |      25,011 |       2,966 |        21,821 |        24,251 |
+| Create a store and read one field                       |     1,554 |       1,737 |       1,662 |       1,084 |         1,263 |         1,129 |
+| Increment without subscribers                           |       156 |         255 |         207 |         117 |           207 |           150 |
+| Increment with one `autorun`                            |       373 |         588 |         432 |         280 |           403 |           332 |
+| Increment with `computed` and `autorun`                 |       568 |         958 |         674 |         463 |           635 |           525 |
+| Increment with 100 subscribers                          |    14,438 |      24,897 |      17,348 |      12,887 |        18,941 |        13,677 |
+| Batch 20 box writes                                     |       270 |         878 |         441 |         266 |           803 |           302 |
+| Update one of 100 map keys                              |       276 |         472 |         370 |         265 |           390 |           312 |
+| Recompute the sum of 100 items                          |       950 |       2,050 |       1,724 |         728 |         1,586 |         1,454 |
+| Update a `Set` and filter 100 strings                   |     1,785 |       2,194 |       2,070 |       1,423 |         1,588 |         1,546 |
+| Map 100 items                                           |     1,103 |       1,994 |       1,701 |       1,023 |         1,549 |         1,438 |
+| Filter 100 items                                        |     1,615 |       2,640 |       2,226 |       1,375 |         2,117 |         2,011 |
+| Use `find` to match item 100                            |     1,416 |       2,338 |       2,023 |       1,190 |         1,884 |         1,755 |
+| Run `forEach` on 100 items                              |     1,502 |       2,358 |       2,040 |       1,305 |         1,967 |         1,845 |
+| Update one field and sum `price` across 100 objects     |     7,909 |      11,053 |      11,059 |       6,430 |         8,777 |         8,809 |
+| Read 100 boxes in one `autorun`                         |     1,755 |       2,925 |       3,032 |       1,707 |         2,671 |         2,894 |
+| Read 1,000 boxes in one `autorun`                       |    16,669 |      25,932 |      27,816 |      15,983 |        23,583 |        26,295 |
+| Read `computed` without subscribers                     |        20 |          76 |          58 |          14 |            67 |            56 |
+| Read the sum of 100 boxes without subscribers           |       435 |       2,729 |       2,164 |         416 |         2,977 |         1,951 |
+| Read `computed` with `keepAlive`                        |         6 |          14 |           7 |           6 |            12 |             9 |
+| Reverse the order of 100 box reads                      |     1,843 |       3,120 |       3,278 |       1,787 |         2,775 |         2,956 |
+| Read the same box after each of 100 reads               |     2,569 |       3,772 |       4,110 |       2,203 |         3,364 |         3,534 |
+| Replace 100 array items                                 |       929 |       3,563 |       1,954 |         717 |         3,284 |         1,711 |
+| Run `push` and `shift` on 100 items                     |       838 |       1,610 |       1,017 |         665 |         1,184 |           801 |
+| Change an item and run `findLastIndex` on 100 items     |     1,937 |       2,344 |       2,023 |       1,666 |         1,879 |         1,723 |
+| Change an item and run `findIndex` on 100 items         |     1,432 |       2,347 |       2,037 |       1,216 |         1,952 |         1,799 |
+| Change an item and run `findLast` on 100 items          |     1,983 |       2,378 |       2,138 |       1,710 |         1,924 |         1,801 |
+| Change an item and run `some` on 100 items              |     1,435 |       2,367 |       2,085 |       1,211 |         1,932 |         1,814 |
+| Change an item and run `every` on 100 items             |     1,489 |       2,366 |       2,109 |       1,243 |         1,986 |         1,848 |
+| Change one value and sum 100 entries via `Map.values()` |       700 |       9,516 |       9,318 |         647 |         8,188 |         8,302 |
+| Structurally compare two equal 100-entry maps           |     3,158 |      20,653 |      20,025 |       3,266 |        19,030 |        18,640 |
 
-In both runs xmob took less time than either MobX version to update a map and sum its values. MobX was faster at replacing 100 array items and at reading the same box between other reads. On ordinary extensible arrays, xmob uses the native `shift()` to move existing items in one operation.
+In this run, xmob had a lower median time than MobX 7.1.11 for all 30 operations in both environments. The array benchmark replaces 100 items. A separate compatibility test checks that `replace()` accepts 150,000 items and returns the previous values.
 
 ## Check your changes locally {#check-the-repository}
 

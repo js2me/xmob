@@ -44,13 +44,19 @@ export const enum GraphKey {
   LastWrite = 'w',
   LastRead = 'l',
 }
+export const enum AnnotationKey {
+  Wrap = 'f',
+}
 export const enum ScopeKey {
+  Start = 'a',
   Recipe = 'r',
   Scopes = 'c',
   Constructing = 'm',
   Pending = 't',
 }
 export const enum AtomKey {
+  Primary = 'p',
+  ReadVersion = 'n',
   Live = 'a',
   Read = 'g',
   Observed = 'o',
@@ -63,7 +69,6 @@ export const enum ReactionKey {
   Dirty = 'd',
   Output = 'o',
   Inputs = 'c',
-  Matched = 'i',
 }
 
 // Bundles in one realm share the graph and current call stack. Each root owns its services.

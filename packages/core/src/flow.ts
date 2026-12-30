@@ -1,4 +1,4 @@
-import { Wrapper, wrappers } from './action.js';
+import { bindMethod, Wrapper, wrappers } from './action.js';
 import { DEV, state } from './shared.js';
 import { runInAction } from './graph.js';
 import type { CancellablePromise } from './effects.js';
@@ -17,23 +17,19 @@ export const isFlowCancellationError = (error: unknown): error is FlowCancellati
 export const flowResult = <T>(result: Generator<any, T, any> | CancellablePromise<T>) =>
   result as CancellablePromise<T>;
 
-export function flowBound(
+export const flowBound: (
   fn: GeneratorFn,
   context: ClassMethodDecoratorContext<any, GeneratorFn>,
-) {
-  context.addInitializer(function (this: any) {
-    this[context.name] = flow(fn.bind(this));
-  });
-}
+) => void = /* @__PURE__ */ bindMethod(wrapFlow);
 
-export function flow(
+export function wrapFlow(
   fn: GeneratorFn,
   context: ClassMethodDecoratorContext<any, GeneratorFn>,
 ): any;
-export function flow<Args extends any[], T>(
+export function wrapFlow<Args extends any[], T>(
   fn: (...args: Args) => Generator<any, T, any>,
 ): (...args: Args) => CancellablePromise<T>;
-export function flow(fn: GeneratorFn): any {
+export function wrapFlow(fn: GeneratorFn): any {
   function execute(this: unknown) {
     if (DEV) state.devtools?.trace('flow', fn, this, execute);
     const iterator = (fn as Function).apply(this, arguments) as Generator;
@@ -76,4 +72,4 @@ export function flow(fn: GeneratorFn): any {
   return execute;
 }
 
-flow.bound = flowBound;
+export const flow = /* @__PURE__ */ Object.assign(wrapFlow, { bound: flowBound });

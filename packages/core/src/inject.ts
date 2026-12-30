@@ -57,9 +57,9 @@ function create<C extends Model>(
     // The injector has already captured any original disposer. 'using' closes
     // this one child and subsequent parent cleanup cannot dispose it twice.
     Object.defineProperty(model, dispose, {
+      value: () => owner.destroy(),
       configurable: true,
       enumerable: false,
-      value: () => owner.destroy(),
     });
     mountModel(owner, model);
     if (queue) {
@@ -86,19 +86,14 @@ export function bindInjection(
   stage?: Stage,
 ) {
   function read<T>(
-    owner: Injector,
     token: Token<T>,
     options?: InjectOptions,
     register?: Type<T>,
+    owner = context(),
   ) {
     const value = (owner.get as Lookup)(token, options, queue, register);
     afterRead?.();
     return value;
-  }
-  function get<T>(token: Token<T>, options?: InjectOptions & { optional?: false }): T;
-  function get<T>(token: Token<T>, options?: InjectOptions): T | null;
-  function get<T>(token: Token<T>, options?: InjectOptions): T | null {
-    return read(context(), token, options);
   }
 
   return Object.assign(
@@ -115,21 +110,21 @@ export function bindInjection(
       /** Create a typed key. Use token.shared for a key shared across bundles. */
       token,
       /** Resolve the nearest registered provider without creating a local binding. */
-      get,
+      get: read as Injector['get'],
       /** Read the nearest binding, returning null only for a missing provider. */
       optional<T>(token: Token<T>, options?: Omit<InjectOptions, 'optional'>) {
-        return get(token, { ...options, optional: true });
+        return read(token, { ...options, optional: true });
       },
       /** Share one service with the current injector and its consumers. */
       scoped<T>(Class: Type<T>): T {
-        return read(context(), Class, undefined, Class) as T;
+        return read(Class, undefined, Class) as T;
       },
       /** Resolve the class once per root, including a separate root for each SSR request. */
       singleton<T>(Class: Type<T>): T {
         let root = context();
         assertAlive(root);
         while (root.parent) root = root.parent;
-        return read(root, Class, undefined, Class) as T;
+        return read(Class, undefined, Class, root) as T;
       },
       /** Capture the owner now and create a fresh model on every call. */
       factory<C extends Model>(Class: C) {
@@ -142,24 +137,21 @@ export function bindInjection(
         let pending: Promise<C | undefined> | undefined;
         return async (...args: ConstructorParameters<C>): Promise<Owned<C>> => {
           assertAlive(owner);
-          if (!pending) {
-            let unlink!: () => void;
-            // Only cache the constructor. Settle cancellation with void so an unresolved
-            // import cannot retain the abort reason's stack and the closed owner.
-            pending = Promise.race([
-              load(),
-              new Promise<void>((resolve) => {
-                unlink = owner.onDestroy(resolve);
-              }),
-            ])
-              .then((module) => (isFunction(module) ? module : module?.default))
-              .finally(unlink)
-              .catch((error) => {
-                pending = undefined;
-                throw error;
-              });
-          }
-          const Class = await pending;
+          let unlink!: () => void;
+          // Only cache the constructor. Settle cancellation with void so an unresolved
+          // import cannot retain the abort reason's stack and the closed owner.
+          const Class = await (pending ??= Promise.race([
+            load(),
+            new Promise<void>((resolve) => {
+              unlink = owner.onDestroy(resolve);
+            }),
+          ])
+            .then((module) => (isFunction(module) ? module : module?.default))
+            .finally(unlink)
+            .catch((error) => {
+              pending = undefined;
+              throw error;
+            }));
           // A cancellation always aborts the signal before settling the race.
           owner.signal.throwIfAborted();
           return create(owner, Class!, args);
@@ -171,5 +163,5 @@ export function bindInjection(
 
 /** Create a new model owned by the current injector. Use inject.get for provider lookup. */
 export const inject: ReturnType<typeof bindInjection> = /* @__PURE__ */ bindInjection(
-  () => getCurrentInjector() ?? fail(8),
+  () => getCurrentInjector() || fail(8),
 );

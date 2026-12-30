@@ -293,6 +293,17 @@ test('the bounded trace is opt-in, attributes detached arrow handlers and expire
     expect(result.events[2]).toMatchObject({ label: 'toggle', modelId: result.selected });
     expect(result.events[3]).toMatchObject({ label: 'enabled', readers: 1 });
     expect(read(session, { after: result.sequence }).events).toEqual([]);
+    const method = field(group(result, 'Methods'), 'toggle');
+    expect(method).toMatchObject({ kind: 'action', callable: true });
+    scope.model.toggle = () => {
+      scope.model.enabled = false;
+    };
+    const detached = scope.model.toggle;
+    detached();
+    expect(read(session, { after: result.sequence }).events).toContainEqual(
+      expect.objectContaining({ kind: 'action', label: 'toggle', modelId: result.selected }),
+    );
+    expect(scope.model.enabled).toBe(false);
     for (let i = 0; i < 400; i++) handler();
     expect(registry.events.length).toBeLessThanOrEqual(256);
     expect(registry.events.at(-1)?.label).toBe('toggle view');
@@ -304,6 +315,31 @@ test('the bounded trace is opt-in, attributes detached arrow handlers and expire
     expect(registry.sequence).toBe(end);
   } finally {
     stop();
+    scope.destroy();
+  }
+});
+
+test('the inspector can call a flow assigned to a previously synchronous field', async () => {
+  class Task {
+    run: () => unknown = () => 1;
+    constructor() {
+      makeAutoObservable(this);
+    }
+  }
+  const scope = createModel(Task, {});
+  const panel = new Inspector('test');
+  try {
+    const method = () => field(group(read(panel), 'Methods'), 'run');
+    expect(method().kind).toBe('action');
+    scope.model.run = function* () {
+      return 42;
+    };
+    const updated = method();
+    expect(updated.kind).toBe('flow');
+    expect(panel.execute({ kind: 'call', id: updated.id }).pending).toBe(true);
+    await Promise.resolve();
+    expect(read(panel).result?.message).toContain('42');
+  } finally {
     scope.destroy();
   }
 });

@@ -21,8 +21,8 @@ export type Resources = Array<(() => void) | Injector>;
 export function disposeAll(resources: Resources) {
   const errors = [];
   while (resources.length) {
-    const resource = resources.pop()!;
     try {
+      const resource = resources.pop()!;
       if (isFunction(resource)) resource();
       else resource.destroy();
     } catch (error) {

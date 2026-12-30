@@ -129,17 +129,17 @@ function watch<T>(
 
   function fail(e: unknown) {
     const handler = reject || options.onError;
-    if (once) stop();
     try {
-      if (handler) return untracked(() => handler(e));
+      if (once) stop();
+      if (!handler) throw e;
+      untracked(() => handler(e));
     } catch (error) {
-      e = error;
+      stop();
+      throw error;
     }
-    stop();
-    throw e;
   }
 
-  const start = () => {
+  function start() {
     queue = undefined;
     if (signal?.aborted || owner?.destroyed) return abort();
     signal?.addEventListener('abort', abort);
@@ -147,7 +147,7 @@ function watch<T>(
       timer = setTimeout(fail, options.timeout, Error('WHEN_TIMEOUT'));
     tracker[ReactionKey.Dirty] = tracker.stale = true;
     transaction(() => state[GraphKey.Queue].push(tracker));
-  };
+  }
   // Destroying a prepared model must also settle a pending when() promise.
   // Only the owner holds a disposer before activation, never an external signal.
   if (!options.manualCleanup) unregister = owner?.onDestroy(abort);
@@ -156,9 +156,9 @@ function watch<T>(
   return stop;
 }
 
-export function autorun(view: (r: IReactionContext) => unknown, options?: IAutorunOptions) {
+export const autorun = (view: (r: IReactionContext) => unknown, options?: IAutorunOptions) => {
   return watch(view, undefined, options);
-}
+};
 
 export const reaction: <T, Immediate extends boolean = false>(
   expression: (r: IReactionPublic) => T,

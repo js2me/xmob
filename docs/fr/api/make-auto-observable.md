@@ -41,6 +41,8 @@ xmob examine les propriétés propres de l’objet, puis remonte la chaîne des 
 
 Si un getter calculé appelle une méthode détectée par xmob, il dépend aussi des champs que lit la méthode. Pour exclure ces lectures, annotez explicitement la méthode avec `action`.
 
+Par défaut, xmob suit le remplacement des fonctions stockées dans des champs. Si vous remplacez `row.render`, un `autorun` qui appelle `row.render()` se relance et suit les champs que lit la nouvelle fonction. Avec `autoBind: true`, seule la fonction initiale est liée à l’instance.
+
 ## Modifier les réglages par défaut {#overrides-and-options}
 
 - Dans `overrides`, indiquez seulement les exceptions sous forme de [`AnnotationsMap<T>`](make-observable.md#annotations). Utilisez `false` pour ignorer un membre ou `observable.ref` pour suivre les remplacements tout en conservant la référence d’origine.

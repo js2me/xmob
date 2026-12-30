@@ -1,5 +1,5 @@
 import { Atom, AtomKind, atomKind, isAtom, type IEqualsComparer, equals } from './graph.js';
-import { AtomKey } from './shared.js';
+import { AtomKey, DEV, isFunction, state } from './shared.js';
 import { isArray, compareStructural } from './compare.js';
 import { fieldsKey, administration, isObservable } from './metadata.js';
 import {
@@ -9,6 +9,8 @@ import {
   ObservableSet,
   type IObservableMapInitialValues,
 } from './collections.js';
+import { wrapAction, wrappers } from './action.js';
+import { wrapFlow } from './flow.js';
 import { object, type AnnotationsMap } from './objects.js';
 
 export interface CreateObservableOptions {
@@ -38,11 +40,29 @@ function convert(value: any, collections?: Options, options?: Options, annotatio
   return proto && proto !== Object.prototype ? value : object(value, annotations, options);
 }
 
-export function enhance<T>(value: T, options?: Options): T {
-  if (options?.deep === false) return value;
-  const child = options?.shallow ? { deep: false } : undefined;
-  return value && typeof value === 'object' ? convert(value, child, child) : value;
+// Only prototype methods share a wrapper. Assigning a plain callback creates
+// a fresh action or flow, while assigning a wrapper preserves its identity.
+export function inferMethod(fn: (...args: any[]) => any, cache = true) {
+  const previous = wrappers.get(fn);
+  if (previous) {
+    if (!isFunction(previous)) return fn;
+    if (cache) return previous;
+  }
+  const next =
+    fn.constructor?.name !== 'GeneratorFunction' ? wrapAction(fn, true) : wrapFlow(fn);
+  if (cache) wrappers.set(fn, next);
+  return next;
 }
+
+export const enhance = <T>(value: T, options?: Options): T => {
+  if (!value || options?.deep === false) return value;
+  if (typeof value === 'object') {
+    const child = options?.shallow ? { deep: false } : undefined;
+    return convert(value, child, child);
+  }
+  if (isFunction(value)) return inferMethod(value as (...args: any[]) => any, false) as T;
+  return value;
+};
 
 // Reuse the same accessors across instances without retaining arbitrary keys.
 const descriptors = /* @__PURE__ */ new Map<PropertyKey, PropertyDescriptor>();
@@ -133,7 +153,7 @@ function createObservable<T extends object>(
 function createObservable<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
 function createObservable(value: any, args?: any, options?: CreateObservableOptions): any {
   if (typeof args?.kind === 'string') return observableDeep(value, args);
-  return value && typeof value === 'object'
+  return typeof value === 'object' && value
     ? convert(value, args, options, args)
     : box(value, args);
 }
@@ -174,6 +194,7 @@ export class Box<T> extends Atom implements IObservableValue<T> {
   constructor(value: T, wrap?: typeof enhance, options?: Options) {
     super();
     value = wrap ? wrap(value, options) : value;
+    if (DEV) state.devtools?.callback?.(this, value);
     this.get = () => {
       this[AtomKey.Read]();
       return value;
@@ -182,6 +203,7 @@ export class Box<T> extends Atom implements IObservableValue<T> {
       // Compare the original input so rejected writes skip deep conversion.
       if (!equals(value, next, options?.equals)) {
         value = wrap ? wrap(next, options) : next;
+        if (DEV) state.devtools?.callback?.(this, value);
         this.reportChanged();
       }
     };

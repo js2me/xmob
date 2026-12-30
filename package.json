@@ -47,7 +47,7 @@
     "esbuild": "^0.28.2",
     "jsdom": "^27.4.0",
     "mobx6": "npm:mobx@6.16.1",
-    "mobx7": "npm:mobx@7.1.7",
+    "mobx7": "npm:mobx@7.1.11",
     "msw": "^2.15.0",
     "prettier": "^3.6.2",
     "react": "^19.2.0",
