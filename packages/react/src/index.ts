@@ -3,6 +3,7 @@ import { forwardRef, memo, useState } from 'react';
 import type {
   ForwardRefRenderFunction,
   FunctionComponent,
+  NamedExoticComponent,
   PropsWithoutRef,
   ReactNode,
 } from 'react';
@@ -33,9 +34,23 @@ function copyStatics<T extends object>(source: object, target: T): T {
   return target;
 }
 
+// React 18's FunctionComponent and forwardRef both include defaultProps?: Partial<P>.
+// JSX makes every key in defaultProps optional, so keep only the defaults actually declared.
+type React18Component<P, D> = NamedExoticComponent<P> &
+  Omit<FunctionComponent<P>, 'defaultProps'> & {
+    defaultProps: { [K in keyof D as {} extends Pick<D, K> ? never : K]: D[K] };
+  };
+
+// React 19 no longer supplies defaultProps for function components.
+type ObserverComponent<P, C> = 'defaultProps' extends keyof FunctionComponent
+  ? C extends { defaultProps: infer D }
+    ? React18Component<P, D>
+    : FunctionComponent<P>
+  : FunctionComponent<P>;
+
 export function observer<P extends object, C extends object = object>(
   Component: FunctionComponent<P> & C,
-): FunctionComponent<P> & Omit<C, keyof typeof reactStatics | symbol>;
+): ObserverComponent<P, C> & Omit<C, keyof typeof reactStatics | 'defaultProps' | symbol>;
 export function observer<P extends object>(Component: FunctionComponent<P>) {
   const name = Component.displayName || Component.name || 'Observer';
   const { $$typeof, render } = Component as {

@@ -101,6 +101,17 @@ test('observer keeps the parts of a compound component on the memo wrapper', asy
   expect(container.textContent).toBe('ScenarioStepsRun');
 });
 
+test('observer keeps props required when React 19 ignores function defaultProps', () => {
+  const View = ({ title }: { title: string }) => <h1>{title.toUpperCase()}</h1>;
+  View.defaultProps = { title: 'Dialog' };
+  const Heading = observer(View);
+
+  // @ts-expect-error React 19 does not supply the missing title.
+  const missing = <Heading />;
+  expect(missing.props).not.toHaveProperty('title');
+  expect(renderToString(<Heading title="Steps" />)).toBe('<h1>STEPS</h1>');
+});
+
 test('observer copies static descriptors without reading getters or replacing React fields', () => {
   const get = vi.fn(() => 'lazy');
   const View = Object.assign(() => null, {
