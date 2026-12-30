@@ -8,7 +8,8 @@ import { errorText } from './values.js';
 const key = Symbol.for(bridgeKey);
 if (!Object.hasOwn(globalThis, key)) {
   const documentId = String(performance.timeOrigin);
-  const clients = new Map<string, { inspector: Inspector; timer: number }>();
+  type Client = { inspector: Inspector; timer: number; recording: boolean };
+  const clients = new Map<string, Client>();
   let graph: object | undefined;
   let registry: ReturnType<typeof getRegistry>;
   let activity: GraphActivity | undefined;
@@ -39,19 +40,30 @@ if (!Object.hasOwn(globalThis, key)) {
     reset();
   }
 
-  function release(token: string) {
+  function release(token: string, suspend = false) {
     const client = clients.get(token);
     if (client) {
       clearTimeout(client.timer);
-      client.inspector.dispose();
+      client.inspector.dispose(suspend ? registry : undefined);
       clients.delete(token);
     }
     if (!clients.size) uninstall();
+    else updateRecording();
   }
 
-  function renew(token: string, client: { timer: number }) {
+  // A synchronous action can block both a poll and its expiry timer. Let the
+  // timer end the lease between tasks, never halfway through an action.
+  function updateRecording() {
+    const recording = Array.from(clients.values()).some((client) => client.recording);
+    if (registry) registry.recordUntil = recording ? Infinity : 0;
+    if (activity) activity.recording = recording;
+  }
+
+  function renew(token: string, client: Client, recording: boolean) {
     clearTimeout(client.timer);
-    client.timer = window.setTimeout(() => release(token), lease);
+    client.timer = window.setTimeout(() => release(token, true), lease);
+    client.recording = recording;
+    updateRecording();
   }
 
   function inspect({ token, document, task }: Request): Reply {
@@ -59,7 +71,7 @@ if (!Object.hasOwn(globalThis, key)) {
       if (Object.getOwnPropertyDescriptor(globalThis, key)?.value !== inspect)
         return { absent: true };
       if (task.kind === 'close') {
-        release(token);
+        release(token, task.suspend);
         return { message: 'Closed' };
       }
       const current = findGraph();
@@ -74,9 +86,8 @@ if (!Object.hasOwn(globalThis, key)) {
       }
       let client = clients.get(token);
       if (task.kind === 'keepalive') {
-        // A visible, paused panel keeps its history without reading state
-        // or extending the recorder's deadline. Never attach from a heartbeat.
-        if (client && document === documentId) renew(token, client);
+        // A paused panel keeps its history but does not own a recording lease.
+        if (client && document === documentId) renew(token, client, false);
         return { message: 'Paused' };
       }
       if (task.kind !== 'read') {
@@ -93,13 +104,13 @@ if (!Object.hasOwn(globalThis, key)) {
         if (current.key === '@xmob/4' && !('devtools' in graph)) activity = watchGraph(graph);
       }
       if (!client) {
-        client = { inspector: new Inspector(documentId, activity), timer: 0 };
+        client = { inspector: new Inspector(documentId, activity), timer: 0, recording: false };
         clients.set(token, client);
         // Start at the live edge even if another panel recorded while we were hidden.
         task = { ...task, after: undefined };
       }
       clearTimeout(idle);
-      renew(token, client);
+      renew(token, client, !task.paused);
       return client.inspector.read(current.key, graph, task);
     } catch (error) {
       release(token);

@@ -58,6 +58,8 @@ export interface Section {
 
 export interface Read {
   kind: 'read';
+  paused?: boolean;
+  pendingCall?: string;
   selected?: number;
   expanded: string[];
   watches: string[];
@@ -76,13 +78,14 @@ export interface Operation {
 export interface Request {
   token: string;
   document?: string;
-  task: Read | Operation | { kind: 'close' } | { kind: 'keepalive' };
+  task: Read | Operation | { kind: 'close'; suspend?: boolean } | { kind: 'keepalive' };
 }
 
 export interface Result {
   message: string;
   error?: boolean;
   pending?: boolean;
+  callId?: string;
   copy?: string;
 }
 

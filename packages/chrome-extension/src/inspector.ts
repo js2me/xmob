@@ -1,6 +1,7 @@
+/// <reference lib="es2023.collection" />
 import type { DevModel, DevRegistry } from '../../core/src/devtools-protocol.js';
 import type { GraphActivity } from './graph-activity.js';
-import { lease } from './protocol.js';
+import { bridgeKey } from './protocol.js';
 import type {
   ComponentInfo,
   Operation,
@@ -163,14 +164,54 @@ function describeLinks(atoms: Map<Atom, Row>) {
 const failure = (error: unknown): Result => ({ error: true, message: errorText(error) });
 const segment = (key: PropertyKey) => String(key).replaceAll('~', '~0').replaceAll('/', '~1');
 
+// A development registry outlives individual inspectors. Keep only weak key
+// identities there, never references to watched objects or their values.
+const keys = Symbol.for(bridgeKey + '/keys');
+function watchKeys(registry: DevRegistry | undefined, fallback: WeakMap<WeakKey, string>) {
+  if (!registry) return fallback;
+  const existing = Object.getOwnPropertyDescriptor(registry, keys)?.value;
+  if (existing instanceof WeakMap) return existing as WeakMap<WeakKey, string>;
+  const ids = new WeakMap<WeakKey, string>();
+  return Reflect.defineProperty(registry, keys, { value: ids, configurable: true })
+    ? ids
+    : fallback;
+}
+
+interface Call {
+  id: string;
+  result?: Result;
+}
+
+// Only a pending command needs to cross a disconnect. Leave a data-only
+// receipt on the development registry, never the inspector or the promise.
+const calls = Symbol.for(bridgeKey + '/calls');
+function leaveCall(registry: DevRegistry, call: Call) {
+  const saved: Call[] = Object.getOwnPropertyDescriptor(registry, calls)?.value ?? [];
+  // Bound abandoned receipts to the two extension surfaces.
+  Reflect.defineProperty(registry, calls, {
+    value: [call, ...saved].slice(0, 2),
+    configurable: true,
+  });
+}
+
+function takeCall(registry: DevRegistry | undefined, id: string) {
+  if (!registry) return;
+  const saved: Call[] | undefined = Object.getOwnPropertyDescriptor(registry, calls)?.value;
+  const index = saved?.findIndex((call) => call.id === id) ?? -1;
+  if (!saved || index === -1) return;
+  const [call] = saved.splice(index, 1);
+  if (!saved.length) Reflect.deleteProperty(registry, calls);
+  return call;
+}
+
 export class Inspector {
   private last?: { key: string; graph: object; request: Read };
   private identities = new WeakMap<object, number>();
   private nextIdentity = 0;
   private readonly session = Math.random().toString(36).slice(2);
   private evaluated = new Map<string, { source: number; value?: unknown; error?: string }>();
-  private symbols = new Map<symbol, number>();
-  private readonly response: { result?: Result } = {};
+  private readonly localKeys = new WeakMap<WeakKey, string>();
+  private call?: Call;
   private selected?: number;
 
   constructor(
@@ -178,10 +219,11 @@ export class Inspector {
     private readonly activity?: GraphActivity,
   ) {}
 
-  dispose() {
+  dispose(resumeOn?: DevRegistry) {
+    if (this.call && resumeOn) leaveCall(resumeOn, this.call);
+    this.call = undefined;
     this.last = undefined;
     this.evaluated.clear();
-    this.symbols.clear();
   }
 
   private identity(object: object) {
@@ -192,22 +234,42 @@ export class Inspector {
 
   // A Map/Set position changes when a sibling is removed. Keep watches bound
   // to their key without storing strong references to object keys.
-  private segment(member: Member) {
+  private segment(member: Member, registry?: DevRegistry) {
     const collection = Object.hasOwn(member, 'collectionKey');
     const key = collection ? member.collectionKey : member.key;
-    if (typeof key === 'symbol') {
-      if (!this.symbols.has(key)) this.symbols.set(key, this.symbols.size + 1);
-      return '~s' + this.symbols.get(key);
+    if (typeof key === 'symbol' || isObject(key) || typeof key === 'function') {
+      // Global symbols are not weak keys. Their registry name is already stable.
+      const name = typeof key === 'symbol' ? Symbol.keyFor(key) : undefined;
+      if (name !== undefined) return '~g' + segment(name);
+      const ids = watchKeys(registry, this.localKeys);
+      let id = ids.get(key);
+      if (!id) {
+        id = '~o' + this.session + '-' + ++this.nextIdentity;
+        ids.set(key, id);
+      }
+      return id;
     }
-    if (isObject(key) || typeof key === 'function')
-      return '~o' + this.session + '-' + this.identity(key);
     return collection ? '~k' + typeof key + '-' + segment(String(key)) : segment(member.key);
   }
 
   read(key: string, graph: object, request: Read): Snapshot {
     const snapshot = this.inspect(key, graph, request);
+    const id = request.pendingCall;
+    if (id && !this.call) this.call = takeCall(getRegistry(graph), id);
+    if (id && this.call?.id !== id) {
+      snapshot.result = {
+        callId: id,
+        error: true,
+        message: 'The method result is no longer available.',
+      };
+    } else if (this.call?.result) {
+      // A hide can discard an in-flight snapshot. Keep the result until a
+      // subsequent poll no longer requests it, without repeating the command.
+      if (id === this.call.id || this.last?.request.pendingCall !== this.call.id)
+        snapshot.result = { ...this.call.result, callId: this.call.id };
+      if (!id) this.call = undefined;
+    }
     this.last = { key, graph, request: { ...request, selected: snapshot.selected } };
-    this.response.result = undefined;
     return snapshot;
   }
 
@@ -222,7 +284,6 @@ export class Inspector {
     const registry = getRegistry(graph);
     const connected = !!registry;
     const log = registry ?? this.activity;
-    if (log) log.recordUntil = Date.now() + lease;
     const entries = new Map<number, DevModel>();
     const components: ComponentInfo[] = [];
     if (connected) {
@@ -276,7 +337,7 @@ export class Inspector {
           }
           if (model && parent === model.id + '/model' && member.value === model.props) continue;
           const { name, atom, owner } = member;
-          const id = parent + '/' + this.segment(member);
+          const id = parent + '/' + this.segment(member, registry);
           const cached = member.get && visible ? this.evaluated.get(id) : undefined;
           const evaluated = cached?.source === source ? cached : undefined;
           if (evaluated) visibleGetters.add(id);
@@ -433,7 +494,6 @@ export class Inspector {
     describeLinks(atoms);
     for (const id of this.evaluated.keys())
       if (!visibleGetters.has(id)) this.evaluated.delete(id);
-    const result = this.response.result;
     return {
       document: this.document,
       connected,
@@ -446,7 +506,6 @@ export class Inspector {
       stores: shared,
       services: roots,
       pins,
-      result,
       events: log ? log.events.filter((e) => e.seq > (request.after ?? log.sequence)) : [],
       sequence: log?.sequence ?? 0,
     };
@@ -499,19 +558,21 @@ export class Inspector {
       }
       if (task.kind === 'call' && model && row.callable && member.invoke) {
         const args = JSON.parse('[' + (task.input ?? '') + ']');
+        this.call = undefined;
         const value = model.run(() => member.invoke!(args));
         const label = member.name + '() → ';
         if (value instanceof Promise) {
-          const { response } = this;
+          const call: Call = { id: this.session + '-' + ++this.nextIdentity };
+          this.call = call;
           value.then(
             (result) => {
-              response.result = { message: label + preview(result) };
+              call.result = { message: label + preview(result) };
             },
             (error) => {
-              response.result = failure(error);
+              call.result = failure(error);
             },
           );
-          return { pending: true, message: member.name + '() pending' };
+          return { pending: true, callId: call.id, message: member.name + '() pending' };
         }
         return { message: label + preview(value) };
       }

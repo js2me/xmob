@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
+import { createDevTools } from '../packages/core/src/devtools.js';
 import { watchGraph } from '../packages/chrome-extension/src/graph-activity.js';
 import {
   bridgeKey,
@@ -21,7 +22,8 @@ async function install(graph: object) {
   await import('../packages/chrome-extension/src/page.js');
   const send = Reflect.get(globalThis, bridge) as (request: Request) => Snapshot;
   return {
-    read: (token: string, after?: number) => send({ token, task: { ...task, after } }),
+    read: (token: string, after?: number, paused = false) =>
+      send({ token, task: { ...task, after, paused } }),
     keepAlive: (token: string, document: string) =>
       send({ token, document, task: { kind: 'keepalive' } }),
     close: (token: string) => send({ token, task: { kind: 'close' } }),
@@ -91,6 +93,31 @@ test('a paused client keeps its session without extending event recording', asyn
   close('a');
   keepAlive('a', first.document);
   expect(present()).toBe(false);
+});
+
+test('only live panels record, even when a paused panel outlasts the last live one', async () => {
+  const graph = { n: 0, q: [], r: undefined };
+  const registry = createDevTools(graph);
+  const { read, keepAlive, close } = await install({ ...graph, devtools: registry });
+  const paused = read('paused');
+  const live = read('live');
+  keepAlive('paused', paused.document);
+  // Changing wall time alone cannot run a timer in the middle of a task.
+  vi.setSystemTime(Date.now() + 3 * lease);
+  registry.trace('action', 'first');
+  expect(read('live', live.sequence).events).toMatchObject([{ label: 'first' }]);
+  close('live');
+  expect(registry.recordUntil).toBe(0);
+  registry.trace('action', 'skipped');
+  expect(read('paused', paused.sequence, true).events).toMatchObject([{ label: 'first' }]);
+  expect(registry.recordUntil).toBe(0);
+  read('paused');
+  registry.trace('action', 'resumed');
+  expect(registry.events.at(-1)?.label).toBe('resumed');
+  vi.advanceTimersByTime(lease);
+  expect(present()).toBe(false);
+  expect(registry.recordUntil).toBe(0);
+  expect(registry.events).toEqual([]);
 });
 
 test('close restores live values, leaves new owners alone and works if the page removes xmob', async () => {
@@ -183,4 +210,28 @@ test('only trace metadata is retained, including for repeated writes and nested 
   expect(result.events.length).toBeLessThanOrEqual(256);
   expect(result.sequence).toBe(504);
   expect(read('a', result.sequence).events).toEqual([]);
+});
+
+test('a failed trace cannot interrupt the last write or batch cleanup', () => {
+  const graph = { n: 0, q: [], w: undefined as unknown };
+  const recorder = watchGraph(graph)!;
+  recorder.recording = true;
+  const atom = { [Symbol.for('@xmob/4/a')]: 2, version: 1 };
+  graph.w = atom;
+  const events = recorder.events;
+  // Simulate a page where appending to the trace fails.
+  const push = vi.spyOn(events, 'push').mockImplementationOnce(() => {
+    throw new Error('Cannot append to the log');
+  });
+  try {
+    atom.version++;
+    void graph.w;
+    graph.w = undefined;
+    expect(graph.w).toBeUndefined();
+    graph.n++;
+    expect(events.map((event) => event.seq)).toEqual([1, 2]);
+  } finally {
+    push.mockRestore();
+    recorder.dispose();
+  }
 });

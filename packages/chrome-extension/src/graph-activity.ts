@@ -26,12 +26,21 @@ export function watchGraph(graph: object) {
   let depth: number = actions.value;
   let last = write?.value;
   let version: number | undefined;
+  let repeat: DevEvent | undefined;
+  const events: DevEvent[] = [];
+  let sequence = 0;
   const atomKey = Symbol.for('@xmob/4/a');
   const activity = {
     session: Math.random().toString(36).slice(2),
-    events: [] as DevEvent[],
-    sequence: 0,
-    recordUntil: 0,
+    recording: false,
+    get events() {
+      flush();
+      return events;
+    },
+    get sequence() {
+      flush();
+      return sequence;
+    },
     // Runtime reads data descriptors only. Never invoke a foreign getter.
     value(field?: PropertyDescriptor) {
       if (field?.get === getDepth) return depth;
@@ -39,8 +48,9 @@ export function watchGraph(graph: object) {
       return field?.value;
     },
     dispose() {
-      activity.recordUntil = 0;
-      activity.events.length = 0;
+      activity.recording = false;
+      repeat = undefined;
+      events.length = 0;
       if (descriptor(queue, 'push')?.value === push) Reflect.deleteProperty(queue, 'push');
       const n = descriptor(graph, 'n');
       const w = descriptor(graph, 'w');
@@ -65,12 +75,34 @@ export function watchGraph(graph: object) {
     return ids.get(value);
   }
 
-  function record(kind: DevEvent['kind'], label: string) {
-    const at = Date.now();
-    if (at >= activity.recordUntil) return;
-    const events = activity.events;
-    if (events.length >= 256) events.splice(0, 64);
-    events.push({ seq: ++activity.sequence, at, kind, label, depth, pending: queue.length });
+  function append(event: DevEvent) {
+    try {
+      if (events.length >= 256) events.splice(0, 64);
+      events.push(event);
+      sequence = event.seq;
+    } catch {
+      // Flushing a repeated write must never interrupt the app's batch cleanup.
+    }
+  }
+
+  function flush() {
+    if (repeat) append(repeat);
+    repeat = undefined;
+  }
+
+  function record(kind: DevEvent['kind'], label: string, tentative = false) {
+    if (!activity.recording) return;
+    flush();
+    const event = {
+      seq: sequence + 1,
+      at: Date.now(),
+      kind,
+      label,
+      depth,
+      pending: queue.length,
+    };
+    if (tentative) repeat = event;
+    else append(event);
   }
 
   function getDepth() {
@@ -86,16 +118,14 @@ export function watchGraph(graph: object) {
     depth = next;
   }
 
-  // Atom.reportChanged increments version before checking the last notified
-  // atom. A second write in the same batch reads w without assigning it again.
-  function observeWrite() {
-    if (!last || !activity.recordUntil) return;
+  function observeWrite(tentative = false) {
+    if (!last || !activity.recording) return;
     try {
       if (!descriptor(last, atomKey)?.value) return;
       const next = descriptor(last, 'version')?.value;
       if (typeof next === 'number' && next !== version) {
         version = next;
-        record('write', 'Observable #' + id(last));
+        record('write', 'Observable #' + id(last), tentative);
       }
     } catch {
       // A proxy can refuse reflection. Never interrupt a write.
@@ -103,11 +133,18 @@ export function watchGraph(graph: object) {
   }
 
   function getLast() {
-    observeWrite();
+    // reportChanged reads w for a subscribed atom. A changed version on the
+    // previous atom can also come from a write after its last reader left.
+    flush();
+    observeWrite(true);
     return last;
   }
 
   function setLast(next: unknown) {
+    // A different atom immediately replaces w. Only a read without that
+    // assignment confirms a repeated write. Clearing w ends the batch.
+    if (next) repeat = undefined;
+    else flush();
     last = next;
     version = undefined;
     observeWrite();
@@ -115,7 +152,7 @@ export function watchGraph(graph: object) {
 
   function push(this: unknown[], ...items: unknown[]) {
     const length = Array.prototype.push.apply(this, items);
-    if (activity.recordUntil && this === queue) {
+    if (activity.recording && this === queue) {
       for (const item of items) {
         if (typeof item !== 'object' || !item) continue;
         try {

@@ -82,6 +82,7 @@ export function useInspection(connection?: Connection) {
           setLimits({});
           setPins([]);
           setEvents([]);
+          options.current.pendingCall = undefined;
           setMessage(undefined);
         } else {
           if (
@@ -91,7 +92,10 @@ export function useInspection(connection?: Connection) {
             setEvents([]);
           if (reply.events.length) setEvents((list) => [...list, ...reply.events].slice(-300));
           setPins((previous) => sample(previous, reply.pins));
-          if (reply.result) setMessage(reply.result);
+          if (reply.result && reply.result.callId === options.current.pendingCall) {
+            options.current.pendingCall = undefined;
+            setMessage(reply.result);
+          }
         }
         last.current = reply;
         setError(undefined);
@@ -116,6 +120,7 @@ export function useInspection(connection?: Connection) {
 
   useEffect(() => {
     if (!connection) return;
+    options.current.paused = paused;
     let timer: number | undefined;
     function hide() {
       clearInterval(timer);
@@ -163,7 +168,7 @@ export function useInspection(connection?: Connection) {
   const watches = JSON.stringify(watchIds);
   useEffect(() => {
     options.current = {
-      kind: 'read',
+      ...options.current,
       expanded,
       selected,
       limits,
@@ -195,6 +200,7 @@ export function useInspection(connection?: Connection) {
         throw new Error('The document changed. Refresh and try again.');
       if (task.kind === 'copy' && typeof result.copy === 'string' && !disposed.current)
         await connection.copy(result.copy);
+      if (task.kind === 'call') options.current.pendingCall = result.callId;
       setMessage(result);
       return !result.error;
     } catch (e) {

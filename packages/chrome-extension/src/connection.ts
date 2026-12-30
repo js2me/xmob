@@ -108,7 +108,8 @@ export class Connection {
   }
 
   private release(token: string) {
-    void this.send({ token, task: { kind: 'close' } }).catch(() => {});
+    const suspend = this.alive && this.target === 'devtools';
+    void this.send({ token, task: { kind: 'close', suspend } }).catch(() => {});
   }
 }
 
