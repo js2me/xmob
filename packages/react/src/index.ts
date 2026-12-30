@@ -15,9 +15,27 @@ export function useObserver<T>(render: () => T, name = 'Observer'): T {
   return useTrackedRender(render, name);
 }
 
-export function observer<P extends object>(
-  Component: FunctionComponent<P>,
-): FunctionComponent<P>;
+// Keep React's own memo and forwardRef fields on the wrapper.
+const reactStatics = {
+  $$typeof: true,
+  render: true,
+  compare: true,
+  type: true,
+  displayName: true,
+};
+
+function copyStatics<T extends object>(source: object, target: T): T {
+  for (const key of Object.keys(source)) {
+    if (!Object.hasOwn(reactStatics, key)) {
+      Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)!);
+    }
+  }
+  return target;
+}
+
+export function observer<P extends object, C extends object = object>(
+  Component: FunctionComponent<P> & C,
+): FunctionComponent<P> & Omit<C, keyof typeof reactStatics | symbol>;
 export function observer<P extends object>(Component: FunctionComponent<P>) {
   const name = Component.displayName || Component.name || 'Observer';
   const { $$typeof, render } = Component as {
@@ -29,14 +47,14 @@ export function observer<P extends object>(Component: FunctionComponent<P>) {
       useObserver(() => render(props, ref), name),
     );
     Forwarded.displayName = Component.displayName ?? render.name;
-    return memo(Forwarded);
+    return copyStatics(Component, memo(Forwarded));
   }
 
   function Observed(props: P) {
     return useObserver(() => Component(props), name);
   }
   Observed.displayName = name;
-  return memo(Observed);
+  return copyStatics(Component, memo(Observed));
 }
 
 export function Observer({

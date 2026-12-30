@@ -81,16 +81,61 @@ test('observer tracks the current props and releases its observation on unmount'
   expect(renders).toHaveBeenCalledTimes(3);
 });
 
+test('observer keeps the parts of a compound component on the memo wrapper', async () => {
+  const DialogView = ({ children }: { children: ReactNode }) => <section>{children}</section>;
+  DialogView.Header = ({ title }: { title: string }) => <h1>{title}</h1>;
+  DialogView.Body = () => <p>Steps</p>;
+  DialogView.Footer = () => <button>Run</button>;
+  const Dialog = observer(DialogView);
+
+  expect(Dialog.Header).toBe(DialogView.Header);
+  expect(Dialog.Body).toBe(DialogView.Body);
+  expect(Dialog.Footer).toBe(DialogView.Footer);
+  await render(
+    <Dialog>
+      <Dialog.Header title="Scenario" />
+      <Dialog.Body />
+      <Dialog.Footer />
+    </Dialog>,
+  );
+  expect(container.textContent).toBe('ScenarioStepsRun');
+});
+
+test('observer copies static descriptors without reading getters or replacing React fields', () => {
+  const get = vi.fn(() => 'lazy');
+  const View = Object.assign(() => null, {
+    displayName: 'View',
+    type: 'custom',
+    compare: () => true,
+  });
+  Object.defineProperty(View, 'label', { enumerable: true, get });
+  Object.defineProperty(View, 'hidden', { value: true });
+  const Wrapped = observer(View);
+
+  expect(get).not.toHaveBeenCalled();
+  expect(Object.getOwnPropertyDescriptor(Wrapped, 'label')).toEqual(
+    Object.getOwnPropertyDescriptor(View, 'label'),
+  );
+  expect(Wrapped).not.toHaveProperty('hidden');
+  expect(Wrapped).not.toHaveProperty('type', View.type);
+  expect(Wrapped).not.toHaveProperty('compare', View.compare);
+  expect(Object.keys(Wrapped)).not.toContain('displayName');
+});
+
 test('observer accepts a forwardRef component and preserves the DOM ref', async () => {
   const value = observable.box(1);
   const ref = createRef<HTMLSpanElement>();
-  const Counter = observer(
+  const View = Object.assign(
     forwardRef<HTMLSpanElement, { label: string }>((props, ref) => (
       <span ref={ref}>
         {props.label} {value.get()}
       </span>
     )),
+    { Label: () => <b>Value</b> },
   );
+  const Counter = observer(View);
+  expect(Counter.Label).toBe(View.Label);
+  expect(Counter).not.toHaveProperty('render');
   await render(<Counter ref={ref} label="Value" />);
   expect(ref.current?.textContent).toBe('Value 1');
   await act(() => value.set(2));
