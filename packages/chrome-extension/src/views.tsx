@@ -67,10 +67,19 @@ export function Components({ data, snapshot, jump }: Props) {
   }, [selected]);
   if (!current)
     return (
-      <Empty icon={Boxes} title={snapshot.connected ? 'No mounted components' : 'Runtime only'}>
+      <Empty
+        icon={Boxes}
+        title={
+          snapshot.connected
+            ? 'No mounted components'
+            : snapshot.graphActivity
+              ? 'Runtime and Activity available'
+              : 'Runtime only'
+        }
+      >
         {snapshot.connected
           ? 'Waiting for component() or createModel() to activate.'
-          : 'Open a development build with the xmob component registry. You can still inspect the Runtime tab.'}
+          : 'Inspect the graph in Runtime. Component models require a development build of xmob.'}
         {!snapshot.connected && (
           <button className="primary" onClick={() => jump(0)}>
             Inspect runtime
@@ -179,11 +188,17 @@ export function Runtime({ data, snapshot }: Props) {
         <Cpu size={17} />
         <h1>Global state</h1>
         <code>{snapshot.graph}</code>
-        <span className="framework">{snapshot.connected ? 'Development' : 'Graph only'}</span>
+        <span className="framework">
+          {snapshot.connected
+            ? 'Development'
+            : snapshot.graphActivity
+              ? 'Graph activity'
+              : 'Graph only'}
+        </span>
       </div>
       <div className="stats">
         <div>
-          <b>{snapshot.components.length}</b>Mounted
+          <b>{snapshot.connected ? snapshot.components.length : '—'}</b>Mounted
         </div>
         <div>
           <b>{value('actions') ?? '—'}</b>Action depth
@@ -268,6 +283,9 @@ export function Timeline({ data, snapshot, jump }: Props) {
   const [kind, setKind] = useState('all');
   const [own, setOwn] = useState(false);
   const { events } = data;
+  const kinds = snapshot.graphActivity
+    ? ['write', 'action', 'reaction']
+    : ['write', 'action', 'flow', 'reaction', 'mount', 'unmount'];
   const visible = events.filter(
     (e) =>
       (kind === 'all' || e.kind === kind) &&
@@ -285,7 +303,7 @@ export function Timeline({ data, snapshot, jump }: Props) {
         <Filter shortcut placeholder="Filter events" value={filter} change={setFilter} />
         <select value={kind} aria-label="Event type" onChange={(e) => setKind(e.target.value)}>
           <option value="all">All events</option>
-          {['write', 'action', 'flow', 'reaction', 'mount', 'unmount'].map((type) => (
+          {kinds.map((type) => (
             <option key={type}>{type}</option>
           ))}
         </select>
@@ -299,15 +317,23 @@ export function Timeline({ data, snapshot, jump }: Props) {
         )}
         <IconButton icon={Trash2} label="Clear events" onClick={data.clearEvents} />
       </div>
+      {snapshot.graphActivity && (
+        <small className="graph-note">
+          Tracking actions, writes to observed values and queued reactions. Field names, methods
+          and component lifetimes require a development build.
+        </small>
+      )}
       {!visible.length ? (
         <Empty
           icon={Activity}
           title={events.length ? 'No matching events' : 'Waiting for activity'}
         >
           {!events.length &&
-            (snapshot.connected
-              ? 'Interact with the app to see writes, actions, reactions and model lifetimes.'
-              : 'Activity requires the xmob development registry.')}
+            (snapshot.graphActivity
+              ? 'Interact with the app to see new graph events.'
+              : snapshot.connected
+                ? 'Interact with the app to see writes, actions, reactions and model lifetimes.'
+                : 'Activity needs a compatible xmob v4 graph or development registry.')}
         </Empty>
       ) : (
         <div className="scroll">

@@ -8,7 +8,7 @@ The **xmob** Chrome extension shows actions, field changes and component unmount
 
 1. Find `xmob-chrome-extension-<version>.zip` under **Assets** in the [latest release](https://github.com/js2me/xmob/releases?q=chrome-extension). Download and unzip it. To build the [extension from source](../packages/chrome-extension/README.md), run `pnpm build:extension`.
 2. Open `chrome://extensions` in Chrome 116 or later. Turn on **Developer mode** and click **Load unpacked**. Select the folder that contains `manifest.json`. For a local build, choose `packages/chrome-extension/dist`.
-3. Start your app in development mode. Open the **xmob** tab in DevTools or click the pinned xmob icon in Chrome to open the side panel.
+3. Open your app. Select the **xmob** tab in DevTools or click the pinned xmob icon in Chrome to open the side panel. Use a development build for the component tree.
 
 Run `pnpm dev:react` or `pnpm dev:solid` in the xmob repository and open [`FileList`](examples.md#file-review) at the URL printed in the terminal. The extension inspects the main page. The demos embedded here run production builds in iframes.
 
@@ -53,11 +53,15 @@ class Preferences {
 export const preferences = new Preferences();
 ```
 
-The development registry uses weak references and removes a model as soon as its scope is destroyed. If you see **Runtime only**, the inspector can read the graph but has no component data. This can happen with a production build or an older version of `@xmob/core`. Check the version, restart the development server and reload the page.
+The development registry uses weak references and removes a model as soon as its scope is destroyed.
+
+In production, **Runtime and Activity available** means the extension can observe the `@xmob/4` graph without a rebuild. **Activity** shows action entries, writes to values with subscribers and queued reactions. A queued reaction can skip execution. Observable numbers last for one recording session. Field and method names, flows and component lifetimes require a development build. **Runtime only** means the extension can read the graph but cannot record events.
 
 ## Tab access and saved data {#access-and-retention}
 
 Clicking the toolbar icon gives the side panel temporary access to the active tab. To follow tab changes automatically, allow HTTP and HTTPS sites in the panel’s **Settings**. You can revoke access there too. Chrome limits access to internal pages. The DevTools tab reads the inspected window directly.
+
+The extension adds its inspector to the page when you open the side panel or select **xmob** in DevTools. Both panels share one recorder. Hiding the last panel stops recording, restores the graph and removes the inspector. If Chrome closes the connection abruptly, cleanup runs after 1.1 seconds without a poll.
 
 A visible panel checks the page every 500 ms, so **Watches** can miss values that change between checks. **Pause** stops polling. **Refresh** takes one sample. During inspection the page retains the last 256 events and each panel displays up to 300. The log records labels, instance IDs and counts. It omits arguments and return values.
 

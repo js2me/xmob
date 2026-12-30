@@ -8,7 +8,7 @@ L’extension **xmob** pour Chrome affiche les actions, les modifications de cha
 
 1. Dans **Assets** de la [dernière version](https://github.com/js2me/xmob/releases?q=chrome-extension), téléchargez `xmob-chrome-extension-<version>.zip` et décompressez l’archive. Pour [compiler l’extension depuis les sources](../packages/chrome-extension/README.md), lancez `pnpm build:extension`.
 2. Dans Chrome 116 ou une version ultérieure, ouvrez `chrome://extensions`. Activez **Developer mode**, cliquez sur **Load unpacked** et sélectionnez le dossier qui contient `manifest.json`. Pour une compilation locale, choisissez `packages/chrome-extension/dist`.
-3. Démarrez l’application en mode développement. Ouvrez l’onglet **xmob** de DevTools ou cliquez sur l’icône xmob épinglée dans Chrome pour ouvrir le panneau latéral.
+3. Ouvrez l’application. Sélectionnez l’onglet **xmob** de DevTools ou cliquez sur l’icône xmob épinglée dans Chrome pour ouvrir le panneau latéral. L’arbre des composants nécessite une version de développement.
 
 Lancez `pnpm dev:react` ou `pnpm dev:solid` dans le dépôt xmob et ouvrez [`FileList`](examples.md#file-review) à l’adresse indiquée dans le terminal. L’extension inspecte la page principale. Les exemples intégrés à ce site utilisent des versions de production dans des iframes.
 
@@ -53,11 +53,15 @@ class Preferences {
 export const preferences = new Preferences();
 ```
 
-Le registre de développement utilise des références faibles et retire le modèle dès la destruction de sa portée. **Runtime only** indique que l’inspecteur peut lire le graphe mais ne dispose pas des données des composants. Vérifiez si vous utilisez une version de production ou une ancienne version de `@xmob/core`, puis redémarrez le serveur de développement et rechargez la page.
+Le registre de développement utilise des références faibles et retire le modèle dès la destruction de sa portée.
+
+En production, **Runtime and Activity available** indique que l’extension peut observer le graphe `@xmob/4` sans recompiler l’application. **Activity** affiche le début des actions, les écritures sur les valeurs ayant des abonnés et la mise en file des réactions. Une réaction en attente peut ne pas s’exécuter. Les numéros des observables sont propres à la session. Les noms de champs et de méthodes, les événements flow et le cycle de vie des composants nécessitent une version de développement. **Runtime only** indique que le graphe est accessible en lecture sans enregistrement des événements.
 
 ## Accès aux onglets et données enregistrées {#access-and-retention}
 
 Cliquer sur l’icône de la barre d’outils donne au panneau latéral un accès temporaire à l’onglet actif. Pour suivre automatiquement les changements d’onglet, autorisez les sites HTTP et HTTPS dans **Settings**. Vous pouvez aussi y révoquer cet accès. Chrome restreint l’accès aux pages internes. L’onglet DevTools lit directement la fenêtre inspectée.
+
+L’extension ajoute l’inspecteur à la page quand vous ouvrez le panneau latéral ou sélectionnez l’onglet **xmob** dans DevTools. Les deux panneaux partagent un seul enregistreur. Dès que le dernier panneau disparaît, l’extension arrête l’enregistrement, rétablit le graphe et retire l’inspecteur. Si Chrome coupe la connexion, le nettoyage a lieu 1,1 seconde après la dernière interrogation.
 
 Un panneau visible vérifie la page toutes les 500 ms. **Watches** peut donc manquer des valeurs intermédiaires. **Pause** suspend les vérifications et **Refresh** prend un échantillon. Pendant l’inspection, la page garde les 256 derniers événements et chaque panneau en affiche jusqu’à 300. Le journal conserve les libellés, identifiants d’instance et compteurs. Il exclut les arguments et les valeurs de retour.
 

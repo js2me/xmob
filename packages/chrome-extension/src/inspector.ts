@@ -1,4 +1,6 @@
 import type { DevModel, DevRegistry } from '../../core/src/devtools-protocol.js';
+import type { GraphActivity } from './graph-activity.js';
+import { lease } from './protocol.js';
 import type {
   ComponentInfo,
   Operation,
@@ -28,6 +30,16 @@ export function findGraph() {
   }
 }
 
+export function getRegistry(graph: object): DevRegistry | undefined {
+  const registry = Object.getOwnPropertyDescriptor(graph, 'devtools')?.value;
+  if (
+    registry?.version === 1 &&
+    registry.models instanceof Map &&
+    Array.isArray(registry.events)
+  )
+    return registry;
+}
+
 const labels: Record<string, string> = {
   q: 'pendingReactions',
   n: 'actions',
@@ -39,7 +51,7 @@ const labels: Record<string, string> = {
   l: 'lastSet',
 };
 
-function* globals(key: string, graph: object) {
+function* globals(key: string, graph: object, activity?: GraphActivity) {
   const compact = key === '@xmob/4' || key === '@xmob/3';
   const keys = new Set([
     ...Object.keys(graph),
@@ -49,7 +61,8 @@ function* globals(key: string, graph: object) {
   for (const field of keys) {
     if (field === 'devtools') continue;
     const name = compact && Object.hasOwn(labels, field) ? labels[field] : field;
-    const value = Object.getOwnPropertyDescriptor(graph, field)?.value;
+    const descriptor = Object.getOwnPropertyDescriptor(graph, field);
+    const value = activity ? activity.value(descriptor) : descriptor?.value;
     yield {
       key: field,
       name,
@@ -160,7 +173,10 @@ export class Inspector {
   private readonly response: { result?: Result } = {};
   private selected?: number;
 
-  constructor(private readonly document: string) {}
+  constructor(
+    private readonly document: string,
+    private readonly activity?: GraphActivity,
+  ) {}
 
   dispose() {
     this.last = undefined;
@@ -203,15 +219,13 @@ export class Inspector {
     request: Read,
     target?: { id: string; handle?: Handle },
   ): Snapshot {
-    const registry: DevRegistry | undefined = Object.getOwnPropertyDescriptor(
-      graph,
-      'devtools',
-    )?.value;
-    const connected = registry?.version === 1;
+    const registry = getRegistry(graph);
+    const connected = !!registry;
+    const log = registry ?? this.activity;
+    if (log) log.recordUntil = Date.now() + lease;
     const entries = new Map<number, DevModel>();
     const components: ComponentInfo[] = [];
     if (connected) {
-      registry.recordUntil = Date.now() + 1800;
       for (const [id, ref] of registry.models) {
         const entry = ref.deref();
         if (entry && !entry.owner.destroyed) {
@@ -356,7 +370,7 @@ export class Inspector {
 
     const runtime = inspect(
       '0/runtime',
-      globals(key, graph),
+      globals(key, graph, this.activity),
       new Set([graph]),
       undefined,
       false,
@@ -423,6 +437,7 @@ export class Inspector {
     return {
       document: this.document,
       connected,
+      graphActivity: !!this.activity,
       graph: key,
       components,
       selected: this.selected,
@@ -432,10 +447,8 @@ export class Inspector {
       services: roots,
       pins,
       result,
-      events: connected
-        ? registry.events.filter((e) => e.seq > (request.after ?? registry.sequence))
-        : [],
-      sequence: connected ? registry.sequence : 0,
+      events: log ? log.events.filter((e) => e.seq > (request.after ?? log.sequence)) : [],
+      sequence: log?.sequence ?? 0,
     };
   }
 

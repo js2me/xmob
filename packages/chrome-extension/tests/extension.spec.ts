@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { bridgeKey } from '../src/protocol.js';
 import { openDevTools, openSidePanel, react, solid, test } from './chrome.js';
 
 test('the toolbar inspects live React models and their parents, writes and activity', async ({
@@ -100,6 +101,9 @@ test('side panel follows only granted documents, including a same-document navig
   const other = await context.newPage();
   await other.goto(solid);
   await expect.poll(() => side.text('body')).toContain('Site access needed');
+  await expect
+    .poll(() => page.evaluate((key) => Object.hasOwn(globalThis, Symbol.for(key)), bridgeKey))
+    .toBe(false);
   expect(await side.exists('[data-name=pendingOnly]')).toBe(false);
   await side.grant(other);
   await expect.poll(() => side.text('.framework')).toBe('Solid');
@@ -124,12 +128,10 @@ test('no-runtime pages receive no inspector, then recover without reloading', as
   const side = await openSidePanel(page);
   await expect.poll(() => side.text('body')).toContain('No xmob runtime found');
   expect(
-    await page.evaluate(() =>
-      Object.hasOwn(globalThis, Symbol.for('@xmob/chrome-extension/1')),
-    ),
+    await page.evaluate((key) => Object.hasOwn(globalThis, Symbol.for(key)), bridgeKey),
   ).toBe(false);
   await page.evaluate(() => Reflect.set(globalThis, Symbol.for('@xmob/4'), { n: 0, q: [] }));
-  await expect.poll(() => side.text('body')).toContain('Runtime only');
+  await expect.poll(() => side.text('body')).toContain('Runtime and Activity available');
   await side.click('[data-tab=Runtime]');
   await expect.poll(() => side.value('pendingReactions')).toBe('Array(0)');
   expect(await side.exists('[aria-label=Edit]')).toBe(false);

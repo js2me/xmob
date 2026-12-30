@@ -147,7 +147,12 @@ export async function openSidePanel(page: Page) {
     });
   }
   await grant(page);
-  return { ...(await controls(cdp, '/panel.html')), grant };
+  const close = () =>
+    worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      await chrome.sidePanel.close({ windowId: tab.windowId });
+    });
+  return { ...(await controls(cdp, '/panel.html')), grant, close };
 }
 
 export async function openDevTools(page: Page) {

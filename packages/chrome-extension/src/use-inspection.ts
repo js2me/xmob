@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Connection } from './connection.js';
+import { Connection, panelVisible } from './connection.js';
+import { pollInterval } from './protocol.js';
 import type { DevEvent, Operation, Read, Result, Row, Snapshot } from './protocol.js';
 import { errorText } from './values.js';
 
@@ -41,7 +42,7 @@ export function useInspection(connection?: Connection) {
   const [busy, setBusy] = useState(false);
   const last = useRef<Snapshot | undefined>(undefined);
   const signature = useRef('');
-  const hidden = useRef(false);
+  const hidden = useRef(!panelVisible());
   const reading = useRef(false);
   const queued = useRef(false);
   const executing = useRef(false);
@@ -83,6 +84,7 @@ export function useInspection(connection?: Connection) {
           setEvents([]);
           setMessage(undefined);
         } else {
+          if (before && reply.sequence < before.sequence) setEvents([]);
           if (reply.events.length) setEvents((list) => [...list, ...reply.events].slice(-300));
           setPins((previous) => sample(previous, reply.pins));
           if (reply.result) setMessage(reply.result);
@@ -109,23 +111,41 @@ export function useInspection(connection?: Connection) {
   );
 
   useEffect(() => {
-    if (connection?.target !== 'devtools') return;
+    if (!connection) return;
+    let timer: number | undefined;
     function hide() {
+      clearInterval(timer);
+      timer = undefined;
+      if (hidden.current) return;
       hidden.current = true;
       connection?.suspend();
     }
     function show() {
+      if (!panelVisible()) return;
+      if (!paused && timer === undefined) timer = window.setInterval(refresh, pollInterval);
       if (!hidden.current) return;
       hidden.current = false;
       void refresh();
     }
+    function visibility() {
+      if (panelVisible()) show();
+      else hide();
+    }
     window.addEventListener('xmob-shown', show);
     window.addEventListener('xmob-hidden', hide);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', show);
+    document.addEventListener('visibilitychange', visibility);
+    visibility();
     return () => {
+      clearInterval(timer);
       window.removeEventListener('xmob-shown', show);
       window.removeEventListener('xmob-hidden', hide);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', show);
+      document.removeEventListener('visibilitychange', visibility);
     };
-  }, [connection, refresh]);
+  }, [connection, refresh, paused]);
 
   // A manual read (expand, select, refresh) is still useful while paused.
   const watches = JSON.stringify(watchIds);
@@ -140,11 +160,6 @@ export function useInspection(connection?: Connection) {
     };
     void refresh();
   }, [expanded, selected, limits, search, watches, refresh]);
-  useEffect(() => {
-    if (paused || !connection) return;
-    const timer = window.setInterval(refresh, 500);
-    return () => clearInterval(timer);
-  }, [connection, paused, refresh]);
   useEffect(
     () => () => {
       disposed.current = true;

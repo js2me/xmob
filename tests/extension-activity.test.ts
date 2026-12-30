@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test, vi } from 'vitest';
+import { watchGraph } from '../packages/chrome-extension/src/graph-activity.js';
+import {
+  bridgeKey,
+  lease,
+  type Read,
+  type Request,
+  type Snapshot,
+} from '../packages/chrome-extension/src/protocol.js';
+
+const bridge = Symbol.for(bridgeKey);
+const graphKey = Symbol.for('@xmob/4');
+const task: Read = { kind: 'read', expanded: [], watches: [], limits: {} };
+const present = () => Object.hasOwn(globalThis, bridge);
+
+async function install(graph: object) {
+  vi.useFakeTimers();
+  vi.resetModules();
+  Reflect.set(globalThis, graphKey, graph);
+  await import('../packages/chrome-extension/src/page.js');
+  const send = Reflect.get(globalThis, bridge) as (request: Request) => Snapshot;
+  return {
+    read: (token: string, after?: number) => send({ token, task: { ...task, after } }),
+    close: (token: string) => send({ token, task: { kind: 'close' } }),
+  };
+}
+
+afterEach(() => {
+  window.dispatchEvent(new Event('pagehide'));
+  Reflect.deleteProperty(globalThis, graphKey);
+  vi.useRealTimers();
+});
+
+test('injection alone never patches a graph and abandoned installations expire', async () => {
+  const graph = { n: 0, q: [] };
+  const original = Object.getOwnPropertyDescriptors(graph);
+  await install(graph);
+  expect(present()).toBe(true);
+  expect(Object.getOwnPropertyDescriptors(graph)).toEqual(original);
+  vi.advanceTimersByTime(lease);
+  expect(present()).toBe(false);
+});
+
+test('one graph recorder survives independent clients and releases after the final missed poll', async () => {
+  const graph = { n: 0, q: [] as object[] };
+  const original = Object.getOwnPropertyDescriptors(graph);
+  const { read, close } = await install(graph);
+  const first = read('a');
+  expect(first).toMatchObject({ graphActivity: true, connected: false, events: [] });
+  const push = graph.q.push;
+  graph.n++;
+  graph.n--;
+  vi.advanceTimersByTime(lease - 100);
+  expect(read('b', 0).events).toEqual([]);
+  expect(graph.q.push).toBe(push);
+  vi.advanceTimersByTime(100);
+  close('a');
+  expect(present()).toBe(true);
+  expect(graph.q.push({ name: 'view' })).toBe(1);
+  graph.q.splice(0);
+  expect(read('b', 1).events).toMatchObject([{ kind: 'reaction', label: 'Queued view' }]);
+  vi.advanceTimersByTime(lease);
+  expect(present()).toBe(false);
+  expect(Object.getOwnPropertyDescriptors(graph)).toEqual(original);
+  expect(Object.hasOwn(graph.q, 'push')).toBe(false);
+});
+
+test('close restores live values, leaves new owners alone and works if the page removes xmob', async () => {
+  const graph = { n: 0, q: [] as object[], w: undefined as unknown };
+  const { read, close } = await install(graph);
+  read('a');
+  graph.n = 2;
+  const atom = { [Symbol.for('@xmob/4/a')]: 2, version: 4 };
+  graph.w = atom;
+  const replacement = () => 0;
+  graph.q.push = replacement;
+  Reflect.deleteProperty(globalThis, graphKey);
+  close('a');
+  expect(present()).toBe(false);
+  expect(Object.getOwnPropertyDescriptor(graph, 'n')?.value).toBe(2);
+  expect(Object.getOwnPropertyDescriptor(graph, 'w')?.value).toBe(atom);
+  expect(graph.q.push).toBe(replacement);
+});
+
+test('pagehide restores the graph, even if all clients are still alive', async () => {
+  const graph = { n: 0, q: [] };
+  const { read } = await install(graph);
+  read('a');
+  read('b');
+  window.dispatchEvent(new Event('pagehide'));
+  expect(read('a')).toEqual({ absent: true });
+  expect(present()).toBe(false);
+  expect(Object.hasOwn(graph.q, 'push')).toBe(false);
+  expect(Object.hasOwn(graph, 'w')).toBe(false);
+  expect(Object.getOwnPropertyDescriptor(graph, 'n')?.value).toBe(0);
+});
+
+test('switching graphs detaches the previous recorder and skips unknown registries', async () => {
+  const first = { n: 0, q: [] };
+  const { read, close } = await install(first);
+  expect(read('a').graphActivity).toBe(true);
+  const second = { n: 0, q: [], devtools: { version: 1 } };
+  Reflect.set(globalThis, graphKey, second);
+  expect(read('a')).toMatchObject({ connected: false, graphActivity: false, events: [] });
+  expect(Object.hasOwn(first.q, 'push')).toBe(false);
+  expect(Object.hasOwn(second.q, 'push')).toBe(false);
+  close('a');
+  expect(present()).toBe(false);
+});
+
+test('incompatible graphs stay untouched and ordinary getters are never called', () => {
+  const getter = vi.fn();
+  const queue = Object.defineProperty([], 'push', { get: getter });
+  for (const graph of [
+    Object.freeze({ n: 0, q: [] }),
+    { n: 0, q: Object.freeze([]) },
+    { n: 0, q: queue },
+    Object.defineProperty({ n: 0, q: [] }, 'w', { get: getter }),
+    Object.defineProperty({ n: 0, q: [] }, 'n', { get: getter }),
+  ]) {
+    const original = Object.getOwnPropertyDescriptors(graph);
+    expect(watchGraph(graph)).toBeUndefined();
+    expect(Object.getOwnPropertyDescriptors(graph)).toEqual(original);
+  }
+  expect(getter).not.toHaveBeenCalled();
+});
+
+test('only trace metadata is retained, including for repeated writes and nested actions', async () => {
+  const graph = { n: 0, q: [] as object[], w: undefined as unknown };
+  const { read } = await install(graph);
+  const { sequence } = read('a');
+  const atom = { [Symbol.for('@xmob/4/a')]: 2, version: 1, secret: 42 };
+  graph.n++;
+  graph.n++;
+  graph.w = atom;
+  void graph.w;
+  atom.version++;
+  void graph.w;
+  void graph.w;
+  graph.n--;
+  graph.n--;
+  const { events } = read('a', sequence);
+  expect(events).toMatchObject([
+    { kind: 'action', depth: 0 },
+    { kind: 'action', depth: 1 },
+    { kind: 'write', label: 'Observable #1', depth: 2 },
+    { kind: 'write', label: 'Observable #1', depth: 2 },
+  ]);
+  expect(JSON.stringify(events)).not.toContain('secret');
+  for (let i = 0; i < 500; i++) {
+    graph.n++;
+    graph.n--;
+  }
+  const result = read('a', sequence);
+  expect(result.events.length).toBeLessThanOrEqual(256);
+  expect(result.sequence).toBe(504);
+  expect(read('a', result.sequence).events).toEqual([]);
+});
