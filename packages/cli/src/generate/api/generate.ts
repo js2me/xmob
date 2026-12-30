@@ -1,20 +1,16 @@
-import { randomUUID } from 'node:crypto';
-import { access, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { GenerateApiParams, ParsedRoute } from 'swagger-typescript-api';
-import { matches, type Filter } from './filter.js';
+import { replaceFile } from '../../utils/files.js';
+import type { ApiAdapter, ApiOptions } from './index.js';
 import { zodContracts } from './zod.js';
 
-export interface GenerateApiOptions {
-  input: string | object;
-  /** Directory for the generated index.ts. */
-  output: string;
-  groupBy?: 'tag';
-  namespace?: string;
-  filterEndpoints?: Filter | ((route: ParsedRoute) => boolean);
-  formatEndpointName?: (name: string, route: ParsedRoute) => string;
-  zodContracts?: boolean;
+type GenerateApiOptions = ApiOptions<ParsedRoute>;
+
+interface Peers {
+  'swagger-typescript-api': typeof import('swagger-typescript-api');
+  zod: typeof import('zod');
 }
 
 const reserved =
@@ -50,18 +46,28 @@ function parameters({ request }: ParsedRoute) {
   };
 }
 
-function missingPeer(name: string, install: string) {
-  return (error: NodeJS.ErrnoException): never => {
-    if (error.code === 'ERR_MODULE_NOT_FOUND' && error.message.includes(`'${name}'`))
+async function loadPeer<K extends keyof Peers>(
+  adapter: ApiAdapter,
+  name: K,
+): Promise<Peers[K]> {
+  try {
+    return await import(adapter.resolve(name));
+  } catch (error) {
+    const { code, message } = error as NodeJS.ErrnoException;
+    if (code === 'ERR_MODULE_NOT_FOUND' && message.includes(`'${name}'`)) {
+      const install = name === 'zod' ? 'zod' : '-D swagger-typescript-api';
       throw new Error(`Install ${name} with pnpm add ${install}`, { cause: error });
+    }
     throw error;
-  };
+  }
 }
 
-async function loadSpec({ input, filterEndpoints: filter }: GenerateApiOptions, cwd: string) {
-  const { generateApi: generate } = await import('swagger-typescript-api').catch(
-    missingPeer('swagger-typescript-api', '-D swagger-typescript-api'),
-  );
+async function loadSpec(
+  { input, filterEndpoints: filter }: GenerateApiOptions,
+  cwd: string,
+  adapter: ApiAdapter,
+) {
+  const { generateApi: generate } = await loadPeer(adapter, 'swagger-typescript-api');
   if (input instanceof URL)
     input = input.protocol === 'file:' ? fileURLToPath(input) : input.href;
   const source =
@@ -88,16 +94,16 @@ async function loadSpec({ input, filterEndpoints: filter }: GenerateApiOptions, 
         const keep =
           typeof filter === 'function'
             ? filter(route)
-            : matches(route.raw.operationId || route.routeName.usage, filter);
+            : adapter.matches(route.raw.operationId || route.routeName.usage, filter);
         if (!keep) return false;
       },
     },
   });
 }
 
-async function render(config: GenerateApiOptions, cwd: string) {
+async function render(config: GenerateApiOptions, cwd: string, adapter: ApiAdapter) {
   const { namespace, groupBy } = config;
-  const { configuration, files, formatTSContent } = await loadSpec(config, cwd);
+  const { configuration, files, formatTSContent } = await loadSpec(config, cwd, adapter);
   const { routes, apiConfig, utils, modelTypes } = configuration;
   const operations: [string, ParsedRoute][] = [];
   const groups = new Map<string, string[]>();
@@ -158,7 +164,7 @@ async function render(config: GenerateApiOptions, cwd: string) {
     if (config.zodContracts) {
       reserve('contracts');
       reserve('xmobZod');
-      const z = await import('zod').catch(missingPeer('zod', 'zod'));
+      const z = await loadPeer(adapter, 'zod');
       code.unshift(zodContracts(operations, configuration.config.swaggerSchema, z));
     }
     code.unshift("import { Endpoint as XmobEndpoint } from '@xmob/queries-api';");
@@ -179,20 +185,24 @@ async function render(config: GenerateApiOptions, cwd: string) {
   return formatTSContent(code.join('\n\n') || 'export {};');
 }
 
-export async function generateApi(config: GenerateApiOptions, cwd = process.cwd()) {
-  if (!config?.input || !config.output || typeof config.output !== 'string')
+function checkConfig(config: unknown): asserts config is GenerateApiOptions {
+  if (
+    !config ||
+    typeof config !== 'object' ||
+    !('input' in config) ||
+    !config.input ||
+    !('output' in config) ||
+    !config.output ||
+    typeof config.output !== 'string'
+  )
     throw new Error('Expected input and output in the API configuration');
+}
+
+export async function generate(config: unknown, cwd: string, adapter: ApiAdapter) {
+  checkConfig(config);
   // Finish rendering before touching the previous client. Never clean the user's directory.
-  const content = await render(config, cwd);
-  const directory = resolve(cwd, config.output);
-  const output = resolve(directory, 'index.ts');
-  const temporary = resolve(directory, `.xmob-${randomUUID()}.tmp`);
-  await mkdir(directory, { recursive: true });
-  try {
-    await writeFile(temporary, '// Generated by xmob generate api.\n' + content);
-    await rename(temporary, output);
-  } finally {
-    await rm(temporary, { force: true });
-  }
+  const content = await render(config, cwd, adapter);
+  const output = resolve(cwd, config.output, 'index.ts');
+  await replaceFile(output, '// Generated by xmob generate api.\n' + content);
   return output;
 }

@@ -157,6 +157,8 @@ test('inject.model preserves class identity and inherits only the omitted option
   expect(Object.hasOwn(Base, 'providers')).toBe(false);
 
   class Inherited extends Base {}
+  @inject.model()
+  class Decorated extends Base {}
   @inject.model({ injector: other })
   class OtherRoot extends Base {}
   @inject.model({ providers: [{ provide: label, useValue: 'local' }] })
@@ -168,7 +170,7 @@ test('inject.model preserves class identity and inherits only the omitted option
   const separate = createModel(OtherRoot, {});
   expect(separate.model.label).toBe('base');
   expect(separate.injector.parent).toBe(other);
-  for (const Model of [Base, Inherited]) {
+  for (const Model of [Base, Inherited, Decorated]) {
     const scope = createModel(Model, {});
     expect(scope.model.label).toBe('base');
     expect(scope.injector.parent).toBe(root);

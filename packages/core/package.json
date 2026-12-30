@@ -24,9 +24,14 @@
       "default": "./dist/index.js"
     },
     "./cli": {
-      "types": "./dist/cli.d.ts",
-      "import": "./dist/cli.js",
-      "default": "./dist/cli.js"
+      "types": "./dist/cli/index.d.ts",
+      "import": "./dist/cli/index.js",
+      "default": "./dist/cli/index.js"
+    },
+    "./cli/api": {
+      "types": "./dist/cli/generate/api/index.d.ts",
+      "import": "./dist/cli/generate/api/index.js",
+      "default": "./dist/cli/generate/api/index.js"
     },
     "./di": {
       "types": "./dist/di.d.ts",

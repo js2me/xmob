@@ -16,7 +16,18 @@ const run = (command, args) => execFileSync(command, args, { cwd: app, stdio: 'i
 try {
   execFileSync(
     'pnpm',
-    ['-r', '--filter', '!@xmob/chrome-extension', 'pack', '--pack-destination', app],
+    [
+      '-r',
+      '--filter',
+      '@xmob/*',
+      '--filter',
+      '!@xmob/chrome-extension',
+      '--filter',
+      '!@xmob/cli',
+      'pack',
+      '--pack-destination',
+      app,
+    ],
     { stdio: 'inherit' },
   );
   cpSync('tsconfig.base.json', join(app, 'tsconfig.base.json'));
@@ -25,12 +36,20 @@ try {
     filter: (file) => !/(^|[/\\])(node_modules|dist|modules)$/.test(file),
   });
   writeFileSync(join(app, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+  const archives = readdirSync(app).filter((name) => name.endsWith('.tgz'));
+  const core = archives.find((name) => name.startsWith('xmob-core-'));
+  if (!core) throw new Error('Missing @xmob/core archive');
+  // Both scaffolds must work before installing adapters or any optional generator peers.
+  run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', core]);
+  run('node_modules/.bin/xmob', ['generate', '--help']);
+  run('node_modules/.bin/xmob', ['generate', 'component', 'UserCard']);
+  run('node_modules/.bin/xmob', ['generate', 'model', 'Session']);
   run('npm', [
     'install',
     '--no-audit',
     '--no-fund',
     '--ignore-scripts',
-    ...readdirSync(app).filter((name) => name.endsWith('.tgz')),
+    ...archives.filter((name) => name !== core),
     'jsdom@27',
     'typescript@5.9',
     '@types/node@24',
@@ -47,7 +66,6 @@ try {
   // Resolve the installed package through Node, including its public exports map.
   cpSync('scripts/check-model-completions.mjs', join(app, 'check-model-completions.mjs'));
   run('node', ['check-model-completions.mjs']);
-  run('node_modules/.bin/xmob', ['generate', '--help']);
   run('node_modules/.bin/xmob', ['generate', 'api', '--help']);
   run('node', [
     '--input-type=module',
@@ -141,9 +159,12 @@ try {
       ...(framework === 'react'
         ? ['react-jsx']
         : ['preserve', '--jsxImportSource', 'solid-js']),
-      // Check runtime declarations in a consumer without optional tooling.
+      // Core's CLI adapter and the runtime declarations must not import optional peer types.
+      'node_modules/@xmob/core/dist/cli/generate/api/index.d.ts',
       'node_modules/@xmob/routing/dist/index.d.ts',
       'node_modules/@xmob/queries-api/dist/index.d.ts',
+      'user-card/index.tsx',
+      'session/model.ts',
       'examples/models/app.tsx',
       'examples/models/product-page.ts',
       'examples/models/viewport.tsx',

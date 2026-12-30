@@ -120,6 +120,19 @@ L’[alias de compatibilité MobX](migration.md#mobx-imports) utilise cette entr
 
 ## @xmob/core/cli
 
-Lancez `xmob generate --help` pour lister les [générateurs](queries-api.md#install-and-generate) disponibles. Pour en ajouter un, placez sa description et le chemin de son module dans `commands.generate`. Exportez depuis ce module une fonction asynchrone `run({ cwd, args })`.
+La commande `xmob` est fournie avec `@xmob/core`. Lancez-la dans le répertoire où vous souhaitez créer les fichiers.
+
+```sh
+pnpm exec xmob generate component UserCard
+pnpm exec xmob generate model Session
+pnpm exec xmob generate --help
+```
+
+- `component UserCard` crée un [composant React ou Solid](models.md) dans `user-card/index.tsx` et la classe `UserCardVM` dans `user-card/model/vm.ts`. Ajoutez les props au type `UserCardProps` dans `vm.ts`.
+- `model Session` crée une classe autonome `Session` dans `session/model.ts`. Configurez ses dépendances avec [`@inject.model()`](api/inject.md#model).
+
+Les deux commandes acceptent les noms en PascalCase ou en kebab-case et préservent les fichiers existants. Pour générer un client à partir d’OpenAPI, utilisez [`xmob generate api`](queries-api.md#install-and-generate).
+
+Pour ajouter un générateur, placez sa description et le chemin de son module dans `commands.generate`. Exportez depuis ce module une fonction asynchrone `run({ cwd, args })`.
 
 Le point d’entrée Node exporte `runCli`, `commands`, `CommandRegistry`, `CommandHandler` et `CommandContext`.

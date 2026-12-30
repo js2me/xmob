@@ -40,7 +40,7 @@ For a named export, use `inject.lazy(() => import('./product-form').then(m => m.
 
 ## @inject.model {#model}
 
-Both fields in `ModelDependencies` are optional. A plain class works without the decorator. You can declare `@inject.model` outside an injection context.
+Both fields in `ModelDependencies` are optional. `@inject.model()` is equivalent to `@inject.model({})`. A plain class works without the decorator. You can declare `@inject.model` outside an injection context.
 
 ```ts
 import { inject } from '@xmob/core';

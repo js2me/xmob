@@ -1,6 +1,7 @@
 import { commands, runCli, type CommandRegistry } from '@xmob/core/cli';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import fs, { copyFile, mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { resolve } from 'node:path';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { project } from './api-project.js';
@@ -67,9 +68,24 @@ test('the xmob binary dispatches help and reports actionable errors with nonzero
     });
     expect(help).toContain('xmob generate api');
     if (args.length === 2) expect(help).toContain('--config');
+    else {
+      expect(help).toContain('xmob generate component');
+      expect(help).toContain('xmob generate model');
+    }
+  }
+  for (const command of ['model', 'component']) {
+    const help = execFileSync(process.execPath, [bin, 'generate', command, '-h'], {
+      cwd,
+      encoding: 'utf8',
+    });
+    expect(help).toContain(`xmob generate ${command} <name>`);
+    expect(help).toContain(command === 'model' ? 'session/model.ts' : 'user-card/model/vm.ts');
   }
   for (const [args, message] of [
     [['generate', 'missing'], 'Unknown command'],
+    [['generate', 'component'], 'component <name>'],
+    [['generate', 'model', 'One', 'Two'], 'model <name>'],
+    [['generate', 'component', 'UserCard', '--force'], 'Unknown option'],
     [['generate', 'api'], 'api-codegen.config'],
     [['generate', 'api', '-c', 'unknown.json'], 'unknown.json'],
     [['generate', 'api', '--unknown'], 'Unknown option'],
@@ -78,6 +94,129 @@ test('the xmob binary dispatches help and reports actionable errors with nonzero
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(message);
   }
+  expect(await readdir(cwd)).toEqual([]);
+});
+
+test.each(['UserCard', 'user-card'])(
+  'component %s generates a view and its VM',
+  async (name) => {
+    const cwd = await project();
+    const log = execFileSync(process.execPath, [bin, 'generate', 'component', name], {
+      cwd,
+      encoding: 'utf8',
+    });
+    const view = resolve(cwd, 'user-card/index.tsx');
+    const model = resolve(cwd, 'user-card/model/vm.ts');
+    expect(log).toContain(view);
+    expect(log).toContain(model);
+    expect(await readFile(view, 'utf8')).toBe(`import { component } from '@xmob/core';
+import { UserCardVM } from './model/vm';
+
+export const UserCard = component(UserCardVM, () => <></>);
+`);
+    expect(await readFile(model, 'utf8')).toBe(`import { makeAutoObservable } from '@xmob/core';
+
+export type UserCardProps = {};
+
+export class UserCardVM {
+  constructor(readonly props: UserCardProps) {
+    makeAutoObservable(this, { props: false });
+  }
+}
+`);
+    await writeFile(view, 'my view');
+    await expect(runCli(['generate', 'component', name], commands, cwd)).rejects.toThrow(
+      'index.tsx',
+    );
+    expect(await readFile(view, 'utf8')).toBe('my view');
+  },
+);
+
+test.each([
+  ['Session', 'session', 'Session'],
+  ['user-session', 'user-session', 'UserSession'],
+  ['HTTPClient', 'http-client', 'HTTPClient'],
+])('model %s generates only a standalone injectable class', async (input, directory, name) => {
+  const cwd = await project();
+  const file = resolve(cwd, directory, 'model.ts');
+  const log = execFileSync(process.execPath, [bin, 'generate', 'model', input], {
+    cwd,
+    encoding: 'utf8',
+  });
+  expect(log).toContain(file);
+  expect(await readdir(resolve(cwd, directory))).toEqual(['model.ts']);
+  expect(await readFile(file, 'utf8')).toBe(`import { inject } from '@xmob/core';
+
+@inject.model()
+export class ${name} {}
+`);
+  await writeFile(file, 'my model');
+  await expect(runCli(['generate', 'model', input], commands, cwd)).rejects.toThrow(
+    `Refusing to overwrite ${file}`,
+  );
+  expect(await readFile(file, 'utf8')).toBe('my model');
+});
+
+test('an existing VM prevents partial generation and preserves other files', async () => {
+  const cwd = await project();
+  const card = resolve(cwd, 'user-card');
+  const vm = resolve(card, 'model/vm.ts');
+  await mkdir(resolve(card, 'model'), { recursive: true });
+  await writeFile(vm, 'my VM');
+  await writeFile(resolve(card, 'style.css'), 'body {}');
+  await expect(runCli(['generate', 'component', 'UserCard'], commands, cwd)).rejects.toThrow(
+    'vm.ts',
+  );
+  expect((await readdir(card)).sort()).toEqual(['model', 'style.css']);
+  expect(await readFile(vm, 'utf8')).toBe('my VM');
+  expect(await readFile(resolve(card, 'style.css'), 'utf8')).toBe('body {}');
+});
+
+test('rollback preserves a view replaced by an editor before a VM conflict', async () => {
+  const cwd = await project();
+  const view = resolve(cwd, 'user-card/index.tsx');
+  const vm = resolve(cwd, 'user-card/model/vm.ts');
+  const saved = resolve(cwd, 'saved.tsx');
+  await mkdir(resolve(cwd, 'user-card/model'), { recursive: true });
+  await writeFile(vm, 'existing VM');
+  await writeFile(saved, 'editor version');
+
+  // Simulate an atomic save between the two exclusive opens without relying on timing.
+  const open = fs.open;
+  const spy = vi.spyOn(fs, 'open').mockImplementation(async (path, ...args) => {
+    if (path === vm) await fs.rename(saved, view);
+    return open(path, ...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    await expect(runCli(['generate', 'component', 'UserCard'], commands, cwd)).rejects.toThrow(
+      'vm.ts',
+    );
+  } finally {
+    spy.mockRestore();
+    syncBuiltinESMExports();
+  }
+  expect(await readFile(view, 'utf8')).toBe('editor version');
+  expect(await readFile(vm, 'utf8')).toBe('existing VM');
+});
+
+test('scaffolds reject invalid identifiers, paths and directory symlinks', async () => {
+  const cwd = await project();
+  for (const name of ['', '123', 'a--b', 'a b', 'my/class', '..', '../test', 'a\\b', 'A.ts']) {
+    await expect(runCli(['generate', 'model', name], commands, cwd)).rejects.toThrow(
+      'Invalid name',
+    );
+  }
+  expect(await readdir(cwd)).toEqual([]);
+  const target = resolve(cwd, 'target');
+  await mkdir(target);
+  await mkdir(resolve(cwd, 'user-card'));
+  await symlink(target, resolve(cwd, 'user-card/model'), 'junction');
+  await expect(runCli(['generate', 'component', 'UserCard'], commands, cwd)).rejects.toThrow(
+    'Expected a directory',
+  );
+  expect(await readdir(target)).toEqual([]);
+  expect(await readdir(resolve(cwd, 'user-card'))).toEqual(['model']);
 });
 
 test('CLI loads TypeScript and JSON configs and resolves paths from the config file', async () => {

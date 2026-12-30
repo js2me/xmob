@@ -40,7 +40,7 @@
 
 ## @inject.model {#model}
 
-`ModelDependencies` の 2 つのフィールドはどちらも省略できます。設定が不要なクラスにはデコレーターも不要です。`@inject.model` の宣言時にアクティブなインジェクターは必要ありません。
+`ModelDependencies` の 2 つのフィールドはどちらも省略できます。`@inject.model()` は `@inject.model({})` と同じ意味です。設定が不要なクラスにはデコレーターも不要です。`@inject.model` の宣言時にアクティブなインジェクターは必要ありません。
 
 ```ts
 import { inject } from '@xmob/core';

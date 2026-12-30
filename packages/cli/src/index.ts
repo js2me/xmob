@@ -1,6 +1,10 @@
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { commands } from './registry.js';
+
+export { commands };
+export type { CommandRegistry } from './registry.js';
 
 export interface CommandContext {
   cwd: string;
@@ -8,19 +12,6 @@ export interface CommandContext {
 }
 
 export type CommandHandler = (context: CommandContext) => Promise<void>;
-export type CommandRegistry = Record<
-  string,
-  Record<string, { description: string; entry: string }>
->;
-
-export const commands: CommandRegistry = {
-  generate: {
-    api: {
-      description: 'Generate API endpoints from OpenAPI or Swagger',
-      entry: '@xmob/queries-api/cli',
-    },
-  },
-};
 
 const help = (arg?: string) => !arg || arg === '--help' || arg === '-h';
 
@@ -47,11 +38,17 @@ export async function runCli(
     throw new Error(`Unknown command "${group} ${name}". Run xmob ${group} --help.`);
   }
 
-  // Resolve from the consuming project, including when core is in a pnpm store.
   const { entry } = targets[name];
-  let file: string;
+  const file = isAbsolute(entry) ? entry : resolvePackage(entry, cwd);
+  const { run }: { run: CommandHandler } = await import(pathToFileURL(file).href);
+  if (typeof run !== 'function') throw new Error(`${entry} must export a run function`);
+  await run({ cwd, args });
+}
+
+// Resolve from the consuming project, including when core is in a pnpm store.
+function resolvePackage(entry: string, cwd: string) {
   try {
-    file = createRequire(resolve(cwd, 'package.json')).resolve(entry);
+    return createRequire(resolve(cwd, 'package.json')).resolve(entry);
   } catch (error) {
     const pkg = entry
       .split('/')
@@ -61,7 +58,4 @@ export async function runCli(
       cause: error,
     });
   }
-  const { run }: { run: CommandHandler } = await import(pathToFileURL(file).href);
-  if (typeof run !== 'function') throw new Error(`${entry} must export a run function`);
-  await run({ cwd, args });
 }

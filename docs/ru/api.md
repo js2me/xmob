@@ -120,6 +120,19 @@ description: Функции xmob по пакетам. Для каждой фун
 
 ## @xmob/core/cli
 
-Команда `xmob generate --help` покажет доступные [генераторы](queries-api.md#install-and-generate). Чтобы добавить свой, укажите его описание и путь к модулю в `commands.generate`. Из модуля экспортируйте асинхронную функцию `run({ cwd, args })`.
+Команда `xmob` устанавливается вместе с `@xmob/core`. Запустите её из каталога, в котором хотите создать файлы.
+
+```sh
+pnpm exec xmob generate component UserCard
+pnpm exec xmob generate model Session
+pnpm exec xmob generate --help
+```
+
+- `component UserCard` создаёт [компонент для React или Solid](models.md) в `user-card/index.tsx` и класс `UserCardVM` в `user-card/model/vm.ts`. Пропсы можно добавить в тип `UserCardProps` в файле `vm.ts`.
+- `model Session` создаёт отдельный класс `Session` в `session/model.ts`. Зависимости класса можно настроить через [`@inject.model()`](api/inject.md#model).
+
+Обе команды принимают имена в PascalCase и kebab-case и сохраняют существующие файлы. Для генерации клиента по OpenAPI используйте [`xmob generate api`](queries-api.md#install-and-generate).
+
+Чтобы добавить свой генератор, укажите его описание и путь к модулю в `commands.generate`. Из модуля экспортируйте асинхронную функцию `run({ cwd, args })`.
 
 Для Node доступны `runCli`, `commands`, `CommandRegistry`, `CommandHandler` и `CommandContext`.

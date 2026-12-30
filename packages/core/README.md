@@ -25,7 +25,19 @@ stop();
 
 ## Command line
 
-Core installs the `xmob` command. Run `pnpm exec xmob --help` to list commands or `pnpm exec xmob generate --help` to list generators. Each generator loads from your project when you run its command. See [generating an API client](https://github.com/js2me/xmob/blob/main/docs/queries-api.md) for `xmob generate api`.
+Core installs the `xmob` command. With Node.js 24, run these commands from the directory where you want to create the files.
+
+```sh
+pnpm exec xmob generate component UserCard
+pnpm exec xmob generate model Session
+pnpm exec xmob generate --help
+```
+
+- `component UserCard` creates the React or Solid view in `user-card/index.tsx` and its `UserCardVM` class and `UserCardProps` type in `user-card/model/vm.ts`. Use the [xmob Vite plugin](https://www.npmjs.com/package/@xmob/vite-plugin) to render the component.
+- `model Session` creates `session/model.ts` with an exported `Session` class. Its `@inject.model()` decorator accepts optional `providers` and `injector` settings.
+- [`generate api`](https://github.com/js2me/xmob/blob/main/docs/queries-api.md) generates an HTTP client with `@xmob/queries-api` and `swagger-typescript-api`.
+
+The component and model commands accept PascalCase or kebab-case names, print each created path and stop if a target already exists. Use `--help` after a command for its arguments.
 
 ## Stores
 
