@@ -59,6 +59,7 @@
       "default": "./dist/mobx.js"
     }
   },
+  "homepage": "https://js2me.github.io/xmob/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/js2me/xmob.git",
