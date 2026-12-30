@@ -94,8 +94,8 @@ export function install(
   Object.defineProperty(target, key, {
     get: descriptor.get,
     set: descriptor.set,
-    enumerable,
     configurable: true,
+    enumerable,
   });
 }
 

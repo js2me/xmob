@@ -1,4 +1,5 @@
 import { AnnotationKey, isFunction, DEV, fail, GraphKey, state } from './shared.js';
+import { wrapAction } from './action.js';
 import { Derived } from './computed.js';
 import { Atom, type KeyedAtom, runInAction, transaction, untracked } from './graph.js';
 import {
@@ -45,7 +46,7 @@ export const extendObservable = <T extends object, P extends object>(
 function apply(
   target: any,
   source: any,
-  annotations: any,
+  annotations: any = {},
   options: CreateObservableOptions | undefined,
   manual?: boolean,
 ) {
@@ -66,44 +67,54 @@ function apply(
             : key === 'constructor' || Object.hasOwn(target, key)
         )
           continue;
-        const desc = Object.getOwnPropertyDescriptor(obj, key)!;
+        const desc = Reflect.getOwnPropertyDescriptor(obj, key)!;
         const ann =
-          annotations && Object.hasOwn(annotations, key) ? (annotations[key] ?? true) : !manual;
+          annotations != null && Object.hasOwn(annotations, key)
+            ? (annotations[key] ?? true)
+            : !manual;
         if (!ann) {
           if (target !== source) Object.defineProperty(target, key, desc);
           continue;
         }
         let { value, get } = desc;
+        let wrap;
         if (isFunction(value)) {
           if (ann === true ? options?.autoBind : ann[AnnotationKey.Wrap])
             value = value.bind(target);
           // A prototype method or explicit action/flow stays a method. An
           // inferred own callback goes through the same box as other fields.
-          const wrap =
+          wrap =
             ann === true
               ? obj !== source && inferMethod
               : ann.bound
                 ? ann
                 : ann[AnnotationKey.Wrap];
-          if (wrap) {
-            Object.defineProperty(target, key, {
-              value: wrap(value),
-              writable: true,
-              configurable: true,
-              enumerable: false,
-            });
-            continue;
-          }
         }
-        install(
-          target,
-          key,
-          get
-            ? new Derived(get, ann.options, target, desc)
-            : (box(value, ann.config ?? options) as Box<any>),
-          !get && desc.enumerable,
-          fields,
-        );
+        if (wrap) {
+          Object.defineProperty(target, key, {
+            value: wrap(value),
+            writable: true,
+            configurable: true,
+            enumerable: false,
+          });
+        } else if (!get && desc.set) {
+          Object.defineProperty(target, key, {
+            get, // Clear any previous getter on an extendObservable target.
+            set: wrapAction(desc.set),
+            configurable: true,
+            enumerable: false,
+          });
+        } else {
+          install(
+            target,
+            key,
+            get
+              ? new Derived(get, ann.options, target, desc)
+              : (box(value, ann.config ?? options) as Box<any>),
+            !get && desc.enumerable,
+            fields,
+          );
+        }
       }
     }
     // Empty records and classes are observable too.

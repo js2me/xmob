@@ -9,7 +9,7 @@ export const enum Wrapper {
   Flow,
 }
 
-export function wrapAction(fn: Fn, auto?: boolean) {
+export const wrapAction = (fn: Fn, auto?: boolean) => {
   function wrapped(this: unknown) {
     if (DEV) state.devtools?.trace('action', fn, this, wrapped);
     const batch = auto && state[GraphKey.Active] ? transaction : runInAction;
@@ -18,15 +18,16 @@ export function wrapAction(fn: Fn, auto?: boolean) {
   if (DEV) state.devtools?.methods.set(wrapped, 'action');
   wrappers.set(wrapped, Wrapper.Action);
   return wrapped;
-}
+};
 
 // The same adapter binds both an action and a flow. The annotation carries
 // its factory so stores that infer all their methods don't import decorators.
 export function bindMethod(wrap: (fn: any) => any) {
   function bound(fn: Fn | undefined, context: Context): any {
+    const key = context.name;
     if (fn)
       return void context.addInitializer(function (this: any) {
-        this[context.name] = wrap(fn.bind(this));
+        this[key] = wrap(fn.bind(this));
       });
     return function (this: any, value: Fn) {
       return wrap(value.bind(this));
@@ -44,9 +45,9 @@ function createAction<F extends Fn>(fn: F): F;
 function createAction<F extends Fn>(name: string, fn: F): F;
 function createAction(name: string): typeof action;
 function createAction(fn: string | Fn | undefined, second?: Fn | Context): any {
-  if (typeof fn === 'string') fn = second as Fn;
+  const handler = typeof fn === 'string' ? (second as Fn) : fn;
   // A field decorator receives undefined and returns an initializer.
-  return fn ? wrapAction(fn) : action;
+  return handler ? wrapAction(handler) : action;
 }
 
 export const wrappers = /* @__PURE__ */ new WeakMap<Function, Fn | Wrapper>();
