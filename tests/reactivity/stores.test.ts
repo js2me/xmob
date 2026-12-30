@@ -171,6 +171,21 @@ test('extendObservable replaces an existing getter with a write-only setter', ()
   expect(data.title).toBeUndefined();
 });
 
+test('a write-only record setter adds plain fields to its receiver', () => {
+  const source: { title: string; saved?: string } = {
+    set title(value: string) {
+      this.saved = value;
+    },
+  };
+  const data = observable(source);
+  const names = record(() => Object.keys(data));
+  data.title = 'one';
+  expect(data.saved).toBe('one');
+  expect(source.saved).toBeUndefined();
+  expect(isObservableProp(data, 'saved')).toBe(false);
+  expect(names.values).toEqual([[]]);
+});
+
 test('reads inside a write-only setter do not subscribe the calling reaction', () => {
   const input = observable.box('one');
   const labels: string[] = [];

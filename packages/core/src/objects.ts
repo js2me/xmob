@@ -168,7 +168,8 @@ export function createRecord(
       return Reflect.get(target, key, proxy);
     },
     set(target, key, value) {
-      if (Object.hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
+      // A setter runs on the record itself. New fields it assigns stay plain.
+      if (Object.hasOwn(target, key)) return Reflect.set(target, key, value);
       install(proxy, key, new Box(value, convert, options), true);
       transaction(() => changeKey(keys, key));
       return true;
