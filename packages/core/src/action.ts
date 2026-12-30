@@ -9,17 +9,6 @@ export const enum Wrapper {
   Flow,
 }
 
-export const wrapAction = (fn: Fn, auto?: boolean) => {
-  function wrapped(this: unknown) {
-    if (DEV) state.devtools?.trace('action', fn, this, wrapped);
-    const batch = auto && state[GraphKey.Active] ? transaction : runInAction;
-    return batch(() => (fn as Function).apply(this, arguments));
-  }
-  if (DEV) state.devtools?.methods.set(wrapped, 'action');
-  wrappers.set(wrapped, Wrapper.Action);
-  return wrapped;
-};
-
 // The same adapter binds both an action and a flow. The annotation carries
 // its factory so stores that infer all their methods don't import decorators.
 export function bindMethod(wrap: (fn: any) => any) {
@@ -37,8 +26,16 @@ export function bindMethod(wrap: (fn: any) => any) {
   return bound;
 }
 
-export const actionBound: (fn: Fn | undefined, context: Context) => any =
-  /* @__PURE__ */ bindMethod(wrapAction);
+export const wrapAction = (fn: Fn, auto?: boolean) => {
+  function wrapped(this: unknown) {
+    if (DEV) state.devtools?.trace('action', fn, this, wrapped);
+    const batch = auto && state[GraphKey.Active] ? transaction : runInAction;
+    return batch(() => (fn as Function).apply(this, arguments));
+  }
+  if (DEV) state.devtools?.methods.set(wrapped, 'action');
+  wrappers.set(wrapped, Wrapper.Action);
+  return wrapped;
+};
 
 function createAction(fn: Fn | undefined, context: Context): any;
 function createAction<F extends Fn>(fn: F): F;
@@ -53,4 +50,6 @@ function createAction(fn: string | Fn | undefined, second?: Fn | Context): any {
 export const wrappers = /* @__PURE__ */ new WeakMap<Function, Fn | Wrapper>();
 
 export const isAction = (value: unknown) => wrappers.get(value as Fn) === Wrapper.Action;
+export const actionBound: (fn: Fn | undefined, context: Context) => any =
+  /* @__PURE__ */ bindMethod(wrapAction);
 export const action = /* @__PURE__ */ Object.assign(createAction, { bound: actionBound });

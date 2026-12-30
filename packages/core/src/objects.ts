@@ -46,7 +46,7 @@ export const extendObservable = <T extends object, P extends object>(
 function apply(
   target: any,
   source: any,
-  annotations: any = {},
+  annotations: any,
   options: CreateObservableOptions | undefined,
   manual?: boolean,
 ) {
