@@ -1,5 +1,11 @@
 # @xmob/vite-plugin
 
+## 0.1.8
+
+### Patch Changes
+
+- 13ee7f6: Keep MobX compatibility aliases active inside dependencies on Vitest 4.0. This fixes invalid annotations when a dependency calls `makeObservable` with an action from the app.
+
 ## 0.1.7
 
 ### Patch Changes

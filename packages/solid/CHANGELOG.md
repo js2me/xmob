@@ -1,5 +1,11 @@
 # @xmob/solid
 
+## 0.1.7
+
+### Patch Changes
+
+- a8cb9cc: Batch Solid updates from the same xmob action. A parent can now dispose its child before an effect reads cleared props, and consumers of multiple memos see the updated values together.
+
 ## 0.1.6
 
 ### Patch Changes
