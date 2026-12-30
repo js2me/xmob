@@ -6,7 +6,11 @@ export const panelVisible = () =>
   !document.hidden &&
   (!inDevTools || document.documentElement.hasAttribute('data-xmob-visible'));
 
-type Target = 'devtools' | { tabId: number; documentIds: [string] };
+export interface SideClient {
+  target: { tabId: number; documentIds: [string] };
+  token: string;
+}
+type Target = 'devtools' | SideClient['target'];
 export type Select = (target?: Target, message?: string) => void;
 
 // Chrome serializes this function into the inspected page's main world. It
@@ -18,6 +22,17 @@ function invoke(key: string, request: Request): Reply {
     Object.hasOwn(globalThis, Symbol.for(name)),
   );
   return found ? { install: true } : { absent: true };
+}
+
+export async function sendToDocument(target: SideClient['target'], request: Request) {
+  const [frame] = await chrome.scripting.executeScript({
+    target,
+    world: 'MAIN',
+    func: invoke,
+    args: [bridgeKey, request],
+  });
+  if (!frame?.result) throw new Error('The page did not respond');
+  return frame.result;
 }
 
 function evaluate<T>(expression: string) {
@@ -35,6 +50,7 @@ let script: Promise<string> | undefined;
 export class Connection {
   readonly token = crypto.randomUUID();
   private client?: string;
+  private port?: chrome.runtime.Port;
   private alive = true;
   constructor(readonly target: Target) {}
 
@@ -44,14 +60,7 @@ export class Connection {
         '(' + invoke.toString() + ')(...' + JSON.stringify([bridgeKey, request]) + ')',
       );
     }
-    const [frame] = await chrome.scripting.executeScript({
-      target: this.target,
-      world: 'MAIN',
-      func: invoke,
-      args: [bridgeKey, request],
-    });
-    if (!frame?.result) throw new Error('The page did not respond');
-    return frame.result;
+    return sendToDocument(this.target, request);
   }
 
   async request(task: Request['task'], document?: string) {
@@ -83,6 +92,20 @@ export class Connection {
     // A hide can race injection or the first read. Don't leave an orphan,
     // and don't close a new session if the user already switched back.
     if (!current()) this.release(token);
+    else if (
+      this.target !== 'devtools' &&
+      !this.port &&
+      ('document' in response || task.kind === 'keepalive')
+    ) {
+      // Let the worker close this exact client even if Chrome destroys the panel.
+      const port = chrome.runtime.connect({ name: bridgeKey });
+      this.port = port;
+      port.onDisconnect.addListener(() => {
+        // A worker can go idle. Register again on the next poll.
+        if (this.port === port) this.port = undefined;
+      });
+      port.postMessage({ target: this.target, token } satisfies SideClient);
+    }
     return response;
   }
 
@@ -103,7 +126,9 @@ export class Connection {
   }
 
   suspend() {
-    if (this.client) this.release(this.client);
+    if (this.port) this.port.disconnect();
+    else if (this.client) this.release(this.client);
+    this.port = undefined;
     this.client = undefined;
   }
 

@@ -235,3 +235,29 @@ test('a failed trace cannot interrupt the last write or batch cleanup', () => {
     recorder.dispose();
   }
 });
+
+test('v4 bundles that read w before checking subscriber count skip unobserved writes', async () => {
+  const graph = { n: 0, q: [], w: undefined as unknown };
+  const { read } = await install(graph);
+  const start = read('a');
+  const atom = {
+    [Symbol.for('@xmob/4/a')]: 2,
+    version: 0,
+    observers: new Set([{}]),
+  };
+  // Match Atom.reportChanged in @xmob/core 0.1.7 and 0.1.8.
+  function change() {
+    atom.version++;
+    if (graph.w !== atom && atom.observers.size) graph.w = atom;
+  }
+  graph.n++;
+  change();
+  atom.observers.clear();
+  change();
+  graph.n--;
+  graph.w = undefined;
+  expect(read('a', start.sequence).events.map((event) => event.kind)).toEqual([
+    'action',
+    'write',
+  ]);
+});

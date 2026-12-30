@@ -280,12 +280,13 @@ export function Watches({ data, jump, snapshot }: Props) {
 
 export function Timeline({ data, snapshot, jump }: Props) {
   const [filter, setFilter] = useState('');
-  const [kind, setKind] = useState('all');
+  const [selectedKind, setKind] = useState('all');
   const [own, setOwn] = useState(false);
   const { events } = data;
   const kinds = snapshot.graphSession
     ? ['write', 'action', 'reaction']
     : ['write', 'action', 'flow', 'reaction', 'mount', 'unmount'];
+  const kind = kinds.includes(selectedKind) ? selectedKind : 'all';
   const visible = events.filter(
     (e) =>
       (kind === 'all' || e.kind === kind) &&

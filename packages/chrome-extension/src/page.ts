@@ -8,17 +8,36 @@ import { errorText } from './values.js';
 const key = Symbol.for(bridgeKey);
 if (!Object.hasOwn(globalThis, key)) {
   const documentId = String(performance.timeOrigin);
-  type Client = { inspector: Inspector; timer: number; recording: boolean };
+  type Client = { inspector: Inspector; cancel?: () => void; recording: boolean };
   const clients = new Map<string, Client>();
   let graph: object | undefined;
   let registry: ReturnType<typeof getRegistry>;
   let activity: GraphActivity | undefined;
   // The panel can disappear between injecting this file and its first read.
-  const idle = window.setTimeout(uninstall, lease);
+  const cancelIdle = expire(uninstall);
+
+  // Page code can replace setTimeout and pause its clock without stopping
+  // user input. Prefer a cancellable delayed task on Chromium's scheduler.
+  function expire(end: () => void) {
+    type Scheduler = {
+      postTask(
+        task: () => void,
+        options: { signal: AbortSignal; delay: number },
+      ): Promise<void>;
+    };
+    const { scheduler } = window as Window & { scheduler?: Scheduler };
+    if (typeof scheduler?.postTask === 'function') {
+      const controller = new AbortController();
+      void scheduler.postTask(end, { signal: controller.signal, delay: lease }).catch(() => {});
+      return () => controller.abort();
+    }
+    const timer = window.setTimeout(end, lease);
+    return () => clearTimeout(timer);
+  }
 
   function reset() {
     for (const client of clients.values()) {
-      clearTimeout(client.timer);
+      client.cancel?.();
       client.inspector.dispose();
     }
     clients.clear();
@@ -33,7 +52,7 @@ if (!Object.hasOwn(globalThis, key)) {
   }
 
   function uninstall() {
-    clearTimeout(idle);
+    cancelIdle();
     window.removeEventListener('pagehide', uninstall);
     if (Object.getOwnPropertyDescriptor(globalThis, key)?.value === inspect)
       Reflect.deleteProperty(globalThis, key);
@@ -43,7 +62,7 @@ if (!Object.hasOwn(globalThis, key)) {
   function release(token: string, suspend = false) {
     const client = clients.get(token);
     if (client) {
-      clearTimeout(client.timer);
+      client.cancel?.();
       client.inspector.dispose(suspend ? registry : undefined);
       clients.delete(token);
     }
@@ -60,8 +79,8 @@ if (!Object.hasOwn(globalThis, key)) {
   }
 
   function renew(token: string, client: Client, recording: boolean) {
-    clearTimeout(client.timer);
-    client.timer = window.setTimeout(() => release(token, true), lease);
+    client.cancel?.();
+    client.cancel = expire(() => release(token, true));
     client.recording = recording;
     updateRecording();
   }
@@ -96,7 +115,13 @@ if (!Object.hasOwn(globalThis, key)) {
             error: true,
             message: 'The inspected document changed. Refresh before trying again.',
           };
-        return client.inspector.execute(task);
+        try {
+          return client.inspector.execute(task);
+        } finally {
+          // The panel defers polls while a command is running. Give its first
+          // follow-up read a full lease before dropping the recorded events.
+          if (clients.get(token) === client) renew(token, client, client.recording);
+        }
       }
       if (!graph) {
         graph = current.graph;
@@ -104,12 +129,12 @@ if (!Object.hasOwn(globalThis, key)) {
         if (current.key === '@xmob/4' && !('devtools' in graph)) activity = watchGraph(graph);
       }
       if (!client) {
-        client = { inspector: new Inspector(documentId, activity), timer: 0, recording: false };
+        client = { inspector: new Inspector(documentId, activity), recording: false };
         clients.set(token, client);
         // Start at the live edge even if another panel recorded while we were hidden.
         task = { ...task, after: undefined };
       }
-      clearTimeout(idle);
+      cancelIdle();
       renew(token, client, !task.paused);
       return client.inspector.read(current.key, graph, task);
     } catch (error) {

@@ -125,6 +125,16 @@ export function watchGraph(graph: object) {
       const next = descriptor(last, 'version')?.value;
       if (typeof next === 'number' && next !== version) {
         version = next;
+        // Older v4 bundles read w even when the last observer has left.
+        // They store observers in a data property. Do not invoke a getter.
+        if (tentative) {
+          const observers = descriptor(last, 'observers')?.value;
+          if (
+            observers instanceof Set &&
+            descriptor(Set.prototype, 'size')?.get?.call(observers) === 0
+          )
+            return;
+        }
         record('write', 'Observable #' + id(last), tentative);
       }
     } catch {

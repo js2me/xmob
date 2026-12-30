@@ -477,6 +477,39 @@ test('replacing the edited object invalidates an open editor even when its text 
   }
 });
 
+test('a method draft survives reconnects only for the same receiver and function', () => {
+  const run = vi.fn();
+  const scope = createModel(
+    class {
+      task = { run };
+    },
+    {},
+  );
+  try {
+    const first = new Inspector('page');
+    const task = field(group(read(first), 'State'), 'task');
+    const method = (panel: Inspector) => {
+      const rows = group(read(panel, { expanded: [task.id] }), 'State');
+      return field(field(rows, 'task').children!, 'run');
+    };
+    const { id, revision } = method(first);
+    first.dispose();
+    const next = new Inspector('page');
+    expect(method(next).revision).toBe(revision);
+    const call = () => next.execute({ kind: 'call', id, revision });
+    const original = scope.model.task;
+    scope.model.task = { run };
+    expect(call().error).toBe(true);
+    scope.model.task = original;
+    original.run = vi.fn();
+    expect(call().error).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    expect(original.run).not.toHaveBeenCalled();
+  } finally {
+    scope.destroy();
+  }
+});
+
 test('map and set watches keep their key when earlier entries disappear', () => {
   const scope = createModel(
     class {

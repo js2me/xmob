@@ -206,10 +206,9 @@ function takeCall(registry: DevRegistry | undefined, id: string) {
 
 export class Inspector {
   private last?: { key: string; graph: object; request: Read };
-  private identities = new WeakMap<object, number>();
   private nextIdentity = 0;
   private readonly session = Math.random().toString(36).slice(2);
-  private evaluated = new Map<string, { source: number; value?: unknown; error?: string }>();
+  private evaluated = new Map<string, { source: string; value?: unknown; error?: string }>();
   private readonly localKeys = new WeakMap<WeakKey, string>();
   private call?: Call;
   private selected?: number;
@@ -226,9 +225,14 @@ export class Inspector {
     this.evaluated.clear();
   }
 
-  private identity(object: object) {
-    let id = this.identities.get(object);
-    if (!id) this.identities.set(object, (id = ++this.nextIdentity));
+  // Revalidate edits by receiver and method identity even after a reconnect.
+  private identity(key: WeakKey, registry?: DevRegistry) {
+    const ids = watchKeys(registry, this.localKeys);
+    let id = ids.get(key);
+    if (!id) {
+      id = '~o' + this.session + '-' + ++this.nextIdentity;
+      ids.set(key, id);
+    }
     return id;
   }
 
@@ -241,13 +245,7 @@ export class Inspector {
       // Global symbols are not weak keys. Their registry name is already stable.
       const name = typeof key === 'symbol' ? Symbol.keyFor(key) : undefined;
       if (name !== undefined) return '~g' + segment(name);
-      const ids = watchKeys(registry, this.localKeys);
-      let id = ids.get(key);
-      if (!id) {
-        id = '~o' + this.session + '-' + ++this.nextIdentity;
-        ids.set(key, id);
-      }
-      return id;
+      return this.identity(key, registry);
     }
     return collection ? '~k' + typeof key + '-' + segment(String(key)) : segment(member.key);
   }
@@ -317,7 +315,7 @@ export class Inspector {
       receiver?: object,
       visible = !model || model.id === this.selected,
     ): Row[] => {
-      const source = receiver ? this.identity(receiver) : 0;
+      const source = receiver ? this.identity(receiver, registry) : this.session;
       const rows: Row[] = [];
       const limit = request.limits[parent] ?? 100;
       try {
@@ -382,9 +380,11 @@ export class Inspector {
             row.revision =
               source +
               '/' +
-              this.session +
-              '/' +
-              (row.callable ? this.identity(value as Function) : row.editable ? display : '');
+              (row.callable
+                ? this.identity(value as Function, registry)
+                : row.editable
+                  ? display
+                  : '');
           }
           if (visible && target?.id === id)
             target.handle = { member: { ...member, value }, model, row };
@@ -522,7 +522,7 @@ export class Inspector {
     const { member, row, model } = handle;
     if (task.revision !== undefined && task.revision !== row.revision)
       return failure('This field changed. Reopen the editor.');
-    const source = Number(row.revision?.split('/')[0]);
+    const source = row.revision?.split('/')[0] ?? this.session;
     try {
       if (task.kind === 'get' && member.get) {
         try {

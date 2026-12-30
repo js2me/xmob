@@ -52,18 +52,43 @@ const off = { bridge: false, depth: false, write: false, queue: false, developme
 const live = { bridge: true, depth: true, write: true, queue: true, development: false };
 const eventCount = "document.querySelectorAll('.event').length";
 
-// Only an explicit close can detach the recorder while the page clock is paused.
 async function freezePageTimers(page: Page) {
   const now = Date.now();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 60_000);
 }
 
+// Only an explicit close can detach the recorder when both expiry mechanisms are blocked.
+async function blockExpiry(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'scheduler', { value: undefined, configurable: true });
+  });
+  await freezePageTimers(page);
+}
+
+async function closeDevTools(page: Page) {
+  const cdp = await page.context().browser()!.newBrowserCDPSession();
+  const { targetInfos } = await cdp.send('Target.getTargets');
+  const target = targetInfos.find((item) => item.url.startsWith('devtools://'))!;
+  await cdp.send('Target.closeTarget', { targetId: target.targetId });
+  await expect
+    .poll(async () =>
+      (await cdp.send('Target.getTargets')).targetInfos.some(
+        (item) => item.targetId === target.targetId,
+      ),
+    )
+    .toBe(false);
+  // Forced teardown can destroy inspectedWindow before the panel can send close.
+  await expect
+    .poll(() => state(page), { timeout: lease + pollInterval, intervals: [50] })
+    .toEqual(off);
+}
+
 test('closing the side panel releases production hooks without waiting for expiry', async ({
   page,
 }) => {
   await production(page);
-  await freezePageTimers(page);
+  await blockExpiry(page);
   // An upgrade on a running app must not reuse the previous inspector.
   await page.evaluate(() =>
     Reflect.set(globalThis, Symbol.for('@xmob/chrome-extension/1'), () => ({ absent: true })),
@@ -116,19 +141,28 @@ test.describe('visible panel lifetime', () => {
     const tab = await openDevTools(page);
     await tab.click('[data-tab=Activity]');
     expect(await state(page)).toEqual(live);
-    const cdp = await context.browser()!.newBrowserCDPSession();
-    const { targetInfos } = await cdp.send('Target.getTargets');
-    const target = targetInfos.find((item) => item.url.startsWith('devtools://'))!;
-    await cdp.send('Target.closeTarget', { targetId: target.targetId });
-    await expect
-      .poll(async () =>
-        (await cdp.send('Target.getTargets')).targetInfos.some(
-          (item) => item.targetId === target.targetId,
-        ),
-      )
-      .toBe(false);
-    // Forced teardown can destroy inspectedWindow before the panel can send close.
-    await expect.poll(() => state(page), { timeout: 1600, intervals: [50] }).toEqual(off);
+    await closeDevTools(page);
+  });
+
+  test('a lost side panel close request releases only its own client', async ({ context }) => {
+    const page = context.pages()[0];
+    await production(page);
+    await blockExpiry(page);
+    const tab = await openDevTools(page);
+    await tab.click('[data-tab=Activity]');
+    const side = await openSidePanel(page);
+    await side.click('[data-tab=Activity]');
+    await page.locator('button').click();
+    await expect.poll(() => side.run(eventCount)).toBe(4);
+    // A closing panel can lose access to scripting before its final request reaches the page.
+    await side.run(`{
+      chrome.scripting.executeScript = () => Promise.reject(new Error('Panel destroyed'));
+    }`);
+    await side.close();
+    await page.locator('button').click();
+    await expect.poll(() => tab.run(eventCount)).toBe(8);
+    await tab.select(false);
+    await expect.poll(() => state(page)).toEqual(off);
   });
 
   test('DevTools alone never instruments the app, two visible panels share one recorder', async ({
@@ -136,7 +170,7 @@ test.describe('visible panel lifetime', () => {
   }) => {
     const page = context.pages()[0];
     await production(page);
-    await freezePageTimers(page);
+    await blockExpiry(page);
     expect(await state(page)).toEqual(off);
     const tab = await openDevTools(page);
     await tab.click('[data-tab=Activity]');
@@ -171,7 +205,7 @@ test.describe('visible panel lifetime', () => {
     const page = context.pages()[0];
     await page.goto(react);
     await expect(page.locator('output')).toHaveText('5 remaining');
-    await freezePageTimers(page);
+    await blockExpiry(page);
     expect(await state(page)).toEqual(off);
     const tab = await openDevTools(page);
     await tab.click('[data-model=Row]');
@@ -187,4 +221,63 @@ test.describe('visible panel lifetime', () => {
     await tab.click('[data-tab=Activity]');
     await expect.poll(() => tab.text('.activity')).toContain('Waiting for activity');
   });
+});
+
+test('Activity drops a development filter when the page switches to a production graph', async ({
+  page,
+}) => {
+  await page.goto(react);
+  await expect(page.locator('output')).toHaveText('5 remaining');
+  const side = await openSidePanel(page);
+  await side.click('[data-tab=Activity]');
+  const filter = 'document.querySelector(".activity select")';
+  await side.run(`{
+    const select = ${filter};
+    select.value = 'mount';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }`);
+  await expect.poll(() => side.run(filter + '.value')).toBe('mount');
+
+  // Swap the graph without navigating. The existing Timeline stays mounted.
+  await page.evaluate(() => Reflect.set(globalThis, Symbol.for('@xmob/4'), { n: 0, q: [] }));
+  await expect.poll(() => state(page)).toEqual(live);
+  await expect.poll(() => side.exists('.graph-note')).toBe(true);
+  await expect.poll(() => side.run(filter + '.value')).toBe('all');
+  await page.evaluate(() => {
+    const graph = Reflect.get(globalThis, Symbol.for('@xmob/4'));
+    graph.n++;
+    graph.n--;
+  });
+  await expect.poll(() => side.run(eventCount)).toBe(1);
+});
+
+test.describe('abrupt DevTools teardown with the inspected clock paused', () => {
+  test.use({ devtools: true });
+
+  for (const mode of ['production', 'development']) {
+    test(mode + ' stops recording even when the page uses fake timers', async ({ context }) => {
+      const page = context.pages()[0];
+      if (mode === 'production') await production(page);
+      else {
+        await page.goto(react);
+        await expect(page.locator('output')).toHaveText('5 remaining');
+      }
+      await freezePageTimers(page);
+      const tab = await openDevTools(page);
+      await tab.click('[data-tab=Activity]');
+      const attached =
+        mode === 'production' ? live : { ...off, bridge: true, development: true };
+      await expect.poll(() => state(page)).toEqual(attached);
+
+      await closeDevTools(page);
+      if (mode === 'development') {
+        const sequence = () =>
+          page.evaluate(() => Reflect.get(globalThis, Symbol.for('@xmob/4')).devtools.sequence);
+        const before = await sequence();
+        await page.locator('button').click();
+        await expect(page.locator('button')).toHaveAttribute('aria-pressed', 'true');
+        expect(await sequence()).toBe(before);
+      }
+    });
+  }
 });

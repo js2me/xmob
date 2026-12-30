@@ -130,7 +130,7 @@ async function switchTabs(
   await expect.poll(installed).toBe(true);
 }
 
-test.describe('DevTools reconnecting to the same document', () => {
+test.describe('DevTools interactions in the same document', () => {
   test.use({ devtools: true });
 
   test('a watch does not change its key when another browser tab is selected', async ({
@@ -180,5 +180,70 @@ test.describe('DevTools reconnecting to the same document', () => {
       await expect(page.locator('button')).toHaveText('done');
     });
     await expect.poll(() => panel.text('.notice.failed')).toBe('Request failed');
+  });
+
+  test('a synchronous method called through DevTools keeps its complete trace', async ({
+    context,
+  }) => {
+    const page = context.pages()[0];
+    await loadApp(
+      page,
+      `
+        import { createModel } from '@xmob/core/model';
+        import { makeAutoObservable, autorun } from '@xmob/core';
+        class Example {
+          x = 0;
+          y = 0;
+          constructor() { makeAutoObservable(this); }
+          slow(ms) {
+            this.x++;
+            const until = performance.now() + ms;
+            while (performance.now() < until) {}
+            this.y++;
+            return this.x + this.y;
+          }
+        }
+        const scope = createModel(Example, {});
+        autorun(() => {
+          document.querySelector('button').textContent = scope.model.x + '/' + scope.model.y;
+        }, { name: 'Calc' });
+      `,
+    );
+    const tab = await openDevTools(page);
+    const trace = () =>
+      tab.run("Array.from(document.querySelectorAll('.event code'), e => e.textContent)");
+    const expected = ['Calc', 'y', 'x', 'slow'];
+    await tab.submit('slow', '0', true);
+    await expect(page.locator('button')).toHaveText('1/1');
+    await tab.click('[data-tab=Activity]');
+    await expect.poll(trace).toEqual(expected);
+    await tab.click('[aria-label="Clear events"]');
+    await tab.click('[data-tab=Components]');
+    await tab.submit('slow', String(lease + 200), true);
+    await expect(page.locator('button')).toHaveText('2/2');
+    await expect.poll(() => tab.text('.notice')).toBe('slow() → 4');
+    await tab.click('[data-tab=Activity]');
+    await expect.poll(trace).toEqual(expected);
+  });
+
+  test('switching browser tabs preserves a draft for an unchanged field', async ({
+    context,
+  }) => {
+    const page = context.pages()[0];
+    await page.goto(react);
+    await expect(page.locator('output')).toHaveText('5 remaining');
+    const tab = await openDevTools(page);
+    await tab.action('pendingOnly', 'Edit');
+    await tab.input('.editor input', 'true');
+    await switchTabs(page, tab);
+    // Wait for a new snapshot before submitting the retained draft.
+    await tab.click('[aria-label=Refresh]');
+    await expect.poll(() => tab.value('pendingOnly')).toBe('false');
+    await expect
+      .poll(() => tab.run("document.querySelector('.editor input')?.value"))
+      .toBe('true');
+    await expect.poll(() => tab.exists('.editor .primary:enabled')).toBe(true);
+    await tab.click('.editor .primary');
+    await expect(page.locator('button')).toHaveAttribute('aria-pressed', 'true');
   });
 });
