@@ -181,6 +181,8 @@ The React and Solid examples share [the same JSX](examples/file-list.tsx) and [t
 
 ## Documentation
 
+In a trusted checkout, Codex can query [Context7](.codex/config.toml) for library documentation. The [indexing configuration](context7.json) selects the English guides, API reference and package READMEs for `/js2me/xmob`.
+
 Run `pnpm run docs` to open the Docusite guide at `/xmob/`. Links without a language prefix use the first supported language in your browser preferences, with English as the fallback. Links with a language prefix always open that translation.
 
 Choose [English](docs/index.md), [Русский](docs/ru/index.md), [日本語](docs/ja/index.md), [Français](docs/fr/index.md) or [Українська](docs/uk/index.md) from the language menu to override the browser preference on future visits.

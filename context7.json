@@ -1,0 +1,10 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "url": "https://context7.com/js2me/xmob",
+  "public_key": "pk_2hqkVnjZIHZNSsCYn29Ba",
+  "projectTitle": "xmob",
+  "description": "xmob is a TypeScript state management library with MobX-compatible observables, computed values and actions, plus integrations for React, Solid and Vue.",
+  "folders": ["docs", "packages"],
+  "excludeFolders": ["docs/fr", "docs/ja", "docs/ru", "docs/uk"],
+  "excludeFiles": ["CHANGELOG.md", "devtools.html", "panel.html"]
+}
