@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Connection } from './connection.js';
+import { Connection, panelVisible } from './connection.js';
+import { pollInterval } from './protocol.js';
 import type { DevEvent, Operation, Read, Result, Row, Snapshot } from './protocol.js';
 import { errorText } from './values.js';
 
@@ -41,7 +42,7 @@ export function useInspection(connection?: Connection) {
   const [busy, setBusy] = useState(false);
   const last = useRef<Snapshot | undefined>(undefined);
   const signature = useRef('');
-  const hidden = useRef(false);
+  const hidden = useRef(!panelVisible());
   const reading = useRef(false);
   const queued = useRef(false);
   const executing = useRef(false);
@@ -81,11 +82,20 @@ export function useInspection(connection?: Connection) {
           setLimits({});
           setPins([]);
           setEvents([]);
+          options.current.pendingCall = undefined;
           setMessage(undefined);
         } else {
+          if (
+            before &&
+            (reply.graphSession !== before.graphSession || reply.sequence < before.sequence)
+          )
+            setEvents([]);
           if (reply.events.length) setEvents((list) => [...list, ...reply.events].slice(-300));
           setPins((previous) => sample(previous, reply.pins));
-          if (reply.result) setMessage(reply.result);
+          if (reply.result && reply.result.callId === options.current.pendingCall) {
+            options.current.pendingCall = undefined;
+            setMessage(reply.result);
+          }
         }
         last.current = reply;
         setError(undefined);
@@ -109,29 +119,56 @@ export function useInspection(connection?: Connection) {
   );
 
   useEffect(() => {
-    if (connection?.target !== 'devtools') return;
+    if (!connection) return;
+    options.current.paused = paused;
+    let timer: number | undefined;
     function hide() {
+      clearInterval(timer);
+      timer = undefined;
+      if (hidden.current) return;
       hidden.current = true;
       connection?.suspend();
     }
+    function keepAlive() {
+      if (last.current && !hidden.current)
+        void connection?.request({ kind: 'keepalive' }, last.current.document).catch(() => {});
+    }
     function show() {
+      if (!panelVisible()) return;
+      if (timer === undefined) {
+        if (paused) keepAlive();
+        else if (!hidden.current && last.current) void refresh();
+        timer = window.setInterval(paused ? keepAlive : refresh, pollInterval);
+      }
       if (!hidden.current) return;
       hidden.current = false;
       void refresh();
     }
+    function visibility() {
+      if (panelVisible()) show();
+      else hide();
+    }
     window.addEventListener('xmob-shown', show);
     window.addEventListener('xmob-hidden', hide);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', show);
+    document.addEventListener('visibilitychange', visibility);
+    visibility();
     return () => {
+      clearInterval(timer);
       window.removeEventListener('xmob-shown', show);
       window.removeEventListener('xmob-hidden', hide);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', show);
+      document.removeEventListener('visibilitychange', visibility);
     };
-  }, [connection, refresh]);
+  }, [connection, refresh, paused]);
 
   // A manual read (expand, select, refresh) is still useful while paused.
   const watches = JSON.stringify(watchIds);
   useEffect(() => {
     options.current = {
-      kind: 'read',
+      ...options.current,
       expanded,
       selected,
       limits,
@@ -140,11 +177,6 @@ export function useInspection(connection?: Connection) {
     };
     void refresh();
   }, [expanded, selected, limits, search, watches, refresh]);
-  useEffect(() => {
-    if (paused || !connection) return;
-    const timer = window.setInterval(refresh, 500);
-    return () => clearInterval(timer);
-  }, [connection, paused, refresh]);
   useEffect(
     () => () => {
       disposed.current = true;
@@ -168,6 +200,7 @@ export function useInspection(connection?: Connection) {
         throw new Error('The document changed. Refresh and try again.');
       if (task.kind === 'copy' && typeof result.copy === 'string' && !disposed.current)
         await connection.copy(result.copy);
+      if (task.kind === 'call') options.current.pendingCall = result.callId;
       setMessage(result);
       return !result.error;
     } catch (e) {

@@ -276,6 +276,8 @@ test('the bounded trace is opt-in, attributes detached arrow handlers and expire
   const session = new Inspector('test');
   action(() => 1)();
   expect(registry.events).toEqual([]);
+  // The bridge owns recording. A standalone registry also accepts a finite deadline.
+  registry.recordUntil = Date.now() + 1000;
   const start = read(session).sequence;
   const scope = createModel(Toggle, {});
   const stop = autorun(() => void scope.model.enabled, { name: 'toggle view' });
@@ -374,6 +376,74 @@ test('async methods report success, exceptions and rejections without returning 
   }
 });
 
+test('pending calls survive a discarded reply and stay with the requesting panel', async () => {
+  let invoked = 0;
+  const scope = createModel(
+    class {
+      async run() {
+        return ++invoked;
+      }
+    },
+    {},
+  );
+  const first = new Inspector('page');
+  const second = new Inspector('page');
+  try {
+    const method = field(group(read(first), 'Methods'), 'run');
+    const { callId } = first.execute({ kind: 'call', id: method.id });
+    expect(callId).toBeTruthy();
+    await Promise.resolve();
+    const result = read(first, { pendingCall: callId }).result;
+    expect(result?.message).toBe('run() → 1');
+    // The panel hides before receiving the reply. Its next poll retries delivery.
+    first.dispose(registry);
+    expect(read(second).result).toBeUndefined();
+    const resumed = new Inspector('page');
+    expect(read(resumed, { pendingCall: callId }).result).toEqual(result);
+    expect(read(resumed).result).toBeUndefined();
+    resumed.dispose(registry);
+    expect(read(second, { pendingCall: callId }).result?.error).toBe(true);
+    expect(invoked).toBe(1);
+  } finally {
+    scope.destroy();
+  }
+});
+
+test('a late method result cannot overwrite a newer call on the same panel', async () => {
+  const complete: ((value: number) => void)[] = [];
+  const scope = createModel(
+    class {
+      run(immediate?: number) {
+        if (immediate !== undefined) return immediate;
+        return new Promise<number>((resolve) => complete.push(resolve));
+      }
+    },
+    {},
+  );
+  const panel = new Inspector('page');
+  try {
+    const id = field(group(read(panel), 'Methods'), 'run').id;
+    const first = panel.execute({ kind: 'call', id });
+    const second = panel.execute({ kind: 'call', id });
+    expect(second.callId).not.toBe(first.callId);
+    complete[1](2);
+    complete[0](1);
+    await Promise.resolve();
+    expect(read(panel, { pendingCall: second.callId }).result).toEqual({
+      callId: second.callId,
+      message: 'run() → 2',
+    });
+    expect(read(panel).result).toBeUndefined();
+    panel.execute({ kind: 'call', id });
+    expect(panel.execute({ kind: 'call', id, input: '4' }).message).toBe('run() → 4');
+    complete[2](3);
+    await Promise.resolve();
+    expect(read(panel).result).toBeUndefined();
+  } finally {
+    scope.destroy();
+  }
+});
+
 test('graph-only pages are read-only and show readable labels for compact keys', () => {
   const panel = new Inspector('test');
   const snapshot = panel.read(
@@ -407,6 +477,39 @@ test('replacing the edited object invalidates an open editor even when its text 
   }
 });
 
+test('a method draft survives reconnects only for the same receiver and function', () => {
+  const run = vi.fn();
+  const scope = createModel(
+    class {
+      task = { run };
+    },
+    {},
+  );
+  try {
+    const first = new Inspector('page');
+    const task = field(group(read(first), 'State'), 'task');
+    const method = (panel: Inspector) => {
+      const rows = group(read(panel, { expanded: [task.id] }), 'State');
+      return field(field(rows, 'task').children!, 'run');
+    };
+    const { id, revision } = method(first);
+    first.dispose();
+    const next = new Inspector('page');
+    expect(method(next).revision).toBe(revision);
+    const call = () => next.execute({ kind: 'call', id, revision });
+    const original = scope.model.task;
+    scope.model.task = { run };
+    expect(call().error).toBe(true);
+    scope.model.task = original;
+    original.run = vi.fn();
+    expect(call().error).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    expect(original.run).not.toHaveBeenCalled();
+  } finally {
+    scope.destroy();
+  }
+});
+
 test('map and set watches keep their key when earlier entries disappear', () => {
   const scope = createModel(
     class {
@@ -431,6 +534,39 @@ test('map and set watches keep their key when earlier entries disappear', () => 
       '"y"',
     ]);
     expect(JSON.parse(copyValue(scope.model.prices))).toEqual([['beta', 10]]);
+  } finally {
+    scope.destroy();
+  }
+});
+
+test('reconnecting keeps object and symbol keys distinct even with identical names', () => {
+  const local = Symbol('a/b');
+  const global = Symbol.for('a/b');
+  const key = {};
+  const scope = createModel(
+    class {
+      items = new Map<unknown, number>([
+        [local, 1],
+        [global, 2],
+        [key, 3],
+      ]);
+    },
+    {},
+  );
+  try {
+    const first = new Inspector('page');
+    const id = field(group(read(first), 'State'), 'items').id;
+    const items = field(group(read(first, { expanded: [id] }), 'State'), 'items');
+    const watches = items.children!.map((row) => row.id);
+    first.dispose();
+    scope.model.items.delete(local);
+    scope.model.items.set(Symbol('a/b'), 4);
+    scope.model.items.set({}, 5);
+    const next = read(new Inspector('page'), { watches });
+    expect(next.pins.map(({ id, value }) => [id, value])).toEqual([
+      [watches[1], '2'],
+      [watches[2], '3'],
+    ]);
   } finally {
     scope.destroy();
   }

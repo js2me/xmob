@@ -2,7 +2,12 @@ import type { DevEvent, Renderer } from '../../core/src/devtools-protocol.js';
 
 export type { DevEvent, Renderer };
 
-export const bridgeKey = '@xmob/chrome-extension/1';
+// Older panels left a permanent v1 handler in already-open documents.
+export const bridgeKey = '@xmob/chrome-extension/2';
+export const pollInterval = 500;
+// DevTools can tear down its execution context without delivering close.
+// Tolerate a missed poll and a little scheduling jitter.
+export const lease = 2 * pollInterval + 100;
 export type Group =
   'State' | 'Props' | 'Methods' | 'Providers' | 'Stores' | 'Root services' | 'Runtime';
 
@@ -53,6 +58,8 @@ export interface Section {
 
 export interface Read {
   kind: 'read';
+  paused?: boolean;
+  pendingCall?: string;
   selected?: number;
   expanded: string[];
   watches: string[];
@@ -71,13 +78,14 @@ export interface Operation {
 export interface Request {
   token: string;
   document?: string;
-  task: Read | Operation | { kind: 'close' };
+  task: Read | Operation | { kind: 'close'; suspend?: boolean } | { kind: 'keepalive' };
 }
 
 export interface Result {
   message: string;
   error?: boolean;
   pending?: boolean;
+  callId?: string;
   copy?: string;
 }
 
@@ -85,6 +93,7 @@ export interface Snapshot {
   document: string;
   graph: string;
   connected: boolean;
+  graphSession?: string;
   components: ComponentInfo[];
   selected?: number;
   sections: Section[];

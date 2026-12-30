@@ -1,9 +1,16 @@
-import { bridgeKey, type Request, type Reply } from './protocol.js';
+import { bridgeKey, pollInterval, type Request, type Reply } from './protocol.js';
 
 export const inDevTools = !!chrome.devtools?.inspectedWindow;
 export const origins = ['http://*/*', 'https://*/*'];
+export const panelVisible = () =>
+  !document.hidden &&
+  (!inDevTools || document.documentElement.hasAttribute('data-xmob-visible'));
 
-type Target = 'devtools' | { tabId: number; documentIds: [string] };
+export interface SideClient {
+  target: { tabId: number; documentIds: [string] };
+  token: string;
+}
+type Target = 'devtools' | SideClient['target'];
 export type Select = (target?: Target, message?: string) => void;
 
 // Chrome serializes this function into the inspected page's main world. It
@@ -15,6 +22,17 @@ function invoke(key: string, request: Request): Reply {
     Object.hasOwn(globalThis, Symbol.for(name)),
   );
   return found ? { install: true } : { absent: true };
+}
+
+export async function sendToDocument(target: SideClient['target'], request: Request) {
+  const [frame] = await chrome.scripting.executeScript({
+    target,
+    world: 'MAIN',
+    func: invoke,
+    args: [bridgeKey, request],
+  });
+  if (!frame?.result) throw new Error('The page did not respond');
+  return frame.result;
 }
 
 function evaluate<T>(expression: string) {
@@ -31,6 +49,8 @@ let script: Promise<string> | undefined;
 
 export class Connection {
   readonly token = crypto.randomUUID();
+  private client?: string;
+  private port?: chrome.runtime.Port;
   private alive = true;
   constructor(readonly target: Target) {}
 
@@ -40,29 +60,25 @@ export class Connection {
         '(' + invoke.toString() + ')(...' + JSON.stringify([bridgeKey, request]) + ')',
       );
     }
-    const [frame] = await chrome.scripting.executeScript({
-      target: this.target,
-      world: 'MAIN',
-      func: invoke,
-      args: [bridgeKey, request],
-    });
-    if (!frame?.result) throw new Error('The page did not respond');
-    return frame.result;
+    return sendToDocument(this.target, request);
   }
 
   async request(task: Request['task'], document?: string) {
-    const request = { token: this.token, task, document };
-    if (this.target !== 'devtools' && task.kind !== 'read') {
+    if (!this.alive || !panelVisible()) throw new Error('The panel is hidden');
+    const token = (this.client ??= crypto.randomUUID());
+    const current = () => this.alive && token === this.client && panelVisible();
+    const request = { token, task, document };
+    if (this.target !== 'devtools' && task.kind !== 'read' && task.kind !== 'keepalive') {
       const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!this.alive || active?.id !== this.target.tabId)
+      if (!current() || active?.id !== this.target.tabId)
         throw new Error('The active tab changed');
     }
     let response = await this.send(request);
-    if (this.alive && 'install' in response && task.kind === 'read') {
+    if (current() && 'install' in response && task.kind === 'read') {
       if (this.target === 'devtools') {
         script ??= fetch(chrome.runtime.getURL('page.js')).then((r) => r.text());
         const source = await script;
-        if (this.alive) await evaluate(source + '\n; null');
+        if (current()) await evaluate(source + '\n; null');
       } else {
         await chrome.scripting.executeScript({
           target: this.target,
@@ -71,7 +87,24 @@ export class Connection {
         });
       }
       // Never retry a command. It could already have changed application state.
-      if (this.alive) response = await this.send(request);
+      if (current()) response = await this.send(request);
+    }
+    // A hide can race injection or the first read. Don't leave an orphan,
+    // and don't close a new session if the user already switched back.
+    if (!current()) this.release(token);
+    else if (
+      this.target !== 'devtools' &&
+      !this.port &&
+      ('document' in response || task.kind === 'keepalive')
+    ) {
+      // Let the worker close this exact client even if Chrome destroys the panel.
+      const port = chrome.runtime.connect({ name: bridgeKey });
+      this.port = port;
+      port.onDisconnect.addListener(() => {
+        // A worker can go idle. Register again on the next poll.
+        if (this.port === port) this.port = undefined;
+      });
+      port.postMessage({ target: this.target, token } satisfies SideClient);
     }
     return response;
   }
@@ -93,34 +126,38 @@ export class Connection {
   }
 
   suspend() {
-    void this.send({ token: this.token, task: { kind: 'close' } }).catch(() => {});
+    if (this.port) this.port.disconnect();
+    else if (this.client) this.release(this.client);
+    this.port = undefined;
+    this.client = undefined;
+  }
+
+  private release(token: string) {
+    const suspend = this.alive && this.target === 'devtools';
+    void this.send({ token, task: { kind: 'close', suspend } }).catch(() => {});
   }
 }
 
 export function observeTarget(select: Select) {
   if (inDevTools) {
-    let visible = true;
-    let changed = false;
+    let changed = true;
     const show = () => {
-      visible = true;
-      if (changed) select('devtools');
+      if (!changed || !panelVisible()) return;
+      select('devtools');
       changed = false;
     };
-    const hide = () => {
-      visible = false;
-    };
     const navigate = () => {
-      if (visible) select('devtools');
-      else changed = true;
+      changed = true;
+      show();
     };
     chrome.devtools.network.onNavigated.addListener(navigate);
     window.addEventListener('xmob-shown', show);
-    window.addEventListener('xmob-hidden', hide);
-    select('devtools');
+    document.addEventListener('visibilitychange', show);
+    show();
     return () => {
       chrome.devtools.network.onNavigated.removeListener(navigate);
       window.removeEventListener('xmob-shown', show);
-      window.removeEventListener('xmob-hidden', hide);
+      document.removeEventListener('visibilitychange', show);
     };
   }
 
@@ -146,10 +183,18 @@ export function observeTarget(select: Select) {
         select(undefined, access);
         return;
       }
-      const [frame] = await chrome.scripting.executeScript({
-        target: { tabId },
-        injectImmediately: true,
-        func: () => null,
+      const target = { tabId };
+      const probe = () =>
+        chrome.scripting.executeScript({
+          target,
+          injectImmediately: true,
+          func: () => null,
+        });
+      const [frame] = await probe().catch(async () => {
+        // activeTab can expose the URL before scripting access reaches the renderer.
+        // Retry only this read-only probe and only while the target is unchanged.
+        await new Promise((resolve) => window.setTimeout(resolve, pollInterval));
+        return revision === generation ? probe() : [];
       });
       if (revision !== generation || !frame || current === frame.documentId) return;
       current = frame.documentId;

@@ -739,6 +739,11 @@ h1 {
 .activity .tools {
   border-bottom: 1px solid var(--edge);
 }
+.graph-note {
+  padding: 6px 12px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--edge);
+}
 .event {
   display: grid;
   grid-template-columns: auto 62px 1fr auto;
