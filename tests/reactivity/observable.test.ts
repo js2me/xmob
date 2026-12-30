@@ -10,6 +10,8 @@ import {
   isObservable,
   isObservableProp,
   keys,
+  makeAutoObservable,
+  makeObservable,
   observable,
   remove,
   runInAction,
@@ -264,6 +266,38 @@ test('key enumeration only follows shape while values and entries follow assignm
     ],
     [['b', 4]],
   ]);
+});
+
+test.each([
+  { name: 'extendObservable', create: () => extendObservable({}, { a: 1 }) },
+  { name: 'makeObservable', create: () => makeObservable({ a: 1 }, { a: observable }) },
+  { name: 'makeAutoObservable', create: () => makeAutoObservable({ a: 1 }) },
+])('enumeration follows fields added in place after $name', ({ create }) => {
+  const state = create();
+  const names = record(() => keys(state));
+  const data = record(() => values(state));
+  const pairs = record(() => entries(state));
+
+  const extended = extendObservable(state, { b: 2, c: 3 });
+  extended.b = 4;
+
+  expect(names.values).toEqual([['a'], ['a', 'b', 'c']]);
+  expect(data.values).toEqual([[1], [1, 2, 3], [1, 4, 3]]);
+  expect(pairs.values).toEqual(
+    [{ a: 1 }, { a: 1, b: 2, c: 3 }, { a: 1, b: 4, c: 3 }].map(Object.entries),
+  );
+});
+
+test('observing keys before extension preserves the receiver of new fields', () => {
+  const first = makeAutoObservable({});
+  const second = makeAutoObservable({ count: 2 });
+  const names = record(() => keys(first));
+  const store = extendObservable(first, { count: 1 });
+
+  expect(Reflect.get(store, 'count', second)).toBe(2);
+  Reflect.set(store, 'count', 3, second);
+  expect([store.count, second.count]).toEqual([1, 3]);
+  expect(names.values).toEqual([[], ['count']]);
 });
 
 test('extendObservable makes a new computed getter reactive without enumerating it', () => {
