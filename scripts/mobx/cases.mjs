@@ -1,11 +1,14 @@
 // Run the same workloads in a fresh process for each production bundle.
-// Keep setup, assertions and disposal outside the timed intervals.
+// Only time setup or disposal when it is the operation being measured.
 export function benchmark({
   makeAutoObservable,
   autorun,
   observable,
   computed,
   runInAction,
+  reaction,
+  isObservable,
+  toJS,
   compareStructural,
   comparer,
 }) {
@@ -336,6 +339,279 @@ export function benchmark({
     );
   }
 
+  function chain() {
+    const source = observable.box(0);
+    let tail = source;
+    // The computed in collection() is the twentieth link.
+    for (let i = 1; i < 20; i++) {
+      const previous = tail;
+      tail = computed(() => previous.get() + 1);
+    }
+    return collection(
+      () => source.set(source.get() + 1),
+      () => tail.get() + 1,
+      (total) => total + 20,
+    );
+  }
+
+  function diamond() {
+    const source = observable.box(0);
+    const branches = Array.from({ length: 32 }, (_, i) => computed(() => source.get() + i));
+    return collection(
+      () => source.set(source.get() + 1),
+      () => branches.reduce((sum, branch) => sum + branch.get(), 0),
+      (total) => 32 * total + (31 * 32) / 2,
+    );
+  }
+
+  function switchInputs() {
+    const group = observable.box(0);
+    const groups = [1, 2].map((value) =>
+      Array.from({ length: 100 }, () => observable.box(value)),
+    );
+    return collection(
+      () => group.set(1 - group.get()),
+      () => groups[group.get()].reduce((sum, input) => sum + input.get(), 0),
+      (total) => (total % 2 ? 200 : 100),
+    );
+  }
+
+  function filteredReaction() {
+    const source = observable.box(0);
+    let reads = 0,
+      hits = 0,
+      value = 0;
+    const dispose = reaction(
+      () => {
+        reads++;
+        return Math.floor(source.get() / 10);
+      },
+      (next) => {
+        value = next;
+        hits++;
+      },
+    );
+    const increment = () => source.set(source.get() + 1);
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) runInAction(increment);
+      },
+      verify(_, total) {
+        check(reads, total + 1);
+        check(hits, Math.floor(total / 10));
+        check(value, hits);
+      },
+      dispose,
+    };
+  }
+
+  function subscribe() {
+    const inputs = Array.from({ length: 10 }, () => observable.box(1));
+    let hits = 0,
+      sum = 0;
+    function read() {
+      hits++;
+      for (const input of inputs) sum += input.get();
+    }
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) autorun(read)();
+      },
+      verify(_, total) {
+        check(hits, total);
+        check(sum, total * 10);
+      },
+      dispose() {
+        // A leaked subscription would still react to these writes.
+        const before = hits;
+        runInAction(() => {
+          for (const input of inputs) input.set(2);
+        });
+        check(hits, before);
+      },
+    };
+  }
+
+  function toggleKey() {
+    const map = observable.map();
+    return collection(
+      () => {
+        if (map.has('row')) map.delete('row');
+        else map.set('row', 1);
+      },
+      () => map.get('row'),
+      (total) => (total % 2 ? 1 : undefined),
+    );
+  }
+
+  function convertRows(deep) {
+    const input = Array.from({ length: 100 }, (_, id) => ({ id, price: id + 1 }));
+    const options = { deep };
+    let rows;
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) rows = observable.array(input, options);
+      },
+      verify() {
+        check(rows.length, input.length);
+        check(isObservable(rows), true);
+        for (let i = 0; i < rows.length; i++) {
+          check(rows[i].id, i);
+          check(rows[i].price, i + 1);
+          check(isObservable(rows[i]), deep);
+          check(rows[i] === input[i], !deep);
+        }
+      },
+    };
+  }
+
+  function cart() {
+    const items = observable.array(
+      Array.from({ length: 100 }, (_, i) => ({ price: (i + 1) * 10, quantity: 1 })),
+    );
+    const subtotal = computed(() =>
+      items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    );
+    const discount = computed(() => (subtotal.get() >= 75000 ? subtotal.get() / 10 : 0));
+    let index = 0;
+    return collection(
+      () => {
+        const item = items[index++ % items.length];
+        item.quantity = item.quantity === 1 ? 2 : 1;
+      },
+      () => subtotal.get() - discount.get(),
+      (total) => {
+        // Every 100 edits all quantities alternate between one and two.
+        const step = total % 200;
+        const changed = step % 100;
+        const extra = (10 * changed * (changed + 1)) / 2;
+        const amount = step < 100 ? 50500 + extra : 101000 - extra;
+        return amount >= 75000 ? (amount * 9) / 10 : amount;
+      },
+    );
+  }
+
+  function catalogSearch() {
+    const products = observable.array(
+      Array.from({ length: 1000 }, (_, id) => ({ name: 'Product ' + id })),
+    );
+    const query = observable.box('Product 1');
+    return collection(
+      () => query.set(query.get() === 'Product 1' ? 'Product 12' : 'Product 1'),
+      () => {
+        const term = query.get();
+        return products.filter((item) => item.name.includes(term));
+      },
+      (total) => (total % 2 ? 11 : 111),
+      (matches) => matches.length,
+    );
+  }
+
+  // Each row has its own reader. Verify every row, including those that should stay idle.
+  function watchRows(edit, reader, changes, expected) {
+    const values = Array(1000);
+    let hits = 0;
+    const stops = Array.from({ length: values.length }, (_, id) => {
+      const read = reader(id);
+      return autorun(() => {
+        values[id] = read();
+        hits++;
+      });
+    });
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) runInAction(edit);
+      },
+      verify(_, total) {
+        check(hits, values.length + total * changes);
+        for (let id = 0; id < values.length; id++) check(values[id], expected(total, id));
+      },
+      dispose: () => stops.forEach((stop) => stop()),
+    };
+  }
+
+  function selection() {
+    const selected = observable.box(0);
+    return watchRows(
+      () => selected.set((selected.get() + 1) % 1000),
+      (id) => {
+        const active = computed(() => selected.get() === id);
+        return () => active.get();
+      },
+      2,
+      (total, id) => id === total % 1000,
+    );
+  }
+
+  function scroll() {
+    const rows = observable.array(Array.from({ length: 1000 }, (_, id) => ({ id })));
+    const offset = observable.box(0);
+    const positions = rows.length - 20 + 1;
+    return collection(
+      () => offset.set((offset.get() + 1) % positions),
+      () => {
+        const start = offset.get();
+        return rows.slice(start, start + 20).reduce((sum, row) => sum + row.id, 0);
+      },
+      (total) => (total % positions) * 20 + 190,
+    );
+  }
+
+  function form() {
+    const fields = Array.from({ length: 20 }, () => observable.box('valid'));
+    const valid = fields.map((field) => computed(() => field.get().trim().length >= 3));
+    let step = 0;
+    return collection(
+      () => {
+        const field = fields[Math.floor(step / 2) % fields.length];
+        field.set(step++ % 2 ? 'valid' : '');
+      },
+      () => valid.every((field) => field.get()),
+      (total) => total % 2 === 0,
+    );
+  }
+
+  function quotes() {
+    const prices = observable.map(Array.from({ length: 1000 }, (_, id) => [id, 0]));
+    let index = 0;
+    return watchRows(
+      () => {
+        for (let i = 0; i < 20; i++) {
+          const id = index++ % 1000;
+          prices.set(id, prices.get(id) + 1);
+        }
+      },
+      (id) => () => prices.get(id),
+      20,
+      (total, id) => Math.floor(total / 50) + Number(id < (total % 50) * 20),
+    );
+  }
+
+  function snapshot() {
+    const document = observable({
+      rows: Array.from({ length: 100 }, (_, id) => ({ id, details: { price: id + 1 } })),
+    });
+    let copy;
+    return {
+      run(n) {
+        for (let i = 0; i < n; i++) copy = toJS(document);
+      },
+      verify() {
+        check(copy.rows.length, 100);
+        check(isObservable(copy), false);
+        check(isObservable(copy.rows), false);
+        for (const [id, row] of copy.rows.entries()) {
+          check(isObservable(row), false);
+          check(isObservable(row.details), false);
+          check(row.id, id);
+          check(row.details.price, id + 1);
+        }
+        copy.rows[0].details.price = 0;
+        check(document.rows[0].details.price, 1);
+      },
+    };
+  }
+
   const cases = {
     'Create store + read field': create,
     'Increment, no subscribers': () => counter(0),
@@ -393,6 +669,21 @@ export function benchmark({
     'Change + every of 100': () => search(99, (rows) => rows.every((n) => n >= 0), false, true),
     'Change + sum 100 map values': mapValues,
     'Compare two equal maps of 100': compareMaps,
+    'Update a 20-step computed chain': chain,
+    'Update and sum 32 computed branches': diamond,
+    'Switch between two groups of 100 boxes': switchInputs,
+    'Reaction effect on 1 in 10 writes': filteredReaction,
+    'Start and stop autorun on 10 boxes': subscribe,
+    'Toggle one observed map key': toggleKey,
+    'Convert 100 objects, deep': () => convertRows(true),
+    'Convert 100 objects, shallow': () => convertRows(false),
+    'Reprice 100 cart items with discount': cart,
+    'Search 1000 products': catalogSearch,
+    'Move selection across 1000 rows': selection,
+    'Scroll 20 visible rows out of 1000': scroll,
+    'Validate a 20-field form': form,
+    'Batch 20 of 1000 price updates': quotes,
+    'Snapshot 100 nested rows with toJS': snapshot,
   };
 
   const results = {};
