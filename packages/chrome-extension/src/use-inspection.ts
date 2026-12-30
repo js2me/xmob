@@ -84,7 +84,11 @@ export function useInspection(connection?: Connection) {
           setEvents([]);
           setMessage(undefined);
         } else {
-          if (before && reply.sequence < before.sequence) setEvents([]);
+          if (
+            before &&
+            (reply.graphSession !== before.graphSession || reply.sequence < before.sequence)
+          )
+            setEvents([]);
           if (reply.events.length) setEvents((list) => [...list, ...reply.events].slice(-300));
           setPins((previous) => sample(previous, reply.pins));
           if (reply.result) setMessage(reply.result);
@@ -120,9 +124,17 @@ export function useInspection(connection?: Connection) {
       hidden.current = true;
       connection?.suspend();
     }
+    function keepAlive() {
+      if (last.current && !hidden.current)
+        void connection?.request({ kind: 'keepalive' }, last.current.document).catch(() => {});
+    }
     function show() {
       if (!panelVisible()) return;
-      if (!paused && timer === undefined) timer = window.setInterval(refresh, pollInterval);
+      if (timer === undefined) {
+        if (paused) keepAlive();
+        else if (!hidden.current && last.current) void refresh();
+        timer = window.setInterval(paused ? keepAlive : refresh, pollInterval);
+      }
       if (!hidden.current) return;
       hidden.current = false;
       void refresh();

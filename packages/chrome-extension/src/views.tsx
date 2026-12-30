@@ -72,7 +72,7 @@ export function Components({ data, snapshot, jump }: Props) {
         title={
           snapshot.connected
             ? 'No mounted components'
-            : snapshot.graphActivity
+            : snapshot.graphSession
               ? 'Runtime and Activity available'
               : 'Runtime only'
         }
@@ -191,7 +191,7 @@ export function Runtime({ data, snapshot }: Props) {
         <span className="framework">
           {snapshot.connected
             ? 'Development'
-            : snapshot.graphActivity
+            : snapshot.graphSession
               ? 'Graph activity'
               : 'Graph only'}
         </span>
@@ -283,7 +283,7 @@ export function Timeline({ data, snapshot, jump }: Props) {
   const [kind, setKind] = useState('all');
   const [own, setOwn] = useState(false);
   const { events } = data;
-  const kinds = snapshot.graphActivity
+  const kinds = snapshot.graphSession
     ? ['write', 'action', 'reaction']
     : ['write', 'action', 'flow', 'reaction', 'mount', 'unmount'];
   const visible = events.filter(
@@ -317,7 +317,7 @@ export function Timeline({ data, snapshot, jump }: Props) {
         )}
         <IconButton icon={Trash2} label="Clear events" onClick={data.clearEvents} />
       </div>
-      {snapshot.graphActivity && (
+      {snapshot.graphSession && (
         <small className="graph-note">
           Tracking actions, writes to observed values and queued reactions. Field names, methods
           and component lifetimes require a development build.
@@ -329,7 +329,7 @@ export function Timeline({ data, snapshot, jump }: Props) {
           title={events.length ? 'No matching events' : 'Waiting for activity'}
         >
           {!events.length &&
-            (snapshot.graphActivity
+            (snapshot.graphSession
               ? 'Interact with the app to see new graph events.'
               : snapshot.connected
                 ? 'Interact with the app to see writes, actions, reactions and model lifetimes.'

@@ -22,6 +22,8 @@ async function install(graph: object) {
   const send = Reflect.get(globalThis, bridge) as (request: Request) => Snapshot;
   return {
     read: (token: string, after?: number) => send({ token, task: { ...task, after } }),
+    keepAlive: (token: string, document: string) =>
+      send({ token, document, task: { kind: 'keepalive' } }),
     close: (token: string) => send({ token, task: { kind: 'close' } }),
   };
 }
@@ -47,12 +49,16 @@ test('one graph recorder survives independent clients and releases after the fin
   const original = Object.getOwnPropertyDescriptors(graph);
   const { read, close } = await install(graph);
   const first = read('a');
-  expect(first).toMatchObject({ graphActivity: true, connected: false, events: [] });
+  expect(first).toMatchObject({
+    graphSession: expect.any(String),
+    connected: false,
+    events: [],
+  });
   const push = graph.q.push;
   graph.n++;
   graph.n--;
   vi.advanceTimersByTime(lease - 100);
-  expect(read('b', 0).events).toEqual([]);
+  expect(read('b', 0)).toMatchObject({ graphSession: first.graphSession, events: [] });
   expect(graph.q.push).toBe(push);
   vi.advanceTimersByTime(100);
   close('a');
@@ -64,6 +70,27 @@ test('one graph recorder survives independent clients and releases after the fin
   expect(present()).toBe(false);
   expect(Object.getOwnPropertyDescriptors(graph)).toEqual(original);
   expect(Object.hasOwn(graph.q, 'push')).toBe(false);
+});
+
+test('a paused client keeps its session without extending event recording', async () => {
+  const graph = { n: 0, q: [] };
+  const { read, keepAlive, close } = await install(graph);
+  const first = read('a');
+  graph.n++;
+  graph.n--;
+  vi.advanceTimersByTime(lease - 100);
+  keepAlive('a', first.document);
+  vi.advanceTimersByTime(200);
+  graph.n++;
+  graph.n--;
+  expect(read('a', first.sequence)).toMatchObject({
+    graphSession: first.graphSession,
+    sequence: 1,
+    events: [{ kind: 'action' }],
+  });
+  close('a');
+  keepAlive('a', first.document);
+  expect(present()).toBe(false);
 });
 
 test('close restores live values, leaves new owners alone and works if the page removes xmob', async () => {
@@ -99,10 +126,10 @@ test('pagehide restores the graph, even if all clients are still alive', async (
 test('switching graphs detaches the previous recorder and skips unknown registries', async () => {
   const first = { n: 0, q: [] };
   const { read, close } = await install(first);
-  expect(read('a').graphActivity).toBe(true);
+  expect(read('a').graphSession).toBeTruthy();
   const second = { n: 0, q: [], devtools: { version: 1 } };
   Reflect.set(globalThis, graphKey, second);
-  expect(read('a')).toMatchObject({ connected: false, graphActivity: false, events: [] });
+  expect(read('a')).toMatchObject({ connected: false, graphSession: undefined, events: [] });
   expect(Object.hasOwn(first.q, 'push')).toBe(false);
   expect(Object.hasOwn(second.q, 'push')).toBe(false);
   close('a');

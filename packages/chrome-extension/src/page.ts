@@ -49,6 +49,11 @@ if (!Object.hasOwn(globalThis, key)) {
     if (!clients.size) uninstall();
   }
 
+  function renew(token: string, client: { timer: number }) {
+    clearTimeout(client.timer);
+    client.timer = window.setTimeout(() => release(token), lease);
+  }
+
   function inspect({ token, document, task }: Request): Reply {
     try {
       if (Object.getOwnPropertyDescriptor(globalThis, key)?.value !== inspect)
@@ -68,6 +73,12 @@ if (!Object.hasOwn(globalThis, key)) {
         else uninstall();
       }
       let client = clients.get(token);
+      if (task.kind === 'keepalive') {
+        // A visible, paused panel keeps its history without reading state
+        // or extending the recorder's deadline. Never attach from a heartbeat.
+        if (client && document === documentId) renew(token, client);
+        return { message: 'Paused' };
+      }
       if (task.kind !== 'read') {
         if (!client || document !== documentId)
           return {
@@ -88,8 +99,7 @@ if (!Object.hasOwn(globalThis, key)) {
         task = { ...task, after: undefined };
       }
       clearTimeout(idle);
-      clearTimeout(client.timer);
-      client.timer = window.setTimeout(() => release(token), lease);
+      renew(token, client);
       return client.inspector.read(current.key, graph, task);
     } catch (error) {
       release(token);

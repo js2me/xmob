@@ -437,7 +437,7 @@ export class Inspector {
     return {
       document: this.document,
       connected,
-      graphActivity: !!this.activity,
+      graphSession: this.activity?.session,
       graph: key,
       components,
       selected: this.selected,

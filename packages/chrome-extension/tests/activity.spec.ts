@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
-import { bridgeKey } from '../src/protocol.js';
+import { bridgeKey, lease, pollInterval } from '../src/protocol.js';
 import { openDevTools, openSidePanel, react, test } from './chrome.js';
 
 async function production(page: Page) {
@@ -50,11 +50,20 @@ function state(page: Page) {
 
 const off = { bridge: false, depth: false, write: false, queue: false, development: false };
 const live = { bridge: true, depth: true, write: true, queue: true, development: false };
+const eventCount = "document.querySelectorAll('.event').length";
+
+// Only an explicit close can detach the recorder while the page clock is paused.
+async function freezePageTimers(page: Page) {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 60_000);
+}
 
 test('closing the side panel releases production hooks without waiting for expiry', async ({
   page,
 }) => {
   await production(page);
+  await freezePageTimers(page);
   // An upgrade on a running app must not reuse the previous inspector.
   await page.evaluate(() =>
     Reflect.set(globalThis, Symbol.for('@xmob/chrome-extension/1'), () => ({ absent: true })),
@@ -72,9 +81,30 @@ test('closing the side panel releases production hooks without waiting for expir
     await side.run("Array.from(document.querySelectorAll('.event .kind'), e => e.textContent)"),
   ).toEqual(['write', 'reaction', 'write', 'action']);
   await side.close();
-  await expect.poll(() => state(page), { timeout: 1100 }).toEqual(off);
+  await expect.poll(() => state(page)).toEqual(off);
   await page.locator('button').click();
   await expect(page.locator('button')).toHaveText('4');
+});
+
+test('pausing past expiry preserves Activity on manual refresh and resume', async ({
+  page,
+}) => {
+  await production(page);
+  const side = await openSidePanel(page);
+  await side.click('[data-tab=Activity]');
+  await page.locator('button').click();
+  await expect.poll(() => side.run(eventCount)).toBe(4);
+  await side.click('[aria-label=Pause]');
+  await page.evaluate(
+    (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    lease + pollInterval,
+  );
+  expect(await state(page)).toEqual(live);
+  await page.locator('button').click();
+  await side.click('[aria-label=Refresh]');
+  await side.click('[aria-label=Resume]');
+  await page.locator('button').click();
+  await expect.poll(() => side.run(eventCount)).toBe(8);
 });
 
 test.describe('visible panel lifetime', () => {
@@ -106,28 +136,33 @@ test.describe('visible panel lifetime', () => {
   }) => {
     const page = context.pages()[0];
     await production(page);
+    await freezePageTimers(page);
     expect(await state(page)).toEqual(off);
     const tab = await openDevTools(page);
     await tab.click('[data-tab=Activity]');
     expect(await state(page)).toEqual(live);
-    await tab.select(false);
-    await expect.poll(() => state(page), { timeout: 1100 }).toEqual(off);
     await page.locator('button').click();
-    await tab.select(true);
-    await expect.poll(() => state(page)).toEqual(live);
+    await expect.poll(() => tab.run(eventCount)).toBe(4);
+    await tab.select(false);
+    await expect.poll(() => state(page)).toEqual(off);
+    await page.locator('button').click();
     const side = await openSidePanel(page);
     await side.click('[data-tab=Activity]');
+    // The new recorder has already passed the old sequence when DevTools returns.
     await page.locator('button').click();
-    for (const panel of [side, tab]) {
-      await expect.poll(() => panel.text('.activity')).toContain('Queued Counter');
-      expect(await panel.run("document.querySelectorAll('.event').length")).toBe(4);
-    }
+    await page.locator('button').click();
+    await expect.poll(() => side.run(eventCount)).toBe(8);
+    await tab.select(true);
+    await expect.poll(() => tab.run(eventCount)).toBe(0);
+    await page.locator('button').click();
+    await expect.poll(() => tab.run(eventCount)).toBe(4);
+    await expect.poll(() => side.run(eventCount)).toBe(12);
     await tab.select(false);
     await page.locator('button').click();
-    await expect.poll(() => side.run("document.querySelectorAll('.event').length")).toBe(8);
+    await expect.poll(() => side.run(eventCount)).toBe(16);
     expect(await state(page)).toEqual(live);
     await side.close();
-    await expect.poll(() => state(page), { timeout: 1100 }).toEqual(off);
+    await expect.poll(() => state(page)).toEqual(off);
   });
 
   test('development tracing stops immediately and does not replace the built-in registry', async ({
@@ -136,13 +171,14 @@ test.describe('visible panel lifetime', () => {
     const page = context.pages()[0];
     await page.goto(react);
     await expect(page.locator('output')).toHaveText('5 remaining');
+    await freezePageTimers(page);
     expect(await state(page)).toEqual(off);
     const tab = await openDevTools(page);
     await tab.click('[data-model=Row]');
     await tab.action('file', 'Watch');
     expect(await state(page)).toEqual({ ...off, bridge: true, development: true });
     await tab.select(false);
-    await expect.poll(() => state(page), { timeout: 1100 }).toEqual(off);
+    await expect.poll(() => state(page)).toEqual(off);
     await page.locator('button').click();
     await tab.select(true);
     await expect.poll(() => state(page)).toEqual({ ...off, bridge: true, development: true });

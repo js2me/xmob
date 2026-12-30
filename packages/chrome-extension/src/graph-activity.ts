@@ -28,6 +28,7 @@ export function watchGraph(graph: object) {
   let version: number | undefined;
   const atomKey = Symbol.for('@xmob/4/a');
   const activity = {
+    session: Math.random().toString(36).slice(2),
     events: [] as DevEvent[],
     sequence: 0,
     recordUntil: 0,

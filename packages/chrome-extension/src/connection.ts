@@ -59,7 +59,7 @@ export class Connection {
     const token = (this.client ??= crypto.randomUUID());
     const current = () => this.alive && token === this.client && panelVisible();
     const request = { token, task, document };
-    if (this.target !== 'devtools' && task.kind !== 'read') {
+    if (this.target !== 'devtools' && task.kind !== 'read' && task.kind !== 'keepalive') {
       const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!current() || active?.id !== this.target.tabId)
         throw new Error('The active tab changed');

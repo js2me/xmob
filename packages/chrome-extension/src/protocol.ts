@@ -76,7 +76,7 @@ export interface Operation {
 export interface Request {
   token: string;
   document?: string;
-  task: Read | Operation | { kind: 'close' };
+  task: Read | Operation | { kind: 'close' } | { kind: 'keepalive' };
 }
 
 export interface Result {
@@ -90,7 +90,7 @@ export interface Snapshot {
   document: string;
   graph: string;
   connected: boolean;
-  graphActivity: boolean;
+  graphSession?: string;
   components: ComponentInfo[];
   selected?: number;
   sections: Section[];
