@@ -20,7 +20,7 @@ export default defineConfig({
 });
 ```
 
-Run `pnpm exec xmob generate api` with Node.js 24. The command comes with `@xmob/core`. It writes `src/api/index.ts` and preserves other files in the directory.
+Run `pnpm exec xmob generate api` with Node.js 24. The command comes with `@xmob/core`. It writes `src/api/index.ts` and preserves other files in the directory. For scripts, import `defineConfig` and `generateApi` from `@xmob/queries-api/cli`. This entry loads the Swagger generator on demand and loads Zod only when generating contracts.
 
 For the [example schema](https://github.com/js2me/xmob/blob/main/examples/queries-api/openapi.yaml), a model can use these endpoints.
 

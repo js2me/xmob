@@ -101,7 +101,7 @@ export function bindInjection(
       create(context(), Class, args, stage),
     {
       /** Configure model dependencies with `@inject.model({ injector: root, providers: [Cart] })`. */
-      model(options: ModelDependencies): (Class: ModelClass) => void {
+      model(options?: ModelDependencies): (Class: ModelClass) => void {
         return (Class: ModelClass & Configured) => {
           // A subclass inherits omitted options without changing its parent.
           Class[modelKey] = { ...Class[modelKey], ...options };

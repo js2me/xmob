@@ -40,7 +40,7 @@ Pour un export nommé, utilisez `inject.lazy(() => import('./product-form').then
 
 ## @inject.model {#model}
 
-Les deux champs de `ModelDependencies` sont facultatifs. Une classe sans configuration se passe de décorateur. La déclaration de `@inject.model` ne nécessite pas d’injecteur actif.
+Les deux champs de `ModelDependencies` sont facultatifs. `@inject.model()` équivaut à `@inject.model({})`. Une classe sans configuration se passe de décorateur. La déclaration de `@inject.model` ne nécessite pas d’injecteur actif.
 
 ```ts
 import { inject } from '@xmob/core';
