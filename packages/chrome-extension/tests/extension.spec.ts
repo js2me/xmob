@@ -105,6 +105,15 @@ test('side panel follows only granted documents, including a same-document navig
     .poll(() => page.evaluate((key) => Object.hasOwn(globalThis, Symbol.for(key)), bridgeKey))
     .toBe(false);
   expect(await side.exists('[data-name=pendingOnly]')).toBe(false);
+  // Chrome can expose the newly granted URL before the renderer accepts scripting.
+  await side.run(`{
+    const execute = chrome.scripting.executeScript.bind(chrome.scripting);
+    chrome.scripting.executeScript = (options) => {
+      if (!options.injectImmediately) return execute(options);
+      chrome.scripting.executeScript = execute;
+      return Promise.reject(new Error('Waiting for activeTab'));
+    };
+  }`);
   await side.grant(other);
   await expect.poll(() => side.text('.framework')).toBe('Solid');
   expect(await side.text('[data-tab=Watches]')).toBe('Watches');

@@ -1,4 +1,4 @@
-import { bridgeKey, type Request, type Reply } from './protocol.js';
+import { bridgeKey, pollInterval, type Request, type Reply } from './protocol.js';
 
 export const inDevTools = !!chrome.devtools?.inspectedWindow;
 export const origins = ['http://*/*', 'https://*/*'];
@@ -183,10 +183,18 @@ export function observeTarget(select: Select) {
         select(undefined, access);
         return;
       }
-      const [frame] = await chrome.scripting.executeScript({
-        target: { tabId },
-        injectImmediately: true,
-        func: () => null,
+      const target = { tabId };
+      const probe = () =>
+        chrome.scripting.executeScript({
+          target,
+          injectImmediately: true,
+          func: () => null,
+        });
+      const [frame] = await probe().catch(async () => {
+        // activeTab can expose the URL before scripting access reaches the renderer.
+        // Retry only this read-only probe and only while the target is unchanged.
+        await new Promise((resolve) => window.setTimeout(resolve, pollInterval));
+        return revision === generation ? probe() : [];
       });
       if (revision !== generation || !frame || current === frame.documentId) return;
       current = frame.documentId;
