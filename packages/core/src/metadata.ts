@@ -5,7 +5,8 @@ import { AtomKey, fail } from './shared.js';
 // The collection itself is separate from entries, which can use any map key.
 export interface Fields extends Map<any, Atom> {
   root?: Atom;
-  proxy?: boolean;
+  // The backing object of a proxied record or array.
+  proxy?: object;
 }
 
 export const fieldsKey = Symbol.for('@xmob/4/m');
@@ -70,7 +71,7 @@ export function trackKeys<T extends object>(
 ): T {
   const fields = administration(source);
   fields.root = atom;
-  fields.proxy = true;
+  fields.proxy = source;
   const proxy = new Proxy(source, {
     ...handlers,
     deleteProperty(target, key) {

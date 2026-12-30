@@ -152,38 +152,6 @@ const probes = {
     const key = Symbol();
     return toJS(observable({ [key]: 1 }))[key] === 1;
   },
-  'Write-only class setter'(api) {
-    class Range {
-      start = 0;
-      end = 0;
-      set bounds(pair) {
-        [this.start, this.end] = pair;
-      }
-    }
-    const range = api.makeAutoObservable(new Range());
-    return readings(
-      api,
-      () => range.end - range.start,
-      () => {
-        range.bounds = [3, 8];
-      },
-    );
-  },
-  'Write-only record setter'(api) {
-    const data = api.observable({
-      text: '',
-      set title(value) {
-        this.text = value.trim();
-      },
-    });
-    return readings(
-      api,
-      () => data.text,
-      () => {
-        data.title = ' Saved ';
-      },
-    );
-  },
 };
 
 // console.table truncates nested arrays. Format those without quoting scalars.

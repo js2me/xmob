@@ -109,6 +109,113 @@ test('makeObservable leaves unlisted fields plain while a computed tracks annota
   ]);
 });
 
+test('a write-only class setter batches updates to both ends of a range', () => {
+  class Range {
+    start = 0;
+    end = 0;
+    set bounds(pair: [number, number]) {
+      [this.start, this.end] = pair;
+    }
+  }
+  const range = makeAutoObservable(new Range());
+  const length = record(() => range.end - range.start);
+  range.bounds = [3, 8];
+  expect(length.values).toEqual([0, 5]);
+  expect(range.bounds).toBeUndefined();
+  expect(isObservableProp(range, 'bounds')).toBe(false);
+});
+
+test.each(['observable', 'extendObservable', 'makeAutoObservable'])(
+  '%s keeps a write-only setter as a non-enumerable action',
+  (kind) => {
+    const write = vi.fn();
+    const source = {
+      text: '',
+      set title(value: string) {
+        write(value);
+        this.text = value.trim();
+      },
+    };
+    const data =
+      kind === 'observable'
+        ? observable(source)
+        : kind === 'extendObservable'
+          ? extendObservable({}, source)
+          : makeAutoObservable(source);
+    const view = record(() => data.text);
+    data.title = ' Saved ';
+    data.title = ' Saved ';
+    expect(view.values).toEqual(['', 'Saved']);
+    expect(write.mock.calls).toEqual([[' Saved '], [' Saved ']]);
+    expect(data.title).toBeUndefined();
+    expect(isAction(Object.getOwnPropertyDescriptor(data, 'title')?.set)).toBe(true);
+    expect(isObservableProp(data, 'title')).toBe(false);
+    expect(Object.keys(data)).toEqual(['text']);
+  },
+);
+
+test('extendObservable replaces an existing getter with a write-only setter', () => {
+  const target = {
+    get title() {
+      return 'old';
+    },
+  };
+  const write = vi.fn();
+  const data = extendObservable(target, {
+    set title(value: string) {
+      write(value);
+    },
+  });
+  data.title = 'new';
+  expect(write).toHaveBeenCalledWith('new');
+  expect(data.title).toBeUndefined();
+});
+
+test('a write-only record setter adds plain fields to its receiver', () => {
+  const source: { title: string; saved?: string } = {
+    set title(value: string) {
+      this.saved = value;
+    },
+  };
+  const data = observable(source);
+  const names = record(() => Object.keys(data));
+  data.title = 'one';
+  expect(data.saved).toBe('one');
+  expect(source.saved).toBeUndefined();
+  expect(isObservableProp(data, 'saved')).toBe(false);
+  expect(names.values).toEqual([[]]);
+});
+
+test('reads inside a write-only setter do not subscribe the calling reaction', () => {
+  const input = observable.box('one');
+  const labels: string[] = [];
+  const data = observable({
+    prefix: 'a',
+    set title(value: string) {
+      labels.push(this.prefix + value);
+    },
+  });
+  record(() => (data.title = input.get()));
+  data.prefix = 'b';
+  input.set('two');
+  expect(labels).toEqual(['aone', 'btwo']);
+});
+
+test('excluding a write-only setter preserves its original descriptor', () => {
+  const source = {
+    text: '',
+    set title(value: string) {
+      this.text = value.trim();
+    },
+  };
+  const data = observable(source, { title: false });
+  expect(Object.getOwnPropertyDescriptor(data, 'title')).toEqual(
+    Object.getOwnPropertyDescriptor(source, 'title'),
+  );
+  data.title = ' Saved ';
+  expect(data.text).toBe('Saved');
+});
+
 test('a writable getter on a plain observable object commits both fields in one step', () => {
   const name = observable({
     first: 'Ada',

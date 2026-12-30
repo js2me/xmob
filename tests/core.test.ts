@@ -36,6 +36,7 @@ import {
   values,
   when,
 } from '@xmob/core';
+import { record } from './reactivity/record';
 
 test('assigning a box its own value skips repeated observable checks', () => {
   const inspect = vi.fn(Reflect.getOwnPropertyDescriptor);
@@ -67,6 +68,44 @@ test('a deep box compares the original input and converts only accepted writes',
   expect(box.get()).not.toBe(accepted);
   expect(isObservable(box.get().rows[0])).toBe(true);
 });
+
+test('an excluded setter notifies field and key readers when adding a property', () => {
+  const source: { title: string; saved?: string } = {
+    set title(value: string) {
+      this.saved = value;
+    },
+  };
+  const data = observable(source, { title: false });
+  const saved = record(() => data.saved);
+  const names = record(() => Object.keys(data));
+  data.title = 'one';
+  data.title = 'two';
+  expect(saved.values).toEqual([undefined, 'one', 'two']);
+  expect(names.values).toEqual([['title'], ['title', 'saved']]);
+  expect(isObservableProp(data, 'saved')).toBe(true);
+});
+
+test.each(['plain', 'action'])(
+  'an excluded %s setter notifies field and key readers when deleting a property',
+  (kind) => {
+    const source: { count?: number; reset?: boolean } = { count: 1 };
+    function reset(this: typeof source) {
+      delete this.count;
+    }
+    const setter = kind === 'action' ? action(reset) : reset;
+    Object.defineProperty(source, 'reset', { set: setter, configurable: true });
+    const data = observable(source, { reset: false });
+    const count = record(() => data.count);
+    const names = record(() => Object.keys(data));
+
+    data.reset = true;
+    expect(isObservableProp(data, 'count')).toBe(false);
+    data.count = 2;
+    expect(count.values).toEqual([1, undefined, 2]);
+    expect(names.values).toEqual([['count'], [], ['count']]);
+    expect(Object.getOwnPropertyDescriptor(data, 'reset')?.set).toBe(setter);
+  },
+);
 
 test('makeAutoObservable handles class getters, bound methods, exclusions and dynamic dependencies', () => {
   class Model {

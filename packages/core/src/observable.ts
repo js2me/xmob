@@ -26,7 +26,7 @@ export interface IObservableValue<T> {
 }
 
 interface Options extends CreateObservableOptions {
-  shallow?: boolean;
+  shallow?: true;
 }
 
 // The second argument of observable() is a set of annotations for a record,
@@ -42,25 +42,25 @@ function convert(value: any, collections?: Options, options?: Options, annotatio
 
 // Only prototype methods share a wrapper. Assigning a plain callback creates
 // a fresh action or flow, while assigning a wrapper preserves its identity.
-export function inferMethod(fn: (...args: any[]) => any, cache = true) {
+export function inferMethod(fn: (...args: any[]) => any, own?: boolean) {
   const previous = wrappers.get(fn);
   if (previous) {
     if (!isFunction(previous)) return fn;
-    if (cache) return previous;
+    if (!own) return previous;
   }
   const next =
     fn.constructor?.name !== 'GeneratorFunction' ? wrapAction(fn, true) : wrapFlow(fn);
-  if (cache) wrappers.set(fn, next);
+  if (!own) wrappers.set(fn, next);
   return next;
 }
 
 export const enhance = <T>(value: T, options?: Options): T => {
-  if (!value || options?.deep === false) return value;
-  if (typeof value === 'object') {
-    const child = options?.shallow ? { deep: false } : undefined;
-    return convert(value, child, child);
+  if (options?.deep === false) return value;
+  if (value && typeof value === 'object') {
+    options = options?.shallow && { deep: false };
+    return convert(value, options, options);
   }
-  if (isFunction(value)) return inferMethod(value as (...args: any[]) => any, false) as T;
+  if (isFunction(value)) return inferMethod(value as (...args: any[]) => any, true) as T;
   return value;
 };
 
@@ -83,10 +83,9 @@ export function install(
   enumerable?: boolean,
   fields = administration(target),
 ) {
-  fields.set(key, atom);
   // Records already pass through a proxy. Bind directly to their field so
   // reads avoid a second proxy lookup. Classes share accessors by key.
-  let descriptor = fields.proxy ? atom : descriptors.get(key);
+  let descriptor = fields.set(key, atom).proxy ? atom : descriptors.get(key);
   if (!descriptor) {
     if (descriptors.size === 256) descriptors.clear();
     descriptors.set(key, (descriptor = accessors(key)));
@@ -94,8 +93,8 @@ export function install(
   Object.defineProperty(target, key, {
     get: descriptor.get,
     set: descriptor.set,
-    enumerable,
     configurable: true,
+    enumerable,
   });
 }
 
