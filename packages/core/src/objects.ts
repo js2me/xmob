@@ -11,7 +11,6 @@ import {
   trackKeys,
 } from './metadata.js';
 import {
-  box,
   Box,
   enhance,
   inferMethod,
@@ -67,7 +66,7 @@ function apply(
             : key === 'constructor' || Object.hasOwn(target, key)
         )
           continue;
-        const desc = Reflect.getOwnPropertyDescriptor(obj, key)!;
+        const desc = Object.getOwnPropertyDescriptor(obj, key)!;
         const ann =
           annotations != null && Object.hasOwn(annotations, key)
             ? (annotations[key] ?? true)
@@ -110,7 +109,7 @@ function apply(
             key,
             get
               ? new Derived(get, ann.options, target, desc)
-              : (box(value, ann.config ?? options) as Box<any>),
+              : new Box(value, enhance, ann.config ?? options),
             !get && desc.enumerable,
             fields,
           );

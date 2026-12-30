@@ -90,9 +90,9 @@ export function toJS<T>(value: T): T {
         // Assignment would invoke inherited setters such as __proto__.
         Object.defineProperty(result, k as PropertyKey, {
           value: copy(v),
-          enumerable: true,
           writable: true,
           configurable: true,
+          enumerable: true,
         });
       }
     }
