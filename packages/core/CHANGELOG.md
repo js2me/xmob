@@ -1,5 +1,15 @@
 # @xmob/core
 
+## 0.1.10
+
+### Patch Changes
+
+- 46e1110: Point the npm homepage and the supported APIs link in the README to the xmob documentation on GitHub Pages.
+- 511aae8: Make `keys`, `values` and `entries` react when `extendObservable` adds fields to an object made observable in place.
+- b53204d: Allow `getAtom`, `onBecomeObserved` and `onBecomeUnobserved` to target an existing map entry before its first read. A reader waiting for a missing key now starts observing the value when it arrives, so a cache can cancel eviction. Hooks survive resubscriptions and value updates until the entry is deleted.
+- a8cb9cc: Batch Solid updates from the same xmob action. A parent can now dispose its child before an effect reads cleared props, and consumers of multiple memos see the updated values together.
+- eafa4e6: Preserve setters without getters as actions in `makeAutoObservable`, `observable` and `extendObservable`. Assignments now run the setter on every write and batch its changes, matching MobX.
+
 ## 0.1.9
 
 ### Patch Changes

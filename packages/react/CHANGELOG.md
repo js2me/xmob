@@ -1,5 +1,11 @@
 # @xmob/react
 
+## 0.1.6
+
+### Patch Changes
+
+- 05a744f: Preserve static properties such as `Dialog.Body` when wrapping function components or `forwardRef` components with `observer`. This also fixes compound components imported through the `mobx-react-lite` compatibility alias.
+
 ## 0.1.5
 
 ### Patch Changes
