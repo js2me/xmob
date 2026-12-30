@@ -28,6 +28,8 @@ Select **Review**. Hover or focus `pendingOnly`, pin it and click **Pending only
 
 See the [guide](../../docs/devtools.md) for editing, invoking methods, supported models and privacy. Edits and calls affect the live application.
 
+[Privacy policy](PRIVACY.md)
+
 ## Test
 
 ```sh

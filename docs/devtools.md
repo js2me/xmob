@@ -62,3 +62,5 @@ Clicking the toolbar icon gives the side panel temporary access to the active ta
 A visible panel checks the page every 500 ms, so **Watches** can miss values that change between checks. **Pause** stops polling. **Refresh** takes one sample. During inspection the page retains the last 256 events and each panel displays up to 300. The log records labels, instance IDs and counts. It omits arguments and return values.
 
 The extension runs bundled scripts locally, sends no external requests and saves only your theme choice. Each panel has its own selection, watch history, values and commands. Loading a new document clears them.
+
+Read the [xmob DevTools privacy policy](../packages/chrome-extension/PRIVACY.md).
