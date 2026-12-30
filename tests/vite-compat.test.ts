@@ -92,6 +92,48 @@ test('SSR follows the whole dependency chain only for enabled aliases', async ()
   }
 });
 
+test('Vitest 4.0 gets ESM consumers before configEnvironment without enabling the optimizer', async () => {
+  const root = await project();
+  await mkdir(join(root, 'node_modules/vitest'));
+  await writeFile(
+    join(root, 'node_modules/vitest/package.json'),
+    JSON.stringify({ name: 'vitest', version: '4.0.18' }),
+  );
+  for (const inline of [true as const, ['existing']]) {
+    const config = await resolveConfig(
+      {
+        root,
+        mode: 'test',
+        configFile: false,
+        plugins: [xmob({ framework: false, compat: true })],
+        ssr: { external: ['other-adapter'] },
+        environments: { ssr: { resolve: { external: ['@xmob/solid'] } } },
+        test: { server: { deps: { inline, external: ['@xmob/react'] } } },
+      },
+      'serve',
+    );
+    expect(config.test?.deps?.optimizer).toBeUndefined();
+    const rules = config.test?.server?.deps?.inline;
+    if (inline === true) {
+      expect(rules).toBe(true);
+      continue;
+    }
+    expect(rules).toEqual(['existing', expect.any(RegExp)]);
+    if (!Array.isArray(rules)) throw Error('Expected selective inlining');
+    const consumer = rules[1] as RegExp;
+    expect(consumer.test('/app/node_modules/@demo/app/index.js')).toBe(true);
+    expect(consumer.test('/app/node_modules/@demo/app/node_modules/nested/index.js')).toBe(
+      true,
+    );
+    expect(consumer.test('/app/node_modules/@demo/app/node_modules/untouched/index.js')).toBe(
+      false,
+    );
+    expect(consumer.test('/app/node_modules/@xmob/solid/index.js')).toBe(false);
+    expect(consumer.test('/app/node_modules/@xmob/react/index.js')).toBe(false);
+    expect(consumer.test('/app/node_modules/other-adapter/index.js')).toBe(false);
+  }
+});
+
 test('SSR shares the store runtime with legacy and conditional CommonJS entries', async () => {
   const root = await project();
   const legacy = join(root, 'node_modules/untouched');
