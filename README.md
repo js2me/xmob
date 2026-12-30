@@ -181,6 +181,8 @@ The React and Solid examples share [the same JSX](examples/file-list.tsx) and [t
 
 ## Documentation
 
+Use [`/js2me/xmob`](https://context7.com/js2me/xmob) as the library ID in Context7. The [Codex configuration](.codex/config.toml) enables the Context7 MCP server in trusted checkouts. The [indexing configuration](context7.json) selects the English guides, API reference and package READMEs.
+
 Run `pnpm run docs` to open the Docusite guide at `/xmob/`. Links without a language prefix use the first supported language in your browser preferences, with English as the fallback. Links with a language prefix always open that translation.
 
 Choose [English](docs/index.md), [Русский](docs/ru/index.md), [日本語](docs/ja/index.md), [Français](docs/fr/index.md) or [Українська](docs/uk/index.md) from the language menu to override the browser preference on future visits.
