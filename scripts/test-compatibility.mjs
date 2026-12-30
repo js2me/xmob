@@ -141,6 +141,10 @@ try {
     `,
   ]);
 
+  // The workspace uses React 19. Check legacy function defaults with the installed React 18 types.
+  const reactChecks = react === '18' ? ['react18-observer.tsx'] : [];
+  for (const file of reactChecks) cpSync(join('scripts', file), join(app, file));
+
   for (const framework of ['react', 'solid']) {
     console.log('Checking ' + framework + ' with Vite ' + vite);
     run('node', [
@@ -157,7 +161,7 @@ try {
       'ES2022',
       '--jsx',
       ...(framework === 'react'
-        ? ['react-jsx']
+        ? ['react-jsx', ...reactChecks]
         : ['preserve', '--jsxImportSource', 'solid-js']),
       // Core's CLI adapter and the runtime declarations must not import optional peer types.
       'node_modules/@xmob/core/dist/cli/generate/api/index.d.ts',
