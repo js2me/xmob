@@ -475,6 +475,27 @@ test('private decorated accessors and getters remain reactive on each instance',
   expect(Object.keys(first)).toEqual([]);
 });
 
+test('a staged keys read captures each observable shape once and ignores plain objects', () => {
+  const store = makeAutoObservable({ a: 1 });
+  const proxy = observable({ b: 2 });
+  const plain = Object.freeze({ c: 3 });
+  const staged = new Reaction('render', vi.fn());
+  const reads: Array<() => boolean> = [];
+  try {
+    staged.capture = reads;
+    expect(staged.track(() => [keys(store), keys(proxy), keys(plain)])).toEqual([
+      ['a'],
+      ['b'],
+      ['c'],
+    ]);
+    extendObservable(store, { extra: 4 });
+    staged.capture = undefined;
+    expect(staged.track(() => reads.map((read) => read()))).toEqual([true, false]);
+  } finally {
+    staged.dispose();
+  }
+});
+
 test('speculative reads of a missing map key only subscribe at commit and are released on disposal', () => {
   const rows = observable.map<string, number>();
   const notify = vi.fn();

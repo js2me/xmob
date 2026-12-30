@@ -86,7 +86,7 @@ export function install(
   fields.set(key, atom);
   // Records already pass through a proxy. Bind directly to their field so
   // reads avoid a second proxy lookup. Classes share accessors by key.
-  let descriptor = fields.root ? atom : descriptors.get(key);
+  let descriptor = fields.proxy ? atom : descriptors.get(key);
   if (!descriptor) {
     if (descriptors.size === 256) descriptors.clear();
     descriptors.set(key, (descriptor = accessors(key)));
