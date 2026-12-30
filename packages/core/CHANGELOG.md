@@ -1,5 +1,17 @@
 # @xmob/core
 
+## 0.1.9
+
+### Patch Changes
+
+- 0ace871: Run `xmob generate component UserCard` to create a React or Solid component and its view model, or `xmob generate model Session` for a standalone class. Both commands ship with core and preserve existing files. Use `@inject.model()` with no arguments to start with the default model settings.
+
+  Core now packages the OpenAPI generator alongside the other CLI commands. Keep importing `defineConfig` and `generateApi` from `@xmob/queries-api/cli`. This adapter resolves the optional Swagger and Zod dependencies.
+
+- 8379da0: Track replacements of function-valued fields in auto-observable classes and records. Infer actions and flows when storing callbacks in deep observable values. DevTools keeps those actions and flows callable and traces replacement handlers.
+
+  Support large observable array replacements without spreading the input into function arguments. Reuse subscriptions when a reaction repeats or reorders its reads.
+
 ## 0.1.8
 
 ### Patch Changes
