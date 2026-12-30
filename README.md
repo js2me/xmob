@@ -268,7 +268,7 @@ Core errors link to the [error code reference](https://js2me.github.io/xmob/erro
 
 ## Performance
 
-The [Node.js and Chrome results](docs/testing.md#example-results) cover standalone and cached `computed` reads, subscriptions and collection edits. Observable arrays track one collection read for searches such as `findIndex` and `some`. Reordering dependencies and replacing an entire array can still take longer in xmob than in MobX.
+In the [local Node.js and Chrome benchmarks](docs/testing.md#example-results), xmob had a lower median time than MobX 7.1.11 for all 30 operations in both environments. Replacing 100 array items took 1,014 ns in xmob and 2,036 ns in MobX 7 on Node.js, and 731 ns and 1,756 ns respectively in Chrome. Small differences can vary across runs and machines.
 
 Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node.js. Set `CHROME_BIN` to a Chrome executable to run the same workloads in a browser. The [benchmark guide](docs/testing.md#compare-runtime-performance) explains the measurements and their limits.
 
@@ -278,18 +278,18 @@ Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 65 `@xmob/core` exports including DI, before UI binding     |         20,106 |      7,427 |
-| `makeAutoObservable` and `autorun`                              |         11,148 |      4,347 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         12,865 |      4,941 |
-| DI exports alone                                                |          4,606 |      2,024 |
-| Scoped model including DI                                       |          6,478 |      2,758 |
-| React runtime with tracking, model and child DI                 |         11,419 |      4,602 |
-| Solid runtime with tracking, model and child DI                 |         10,357 |      4,183 |
-| React class model with `makeAutoObservable` and `inject`        |         16,959 |      6,404 |
-| Solid class model with `makeAutoObservable` and `inject`        |         15,970 |      5,990 |
-| React class model including fetch and timers                    |         17,374 |      6,559 |
-| Solid class model including fetch and timers                    |         16,385 |      6,148 |
-| React class model with fetch, timers and child DI               |         17,930 |      6,767 |
-| Solid class model with fetch, timers and child DI               |         16,863 |      6,336 |
+| All 65 `@xmob/core` exports including DI, before UI binding     |         20,002 |      7,435 |
+| `makeAutoObservable` and `autorun`                              |         10,957 |      4,306 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         12,889 |      4,996 |
+| DI exports alone                                                |          4,426 |      2,008 |
+| Scoped model including DI                                       |          6,267 |      2,708 |
+| React runtime with tracking, model and child DI                 |         11,392 |      4,667 |
+| Solid runtime with tracking, model and child DI                 |         10,418 |      4,279 |
+| React class model with `makeAutoObservable` and `inject`        |         16,948 |      6,464 |
+| Solid class model with `makeAutoObservable` and `inject`        |         16,056 |      6,102 |
+| React class model including fetch and timers                    |         17,365 |      6,628 |
+| Solid class model including fetch and timers                    |         16,473 |      6,267 |
+| React class model with fetch, timers and child DI               |         17,919 |      6,832 |
+| Solid class model with fetch, timers and child DI               |         16,949 |      6,455 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

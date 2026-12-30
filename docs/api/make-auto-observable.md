@@ -41,6 +41,8 @@ xmob checks the object’s own properties, then walks up the prototype chain.
 
 For example, if a computed getter calls an inferred method, the getter also depends on the fields the method reads. To exclude those reads, mark the method `action` explicitly.
 
+By default, xmob tracks changes to fields that hold functions. If you replace `row.render`, an `autorun` that calls `row.render()` runs again and tracks the fields the new function reads. With `autoBind: true`, only the initial function is bound to the instance.
+
 ## Change the defaults {#overrides-and-options}
 
 - In `overrides`, list only the exceptions in an [`AnnotationsMap<T>`](make-observable.md#annotations). Use `false` to skip a member or `observable.ref` to track replacement while keeping the original reference.

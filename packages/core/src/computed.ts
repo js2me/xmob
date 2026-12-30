@@ -35,14 +35,21 @@ export class Derived<T> extends Atom {
   declare get: () => T;
   declare set: (value: T) => void;
 
-  constructor(read: () => T, options: IComputedValueOptions<T> = {}) {
+  // Class accessors already supply a context and descriptor. Reuse them
+  // without copying the options into a new object for every instance.
+  constructor(
+    read: () => T,
+    options: IComputedValueOptions<T> = {},
+    context = options.context,
+    { set }: Pick<IComputedValueOptions<T>, 'set'> = options,
+  ) {
     super();
     let tracker: Reaction;
     let reading: boolean | undefined;
     const evaluate = () => {
       reading = true;
       try {
-        return read.call(options.context);
+        return read.call(context);
       } finally {
         reading = false;
       }
@@ -96,12 +103,12 @@ export class Derived<T> extends Atom {
         if (ready == null || tracker.stale)
           return transaction(ready == null && !options.keepAlive ? evaluate : this.get);
       } else if (!this.reportObserved()) this[AtomKey.Refresh]!();
-      if (ready) return value as T;
-      throw value;
+      if (!ready) throw value;
+      return value as T;
     };
     this.set = (next) => {
-      if (options.set) runInAction(() => options.set!.call(options.context, next));
-      else fail(4);
+      if (!set) fail(4);
+      runInAction(() => set.call(context, next));
     };
   }
 }

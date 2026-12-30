@@ -11,6 +11,7 @@ interface Source {
 type ModelInput = Omit<DevModel, 'id' | 'mounted' | 'owner'> & { owner: Injector };
 
 export interface DevTools extends DevRegistry {
+  callback?(box: object, value: unknown): void;
   store(target: object, name?: string): void;
   scope(
     owner: Injector,
@@ -40,11 +41,25 @@ export function createDevTools(state: Graph): DevTools {
   });
   const collected = new FinalizationRegistry<number>((id) => models.delete(id));
   const sources = new WeakMap<object, Source | null>();
+  // A callback may escape before mount or be replaced after mount. Index the
+  // wrapped value without invoking getters or subscribing the current view.
+  const callbacks = new WeakMap<object, Function>();
+  function link(value: unknown, source: Source) {
+    if (typeof value !== 'function' || !registry.methods.has(value)) return;
+    const previous = sources.get(value);
+    sources.set(value, previous === undefined || previous === source ? source : null);
+  }
   const registry: DevTools = {
     version: 1,
     models,
     stores,
     roots,
+    callback(box, value) {
+      const source = sources.get(box);
+      if (source) link(value, source);
+      else if (typeof value === 'function') callbacks.set(box, value);
+      else callbacks.delete(box);
+    },
     store(target, name) {
       if (known.has(target)) return;
       known.add(target);
@@ -128,8 +143,14 @@ export function createDevTools(state: Graph): DevTools {
     function index(target: object, prefix: string) {
       const fields = Object.getOwnPropertyDescriptor(target, Symbol.for('@xmob/4/m'))?.value;
       if (fields instanceof Map) {
-        for (const [key, atom] of fields)
-          if (typeof key === 'string') sources.set(atom, { id, name, field: prefix + key });
+        for (const [key, atom] of fields) {
+          // A collection key can have a user-defined coercion hook.
+          if (typeof key !== 'string' && typeof key !== 'symbol') continue;
+          const source = { id, name, field: prefix + String(key) };
+          sources.set(atom, source);
+          link(callbacks.get(atom), source);
+          callbacks.delete(atom);
+        }
       }
     }
     try {
@@ -137,9 +158,7 @@ export function createDevTools(state: Graph): DevTools {
       index(props, 'props.');
       for (const key of Reflect.ownKeys(model)) {
         const value = Object.getOwnPropertyDescriptor(model, key)?.value;
-        if (typeof value === 'function' && registry.methods.has(value)) {
-          sources.set(value, sources.has(value) ? null : { id, name, field: String(key) });
-        }
+        link(value, { id, name, field: String(key) });
       }
     } catch {
       /* Inspection must not prevent a proxied model from mounting. */

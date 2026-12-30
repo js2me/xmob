@@ -258,6 +258,126 @@ test('reference and shallow fields preserve callbacks as supplied', () => {
   expect(view.values).toEqual([1, 2]);
 });
 
+test('replacing a class callback updates its readers and switches their dependencies', () => {
+  class Row {
+    a = 1;
+    b = 2;
+    render = () => this.a;
+  }
+  const row = makeAutoObservable(new Row());
+  const view = record(() => row.render());
+  expect(isObservableProp(row, 'render')).toBe(true);
+  expect(isAction(row.render)).toBe(true);
+  row.render = () => row.b;
+  expect(isAction(row.render)).toBe(true);
+  row.a++;
+  row.b++;
+  row.render = row.render;
+  expect(view.values).toEqual([1, 2, 3]);
+});
+
+test('reference and shallow class fields track callback replacements without wrapping them', () => {
+  const initial = () => 1;
+  const next = () => 2;
+  class Row {
+    render = initial;
+  }
+  for (const row of [
+    makeAutoObservable(new Row(), { render: observable.ref }),
+    makeAutoObservable(new Row(), {}, { deep: false }),
+  ]) {
+    const view = record(() => row.render());
+    expect(row.render).toBe(initial);
+    row.render = next;
+    expect(row.render).toBe(next);
+    expect(view.values).toEqual([1, 2]);
+  }
+});
+
+test('autoBind binds the initial callback but leaves the receiver of replacements to the caller', () => {
+  function render(this: { tag: string }) {
+    return this.tag;
+  }
+  class Row {
+    tag = 'row';
+    render = render;
+  }
+  const row = makeAutoObservable(new Row(), {}, { autoBind: true });
+  const other = { tag: 'other' };
+  expect(row.render.call(other)).toBe('row');
+  row.render = render;
+  expect(isAction(row.render)).toBe(true);
+  expect(row.render.call(other)).toBe('other');
+});
+
+test('inferred prototype methods stay shared while callback fields can change independently', () => {
+  class Row {
+    render = () => 1;
+    label() {
+      return this.render();
+    }
+  }
+  const first = makeAutoObservable(new Row());
+  const second = makeAutoObservable(new Row());
+  expect(first.label).toBe(second.label);
+  expect(isObservableProp(first, 'label')).toBe(false);
+  const view = record(() => [first.label(), second.label()]);
+  first.render = () => 2;
+  expect(view.values).toEqual([
+    [1, 1],
+    [2, 1],
+  ]);
+});
+
+test('assigning the original callback creates a fresh action, assigning the wrapper preserves it', () => {
+  const render = () => 1;
+  class Row {
+    render = render;
+  }
+  const row = makeAutoObservable(new Row());
+  const first = row.render;
+  const view = record(() => row.render);
+  row.render = render;
+  expect(row.render).not.toBe(first);
+  expect(isAction(row.render)).toBe(true);
+  row.render = row.render;
+  expect(view.values).toEqual([first, row.render]);
+});
+
+test('replacing a method on an observable record invalidates a computed getter', () => {
+  const row = observable({
+    format(): string {
+      return 'a';
+    },
+    get text() {
+      return this.format();
+    },
+  });
+  const view = record(() => row.text);
+  row.format = () => 'b';
+  expect(view.values).toEqual(['a', 'b']);
+});
+
+test('reassigned function fields infer actions and flows and preserve wrapped functions', () => {
+  class Form {
+    submit?: () => unknown;
+  }
+  const form = makeAutoObservable(new Form());
+  const view = record(() => form.submit);
+  form.submit = () => 1;
+  const plain = form.submit;
+  expect(isAction(plain)).toBe(true);
+  form.submit = function* () {};
+  const generator = form.submit;
+  expect(isFlow(generator)).toBe(true);
+  form.submit = plain;
+  expect(form.submit).toBe(plain);
+  form.submit = generator;
+  expect(form.submit).toBe(generator);
+  form.submit = undefined;
+  expect(view.values).toEqual([undefined, plain, generator, plain, generator, undefined]);
+});
+
 test('spreading an observable payload copies its callbacks', () => {
   const submit = vi.fn();
   const state = observable({ payload: { title: 'Edit', onSubmit: submit } });

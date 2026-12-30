@@ -21,16 +21,16 @@ const equal = (a: any, b: any, depth: number, seen?: Map<object, object>): boole
     // A map exposes insertion order. Check each next key by identity before
     // comparing the corresponding values at the requested depth.
     const map = a instanceof Map;
-    const order = map && b.keys();
     const keys = map ? [...a.keys()] : Object.keys(a);
-    if (keys.length !== (map ? b.size : Object.keys(b).length)) return false;
-    for (const k of keys) {
-      const same = map
-        ? compareDefault(order.next().value, k) && equal(a.get(k), b.get(k), depth - 1, seen)
-        : Object.hasOwn(b, k) && equal(a[k], b[k], depth - 1, seen);
-      if (!same) return false;
-    }
-    return true;
+    const other = map ? [...b.keys()] : Object.keys(b);
+    return (
+      keys.length === other.length &&
+      keys.every(
+        (k: any, i: number) =>
+          (map ? compareDefault(k, other[i]) : Object.hasOwn(b, k)) &&
+          equal(map ? a.get(k) : a[k], map ? b.get(k) : b[k], depth - 1, seen),
+      )
+    );
   } finally {
     seen.delete(a);
   }

@@ -11,7 +11,7 @@ export const fieldsKey = Symbol.for('@xmob/4/m');
 // Keep metadata on its owner so that a short-lived model and its bound
 // methods can be collected together, without a global weak-map entry.
 export const lookup = (target: any): Fields | undefined =>
-  target && Object.hasOwn(target, fieldsKey) ? target[fieldsKey] : undefined;
+  target != null && Object.hasOwn(target, fieldsKey) ? target[fieldsKey] : undefined;
 export const administration = (target: any): Fields =>
   lookup(target) || Object.defineProperty(target, fieldsKey, { value: new Map() })[fieldsKey];
 
@@ -80,7 +80,7 @@ export function trackKeys<T extends object>(
       return Reflect.ownKeys(target);
     },
     has(target, key) {
-      if (isArray(source)) atom[AtomKey.Read]();
+      if (isArray(target)) atom[AtomKey.Read]();
       else atom.reportObserved(administration(atom), key);
       return key in target;
     },

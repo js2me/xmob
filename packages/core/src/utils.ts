@@ -60,7 +60,7 @@ export function toJS<T>(value: IComputedValue<T>): T;
 export function toJS<T>(value: T): T;
 export function toJS<T>(value: T): T {
   const seen = new Map();
-  function copy(item: any): any {
+  const copy = (item: any): any => {
     if (!isObservable(item)) return item;
     if (isAtom(item) && item.get) return copy(item.get());
     if (seen.get(item)) return seen.get(item);
@@ -88,6 +88,6 @@ export function toJS<T>(value: T): T {
       }
     }
     return result;
-  }
+  };
   return copy(value);
 }

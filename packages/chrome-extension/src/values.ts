@@ -112,8 +112,13 @@ function describe(
   const info = { name, key };
   // Only read the backing xmob box. Ordinary accessors (including Solid
   // children) and computed functions require an explicit user gesture.
-  if (desc.get || desc.set) {
-    if (atom && data(atom, atomKey) === 2) return { ...info, ...boxed(atom) };
+  let value = desc.value;
+  if (atom && data(atom, atomKey) === 2 && (desc.get || desc.set)) {
+    const box = boxed(atom);
+    if (typeof box.value !== 'function' || !registry?.methods.has(box.value))
+      return { ...info, ...box };
+    value = box.value;
+  } else if (desc.get || desc.set) {
     return {
       ...info,
       kind: atom && data(atom, atomKey) === 3 ? 'computed' : 'getter',
@@ -121,10 +126,10 @@ function describe(
       get: desc.get && (() => desc.get!.call(target)),
     };
   }
-  const value = desc.value;
   if (typeof value === 'function') {
     return {
       ...info,
+      atom,
       value,
       kind: registry?.methods.get(value) ?? 'method',
       invoke: (args) => Reflect.apply(value, target, args),

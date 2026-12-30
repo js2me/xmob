@@ -102,6 +102,15 @@ test('makeAutoObservable handles class getters, bound methods, exclusions and dy
   stop();
 });
 
+test('makeAutoObservable registers empty stores and resolves a first field pointing to the store', () => {
+  expect(isObservableObject(makeAutoObservable({}))).toBe(true);
+  const row: { self?: object } = {};
+  row.self = row;
+  makeAutoObservable(row);
+  expect(row.self).toBe(row);
+  expect(isObservableProp(row, 'self')).toBe(true);
+});
+
 test('manual annotations and writable computed both batch changes', () => {
   class Pair {
     a = 1;
@@ -915,4 +924,136 @@ test('findLastIndex preserves borrowed calls, overrides, holes and callback vali
   expect(rows.findLastIndex(Number)).toBe(7);
   expect(override).toHaveBeenCalledOnce();
   expect(last.call(rows, (n) => n === 3)).toBe(2);
+});
+
+test('a saved push converts its arguments before deciding whether it can write directly', () => {
+  const rows = observable.array([{ id: 1 }]);
+  const push = rows.push;
+  const snapshots: number[][] = [];
+  const stop = autorun(() => snapshots.push(rows.map((item) => item.id)));
+  try {
+    expect(push({ id: 2 }, { id: 3 })).toBe(3);
+    rows[1].id++;
+    expect(push()).toBe(3);
+    const item = new Proxy(
+      { id: 4 },
+      {
+        ownKeys(target) {
+          Object.preventExtensions(rows);
+          return Reflect.ownKeys(target);
+        },
+      },
+    );
+    expect(() => push(item)).toThrow(TypeError);
+    expect(snapshots).toEqual([[1], [1, 2, 3], [1, 3, 3]]);
+  } finally {
+    stop();
+  }
+});
+
+test('a saved push still converts each item after Array.prototype.map changes', () => {
+  const rows = observable.array<{ n: number }>();
+  const push = rows.push;
+  const { map } = Array.prototype;
+  try {
+    Array.prototype.map = function () {
+      return this;
+    };
+    push({ n: 1 }, { n: 2 });
+  } finally {
+    Array.prototype.map = map;
+  }
+  expect(isObservableObject(rows[0])).toBe(true);
+  expect(isObservableObject(rows[1])).toBe(true);
+  const seen: number[] = [];
+  const stop = autorun(() => seen.push(rows[0].n));
+  try {
+    rows[0].n++;
+    expect(seen).toEqual([1, 2]);
+  } finally {
+    stop();
+  }
+});
+
+test('replace reads the complete input before mutating or notifying the array', () => {
+  const rows = observable.array([1, 2]);
+  const snapshots: number[][] = [];
+  const stop = autorun(() => snapshots.push(rows.slice()));
+  try {
+    const values = Object.defineProperty([3, 4], 1, {
+      get() {
+        throw Error('unavailable');
+      },
+    });
+    expect(() => rows.replace(values)).toThrow('unavailable');
+    expect(rows.slice()).toEqual([1, 2]);
+    expect(snapshots).toEqual([[1, 2]]);
+    const next = Object.defineProperty([3, 4], 1, { get: () => rows[0] });
+    expect(rows.replace(next)).toEqual([1, 2]);
+    expect(snapshots).toEqual([
+      [1, 2],
+      [3, 1],
+    ]);
+  } finally {
+    stop();
+  }
+});
+
+test('replace publishes partial writes when the snapshot species locks an index', () => {
+  const rows = observable.array([1, 2], { deep: false });
+  Reflect.set(rows, 'constructor', {
+    get [Symbol.species]() {
+      Object.defineProperty(rows, 1, { writable: false });
+      return Array;
+    },
+  });
+  const snapshots: number[][] = [];
+  const stop = autorun(() => snapshots.push([rows[0], rows[1]]));
+  try {
+    expect(() => rows.replace([3, 4])).toThrow(TypeError);
+    expect(snapshots).toEqual([
+      [1, 2],
+      [3, 2],
+    ]);
+  } finally {
+    stop();
+  }
+});
+
+test('replace can overwrite existing indices of a non-extensible array', () => {
+  const rows = observable.array([1, 2]);
+  const snapshots: number[][] = [];
+  const stop = autorun(() => snapshots.push(rows.slice()));
+  try {
+    Object.preventExtensions(rows);
+    expect(rows.replace([3, 4])).toEqual([1, 2]);
+    expect(snapshots).toEqual([
+      [1, 2],
+      [3, 4],
+    ]);
+  } finally {
+    stop();
+  }
+});
+
+test('replace leaves previous values intact if deep conversion fails', () => {
+  const rows = observable.array([{ id: 1 }]);
+  const previous = rows[0];
+  const read = vi.fn(() => rows[0].id);
+  const stop = autorun(read);
+  try {
+    const invalid = new Proxy(
+      { id: 3 },
+      {
+        ownKeys() {
+          throw Error('unavailable');
+        },
+      },
+    );
+    expect(() => rows.replace([{ id: 2 }, invalid])).toThrow('unavailable');
+    expect(rows[0]).toBe(previous);
+    expect(read).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
 });

@@ -1,4 +1,4 @@
-import { isFunction, DEV, GraphKey } from './shared.js';
+import { AnnotationKey, DEV, GraphKey } from './shared.js';
 import { runInAction, transaction, state } from './graph.js';
 
 type Fn = (this: any, ...args: any[]) => any;
@@ -9,15 +9,7 @@ export const enum Wrapper {
   Flow,
 }
 
-// Cache auto actions by their original method. A wrapped function is a key
-// too, tagged with its kind so inferring an action never wraps it a second time.
 export function wrapAction(fn: Fn, auto?: boolean) {
-  if (auto) {
-    const cached = wrappers.get(fn);
-    if (cached) return isFunction(cached) ? cached : fn;
-    wrappers.set(fn, wrapped);
-  }
-
   function wrapped(this: unknown) {
     if (DEV) state.devtools?.trace('action', fn, this, wrapped);
     const batch = auto && state[GraphKey.Active] ? transaction : runInAction;
@@ -28,28 +20,36 @@ export function wrapAction(fn: Fn, auto?: boolean) {
   return wrapped;
 }
 
-export function actionBound(fn: Fn | undefined, context: Context): any {
-  if (!fn)
-    return function (this: unknown, initial: Fn) {
-      return wrapAction(initial.bind(this));
+// The same adapter binds both an action and a flow. The annotation carries
+// its factory so stores that infer all their methods don't import decorators.
+export function bindMethod(wrap: (fn: any) => any) {
+  function bound(fn: Fn | undefined, context: Context): any {
+    if (fn)
+      return void context.addInitializer(function (this: any) {
+        this[context.name] = wrap(fn.bind(this));
+      });
+    return function (this: any, value: Fn) {
+      return wrap(value.bind(this));
     };
-  context.addInitializer(function (this: any) {
-    this[context.name] = wrapAction(fn.bind(this));
-  });
+  }
+  bound[AnnotationKey.Wrap] = wrap;
+  return bound;
 }
 
-export function action(fn: Fn | undefined, context: Context): any;
-export function action<F extends Fn>(fn: F): F;
-export function action<F extends Fn>(name: string, fn: F): F;
-export function action(name: string): typeof action;
-export function action(fn: string | Fn | undefined, second?: Fn | Context): any {
+export const actionBound: (fn: Fn | undefined, context: Context) => any =
+  /* @__PURE__ */ bindMethod(wrapAction);
+
+function createAction(fn: Fn | undefined, context: Context): any;
+function createAction<F extends Fn>(fn: F): F;
+function createAction<F extends Fn>(name: string, fn: F): F;
+function createAction(name: string): typeof action;
+function createAction(fn: string | Fn | undefined, second?: Fn | Context): any {
   if (typeof fn === 'string') fn = second as Fn;
   // A field decorator receives undefined and returns an initializer.
-  if (fn) return wrapAction(fn);
-  return action;
+  return fn ? wrapAction(fn) : action;
 }
 
 export const wrappers = /* @__PURE__ */ new WeakMap<Function, Fn | Wrapper>();
 
 export const isAction = (value: unknown) => wrappers.get(value as Fn) === Wrapper.Action;
-action.bound = actionBound;
+export const action = /* @__PURE__ */ Object.assign(createAction, { bound: actionBound });
