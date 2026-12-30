@@ -16,7 +16,10 @@ function prepare(pkg) {
   const comparison = pkg === 'mobx6' ? 'comparer' : 'compareStructural';
   const { outputFiles } = buildSync({
     stdin: {
-      contents: `export {makeAutoObservable, autorun, computed, observable, runInAction, ${comparison}} from '${pkg}'`,
+      contents: `export {
+        makeAutoObservable, autorun, computed, observable, runInAction,
+        reaction, isObservable, toJS, ${comparison}
+      } from '${pkg}'`,
       resolveDir: process.cwd(),
     },
     bundle: true,

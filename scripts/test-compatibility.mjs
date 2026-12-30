@@ -186,7 +186,8 @@ try {
     '--no-audit',
     '--no-fund',
     '--ignore-scripts',
-    'vitest@4',
+    // Vitest 4.0 reads SSR inlining rules before Vite runs configEnvironment.
+    vite === '7' ? 'vitest@4.0.18' : 'vitest@4',
     'mobx@6',
     'mobx-solid@0.4',
     'mobx-react-lite@4',

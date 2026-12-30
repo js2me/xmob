@@ -1,6 +1,7 @@
 import {
   computed,
   createAtom,
+  getAtom,
   observable,
   onBecomeObserved,
   onBecomeUnobserved,
@@ -167,6 +168,94 @@ test('unobserved reads inside an action see writes without starting external sub
   expect(hook).toHaveBeenCalledTimes(3);
   view.stop();
   expect(hook).toHaveBeenCalledTimes(6);
+});
+
+test.each(['before', 'after'])(
+  'map entry hooks installed %s the first read survive resubscription',
+  (when) => {
+    const data = observable.map({ a: 1 });
+    const events: string[] = [];
+    const first = when === 'after' ? record(() => data.get('a')) : undefined;
+    const offStart = onBecomeObserved(data, 'a', () => events.push('start'));
+    const offEnd = onBecomeUnobserved(data, 'a', () => events.push('stop'));
+    first?.stop();
+    expect(events).toEqual(first ? ['stop'] : []);
+    events.length = 0;
+
+    const membership = record(() => data.has('a'));
+    const view = record(() => data.get('a'));
+    const other = record(() => data.get('a'));
+    view.stop();
+    expect(events).toEqual(['start']);
+    other.stop();
+    record(() => data.get('a')).stop();
+    offStart();
+    offEnd();
+    record(() => data.get('a')).stop();
+    membership.stop();
+    expect(events).toEqual(['start', 'stop', 'start', 'stop']);
+  },
+);
+
+test('looking up an entry atom does not subscribe to membership or retain deleted keys', () => {
+  const data = observable.map([[42, undefined]]);
+  const lookup = record(() => getAtom(data, 42));
+  data.delete(42);
+  expect(() => getAtom(data, 42)).toThrow();
+  data.set(42, undefined);
+  expect(lookup.values).toHaveLength(1);
+  expect(getAtom(data, 42)).not.toBe(lookup.values[0]);
+});
+
+test('a cache keeps a late response until its last reader leaves', () => {
+  vi.useFakeTimers();
+  try {
+    const cache = observable.map<number, string>();
+    const request = vi.fn(() => 'Item 42');
+    const label = record(() => cache.get(42) ?? request());
+    const expire = () => setTimeout(() => cache.delete(42), 60_000);
+    runInAction(() => {
+      cache.set(42, 'Report');
+      let timer = expire();
+      onBecomeObserved(cache, 42, () => clearTimeout(timer));
+      onBecomeUnobserved(cache, 42, () => {
+        timer = expire();
+      });
+    });
+
+    vi.advanceTimersByTime(120_000);
+    expect(request).toHaveBeenCalledOnce();
+    expect(label.values).toEqual(['Item 42', 'Report']);
+    expect(cache.get(42)).toBe('Report');
+    label.stop();
+    vi.advanceTimersByTime(60_000);
+    expect(cache.has(42)).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('replacing a map value preserves its hooks, deleting and reinserting it starts new ones', () => {
+  const cache = observable.map({ task: 1 });
+  const events: string[] = [];
+  const view = record(() => cache.get('task'));
+  const first = getAtom(cache, 'task');
+  onBecomeUnobserved(cache, 'task', () => events.push('stop first'));
+  cache.set('task', 2);
+  expect(getAtom(cache, 'task')).toBe(first);
+  expect(events).toEqual([]);
+  runInAction(() => {
+    cache.delete('task');
+    cache.set('task', 3);
+    onBecomeObserved(cache, 'task', () => events.push('start next'));
+    onBecomeUnobserved(cache, 'task', () => events.push('stop next'));
+  });
+  expect(getAtom(cache, 'task')).not.toBe(first);
+  cache.clear();
+  cache.set('task', 4);
+  view.stop();
+  expect(view.values).toEqual([1, 2, 3, undefined, 4]);
+  expect(events).toEqual(['start next', 'stop first', 'stop next']);
 });
 
 test('map observation hooks count enumeration and size readers independently of lookups', () => {

@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { action, computed, observable, onBecomeUnobserved } from 'mobx';
+import {
+  action,
+  computed,
+  observable,
+  ObservableMap,
+  onBecomeObserved,
+  onBecomeUnobserved,
+  runInAction,
+} from 'mobx';
 import { observer } from 'mobx-react-lite';
 import { observable as native } from '@xmob/core';
 import { expect, test, vi } from 'vitest';
@@ -49,6 +57,40 @@ test('a compound dialog opens and closes through the mobx-react-lite alias', asy
     await act(() => root.unmount());
     vi.unstubAllGlobals();
   }
+});
+
+test('a mounted selection starts observing a cache entry when the response arrives', async () => {
+  const retain = vi.fn();
+  const release = vi.fn();
+  class Labels extends ObservableMap<number, string> {
+    override set(id: number, name: string) {
+      return runInAction(() => {
+        super.set(id, name);
+        onBecomeObserved(this, id, retain);
+        onBecomeUnobserved(this, id, release);
+        return this;
+      });
+    }
+  }
+  const labels = new Labels();
+  const Selection = observer(() => <span>{labels.get(42) ?? 'Item 42'}</span>);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  try {
+    await act(() => root.render(<Selection />));
+    expect(container.textContent).toBe('Item 42');
+    await act(() => {
+      labels.set(42, 'Report');
+    });
+    expect(container.textContent).toBe('Report');
+    expect(retain).toHaveBeenCalledOnce();
+    expect(release).not.toHaveBeenCalled();
+  } finally {
+    await act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+  expect(release).toHaveBeenCalledOnce();
 });
 
 test('an observed row follows selection in an automatically tracked parent', async () => {
