@@ -34,8 +34,18 @@ export class ObservableMap<K, V> extends Map<K, V> {
 
   #changed(key: K, keys: boolean) {
     transaction(() => {
-      this[fieldsKey].get(key)?.reportChanged();
-      if (keys) changeKey(this.#keysAtom, key);
+      const fields = this[fieldsKey];
+      const entry = fields.get(key);
+      entry?.reportChanged();
+      if (keys) {
+        // A missing lookup and each insertion have distinct lifetimes. An old
+        // reader must not delete the new entry when the batch ends.
+        if (entry) {
+          entry[AtomKey.Release] = undefined;
+          fields.delete(key);
+        }
+        changeKey(this.#keysAtom, key);
+      }
       this.#all.reportChanged();
     });
   }

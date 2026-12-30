@@ -38,7 +38,15 @@ export const isObservableProp = (target: object, key: PropertyKey) =>
 export const getAtom = (target: object, key?: any): IAtom => {
   if (isAtom(target)) return target;
   const fields = lookup(target) || fail(5);
-  return key === undefined ? (fields.root ??= new Atom()) : fields.get(key) || fail(5);
+  if (key === undefined) return (fields.root ??= new Atom());
+  let atom = fields.get(key);
+  // An explicitly requested map entry lives until deletion, even between
+  // subscriptions. Checking membership here must not subscribe the caller.
+  if (target instanceof Map && Map.prototype.has.call(target, key)) {
+    if (atom) atom[AtomKey.Release] = undefined;
+    else fields.set(key, (atom = new Atom()));
+  }
+  return atom || fail(5);
 };
 
 export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda): IAtom {

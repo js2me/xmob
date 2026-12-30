@@ -127,12 +127,7 @@ export async function analyze(root: string, aliases: Alias[]) {
     return [...entries].sort();
   }
 
-  async function server(
-    options: EnvironmentOptions,
-    build: boolean,
-  ): Promise<EnvironmentOptions | undefined> {
-    const external = options.resolve?.external;
-    const skip = Array.isArray(external) ? external : [];
+  function inlineRules(skip: string[], build = false) {
     const included = packagesToInline.filter((name) => !skip.includes(name));
     // На сервере пакет плагина может отсутствовать после установки без devDependencies.
     if (build && users.has('mobx') && !skip.includes('@xmob/vite-plugin')) {
@@ -145,9 +140,17 @@ export async function analyze(root: string, aliases: Alias[]) {
     const pattern = included
       .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('|');
-    const noExternal = [
-      new RegExp('(?:^|/node_modules/)(?:' + pattern + ')(?:$|/(?!.*\\bnode_modules/))'),
-    ];
+    return [new RegExp('(?:^|/node_modules/)(?:' + pattern + ')(?:$|/(?!.*\\bnode_modules/))')];
+  }
+
+  async function server(
+    options: EnvironmentOptions,
+    build: boolean,
+  ): Promise<EnvironmentOptions | undefined> {
+    const external = options.resolve?.external;
+    const skip = Array.isArray(external) ? external : [];
+    const noExternal = inlineRules(skip, build);
+    if (!noExternal) return;
     // Production builds already convert CommonJS when bundling.
     if (build) return { resolve: { noExternal } };
     const deps = await candidates(options.resolve?.conditions ?? defaultServerConditions);
@@ -161,6 +164,21 @@ export async function analyze(root: string, aliases: Alias[]) {
   }
 
   async function vitest(config: UserConfig & TestConfig) {
+    const file = await findDepPkgJsonPath('vitest', root);
+    const version: string | undefined =
+      file && JSON.parse(await readFile(file, 'utf8')).version;
+    // Vitest 4.0 collects inline dependencies in config, before configEnvironment.
+    // Pure ESM imports need the aliases too, even without the CommonJS optimizer.
+    const deps = config.test?.server?.deps;
+    let inline: RegExp[] | undefined;
+    if (version?.startsWith('4.0.') && deps?.inline !== true) {
+      const skip = [config.ssr?.external, config.environments?.ssr?.resolve?.external].flatMap(
+        (names) => (Array.isArray(names) ? names : []),
+      );
+      for (const name of deps?.external ?? []) if (typeof name === 'string') skip.push(name);
+      inline = inlineRules(skip);
+    }
+    const server = inline && { deps: { inline } };
     const ssr = await candidates(
       config.environments?.ssr?.resolve?.conditions ??
         config.ssr?.resolve?.conditions ??
@@ -171,14 +189,10 @@ export async function analyze(root: string, aliases: Alias[]) {
         config.resolve?.conditions ??
         defaultClientConditions,
     );
-    if (!ssr.length && !browser.length) return;
+    if (!ssr.length && !browser.length) return server && { test: { server } };
     // Vitest 4 renamed the browser optimizer. Passing both keys causes a
     // deprecation warning in Vitest 5.
-    const file = await findDepPkgJsonPath('vitest', root);
-    const client =
-      file && parseInt(JSON.parse(await readFile(file, 'utf8')).version, 10) < 4
-        ? 'web'
-        : 'client';
+    const client = version && parseInt(version, 10) < 4 ? 'web' : 'client';
     const optimizer = config.test?.deps?.optimizer;
     const forTest = (entries: string[], options?: Optimizer) => {
       if (options?.enabled === false) return;
@@ -189,6 +203,7 @@ export async function analyze(root: string, aliases: Alias[]) {
     };
     return {
       test: {
+        server,
         deps: {
           optimizer: {
             ssr: forTest(ssr, optimizer?.ssr),
@@ -209,7 +224,10 @@ interface Optimizer {
 
 // Vitest is optional. It reads SSR noExternal but disables optimization by default.
 interface TestConfig {
-  test?: { deps?: { optimizer?: Partial<Record<'ssr' | 'client' | 'web', Optimizer>> } };
+  test?: {
+    server?: { deps?: { inline?: true | (string | RegExp)[]; external?: (string | RegExp)[] } };
+    deps?: { optimizer?: Partial<Record<'ssr' | 'client' | 'web', Optimizer>> };
+  };
 }
 
 // CommonJS consumers must share the app's runtime. Keep explicit user choices.

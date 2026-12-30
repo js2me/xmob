@@ -23,7 +23,7 @@ for (const framework of ['react', 'solid']) {
   write('package.json', {
     private: true,
     type: 'module',
-    dependencies: { '@demo/ui': '*', mobx: '*', [adapter]: '*' },
+    dependencies: { '@demo/ui': '*', '@demo/model': '*', mobx: '*', [adapter]: '*' },
   });
   write(
     'vite.config.js',
@@ -33,6 +33,13 @@ for (const framework of ['react', 'solid']) {
     export default { plugins: [xmob({ compat: ['mobx', '${adapter}'] }), framework()] };
   `,
   );
+  write('node_modules/@demo/model/package.json', {
+    name: '@demo/model',
+    type: 'module',
+    exports: './index.js',
+    peerDependencies: { mobx: '*' },
+  });
+  write('node_modules/@demo/model/index.js', "export { makeObservable } from 'mobx';");
   const ui = 'node_modules/@demo/ui/';
   write(ui + 'package.json', {
     name: '@demo/ui',
@@ -168,6 +175,18 @@ for (const framework of ['react', 'solid']) {
     await server.close();
   }
 
+  write(
+    'annotations.test.js',
+    `
+    import { test, expect } from 'vitest';
+    import { makeObservable } from '@demo/model';
+    import { action, isAction } from 'mobx';
+    test('an ESM dependency accepts action annotations from the app', () => {
+      const model = makeObservable({ set() {} }, { set: action });
+      expect(isAction(model.set)).toBe(true);
+    });
+  `,
+  );
   write(
     'checks.test.js',
     `
