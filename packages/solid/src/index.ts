@@ -1,6 +1,8 @@
 import { Reaction, autorun, untracked } from '@xmob/core';
+import { createBatchScheduler } from '@xmob/core/internal';
 import { renderStatic } from '@xmob/core/model';
 import {
+  batch,
   createSignal,
   enableExternalSource,
   onCleanup,
@@ -29,12 +31,36 @@ export function enableObservableTracking(): void {
   }
   const bridge: Tracking = { enabled: true, reactions: new Set() };
   bridges.set(enableExternalSource, bridge);
+
+  // A trigger writes a Solid signal. Firing it immediately can run a child
+  // effect before its owner has even been invalidated. Release the batch
+  // only after xmob drains all rounds of reactions in the transaction.
+  const pending = new Map<Reaction, () => void>();
+  const schedule = createBatchScheduler(() => {
+    batch(() => {
+      try {
+        pending.forEach((trigger, reaction) => {
+          // A Solid signal may have forced a new read before the flush.
+          if (!reaction.disposed && reaction.stale) trigger();
+        });
+      } finally {
+        pending.clear();
+      }
+    });
+  });
+
   enableExternalSource((fn, trigger) => {
     let reaction: Reaction | undefined;
     return {
       track(previous) {
         if (!bridge.enabled) return fn(previous);
-        if (!reaction || reaction.disposed) reaction = new Reaction('Solid', trigger);
+        if (!reaction || reaction.disposed) {
+          const reader = new Reaction('Solid', () => {
+            pending.set(reader, trigger);
+            schedule();
+          });
+          reaction = reader;
+        }
         const current = reaction;
         try {
           return current.track(() => fn(previous));
