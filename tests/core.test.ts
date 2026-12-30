@@ -68,6 +68,18 @@ test('a deep box compares the original input and converts only accepted writes',
   expect(isObservable(box.get().rows[0])).toBe(true);
 });
 
+test('an excluded setter keeps the observable record as its receiver', () => {
+  const source: { title: string; saved?: string } = {
+    set title(value: string) {
+      this.saved = value;
+    },
+  };
+  const data = observable(source, { title: false });
+  data.title = 'one';
+  expect(data.saved).toBe('one');
+  expect(isObservableProp(data, 'saved')).toBe(true);
+});
+
 test('makeAutoObservable handles class getters, bound methods, exclusions and dynamic dependencies', () => {
   class Model {
     visible = true;

@@ -61,9 +61,9 @@ function apply(
       for (const key of Reflect.ownKeys(obj)) {
         fields ||= administration(target);
         if (
-          obj === source
-            ? key === fieldsKey
-            : key === 'constructor' || Object.hasOwn(target, key)
+          obj !== source
+            ? key === 'constructor' || Object.hasOwn(target, key)
+            : key === fieldsKey
         )
           continue;
         const desc = Object.getOwnPropertyDescriptor(obj, key)!;
@@ -75,7 +75,7 @@ function apply(
           if (target !== source) Object.defineProperty(target, key, desc);
           continue;
         }
-        let { value, get } = desc;
+        let { value, get, set } = desc;
         let wrap;
         if (isFunction(value)) {
           if (ann === true ? options?.autoBind : ann[AnnotationKey.Wrap])
@@ -96,10 +96,11 @@ function apply(
             configurable: true,
             enumerable: false,
           });
-        } else if (!get && desc.set) {
+        } else if (!get && set) {
           Object.defineProperty(target, key, {
             get, // Clear any previous getter on an extendObservable target.
-            set: wrapAction(desc.set),
+            // Only inferred record setters write new properties as plain fields.
+            set: wrapAction(fields.proxy ? set.bind(fields.proxy) : set),
             configurable: true,
             enumerable: false,
           });
@@ -167,8 +168,7 @@ export function createRecord(
       return Reflect.get(target, key, proxy);
     },
     set(target, key, value) {
-      // A setter runs on the record itself. New fields it assigns stay plain.
-      if (Object.hasOwn(target, key)) return Reflect.set(target, key, value);
+      if (Object.hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
       install(proxy, key, new Box(value, convert, options), true);
       transaction(() => changeKey(keys, key));
       return true;

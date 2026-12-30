@@ -26,7 +26,7 @@ export interface IObservableValue<T> {
 }
 
 interface Options extends CreateObservableOptions {
-  shallow?: boolean;
+  shallow?: true;
 }
 
 // The second argument of observable() is a set of annotations for a record,
@@ -55,10 +55,10 @@ export function inferMethod(fn: (...args: any[]) => any, own?: boolean) {
 }
 
 export const enhance = <T>(value: T, options?: Options): T => {
-  if (!value || options?.deep === false) return value;
-  if (typeof value === 'object') {
-    const child = options?.shallow ? { deep: false } : undefined;
-    return convert(value, child, child);
+  if (options?.deep === false) return value;
+  if (value && typeof value === 'object') {
+    options = options?.shallow && { deep: false };
+    return convert(value, options, options);
   }
   if (isFunction(value)) return inferMethod(value as (...args: any[]) => any, true) as T;
   return value;
