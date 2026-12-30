@@ -14,7 +14,47 @@ import {
   untracked,
   when,
 } from '@xmob/core';
-import { signal } from '@xmob/core/internal';
+import { createBatchScheduler, signal } from '@xmob/core/internal';
+
+test('renderer notifications run once after queued reactions, even in nested actions', () => {
+  const count = signal(0);
+  const render = vi.fn(() => count.get());
+  const schedule = createBatchScheduler(render);
+  const stop = reaction(count.get, (n) => {
+    schedule();
+    if (n < 3) count.set(n + 1);
+  });
+  try {
+    runInAction(() => {
+      schedule();
+      runInAction(() => count.set(1));
+      expect(render).not.toHaveBeenCalled();
+    });
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(render).toHaveReturnedWith(3);
+    schedule();
+    expect(render).toHaveBeenCalledTimes(2);
+  } finally {
+    stop();
+  }
+});
+
+test('a failing renderer does not block another renderer or a later transaction', () => {
+  const render = vi.fn().mockImplementationOnce(() => {
+    throw Error('render');
+  });
+  const first = createBatchScheduler(render);
+  const second = createBatchScheduler(render);
+  expect(() =>
+    runInAction(() => {
+      first();
+      second();
+    }),
+  ).toThrow('render');
+  expect(render).toHaveBeenCalledTimes(2);
+  runInAction(first);
+  expect(render).toHaveBeenCalledTimes(3);
+});
 
 test('internal boxes share the observable graph without converting snapshots', () => {
   const source = { nested: { count: 1 }, items: ['one'] };
