@@ -1,4 +1,4 @@
-import { DEV, state } from './shared.js';
+import { DEV, state, hasOwn, defineProperty } from './shared.js';
 import { Injector } from './di.js';
 import {
   bindInjection,
@@ -90,13 +90,13 @@ export function createModel<P extends object, M extends object>(
   const props: P = createRecord(Object.prototype);
   // Pass lazy children through without evaluating them outside the model scope.
   const children = Object.getOwnPropertyDescriptor(initial, 'children');
-  if (children?.get) Object.defineProperty(props, 'children', { get: children.get });
+  if (children?.get) defineProperty(props, 'children', { get: children.get });
 
   function update(next: P) {
     if (injector.destroyed) return;
     runInAction(() => {
       for (const key of Object.keys(props)) {
-        if (!Object.hasOwn(next, key)) Reflect.deleteProperty(props, key);
+        if (!hasOwn(next, key)) Reflect.deleteProperty(props, key);
       }
       for (const key of Object.keys(next)) {
         if (key !== 'children' || !children?.get)

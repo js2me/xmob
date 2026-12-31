@@ -1,6 +1,6 @@
 import { isArray } from './compare.js';
 import { transaction, isAtom, Atom, type KeyedAtom, type IAtom, type Lambda } from './graph.js';
-import { AtomKey, fail } from './shared.js';
+import { AtomKey, fail, hasOwn, defineProperty } from './shared.js';
 
 // The collection itself is separate from entries, which can use any map key.
 export interface Fields extends Map<any, Atom> {
@@ -13,9 +13,9 @@ export const fieldsKey = Symbol.for('@xmob/4/m');
 // Keep metadata on its owner so that a short-lived model and its bound
 // methods can be collected together, without a global weak-map entry.
 export const lookup = (target: any): Fields | undefined =>
-  target != null && Object.hasOwn(target, fieldsKey) ? target[fieldsKey] : undefined;
+  target != null && hasOwn(target, fieldsKey) ? target[fieldsKey] : undefined;
 export const administration = (target: any): Fields =>
-  lookup(target) || Object.defineProperty(target, fieldsKey, { value: new Map() })[fieldsKey];
+  lookup(target) || defineProperty(target, fieldsKey, { value: new Map() })[fieldsKey];
 
 const listen =
   (event: AtomKey.Observed | AtomKey.Unobserved) =>
@@ -75,7 +75,7 @@ export function trackKeys<T extends object>(
   const proxy = new Proxy(source, {
     ...handlers,
     deleteProperty(target, key) {
-      if (!Object.hasOwn(target, key)) return true;
+      if (!hasOwn(target, key)) return true;
       return (
         Reflect.deleteProperty(target, key) &&
         transaction(() => {

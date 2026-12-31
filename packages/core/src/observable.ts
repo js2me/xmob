@@ -1,5 +1,5 @@
 import { Atom, AtomKind, atomKind, isAtom, type IEqualsComparer, equals } from './graph.js';
-import { AtomKey, DEV, isFunction, state } from './shared.js';
+import { AtomKey, DEV, isFunction, state, defineProperty, getPrototypeOf } from './shared.js';
 import { isArray, compareStructural } from './compare.js';
 import { fieldsKey, administration, isObservable } from './metadata.js';
 import {
@@ -36,7 +36,7 @@ function convert(value: any, collections?: Options, options?: Options, annotatio
   if (isArray(value)) return array(value, collections);
   if (value instanceof Set) return new ObservableSet(value, collections);
   if (value instanceof Map) return new ObservableMap(value, collections);
-  const proto = Object.getPrototypeOf(value);
+  const proto = getPrototypeOf(value);
   return proto && proto !== Object.prototype ? value : object(value, annotations, options);
 }
 
@@ -90,7 +90,7 @@ export function install(
     if (descriptors.size === 256) descriptors.clear();
     descriptors.set(key, (descriptor = accessors(key)));
   }
-  Object.defineProperty(target, key, {
+  defineProperty(target, key, {
     get: descriptor.get,
     set: descriptor.set,
     configurable: true,

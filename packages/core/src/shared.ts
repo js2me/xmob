@@ -86,6 +86,10 @@ export interface Graph {
   [GraphKey.LastRead]?: Atom | Set<unknown>;
 }
 
+// Frequently used built-ins, shared by stores and dependency injection.
+export const hasOwn = Object.hasOwn;
+export const defineProperty = Object.defineProperty;
+export const getPrototypeOf = Object.getPrototypeOf;
 export const isFunction = (value: unknown): value is Function => typeof value === 'function';
 export const $mobx = Symbol.for('@xmob/4/a');
 // A new graph protocol must not reuse the queue of an incompatible bundle.
@@ -104,4 +108,4 @@ if (
   typeof FinalizationRegistry !== 'undefined' &&
   !state.devtools
 )
-  Object.defineProperty(state, 'devtools', { value: createDevTools(state) });
+  defineProperty(state, 'devtools', { value: createDevTools(state) });

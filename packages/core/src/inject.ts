@@ -8,7 +8,7 @@ import {
 } from './context.js';
 import { mountModel } from './mount.js';
 import { dispose, token } from './tokens.js';
-import { fail, isFunction, ScopeKey } from './shared.js';
+import { fail, isFunction, ScopeKey, defineProperty } from './shared.js';
 
 type Model = new (...args: any[]) => object;
 type Owned<C extends Model> = InstanceType<C> & Disposable;
@@ -56,7 +56,7 @@ function create<C extends Model>(
     const model = owner.run(() => owner.get(Class));
     // The injector has already captured any original disposer. 'using' closes
     // this one child and subsequent parent cleanup cannot dispose it twice.
-    Object.defineProperty(model, dispose, {
+    defineProperty(model, dispose, {
       value: () => owner.destroy(),
       configurable: true,
       enumerable: false,
@@ -122,20 +122,16 @@ export function bindInjection(
       ): T {
         // Keep the original class as the lookup token and use the existing
         // class provider path so mount, rollback and cleanup stay intact.
-        return read(
-          Class,
-          undefined,
-          (args.length
-            ? Function.prototype.bind.call(Class, undefined, ...args)
-            : Class) as Type<T>,
-        ) as T;
+        return read(Class, {}, function () {
+          return new Class(...args);
+        } as unknown as Type<T>) as T;
       },
       /** Resolve the class once per root, including a separate root for each SSR request. */
       singleton<T>(Class: Type<T>): T {
         let root = context();
         assertAlive(root);
         while (root.parent) root = root.parent;
-        return read(Class, undefined, Class, root) as T;
+        return read(Class, {}, Class, root) as T;
       },
       /** Capture the owner now and create a fresh model on every call. */
       factory<C extends Model>(Class: C) {

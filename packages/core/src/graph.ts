@@ -9,6 +9,7 @@ import {
   GraphKey,
   ReactionKey,
   state,
+  hasOwn,
 } from './shared.js';
 
 export { atomKind, state };
@@ -85,7 +86,7 @@ export function equals<T>(a: T, b: T, compare?: IEqualsComparer<T>) {
 
 // Cross-bundle inspection cannot rely on instanceof.
 export const isAtom = (value: unknown): value is Atom & { get?: () => unknown } =>
-  value != null && Object.hasOwn(value, atomKind);
+  value != null && hasOwn(value, atomKind);
 
 export class Reaction implements IReactionPublic {
   sources = new Map<Atom, number>();

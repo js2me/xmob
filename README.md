@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
-xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](https://js2me.github.io/xmob/migration.html#compatibility-boundary). The full core, including dependency injection, measures **7.37 KiB gzip** and has no runtime dependencies.
+xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](https://js2me.github.io/xmob/migration.html#compatibility-boundary). The full core, including dependency injection, measures **7.35 KiB gzip** and has no runtime dependencies.
 
 The [GitHome migration](https://github.com/js2me/githome/pull/3) changed imports and enabled [Vite aliases](docs/migration.md#mobx-imports) for third-party packages. The business logic stayed the same. [All 1,153 tests and 628 browser checks passed](https://github.com/js2me/githome/actions/runs/52121918402/job/161169275563).
 
@@ -101,7 +101,7 @@ class ProductPage {
 
 Concurrent calls share the import and return independent [`ProductForm` instances](examples/models/product-form.ts). Keep `return await` so `using` disposes of the instance only after `form.open()` settles.
 
-`inject.scoped(Cart, ...args)` creates one `Cart` per injector using typed constructor arguments. Later calls reuse the local provider regardless of their arguments. Descendants can [access the same instance](examples/review.ts) with `inject.get(Cart)` or use `inject.optional(Cart)` to get `null` if no provider exists. `inject.singleton(Session)` creates one `Session` per root injector. Use a separate root for each SSR request.
+`inject.scoped(Cart)` creates one `Cart` per injector. Descendants can [access the same instance](examples/review.ts) with `inject.get(Cart)` or use `inject.optional(Cart)` to get `null` if no provider exists. `inject.singleton(Session)` creates one `Session` per root injector. Use a separate root for each SSR request.
 
 For a value such as a URL, declare `const API_URL = inject.token<string>('API_URL')` once at module scope. A [provider](docs/api/inject.md#injectiontoken-and-injectable) supplies the string returned by `inject.get(API_URL)`.
 
@@ -282,22 +282,22 @@ Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node
 
 ## Size and checks
 
-`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 7,548-byte gzip budget. Each framework has a separate 6,912-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The DI exports alone have a 2,048-byte budget, the class store has a 4,352-byte budget and the internal reference box has a 1,024-byte budget.
+`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 7,527-byte gzip budget. Each framework has a separate 6,912-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The DI exports alone have a 2,048-byte budget, the class store has a 4,352-byte budget and the internal reference box has a 1,024-byte budget.
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 65 `@xmob/core` exports including DI, before UI binding     |         20,365 |      7,548 |
-| `makeAutoObservable` and `autorun`                              |         11,033 |      4,324 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         13,011 |      5,016 |
-| DI exports alone                                                |          4,484 |      2,030 |
-| Scoped model including DI                                       |          6,276 |      2,712 |
-| React runtime with tracking, model and child DI                 |         11,459 |      4,683 |
-| Solid runtime with tracking, model and child DI                 |         10,699 |      4,386 |
-| React class model with `makeAutoObservable` and `inject`        |         17,083 |      6,504 |
-| Solid class model with `makeAutoObservable` and `inject`        |         16,405 |      6,224 |
-| React class model including fetch and timers                    |         17,499 |      6,672 |
-| Solid class model including fetch and timers                    |         16,821 |      6,390 |
-| React class model with fetch, timers and child DI               |         18,053 |      6,876 |
-| Solid class model with fetch, timers and child DI               |         17,297 |      6,578 |
+| All 65 `@xmob/core` exports including DI, before UI binding     |         20,239 |      7,527 |
+| `makeAutoObservable` and `autorun`                              |         11,011 |      4,328 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         12,943 |      5,019 |
+| DI exports alone                                                |          4,426 |      2,008 |
+| Scoped model including DI                                       |          6,279 |      2,714 |
+| React runtime with tracking, model and child DI                 |         11,404 |      4,671 |
+| Solid runtime with tracking, model and child DI                 |         10,430 |      4,287 |
+| React class model with `makeAutoObservable` and `inject`        |         17,002 |      6,486 |
+| Solid class model with `makeAutoObservable` and `inject`        |         16,110 |      6,119 |
+| React class model including fetch and timers                    |         17,419 |      6,651 |
+| Solid class model including fetch and timers                    |         16,527 |      6,285 |
+| React class model with fetch, timers and child DI               |         17,973 |      6,856 |
+| Solid class model with fetch, timers and child DI               |         17,003 |      6,473 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

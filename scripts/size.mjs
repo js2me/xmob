@@ -9,7 +9,7 @@ const routing = '@xmob/routing';
 const ui = ['react', 'solid-js'];
 // Only builds shipping the full injection API pay for owned models and lazy factories.
 const modelBudget = 768;
-const coreBudget = 6_780 + modelBudget;
+const coreBudget = 6_759 + modelBudget;
 const budget = 6 * 1024 + modelBudget;
 const search = '{parseSearchString,buildSearchString}';
 const modelStore = "export {makeAutoObservable, inject} from '@xmob/core';";

@@ -21,12 +21,12 @@ export function mountModel(owner: Injector, model: object) {
     const mount = (model as Partial<OnMount>).onMount;
     if (!isFunction(mount)) return;
     // onDestroy also runs a late disposer if the model closed during await.
-    const attach = (stop: void | (() => void)) => {
-      if (isFunction(stop)) owner.onDestroy(stop);
-    };
     const result = mount.call(model, owner.signal);
-    if (isFunction(result)) attach(result);
-    else result?.then?.(attach, checkAbort(owner.signal));
+    if (isFunction(result)) owner.onDestroy(result);
+    else
+      result?.then?.((stop) => {
+        if (isFunction(stop)) owner.onDestroy(stop);
+      }, checkAbort(owner.signal));
   });
 }
 
