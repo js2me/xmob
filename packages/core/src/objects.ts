@@ -173,7 +173,7 @@ export function createRecord(
     },
     set(target, key, value) {
       if (hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
-      install(proxy, key, new Box(value, convert, options), true);
+      install(target, key, new Box(value, convert, options), true);
       transaction(() => changeKey(keys, key));
       return true;
     },

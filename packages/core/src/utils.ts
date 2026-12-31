@@ -1,5 +1,5 @@
 import { isArray } from './compare.js';
-import { isObservable, lookup } from './metadata.js';
+import { lookup } from './metadata.js';
 import type { IComputedValue } from './computed.js';
 import { Atom, isAtom, runInAction } from './graph.js';
 import { AtomKey, GraphKey, state, defineProperty } from './shared.js';
@@ -69,8 +69,9 @@ export function toJS<T>(value: T): T;
 export function toJS<T>(value: T): T {
   const seen = new Map();
   const copy = (item: any): any => {
-    if (!isObservable(item)) return item;
-    if (isAtom(item) && item.get) return copy(item.get());
+    if (isAtom(item)) {
+      if (item.get) return copy(item.get());
+    } else if (!lookup(item)) return item;
     if (seen.get(item)) return seen.get(item);
     const result: any =
       item instanceof Set
