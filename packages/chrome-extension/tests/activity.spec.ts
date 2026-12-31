@@ -111,6 +111,27 @@ test('closing the side panel releases production hooks without waiting for expir
   await expect(page.locator('button')).toHaveText('4');
 });
 
+test('Trace Explorer groups action events without changing the Activity stream', async ({
+  page,
+}) => {
+  await production(page);
+  const side = await openSidePanel(page);
+  await expect.poll(() => side.exists('[data-tab=Activity]')).toBe(true);
+  const tabs = (await side.run(
+    "Array.from(document.querySelectorAll('nav button'), button => button.dataset.tab)",
+  )) as string[];
+  expect(tabs.indexOf('Trace Explorer')).toBe(tabs.indexOf('Activity') - 1);
+
+  await side.click('[data-tab="Trace Explorer"]');
+  await page.locator('button').click();
+  await expect.poll(() => side.text('.trace-explorer')).toContain('2 writes · 1 reaction');
+  await side.click('.trace-summary');
+  await expect.poll(() => side.text('.trace-detail')).toContain('Observable #');
+
+  await side.click('[data-tab=Activity]');
+  await expect.poll(() => side.text('.activity')).toContain('Queued Counter');
+});
+
 test('pausing past expiry preserves Activity on manual refresh and resume', async ({
   page,
 }) => {

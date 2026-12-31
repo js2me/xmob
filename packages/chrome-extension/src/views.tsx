@@ -365,3 +365,219 @@ export function Timeline({ data, snapshot, jump }: Props) {
     </main>
   );
 }
+
+type TraceItem = DevEvent | Trace;
+type Trace = { root: DevEvent; items: TraceItem[] };
+
+function buildTraces(events: DevEvent[]) {
+  const traces: Trace[] = [];
+  const ungrouped: DevEvent[] = [];
+  const stack: Trace[] = [];
+  for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
+    while (stack.length && event.depth <= stack[stack.length - 1].root.depth) stack.pop();
+    if (event.kind === 'action' || event.kind === 'flow') {
+      const trace: Trace = { root: event, items: [] };
+      const parent = stack[stack.length - 1];
+      if (parent) parent.items.push(trace);
+      else traces.push(trace);
+      stack.push(trace);
+    } else {
+      const parent = stack[stack.length - 1];
+      if (parent) parent.items.push(event);
+      else ungrouped.push(event);
+    }
+  }
+  return { traces, ungrouped };
+}
+
+function traceEvents(trace: Trace): DevEvent[] {
+  return trace.items.flatMap((item) =>
+    isTrace(item) ? [item.root, ...traceEvents(item)] : [item],
+  );
+}
+
+function isTrace(item: TraceItem): item is Trace {
+  return 'root' in item;
+}
+
+function matchesTrace(trace: Trace, filter: string) {
+  const query = filter.toLowerCase();
+  return [trace.root, ...traceEvents(trace)].some((event) =>
+    [event.label, event.kind, event.modelName, event.modelId]
+      .join(' ')
+      .toLowerCase()
+      .includes(query),
+  );
+}
+
+function TraceEvent({
+  event,
+  jump,
+  canOpen,
+}: {
+  event: DevEvent;
+  jump: (id: number) => void;
+  canOpen: boolean;
+}) {
+  return (
+    <div className="trace-event">
+      <span className={'kind ' + event.kind}>{event.kind}</span>
+      <code title={event.label}>{event.label}</code>
+      {event.modelId && (
+        <button className="source" disabled={!canOpen} onClick={() => jump(event.modelId!)}>
+          {event.modelName} #{event.modelId} {canOpen && <ArrowUpRight size={12} />}
+        </button>
+      )}
+      <time>{time(event.at)}</time>
+    </div>
+  );
+}
+
+function TraceGroup({
+  trace,
+  jump,
+  expanded,
+  toggle,
+  canOpen,
+}: {
+  trace: Trace;
+  jump: (id: number) => void;
+  expanded: number[];
+  toggle: (seq: number) => void;
+  canOpen: (event: DevEvent) => boolean;
+}) {
+  const open = expanded.includes(trace.root.seq);
+  const events = traceEvents(trace);
+  const writes = events.filter((event) => event.kind === 'write').length;
+  const reactions = events.filter((event) => event.kind === 'reaction').length;
+  const summary = [
+    writes && `${writes} ${writes === 1 ? 'write' : 'writes'}`,
+    reactions && `${reactions} ${reactions === 1 ? 'reaction' : 'reactions'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <section className="trace-card">
+      <button
+        className="trace-summary"
+        aria-expanded={open}
+        onClick={() => toggle(trace.root.seq)}
+      >
+        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        <span className={'kind ' + trace.root.kind}>{trace.root.kind}</span>
+        <span className="trace-title">
+          <code title={trace.root.label}>{trace.root.label}</code>
+          <small>
+            {trace.root.modelName
+              ? trace.root.modelName +
+                (trace.root.modelId ? ' #' + trace.root.modelId : '') +
+                ' · '
+              : ''}
+            {time(trace.root.at)}
+          </small>
+        </span>
+        <small className="trace-count">{summary || `${events.length} related events`}</small>
+      </button>
+      {open && (
+        <div className="trace-detail">
+          <small className="trace-meta">
+            Action depth {trace.root.depth} · Pending reactions {trace.root.pending}
+          </small>
+          <TraceEvent event={trace.root} jump={jump} canOpen={canOpen(trace.root)} />
+          {trace.items.map((item) =>
+            isTrace(item) ? (
+              <TraceGroup
+                key={item.root.seq}
+                trace={item}
+                jump={jump}
+                expanded={expanded}
+                toggle={toggle}
+                canOpen={canOpen}
+              />
+            ) : (
+              <TraceEvent key={item.seq} event={item} jump={jump} canOpen={canOpen(item)} />
+            ),
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function TraceExplorer({ data, snapshot, jump }: Props) {
+  const [filter, setFilter] = useState('');
+  const [expanded, setExpanded] = useState<number[]>([]);
+  const { traces, ungrouped } = buildTraces(data.events);
+  const visible = traces.filter((trace) => matchesTrace(trace, filter));
+  const loose = ungrouped.filter((event) =>
+    [event.label, event.kind, event.modelName, event.modelId]
+      .join(' ')
+      .toLowerCase()
+      .includes(filter.toLowerCase()),
+  );
+  const toggle = (seq: number) => setExpanded((items) => toggleValue(items, seq));
+  const canOpen = (event: DevEvent) =>
+    !!event.modelId && snapshot.components.some((component) => component.id === event.modelId);
+  const totalEvents = traces.reduce((total, trace) => total + traceEvents(trace).length + 1, 0);
+  return (
+    <main className="trace-explorer">
+      <div className="tools">
+        <Filter shortcut placeholder="Filter traces" value={filter} change={setFilter} />
+        <IconButton icon={Trash2} label="Clear events" onClick={data.clearEvents} />
+      </div>
+      <div className="trace-intro">
+        <strong>
+          {traces.length} {traces.length === 1 ? 'operation' : 'operations'}
+        </strong>
+        <span>{totalEvents + loose.length} events · grouped by action depth</span>
+      </div>
+      {snapshot.graphSession && (
+        <small className="graph-note">
+          Production graph trace: event labels and grouping are best-effort; queued reactions
+          may not run.
+        </small>
+      )}
+      {!visible.length && !loose.length ? (
+        <Empty
+          icon={GitFork}
+          title={data.events.length ? 'No matching traces' : 'Waiting for traces'}
+        >
+          {data.events.length
+            ? 'Try another search, or use Activity to inspect the raw event stream.'
+            : 'Interact with the app to see action-centered traces. Activity remains available for the raw event stream.'}
+        </Empty>
+      ) : (
+        <div className="scroll trace-list">
+          {visible.map((trace) => (
+            <TraceGroup
+              key={trace.root.seq}
+              trace={trace}
+              jump={jump}
+              expanded={expanded}
+              toggle={toggle}
+              canOpen={canOpen}
+            />
+          ))}
+          {!!loose.length && (
+            <section className="trace-loose">
+              <h2>Outside an action</h2>
+              <p>These events have no enclosing action in the recorded depth.</p>
+              {loose.map((event) => (
+                <TraceEvent
+                  key={event.seq}
+                  event={event}
+                  jump={jump}
+                  canOpen={canOpen(event)}
+                />
+              ))}
+            </section>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}
+
+function toggleValue(values: number[], value: number) {
+  return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
+}

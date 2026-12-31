@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Cpu,
   ExternalLink,
+  GitFork,
   LoaderCircle,
   Pause,
   Pin,
@@ -20,7 +21,7 @@ import {
 import { Connection, inDevTools, observeTarget, origins } from './connection.js';
 import { Empty, IconButton } from './ui.js';
 import { useInspection } from './use-inspection.js';
-import { Components, Runtime, Timeline, Watches } from './views.js';
+import { Components, Runtime, Timeline, TraceExplorer, Watches } from './views.js';
 import './panel.css';
 
 const version = chrome.runtime.getManifest().version;
@@ -28,6 +29,7 @@ const tabs = {
   Components: [Boxes, Components],
   Runtime: [Cpu, Runtime],
   Watches: [Pin, Watches],
+  'Trace Explorer': [GitFork, TraceExplorer],
   Activity: [Activity, Timeline],
 } as const;
 
