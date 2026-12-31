@@ -14,6 +14,29 @@ type Model = new (...args: any[]) => object;
 type Owned<C extends Model> = InstanceType<C> & Disposable;
 type Stage = () => Injector;
 type Loader<C extends Model> = () => Promise<C | { default: C }>;
+type Constructor = new (...args: any[]) => any;
+
+/** The callable injection API retains the constructor's parameter tuple and instance type. */
+export interface Injection {
+  <C extends Model>(Class: C, ...args: ConstructorParameters<C>): Owned<C>;
+  /** Create a typed key. Use token.shared for a key shared across bundles. */
+  token: typeof token;
+  /** Resolve the nearest registered provider without creating a local binding. */
+  get: Injector['get'];
+  /** Read the nearest binding, returning null only for a missing provider. */
+  optional<T>(token: Token<T>, options?: Omit<InjectOptions, 'optional'>): T | null;
+  /** Share one service in the current injector; arguments apply on first construction. */
+  scoped<T>(Class: Type<T>): T;
+  scoped<C extends Constructor>(Class: C, ...args: ConstructorParameters<C>): InstanceType<C>;
+  /** Resolve the class once per root, including a separate root for each SSR request. */
+  singleton<T>(Class: Type<T>): T;
+  /** Capture the owner now and create a fresh model on every call. */
+  factory<C extends Model>(Class: C): (...args: ConstructorParameters<C>) => Owned<C>;
+  /** Load a default export or selected constructor on first use. */
+  lazy<C extends Model>(
+    load: Loader<C>,
+  ): (...args: ConstructorParameters<C>) => Promise<Owned<C>>;
+}
 
 // Keep speculative JSX injections detached until the view commits.
 function create<C extends Model>(
@@ -65,7 +88,7 @@ export function bindInjection(
   queue?: Setup,
   afterRead?: () => void,
   stage?: Stage,
-) {
+): Injection {
   function read<T>(
     token: Token<T>,
     options?: InjectOptions,
@@ -81,37 +104,27 @@ export function bindInjection(
     <C extends Model>(Class: C, ...args: ConstructorParameters<C>) =>
       create(context(), Class, args, stage),
     {
-      /** Create a typed key. Use token.shared for a key shared across bundles. */
       token,
-      /** Resolve the nearest registered provider without creating a local binding. */
       get: read as Injector['get'],
-      /** Read the nearest binding, returning null only for a missing provider. */
       optional<T>(token: Token<T>, options?: Omit<InjectOptions, 'optional'>) {
         return read(token, { ...options, optional: true });
       },
-      /** Share a service in the current injector; arguments apply on first construction. */
-      scoped<T, Args extends any[] = []>(
-        Class: new (...args: Args) => T,
-        ...args: NoInfer<Args>
-      ): T {
+      scoped(Class: Constructor, ...args: any[]) {
         // Preserve the class token and class-provider lifecycle.
         return read(Class, {}, function () {
           return new Class(...args);
-        } as unknown as Type<T>) as T;
+        } as unknown as Type<any>);
       },
-      /** Resolve the class once per root, including a separate root for each SSR request. */
       singleton<T>(Class: Type<T>): T {
         let root = context();
         assertAlive(root);
         while (root.parent) root = root.parent;
         return read(Class, {}, Class, root) as T;
       },
-      /** Capture the owner now and create a fresh model on every call. */
       factory<C extends Model>(Class: C) {
         const owner = context();
         return (...args: ConstructorParameters<C>) => create(owner, Class, args);
       },
-      /** Load a default export or selected constructor on first use. */
       lazy<C extends Model>(load: Loader<C>) {
         const owner = context();
         let pending: Promise<C | undefined> | undefined;
