@@ -1,6 +1,6 @@
 {
   "name": "@xmob/solid",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "SolidJS bindings for xmob",
   "type": "module",
   "sideEffects": false,

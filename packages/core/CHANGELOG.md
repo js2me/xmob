@@ -1,5 +1,13 @@
 # @xmob/core
 
+## 0.1.11
+
+### Patch Changes
+
+- ab6d74b: Register lazy local class providers with `inject.provide(Class, ...args)`. The constructor arguments are inferred, the service is created on its first lookup, existing providers keep precedence, and the normal scoped mount and disposal lifecycle is preserved.
+- 75291df: Breaking change. Remove `@inject.model` and class dependency metadata. Declare local shared services with `inject.scoped(Service, ...args)` inside an ordinary model, and read them from descendants with `inject.get(Service)`. Select a parent injector or register explicit local providers at the composition site with `component(Model, view, { injector, providers })` or `createModel(Model, props, { injector, providers })`, before model construction. Fresh models created through `inject`, `inject.factory` and `inject.lazy` continue to own their child scope. The model CLI now generates a plain class.
+- 2e7011e: Pass typed constructor arguments to `inject.scoped(Class, ...args)`, including generic classes and constructors with zero-argument overloads. The first local registration uses those arguments; existing providers and subsequent lookups reuse the same scoped service, with its normal mount and cleanup lifecycle.
+
 ## 0.1.10
 
 ### Patch Changes

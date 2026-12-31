@@ -1,6 +1,6 @@
 {
   "name": "@xmob/vite-plugin",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Vite integration and opt-in MobX import aliases for xmob",
   "type": "module",
   "sideEffects": false,
