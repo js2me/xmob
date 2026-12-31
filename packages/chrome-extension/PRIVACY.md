@@ -10,7 +10,7 @@ The side panel uses tab and document identifiers and checks the active tab's URL
 
 ## What stays on your device
 
-The extension stores your theme preference in local storage. Chrome manages any site permissions you grant. The extension keeps inspected values, search terms, watch history, event previews and command results in memory, without writing them to disk. Loading a new document resets the inspection session. Reload the page to discard its in-memory event buffer and any console references. Removing the extension clears its saved preference.
+The extension stores your theme preference in local storage. Chrome manages any site permissions you grant. The extension keeps inspected values, search terms, watch history, event previews and command results in memory, without writing them to disk. In a current development build, **Trace Explorer → Capture values** optionally adds bounded previews of action arguments and observable box changes to the in-memory event buffer. This is off by default; previews may contain sensitive application data. Disable capture to stop adding previews, and clear events or reload the page to discard those already recorded. Loading a new document resets the inspection session. Reload the page to discard its in-memory event buffer and any console references. Removing the extension clears its saved preference.
 
 ## Actions you control
 

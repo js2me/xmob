@@ -792,6 +792,23 @@ h1 {
 .trace-count {
   flex: none;
 }
+.trace-capture {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--subtle);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.trace-capture input {
+  accent-color: var(--brand);
+}
+.trace-capture-note {
+  padding: 0 10px 7px;
+  color: var(--subtle);
+  font-size: 10px;
+}
 .trace-detail {
   border-top: 1px solid var(--rule);
   padding: 4px 7px 7px 26px;
@@ -803,6 +820,7 @@ h1 {
 .trace-event {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   min-height: 27px;
   border-top: 1px solid var(--rule);
@@ -812,6 +830,24 @@ h1 {
 }
 .trace-event time {
   flex: none;
+}
+.trace-value {
+  flex: 0 0 100%;
+  margin: 0 0 5px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.trace-value strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--subtle);
+  font: inherit;
+  font-weight: 600;
 }
 .trace-event .source {
   color: var(--brand);

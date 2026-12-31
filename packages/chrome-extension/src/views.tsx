@@ -403,7 +403,15 @@ function isTrace(item: TraceItem): item is Trace {
 function matchesTrace(trace: Trace, filter: string) {
   const query = filter.toLowerCase();
   return [trace.root, ...traceEvents(trace)].some((event) =>
-    [event.label, event.kind, event.modelName, event.modelId]
+    [
+      event.label,
+      event.kind,
+      event.modelName,
+      event.modelId,
+      event.args,
+      event.previous,
+      event.next,
+    ]
       .join(' ')
       .toLowerCase()
       .includes(query),
@@ -429,6 +437,18 @@ function TraceEvent({
         </button>
       )}
       <time>{time(event.at)}</time>
+      {event.args !== undefined && (
+        <pre className="trace-value">
+          <strong>Arguments</strong>
+          {event.args}
+        </pre>
+      )}
+      {(event.previous !== undefined || event.next !== undefined) && (
+        <pre className="trace-value">
+          <strong>Value change</strong>
+          {event.previous ?? '—'} → {event.next ?? '—'}
+        </pre>
+      )}
     </div>
   );
 }
@@ -510,7 +530,15 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
   const { traces, ungrouped } = buildTraces(data.events);
   const visible = traces.filter((trace) => matchesTrace(trace, filter));
   const loose = ungrouped.filter((event) =>
-    [event.label, event.kind, event.modelName, event.modelId]
+    [
+      event.label,
+      event.kind,
+      event.modelName,
+      event.modelId,
+      event.args,
+      event.previous,
+      event.next,
+    ]
       .join(' ')
       .toLowerCase()
       .includes(filter.toLowerCase()),
@@ -523,6 +551,18 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
     <main className="trace-explorer">
       <div className="tools">
         <Filter shortcut placeholder="Filter traces" value={filter} change={setFilter} />
+        <label
+          className="trace-capture"
+          title="Keeps bounded action argument and observable box value previews in this browser session."
+        >
+          <input
+            type="checkbox"
+            checked={data.captureValues}
+            disabled={!snapshot.captureValuesAvailable}
+            onChange={(event) => data.setCaptureValues(event.target.checked)}
+          />
+          Capture values
+        </label>
         <IconButton icon={Trash2} label="Clear events" onClick={data.clearEvents} />
       </div>
       <div className="trace-intro">
@@ -535,6 +575,17 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
         <small className="graph-note">
           Production graph trace: event labels and grouping are best-effort; queued reactions
           may not run.
+        </small>
+      )}
+      {!snapshot.captureValuesAvailable && (
+        <small className="trace-capture-note">
+          Value previews require a current development build and are off by default.
+        </small>
+      )}
+      {snapshot.captureValuesAvailable && data.captureValues && (
+        <small className="trace-capture-note">
+          Previews may contain sensitive app data and stay in memory. Turn off capture to stop
+          new previews; clear events to remove existing ones.
         </small>
       )}
       {!visible.length && !loose.length ? (

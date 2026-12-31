@@ -58,6 +58,7 @@ export interface Section {
 export interface Read {
   kind: 'read';
   paused?: boolean;
+  captureValues?: boolean;
   pendingCall?: string;
   selected?: number;
   expanded: string[];
@@ -93,6 +94,7 @@ export interface Snapshot {
   graph: string;
   connected: boolean;
   graphSession?: string;
+  captureValuesAvailable?: boolean;
   components: ComponentInfo[];
   selected?: number;
   sections: Section[];

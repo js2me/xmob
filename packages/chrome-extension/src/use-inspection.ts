@@ -33,6 +33,7 @@ export function useInspection(connection?: Connection) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState<string>();
   const [paused, setPaused] = useState(false);
+  const [captureValues, setCaptureValues] = useState(false);
   const [events, setEvents] = useState<DevEvent[]>([]);
   const [pins, setPins] = useState<Pin[]>([]);
   const [selected, setSelected] = useState<number>();
@@ -167,6 +168,7 @@ export function useInspection(connection?: Connection) {
   useEffect(() => {
     options.current = {
       ...options.current,
+      captureValues,
       expanded,
       selected,
       limits,
@@ -174,7 +176,7 @@ export function useInspection(connection?: Connection) {
       watches: JSON.parse(watches),
     };
     void refresh();
-  }, [expanded, selected, limits, search, watches, refresh]);
+  }, [captureValues, expanded, selected, limits, search, watches, refresh]);
   useEffect(
     () => () => {
       disposed.current = true;
@@ -237,6 +239,8 @@ export function useInspection(connection?: Connection) {
     refresh,
     paused,
     setPaused,
+    captureValues,
+    setCaptureValues,
     selected,
     setSelected,
     pins,

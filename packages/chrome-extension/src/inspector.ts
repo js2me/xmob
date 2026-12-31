@@ -492,6 +492,7 @@ export class Inspector {
       document: this.document,
       connected,
       graphSession: this.activity?.session,
+      captureValuesAvailable: !!registry && typeof registry.recordChange === 'function',
       graph: key,
       components,
       selected: this.selected,

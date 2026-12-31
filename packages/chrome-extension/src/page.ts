@@ -8,7 +8,12 @@ import { errorText } from './values.js';
 const key = Symbol.for(bridgeKey);
 if (!Object.hasOwn(globalThis, key)) {
   const documentId = String(performance.timeOrigin);
-  type Client = { inspector: Inspector; cancel?: () => void; recording: boolean };
+  type Client = {
+    inspector: Inspector;
+    cancel?: () => void;
+    recording: boolean;
+    captureValues: boolean;
+  };
   const clients = new Map<string, Client>();
   let graph: object | undefined;
   let registry: ReturnType<typeof getRegistry>;
@@ -44,6 +49,7 @@ if (!Object.hasOwn(globalThis, key)) {
     activity = undefined;
     if (registry) {
       registry.recordUntil = 0;
+      registry.captureValues = false;
       registry.events.length = 0;
     }
     registry = undefined;
@@ -73,13 +79,23 @@ if (!Object.hasOwn(globalThis, key)) {
   function updateRecording() {
     const recording = Array.from(clients.values()).some((client) => client.recording);
     if (registry) registry.recordUntil = recording ? Infinity : 0;
+    if (registry)
+      registry.captureValues = Array.from(clients.values()).some(
+        (client) => client.recording && client.captureValues,
+      );
     if (activity) activity.recording = recording;
   }
 
-  function renew(token: string, client: Client, recording: boolean) {
+  function renew(
+    token: string,
+    client: Client,
+    recording: boolean,
+    captureValues = client.captureValues,
+  ) {
     client.cancel?.();
     client.cancel = expire(() => release(token, true));
     client.recording = recording;
+    client.captureValues = captureValues;
     updateRecording();
   }
 
@@ -125,13 +141,17 @@ if (!Object.hasOwn(globalThis, key)) {
         if (current.key === '@xmob/4' && !('devtools' in graph)) activity = watchGraph(graph);
       }
       if (!client) {
-        client = { inspector: new Inspector(documentId, activity), recording: false };
+        client = {
+          inspector: new Inspector(documentId, activity),
+          recording: false,
+          captureValues: false,
+        };
         clients.set(token, client);
         // Resume from the live edge, not another panel's history.
         task = { ...task, after: undefined };
       }
       cancelIdle();
-      renew(token, client, !task.paused);
+      renew(token, client, !task.paused, task.captureValues);
       return client.inspector.read(current.key, graph, task);
     } catch (error) {
       release(token);

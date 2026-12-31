@@ -123,6 +123,7 @@ test('Trace Explorer groups action events without changing the Activity stream',
   expect(tabs.indexOf('Trace Explorer')).toBe(tabs.indexOf('Activity') - 1);
 
   await side.click('[data-tab="Trace Explorer"]');
+  expect(await side.run("document.querySelector('.trace-capture input').disabled")).toBe(true);
   await page.locator('button').click();
   await expect.poll(() => side.text('.trace-explorer')).toContain('2 writes · 1 reaction');
   await side.click('.trace-summary');
@@ -130,6 +131,43 @@ test('Trace Explorer groups action events without changing the Activity stream',
 
   await side.click('[data-tab=Activity]');
   await expect.poll(() => side.text('.activity')).toContain('Queued Counter');
+});
+
+test('Trace Explorer captures bounded values only when enabled in development', async ({
+  context,
+}) => {
+  const page = context.pages()[0];
+  await page.goto(react);
+  const side = await openSidePanel(page);
+  await expect.poll(() => side.text('.framework')).toBe('React');
+  await side.click('[data-tab="Trace Explorer"]');
+  expect(await side.run("document.querySelector('.trace-capture input').checked")).toBe(false);
+
+  await page.getByRole('button', { name: 'Pending only' }).click();
+  await expect.poll(() => side.text('.trace-explorer')).toContain('toggleFilter');
+  await side.click('.trace-summary');
+  expect(await side.exists('.trace-value')).toBe(false);
+  await side.click('.trace-summary');
+  await side.click('[aria-label="Clear events"]');
+
+  await side.click('.trace-capture input');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const graph = Reflect.get(globalThis, Symbol.for('@xmob/4'));
+        return graph?.devtools?.captureValues;
+      }),
+    )
+    .toBe(true);
+  await page.getByRole('button', { name: 'Pending only' }).click();
+  await expect.poll(() => side.text('.trace-explorer')).toContain('toggleFilter');
+  await side.click('.trace-summary');
+  const details = await side.text('.trace-detail');
+  expect(details).toContain('Arguments');
+  expect(details).toContain('SyntheticBaseEvent');
+  expect(details).toContain('Value change');
+  expect(details).toContain('false');
+  expect(details).toContain('true');
 });
 
 test('pausing past expiry preserves Activity on manual refresh and resume', async ({

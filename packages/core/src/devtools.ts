@@ -1,11 +1,20 @@
 import { GraphKey, type Graph } from './shared.js';
-import type { DevModel, DevRegistry, EventKind } from './devtools-protocol.js';
+import type { DevEvent, DevModel, DevRegistry, EventKind } from './devtools-protocol.js';
 import type { Injector } from './di.js';
 
 interface Source {
   id: number;
   name: string;
   field?: string;
+}
+
+interface TraceValues {
+  args?: ArrayLike<unknown>;
+}
+
+interface ChangeValues {
+  previous: unknown;
+  next: unknown;
 }
 
 type ModelInput = Omit<DevModel, 'id' | 'mounted' | 'owner'> & { owner: Injector };
@@ -18,6 +27,7 @@ export interface DevTools extends DevRegistry {
     bindings: ReadonlyMap<unknown, { value?: unknown }>,
     deferred?: boolean,
   ): void;
+  recordChange(target: object, previous: unknown, next: unknown): void;
   mount(input: ModelInput): void;
   trace(
     kind: EventKind,
@@ -25,7 +35,63 @@ export interface DevTools extends DevRegistry {
     target?: unknown,
     method?: Function,
     readers?: number,
+    values?: TraceValues,
   ): void;
+}
+
+function snapshot(value: unknown) {
+  const seen = new WeakSet<object>();
+  function visit(item: unknown, depth: number): unknown {
+    if (item === null || typeof item === 'boolean' || typeof item === 'number') return item;
+    if (typeof item === 'string') return item.length > 180 ? item.slice(0, 180) + '…' : item;
+    if (typeof item === 'undefined') return '[undefined]';
+    if (typeof item === 'bigint') return String(item) + 'n';
+    if (typeof item === 'symbol') return String(item);
+    if (typeof item === 'function') {
+      const name = Object.getOwnPropertyDescriptor(item, 'name')?.value;
+      return '[Function' + (typeof name === 'string' && name ? ' ' + name : '') + ']';
+    }
+    if (typeof item !== 'object') return String(item);
+    if (seen.has(item)) return '[Circular]';
+    if (depth >= 3) return '[Object]';
+    seen.add(item);
+    if (Array.isArray(item)) {
+      const length = Object.getOwnPropertyDescriptor(item, 'length')?.value ?? 0;
+      const output: unknown[] = [];
+      for (let i = 0; i < Math.min(length, 12); i++) {
+        const descriptor = Object.getOwnPropertyDescriptor(item, String(i));
+        output.push(
+          descriptor && 'value' in descriptor ? visit(descriptor.value, depth + 1) : '[empty]',
+        );
+      }
+      if (length > 12) output.push(`[${length - 12} more items]`);
+      return output;
+    }
+    const prototype = Object.getPrototypeOf(item);
+    if (prototype !== Object.prototype && prototype !== null) {
+      const constructor =
+        prototype && Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
+      const name =
+        typeof constructor === 'function'
+          ? Object.getOwnPropertyDescriptor(constructor, 'name')?.value
+          : undefined;
+      return '[' + (typeof name === 'string' && name ? name : 'Object') + ']';
+    }
+    const output: Record<string, unknown> = {};
+    const keys = Reflect.ownKeys(item).filter((key): key is string => typeof key === 'string');
+    for (const key of keys.slice(0, 12)) {
+      const descriptor = Object.getOwnPropertyDescriptor(item, key);
+      output[key] =
+        descriptor && 'value' in descriptor ? visit(descriptor.value, depth + 1) : '[Getter]';
+    }
+    if (keys.length > 12) output['…'] = `${keys.length - 12} more properties`;
+    return output;
+  }
+  try {
+    return (JSON.stringify(visit(value, 0)) ?? '"[unavailable]"').slice(0, 2000);
+  } catch {
+    return '"[unavailable]"';
+  }
 }
 
 export function createDevTools(state: Graph): DevTools {
@@ -41,6 +107,7 @@ export function createDevTools(state: Graph): DevTools {
   });
   const collected = new FinalizationRegistry<number>((id) => models.delete(id));
   const sources = new WeakMap<object, Source | null>();
+  const changes = new WeakMap<object, ChangeValues>();
   // Index callbacks across mount/replacement without invoking getters or tracking reads.
   const callbacks = new WeakMap<object, Function>();
   function link(value: unknown, source: Source) {
@@ -82,9 +149,14 @@ export function createDevTools(state: Graph): DevTools {
     providers: new WeakMap(),
     methods: new WeakMap(),
     recordUntil: 0,
+    captureValues: false,
     events: [],
     sequence: 0,
     mount,
+    recordChange(target, previous, next) {
+      if (registry.recordUntil && registry.captureValues)
+        changes.set(target, { previous, next });
+    },
     trace,
   };
 
@@ -94,6 +166,7 @@ export function createDevTools(state: Graph): DevTools {
     target?: unknown,
     method?: Function,
     readers?: number,
+    values?: TraceValues,
   ) {
     if (!registry.recordUntil) return;
     const at = Date.now();
@@ -115,7 +188,7 @@ export function createDevTools(state: Graph): DevTools {
     }
     const events = registry.events;
     if (events.length >= 256) events.splice(0, 64);
-    events.push({
+    const event: DevEvent = {
       seq: ++registry.sequence,
       at,
       kind,
@@ -125,7 +198,19 @@ export function createDevTools(state: Graph): DevTools {
       depth: state[GraphKey.Actions],
       pending: state[GraphKey.Queue].length,
       readers,
-    });
+    };
+    if (registry.captureValues && values) {
+      if (values.args) event.args = snapshot(Array.from(values.args));
+    }
+    if (kind === 'write') {
+      const change = changes.get(target as object);
+      changes.delete(target as object);
+      if (registry.captureValues && change) {
+        event.previous = snapshot(change.previous);
+        event.next = snapshot(change.next);
+      }
+    }
+    events.push(event);
   }
 
   function mount(input: ModelInput) {

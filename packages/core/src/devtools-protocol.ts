@@ -24,6 +24,9 @@ export interface DevEvent {
   depth: number;
   pending: number;
   readers?: number;
+  args?: string;
+  previous?: string;
+  next?: string;
 }
 
 export interface DevRegistry {
@@ -36,6 +39,8 @@ export interface DevRegistry {
   methods: WeakMap<Function, 'action' | 'flow'>;
   // Only heartbeats renew the lease; activity must not retain app objects.
   recordUntil: number;
+  captureValues?: boolean;
+  recordChange?: (target: object, previous: unknown, next: unknown) => void;
   events: DevEvent[];
   sequence: number;
 }
