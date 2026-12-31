@@ -51,13 +51,11 @@ test('model providers shadow a shared root default and follow the local lifetime
   class Avatar {
     factory = inject.get(ImagesFactory);
   }
-  @inject.model({ providers: [ImagesFactory] as const })
-  class LocalAvatar extends Avatar {}
   const injector = createInjector();
   const shared = createModel(Avatar, {}, { injector });
   const sibling = createModel(Avatar, {}, { injector });
-  const local = createModel(LocalAvatar, {}, { injector });
-  const other = createModel(LocalAvatar, {}, { injector });
+  const local = createModel(Avatar, {}, { injector, providers: [ImagesFactory] });
+  const other = createModel(Avatar, {}, { injector, providers: [ImagesFactory] });
   const preview = createModel(Avatar, {}, { injector: local.injector });
   const factory = local.model.factory;
   const root = injector.get(ImagesFactory);
@@ -83,9 +81,8 @@ test('an observed getter reuses its local factory and only rebuilds images on si
   class ImagesFactory {
     create = vi.fn((size: number) => ({ size }));
   }
-  @inject.model({ providers: [ImagesFactory] })
   class Avatar {
-    private factory = inject.get(ImagesFactory);
+    private factory = inject.scoped(ImagesFactory);
     constructor(readonly props: { id: string; compact: boolean }) {}
 
     @computed
@@ -139,43 +136,40 @@ test('a keepAlive getter reuses the service between independent reads of model p
   scope.destroy();
 });
 
-test('inject.model preserves class identity and inherits only the omitted options', () => {
+test('composition options belong to each mount, not to the class or its subclasses', () => {
   const label = inject.token<string>('label');
-  using root = createInjector();
-  using other = createInjector();
-  let original!: Function;
-  function remember(Class: Function) {
-    original = Class;
-  }
-  @inject.model({ injector: root, providers: [{ provide: label, useValue: 'base' }] })
-  @remember
+  using root = createInjector([{ provide: label, useValue: 'root' }]);
+  using other = createInjector([{ provide: label, useValue: 'other' }]);
   class Base {
     label = inject.get(label);
   }
-  expect(Base).toBe(original);
+  class Inherited extends Base {}
+
+  const local = createModel(
+    Base,
+    {},
+    {
+      injector: root,
+      providers: [{ provide: label, useValue: 'local' }],
+    },
+  );
+  const separate = createModel(Base, {}, { injector: other });
+  const inherited = createModel(Inherited, {}, { injector: root });
+  expect(local.model).toBeInstanceOf(Base);
+  expect(local.model.label).toBe('local');
+  expect(local.injector.parent).toBe(root);
+  expect(local.injector.get(Base)).toBe(local.model);
+  expect(separate.model.label).toBe('other');
+  expect(separate.injector.parent).toBe(other);
+  expect(inherited.model.label).toBe('root');
+  expect(inherited.injector.parent).toBe(root);
+  expect(root.get(label)).toBe('root');
   expect(Object.hasOwn(Base, 'injector')).toBe(false);
   expect(Object.hasOwn(Base, 'providers')).toBe(false);
 
-  class Inherited extends Base {}
-  @inject.model()
-  class Decorated extends Base {}
-  @inject.model({ injector: other })
-  class OtherRoot extends Base {}
-  @inject.model({ providers: [{ provide: label, useValue: 'local' }] })
-  class Local extends Base {}
-
-  const local = createModel(Local, {});
-  expect(local.model.label).toBe('local');
-  expect(local.injector.parent).toBe(root);
-  const separate = createModel(OtherRoot, {});
-  expect(separate.model.label).toBe('base');
-  expect(separate.injector.parent).toBe(other);
-  for (const Model of [Base, Inherited, Decorated]) {
-    const scope = createModel(Model, {});
-    expect(scope.model.label).toBe('base');
-    expect(scope.injector.parent).toBe(root);
-    expect(scope.injector.get(Model)).toBe(scope.model);
-  }
+  local.destroy();
+  expect(separate.injector.destroyed).toBe(false);
+  expect(inherited.injector.destroyed).toBe(false);
 });
 
 test('unrelated class properties cannot configure a model or a factory', () => {
@@ -192,7 +186,7 @@ test('unrelated class properties cannot configure a model or a factory', () => {
   page.destroy();
 });
 
-test('a model uses its configured parent unless createModel overrides it for a single mount', () => {
+test('createModel selects the parent per mount without changing model-owned services', () => {
   const url = inject.token<string>('API_URL');
   using root = createInjector([{ provide: url, useValue: '/api' }]);
   using other = createInjector([{ provide: url, useValue: '/test' }]);
@@ -200,15 +194,14 @@ test('a model uses its configured parent unless createModel overrides it for a s
   class Local {
     [Symbol.dispose] = vi.fn();
   }
-  @inject.model({ injector: root, providers: [Local] })
   class AppModel {
     url = inject.get(url);
-    local = inject.get(Local);
+    local = inject.scoped(Local);
     session = inject.singleton(Session);
   }
-  const first = createModel(AppModel, {});
+  const first = createModel(AppModel, {}, { injector: root });
   const test = createModel(AppModel, {}, { injector: other });
-  const second = createModel(AppModel, {});
+  const second = createModel(AppModel, {}, { injector: root });
   expect(first.injector.parent).toBe(root);
   expect(first.model.url).toBe('/api');
   expect(test.model.url).toBe('/test');
@@ -221,11 +214,11 @@ test('a model uses its configured parent unless createModel overrides it for a s
   expect(first.model.local[Symbol.dispose]).toHaveBeenCalledOnce();
   expect(second.model.local[Symbol.dispose]).toHaveBeenCalledOnce();
   expect(test.model.local[Symbol.dispose]).not.toHaveBeenCalled();
-  expect(() => createModel(AppModel, {})).toThrow(/destroyed/);
+  expect(() => createModel(AppModel, {}, { injector: root })).toThrow(/destroyed/);
   test.destroy();
 });
 
-test('decorated providers resolve before fields and constructor with per-token overrides', () => {
+test('composition providers resolve before fields and constructor with per-token overrides', () => {
   const base = new InjectionToken<string>('base');
   const url = new InjectionToken<string>('url');
   const alias = new InjectionToken<string>('alias');
@@ -234,14 +227,13 @@ test('decorated providers resolve before fields and constructor with per-token o
     url = inject.get(alias);
   }
   class LocalClient extends Client {}
-  @inject.model({
-    providers: [
-      { provide: base, useFactory: fallback },
-      { provide: url, useFactory: () => inject.get(base) + '/avatar' },
-      { provide: alias, useExisting: url },
-      { provide: Client, useClass: LocalClient },
-    ],
-  })
+  const providers = [
+    { provide: base, useFactory: fallback },
+    { provide: url, useFactory: () => inject.get(base) + '/avatar' },
+    { provide: alias, useExisting: url },
+    { provide: Client, useClass: LocalClient },
+  ];
+  using parent = createInjector([{ provide: base, useValue: '/shared' }]);
   class Avatar {
     client = inject.get(Client);
     readonly base: string;
@@ -252,7 +244,7 @@ test('decorated providers resolve before fields and constructor with per-token o
   const override = createModel(
     Avatar,
     {},
-    { providers: [{ provide: base, useValue: '/test' }] },
+    { injector: parent, providers: [...providers, { provide: base, useValue: '/test' }] },
   );
   expect(override.model.base).toBe('/test');
   expect(override.model.client).toBeInstanceOf(LocalClient);
@@ -260,8 +252,9 @@ test('decorated providers resolve before fields and constructor with per-token o
   expect(fallback).not.toHaveBeenCalled();
   override.destroy();
 
-  const original = createModel(Avatar, {});
+  const original = createModel(Avatar, {}, { injector: parent, providers });
   expect(original.model.client.url).toBe('/default/avatar');
+  expect(parent.get(base)).toBe('/shared');
   expect(fallback).toHaveBeenCalledOnce();
   original.destroy();
 });
@@ -278,9 +271,8 @@ test('a microfrontend owns its mounted models and services across reconnects', a
       log.push('request');
     }
   }
-  @inject.model({ providers: [Request] })
   class Panel {
-    request = inject.get(Request);
+    request = inject.scoped(Request);
     ngOnDestroy() {
       log.push('panel');
     }
@@ -354,7 +346,6 @@ test('failed startup reports both initialization and cleanup errors', () => {
 
 test('the public component infers model props and gives a clear error without the plugin', () => {
   class Service {}
-  @inject.model({ providers: [Service] })
   class User {
     constructor(readonly props: { id: string }) {}
   }
@@ -364,15 +355,15 @@ test('the public component infers model props and gives a clear error without th
       return user.props.id;
     });
   if (false) {
-    // @ts-expect-error User requires props. Register it with useFactory.
-    inject.model({ providers: [User] });
-    // @ts-expect-error Supply an injector instance.
-    inject.model({ injector: () => createInjector() });
-    // @ts-expect-error Reject misspelled options at the point of declaration.
-    inject.model({ provdiers: [Service] });
-    // @ts-expect-error Only component accepts a fallback.
-    inject.model({ fallback: null });
     const view = (user: User) => user.props.id;
+    // @ts-expect-error Model metadata no longer has a public decorator.
+    inject.model({});
+    // @ts-expect-error User requires props. Register it with useFactory.
+    component(User, view, { providers: [User] });
+    // @ts-expect-error Supply an injector instance.
+    component(User, view, { injector: () => createInjector() });
+    // @ts-expect-error Reject misspelled options at the composition point.
+    component(User, view, { provdiers: [Service] });
     component(User, view, {
       fallback: (props) => {
         expectTypeOf(props).toEqualTypeOf<{ id: string }>();
@@ -382,10 +373,11 @@ test('the public component infers model props and gives a clear error without th
     component(User, view, { fallback: null });
     // @ts-expect-error Only the model determines which props a fallback can require.
     component(User, view, { fallback: (props: { id: number }) => props.id });
-    // @ts-expect-error The model supplies the parent injector.
-    component(User, view, { injector: createInjector() });
-    // @ts-expect-error Local providers belong on the class, including with a fallback.
-    component(User, view, { fallback: null, providers: [Service] });
+    component(User, view, {
+      injector: createInjector(),
+      providers: [Service],
+      fallback: null,
+    });
     // @ts-expect-error Headless models have no fallback view.
     createModel(User, { id: 'key' }, { fallback: 'loading' });
   }

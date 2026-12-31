@@ -80,7 +80,7 @@ Put `onMount` on the component model itself. It can use services from providers.
 
 ## Keep requests separate {#per-request-state}
 
-Create `root` and declare `Header` inside `createPage`. Each request gets its own `Project` value. A root created at module scope would be shared across requests.
+Create `root` and define `Page` with that parent injector inside `createPage`. Each request gets its own `Project` value. A root created at module scope would be shared across requests.
 
 ```tsx
 // page.tsx
@@ -91,12 +91,11 @@ const Project = inject.token<string>('project');
 export function createPage(project: string) {
   const root = createInjector([{ provide: Project, useValue: project }]);
 
-  @inject.model({ injector: root })
   class Header {
     project = inject.get(Project);
   }
 
-  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector: root });
   return { Page, destroy: () => root.destroy() };
 }
 ```

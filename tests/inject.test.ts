@@ -32,10 +32,9 @@ class Product {
 
 test('direct creation is fresh even with a registration and keeps providers local', () => {
   const root = createInjector([Cart]);
-  @inject.model({ providers: [Cart] })
   class Order {
+    cart = inject.scoped(Cart);
     item = inject(Product, { id: 42 });
-    cart = inject.get(Cart);
     self?: Order;
     onMount() {
       this.self = inject.get(Order);
@@ -63,11 +62,17 @@ test('direct creation is fresh even with a registration and keeps providers loca
   root.destroy();
 });
 
-test('inject.model registers local providers for fresh instances and keeps their owner', async () => {
-  using external = createInjector();
+test('scoped dependencies in fresh models follow the calling or captured owner', async () => {
+  using external = createInjector([Cart]);
   using owner = createInjector([Cart]);
-  @inject.model({ injector: external, providers: [Cart] })
-  class Details extends Product {}
+  const productId = inject.token<number>('product id');
+  class Details {
+    cart = inject.scoped(Cart);
+    owner = inject.get(Injector);
+    constructor(props: { id: number }) {
+      this.owner.provide([{ provide: productId, useValue: props.id }]);
+    }
+  }
 
   const select = vi.fn(() => Details);
   const { direct, factory, lazy } = owner.run(() => ({
@@ -80,9 +85,15 @@ test('inject.model registers local providers for fresh instances and keeps their
     })),
   }));
   await Promise.resolve();
-  const models = [direct, factory({ id: 2 }), await lazy({ id: 3 }), await lazy({ id: 4 })];
+  const models = [
+    direct,
+    external.run(() => factory({ id: 2 })),
+    await external.run(() => lazy({ id: 3 })),
+    await external.run(() => lazy({ id: 4 })),
+  ];
   expect(select).toHaveBeenCalledOnce();
   expect(new Set(models.map((model) => model.cart)).size).toBe(models.length);
+  expect(models.map((model) => model.owner.createChild().get(productId))).toEqual([1, 2, 3, 4]);
   for (const model of models) {
     expect(model.owner.parent).toBe(owner);
     expect(model.cart.owner).toBe(model.owner);
@@ -589,15 +600,14 @@ test('generic classes work across owned, shared and lookup injection APIs', asyn
   class OptionalBox<T> {
     constructor(readonly value?: T) {}
   }
-  @inject.model({ providers: [OptionalBox] })
-  class Decorated<T> {
-    readonly dependency = inject.get(OptionalBox<string>);
+  class GenericModel<T> {
+    readonly dependency = inject.scoped(OptionalBox<string>);
     constructor(readonly value: T) {}
   }
   using root = createInjector();
   using direct = root.run(() => inject(Box, 'owned'));
   using directTyped = root.run(() => inject(Box<string>, 'typed'));
-  using decorated = root.run(() => inject(Decorated<number>, 1));
+  using model = root.run(() => inject(GenericModel<number>, 1));
   const shared = root.run(() => inject.scoped(Box<string>, 'shared'));
   const singleton = root.run(() => inject.singleton(OptionalBox));
   const singletonTyped = root.run(() => inject.singleton(OptionalBox<string>));
@@ -625,8 +635,8 @@ test('generic classes work across owned, shared and lookup injection APIs', asyn
   const byAlias = root.run(() => inject.get(alias));
   expectTypeOf(direct).toEqualTypeOf<Box<unknown> & Disposable>();
   expectTypeOf(directTyped).toEqualTypeOf<Box<string> & Disposable>();
-  expectTypeOf(decorated).toEqualTypeOf<Decorated<number> & Disposable>();
-  expectTypeOf(decorated.dependency).toEqualTypeOf<OptionalBox<string>>();
+  expectTypeOf(model).toEqualTypeOf<GenericModel<number> & Disposable>();
+  expectTypeOf(model.dependency).toEqualTypeOf<OptionalBox<string>>();
   expectTypeOf(shared).toEqualTypeOf<Box<string>>();
   expectTypeOf(singleton).toEqualTypeOf<OptionalBox<unknown>>();
   expectTypeOf(singletonTyped).toEqualTypeOf<OptionalBox<string>>();
@@ -648,9 +658,9 @@ test('generic classes work across owned, shared and lookup injection APIs', asyn
   expectTypeOf(byAlias).toEqualTypeOf<Box<string>>();
   expect(direct.value).toBe('owned');
   expect(directTyped.value).toBe('typed');
-  expect(decorated.value).toBe(1);
-  expect(decorated.dependency).toBeInstanceOf(OptionalBox);
-  expect(decorated.dependency).not.toBe(singleton);
+  expect(model.value).toBe(1);
+  expect(model.dependency).toBeInstanceOf(OptionalBox);
+  expect(model.dependency).not.toBe(singleton);
   expect(shared.value).toBe('shared');
   expect(singletonTyped).toBe(singleton);
   for (const value of [

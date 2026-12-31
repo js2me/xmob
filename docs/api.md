@@ -78,7 +78,7 @@ Import these types with `import type` from `@xmob/core`. Follow a link to see ho
 - **Effects** · [`IAutorunOptions`](api/autorun.md#options) · [`IReactionOptions`](api/reaction.md#options) · [`IWhenOptions`](api/when.md#options-and-cancellation) · [`CancellablePromise`](api/flow.md)
 - **Tracking** · [`IReactionDisposer`, `IReactionContext`](api/autorun.md#callback-and-return-value) · [`IReactionPublic`](api/reaction.md#parameters-and-return-value) · [`IAtom`, `Lambda`](api/create-atom.md#iatom)
 - **Views** · [`ComponentOptions`, `ModelType`](api/component.md#parameters-and-result) · [`OnMount`](api/component.md#lifetime)
-- **Injection** · [`ModelDependencies`](api/inject.md#model) · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
+- **Injection** · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
 
 ## @xmob/core/model
 
@@ -129,7 +129,7 @@ pnpm exec xmob generate --help
 ```
 
 - `component UserCard` creates `user-card/index.tsx` and `user-card/model/vm.ts`. The [React or Solid view](models.md) uses `UserCardVM`. Edit `UserCardProps` in `vm.ts` to add props.
-- `model Session` creates a standalone `Session` class in `session/model.ts`. Configure its dependencies with [`@inject.model()`](api/inject.md#model).
+- `model Session` creates a standalone `Session` class in `session/model.ts`. Add dependencies with [`inject.scoped` or `inject.get`](api/inject.md#models) when needed.
 
 Both commands accept PascalCase or kebab-case names and preserve existing files. For an OpenAPI client, use [`xmob generate api`](queries-api.md#install-and-generate).
 

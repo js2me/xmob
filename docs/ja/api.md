@@ -78,7 +78,7 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 - **エフェクト** · [`IAutorunOptions`](api/autorun.md#options) · [`IReactionOptions`](api/reaction.md#options) · [`IWhenOptions`](api/when.md#options-and-cancellation) · [`CancellablePromise`](api/flow.md)
 - **追跡** · [`IReactionDisposer`、`IReactionContext`](api/autorun.md#callback-and-return-value) · [`IReactionPublic`](api/reaction.md#parameters-and-return-value) · [`IAtom`、`Lambda`](api/create-atom.md#iatom)
 - **ビュー** · [`ComponentOptions`、`ModelType`](api/component.md#parameters-and-result) · [`OnMount`](api/component.md#lifetime)
-- **依存性の注入** · [`ModelDependencies`](api/inject.md#model) · [`Type`、`Provider`](api/create-injector.md#providers) · [`Token`、`InjectOptions`](api/inject.md#parameters-and-return-value)
+- **依存性の注入** · [`Type`、`Provider`](api/create-injector.md#providers) · [`Token`、`InjectOptions`](api/inject.md#parameters-and-return-value)
 
 ## @xmob/core/model
 
@@ -129,7 +129,7 @@ pnpm exec xmob generate --help
 ```
 
 - `component UserCard` は `user-card/index.tsx` に [React または Solid のコンポーネント](models.md)を、`user-card/model/vm.ts` に `UserCardVM` クラスを作成します。props は `vm.ts` の `UserCardProps` 型に追加します。
-- `model Session` は `session/model.ts` に単独で使える `Session` クラスを作成します。依存関係は [`@inject.model()`](api/inject.md#model) で設定できます。
+- `model Session` は `session/model.ts` に単独で使える `Session` クラスを作成します。必要に応じて [`inject.scoped` や `inject.get`](api/inject.md#models) で依存関係を追加します。
 
 どちらのコマンドも PascalCase と kebab-case の名前に対応し、既存のファイルを保持します。OpenAPI からクライアントを生成するには [`xmob generate api`](queries-api.md#install-and-generate) を使います。
 

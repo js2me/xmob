@@ -114,7 +114,9 @@ xmob реалізує [частину API MobX](api.md). Спочатку пер
 
 І React, і Solid використовують `component(Model, view)` із `@xmob/core`. Оголосіть компонент поза функцією рендерингу. Конструктор моделі отримує пропси. Модель може викликати `inject` в ініціалізаторі поля чи конструкторі.
 
-Задайте залежності над класом моделі через [`@inject.model({ injector: root, providers: [Images] })`](api/inject.md#model). Третій аргумент `component` приймає лише [`fallback`](api/component.md#fallback).
+Реєструйте локальні спільні сервіси через `inject.scoped(Service, ...args)` у звичайному класі моделі. Для явного налаштування області передайте `{ injector: root, providers: [Images] }` у [`component`](api/component.md#parameters-and-result). Третій аргумент також приймає [`fallback`](api/component.md#fallback).
+
+Під час оновлення з версії, у якій був `@inject.model`, видаліть декоратор: перенесіть батьківський інжектор і явно задані провайдери в параметри `component` або `createModel`, або використовуйте `inject.scoped` для локальних сервісів-класів. У моделях, створених через `inject`, `inject.factory` або `inject.lazy`, реєструйте додаткові токени в поточному інжекторі моделі до першого звернення.
 
 Під час оновлення xmob замініть попередній пошук через `inject(Token)` на `inject.get(Token)` або `inject.optional(Token)`. Замість `inject(DestroyRef)` використовуйте `inject.get(Injector)`. Оновіть core, адаптер і плагін Vite разом.
 
@@ -127,9 +129,8 @@ class Images {
   }
 }
 
-@inject.model({ providers: [Images] })
 class Avatar {
-  private images = inject.get(Images);
+  private images = inject.scoped(Images);
 
   constructor(readonly props: { id: string }) {}
 
@@ -141,14 +142,14 @@ class Avatar {
 export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avatar.url} />);
 ```
 
-Після зміни `props.id` екземпляр `Avatar` зберігається. Якщо пропс потрібен конструктору сервісу, [отримайте фабрику через `inject`](models.md#choose-a-factory-lifetime) й викликайте її з обчислюваного гетера. У [тесті `autorun`](../tests/solid-di.test.ts) перевіряються скасування запиту та обробка запізнілої відповіді.
+Після зміни `props.id` екземпляр `Avatar` зберігається. Передайте початкове значення в конструктор сервісу через `inject.scoped(Service, props.id)`: наступні виклики повернуть той самий сервіс. Щоб читати актуальне значення, передайте сам об’єкт props або функцію-гетер. Для повторного створення всієї моделі після зміни ID використовуйте `key` у React або keyed boundary у Solid. Для перезапуску роботи з очищенням використовуйте [`autorun` з очищенням](reactions.md#restart-work-when-inputs-change). У [тесті `autorun`](../tests/solid-di.test.ts) перевіряються скасування запиту та обробка запізнілої відповіді.
 
 | Що робить поточний код                                              | Як це зробити в xmob                                                                                            |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `withPropsViewModel` і передані дані                                | `component(Model, view)` і `constructor(readonly props: Props)`                                                 |
 | Дати кожному компоненту модель, доступну дочірнім компонентам       | Під час кожного монтування створюється модель. Дочірні компоненти отримують її через `inject.get(ParentModel)`. |
-| Використовувати спільний сервіс у піддереві                         | Оголосіть `@inject.model({ providers: [Images] })` у моделі найближчого спільного предка.                       |
-| Використати інжектор модуля                                         | Задайте `@inject.model({ injector: connection.injector })` у кореневій моделі модуля.                           |
+| Використовувати спільний сервіс у піддереві                         | Викличте `inject.scoped(Images)` у моделі найближчого спільного предка.                                         |
+| Використати інжектор модуля                                         | Передайте `{ injector: connection.injector }` у кореневий `component` модуля.                                   |
 | Один раз виконати код у браузері                                    | Визначте `onMount(signal: AbortSignal)` у моделі.                                                               |
 | `unmountSignal`                                                     | `inject.get(Injector).signal`                                                                                   |
 | Скасувати операцію або припинити підписку                           | Використайте `autorun(({ onCleanup }) => ...)`, `Injector.onDestroy` або `ngOnDestroy`.                         |
@@ -159,7 +160,7 @@ xmob оновлює той самий об’єкт пропсів на місц
 - **React і Solid.** Без `fallback` сервер поверне повну розмітку компонента. З `fallback: null` модель створюється лише в браузері. React застосовує зміни пропсів до відображення сторінки.
 - **API браузера.** З `xmob()` в обох фреймворках окремі виклики `fetch`, `setTimeout` й `setInterval` у конструкторах моделей чекають на монтування. Використовуйте [`onMount(signal)`](ssr.md#custom-startup-with-onmount) для власних клієнтів, викликів зі збереженням результату й операцій, які раніше запускалися в ініціалізаторах полів. Щоб перезапускати операцію після зміни пропса, використайте [`autorun` з `onCleanup`](reactions.md#restart-work-when-inputs-change).
 - **Solid.** Поточний власник у Solid володіє й інжектором моделі. Дочірні елементи JSX обчислюються ліниво, тому можуть знайти батьківську модель. Щоб створити нову модель після зміни ідентифікатора, використайте блок із ключем у Solid або `key` у React.
-- **Спільні сервіси.** За інжектор із `@inject.model({ injector: root })` відповідає код, який його створив. Викличте `destroy()`, коли робота застосунку або запит завершиться.
+- **Спільні сервіси.** За інжектор, переданий у `component` або `createModel`, відповідає код, який його створив. Викличте `destroy()`, коли робота застосунку або запит завершиться.
 
 У [`FileList`](../examples/file-list.tsx) та [його моделях](../examples/review.ts) показано, як [надати спільний сервіс дочірнім компонентам](scopes.md).
 

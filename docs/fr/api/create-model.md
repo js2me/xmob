@@ -23,7 +23,7 @@ scope.destroy();
 
 ## Paramètres {#parameters}
 
-Passez la même classe qu’à [`component`](component.md#parameters-and-result), puis les props initiales. `ModelOptions` permet de remplacer les réglages de [`@inject.model`](inject.md#model) pour une seule instance. `injector` remplace l’injecteur parent. Dans `providers`, indiquez seulement les dépendances à ajouter ou à remplacer.
+Passez la même classe qu’à [`component`](component.md#parameters-and-result), puis les props initiales. Dans `ModelOptions`, `injector` définit l’injecteur parent et `providers` enregistre les dépendances locales avant l’initialisation des champs et l’appel du constructeur du modèle. Utilisez ces options pour remplacer les dépendances dans un test.
 
 Par défaut, les abonnements et `onMount` démarrent à la création du modèle. Avec `deferred: true`, le constructeur s’exécute quand même immédiatement. Appelez `scope.injector.activate()` pour lancer les abonnements et `onMount`. Appelez toujours `destroy()` à la fin, même si vous n’avez pas activé le modèle.
 

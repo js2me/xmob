@@ -80,7 +80,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 ## Как изолировать данные разных запросов {#per-request-state}
 
-Создавайте `root` и объявляйте `Header` внутри `createPage`. Тогда у каждого запроса будет своё значение `Project`. Если создать `root` на уровне модуля, его будут использовать все запросы.
+Создавайте `root` внутри `createPage` и передавайте его как родительский инжектор при создании `Page`. Тогда у каждого запроса будет своё значение `Project`. Если создать `root` на уровне модуля, его будут использовать все запросы.
 
 ```tsx
 // page.tsx
@@ -91,12 +91,11 @@ const Project = inject.token<string>('project');
 export function createPage(project: string) {
   const root = createInjector([{ provide: Project, useValue: project }]);
 
-  @inject.model({ injector: root })
   class Header {
     project = inject.get(Project);
   }
 
-  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector: root });
   return { Page, destroy: () => root.destroy() };
 }
 ```

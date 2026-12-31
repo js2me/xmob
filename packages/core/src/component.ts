@@ -1,4 +1,5 @@
 import { fail } from './shared.js';
+import type { Injector, Provider } from './di.js';
 
 export type ModelType<P extends object, M extends object> = new (props: P) => M;
 
@@ -18,6 +19,10 @@ type FallbackContent =
   | Iterable<FallbackContent | undefined>;
 
 export interface ComponentOptions<P extends object = object> {
+  /** Explicit parent injector. Its creator owns its lifetime. */
+  injector?: Injector;
+  /** Local providers registered before the model's fields and constructor run. */
+  providers?: readonly Provider[];
   /** Delay model construction until client mount. A component receives the view's props. */
   fallback?:
     FallbackContent | ((props: P) => unknown) | (new (props: P) => { render(): unknown });
@@ -28,8 +33,8 @@ export interface ComponentOptions<P extends object = object> {
 
 /**
  * Give the view a model with live props and its own injector per mount.
- * Use `@inject.model` on the class to configure dependencies.
- * @example `@inject.model({ injector: root, providers: [Cart] }) class AppModel {}`
+ * Configure dependencies where the component is composed, or use inject.scoped in the model.
+ * @example `component(AppModel, view, { injector: root, providers: [Cart] })`
  */
 export const component: <P extends object, M extends object, R>(
   Model: ModelType<P, M>,

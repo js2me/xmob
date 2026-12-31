@@ -88,7 +88,7 @@ export class Images {
 
 ### Окрема фабрика для кожного компонента {#one-factory-per-mount}
 
-Кожен `Avatar` має власний екземпляр `ImagesFactory`. Його можна отримати в полі до виконання тіла конструктора.
+У кожного `Avatar` власний екземпляр `ImagesFactory`. Під час ініціалізації поля `inject.scoped` реєструє й отримує локальну фабрику.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -102,9 +102,8 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
-@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  private factory = inject.get(ImagesFactory);
+  private factory = inject.scoped(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -129,7 +128,7 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 ### Спільна фабрика {#one-factory-per-root}
 
-Фабрику без власного стану можна використовувати в усьому застосунку. Приберіть `@inject.model({ providers: [ImagesFactory] })` з `Avatar`, інакше локальний провайдер приховає спільний.
+Фабрику без власного стану можна використовувати в усьому застосунку. У `Avatar` замініть `inject.scoped(ImagesFactory)` на `inject.get(ImagesFactory)`, інакше локальна реєстрація приховає спільну.
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -143,11 +142,11 @@ class ImagesFactory {
 }
 ```
 
-Два компоненти верхнього рівня за замовчуванням отримують окремі кореневі інжектори. Щоб вони використовували один екземпляр `ImagesFactory`, задайте в обох моделях `@inject.model({ injector: root })` або розмістіть компоненти під спільною моделлю.
+Два компоненти верхнього рівня за замовчуванням отримують окремі кореневі інжектори. Щоб вони використовували один екземпляр `ImagesFactory`, передайте `{ injector: root }` в обидва виклики `component` або розмістіть компоненти під спільною моделлю.
 
 ## Батьківський інжектор і локальні провайдери {#component-options}
 
-Якщо вказати `injector` у [`@inject.model`](api/inject.md#model), він матиме пріоритет над інжектором батьківського компонента. Під час кожного монтування xmob створює дочірній інжектор і реєструє в ньому `providers`.
+У [`component`](api/component.md#parameters-and-result) явно вказаний `injector` має пріоритет над інжектором батьківського компонента. Під час кожного монтування xmob створює дочірній інжектор і реєструє в ньому передані локальні `providers` ще до ініціалізації моделі.
 
 <<< ../../examples/models/app.tsx
 

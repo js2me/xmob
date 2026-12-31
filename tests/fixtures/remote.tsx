@@ -8,7 +8,6 @@ const Counter = inject.token.shared<{ count: number }>('example/v1/counter');
 export let destroyed = 0;
 
 export function mount({ injector }: ModuleContext) {
-  @inject.model({ injector })
   class Panel {
     shared = inject.get(Counter);
     local = 0;
@@ -34,6 +33,6 @@ export function mount({ injector }: ModuleContext) {
     );
   }
 
-  const View = component(Panel, () => <CounterButton />);
+  const View = component(Panel, () => <CounterButton />, { injector });
   return render(() => <View />, document.getElementById('remote')!);
 }

@@ -88,7 +88,7 @@ export class Images {
 
 ### コンポーネントごとのファクトリー {#one-factory-per-mount}
 
-`Avatar` のインスタンスごとに専用の `ImagesFactory` が用意されます。コンストラクター本体の実行前に、フィールドの初期化時から取得できます。
+`Avatar` のインスタンスごとに専用の `ImagesFactory` が用意されます。フィールドの初期化時に `inject.scoped` でローカルファクトリーを登録して取得します。
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -102,9 +102,8 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
-@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  private factory = inject.get(ImagesFactory);
+  private factory = inject.scoped(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -129,7 +128,7 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 ### ファクトリーを共有する {#one-factory-per-root}
 
-状態を持たないファクトリーはアプリ全体で共有できます。ローカルの登録が優先されないように、`Avatar` から `@inject.model({ providers: [ImagesFactory] })` を削除します。
+状態を持たないファクトリーはアプリ全体で共有できます。ローカルの登録が優先されないように、`Avatar` の `inject.scoped(ImagesFactory)` を `inject.get(ImagesFactory)` に置き換えます。
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -143,11 +142,11 @@ class ImagesFactory {
 }
 ```
 
-最上位のコンポーネントは既定でそれぞれ別のルートインジェクターを使います。`ImagesFactory` のインスタンスを共有するには、両方のモデルに `@inject.model({ injector: root })` を設定するか、共通のモデルの下に配置します。
+最上位のコンポーネントは既定でそれぞれ別のルートインジェクターを使います。`ImagesFactory` のインスタンスを共有するには、両方の `component` 呼び出しに `{ injector: root }` を渡すか、共通のモデルの下に配置します。
 
 ## 親インジェクターとローカルプロバイダー {#component-options}
 
-[`@inject.model`](api/inject.md#model) の `injector` は親コンポーネントのインジェクターよりも優先されます。マウントのたびに xmob は子インジェクターを作成し、そこに `providers` を登録します。
+[`component`](api/component.md#parameters-and-result) で明示的に指定した `injector` は親コンポーネントのインジェクターよりも優先されます。マウントのたびに xmob は子インジェクターを作成し、モデルの初期化前に指定されたローカルの `providers` を登録します。
 
 <<< ../../examples/models/app.tsx
 

@@ -1,19 +1,14 @@
 import { DEV, state, hasOwn, defineProperty } from './shared.js';
 import { Injector } from './di.js';
-import {
-  bindInjection,
-  getModelDependencies,
-  inject,
-  type ModelDependencies,
-} from './inject.js';
-import type { ModelType } from './component.js';
+import { bindInjection, inject } from './inject.js';
+import type { ComponentOptions, ModelType } from './component.js';
 import { disposeAll, failInitialization, type Setup } from './context.js';
 import { renderStatic, runInAction } from './graph.js';
 import { createRecord } from './objects.js';
 import type { Renderer } from './devtools-protocol.js';
 import { afterMount, mountModel } from './mount.js';
 
-export { renderStatic, getModelDependencies };
+export { renderStatic };
 export { mountTimer, mountFetch } from './mount.js';
 
 export interface ModelScope<P extends object, M extends object> {
@@ -50,8 +45,8 @@ export function prepareView(owner: Injector | undefined, onCleanup?: (fn: () => 
             // Solid can first evaluate a JSX expression after mount.
             if (mounted) activate();
           },
-          (providers) => {
-            const child = new Injector(providers, owner, !mounted);
+          () => {
+            const child = new Injector(undefined, owner, !mounted);
             if (!mounted) tasks.add(() => child.activate());
             // Solid tracks the lifetime of each expression. React replaces a whole render.
             if (onCleanup) onCleanup(() => child.destroy());
@@ -68,8 +63,8 @@ export function prepareView(owner: Injector | undefined, onCleanup?: (fn: () => 
   };
 }
 
-/** Override `@inject.model` dependencies for a single instance, e.g. in a test. */
-export interface ModelOptions extends ModelDependencies {
+/** Configure the explicit parent and local providers for one model instance. */
+export interface ModelOptions extends Pick<ComponentOptions, 'injector' | 'providers'> {
   /** Postpone startup until the renderer commits this model. */
   deferred?: boolean;
 }
@@ -81,12 +76,7 @@ export function createModel<P extends object, M extends object>(
   options: ModelOptions = {},
   renderer?: Renderer,
 ): ModelScope<P, M> {
-  const dependencies = getModelDependencies(Model);
-  const injector = new Injector(
-    dependencies?.providers,
-    options.injector ?? dependencies?.injector,
-    options.deferred,
-  );
+  const injector = new Injector(undefined, options.injector, options.deferred);
   const props: P = createRecord(Object.prototype);
   // Pass lazy children through without evaluating them outside the model scope.
   const children = Object.getOwnPropertyDescriptor(initial, 'children');

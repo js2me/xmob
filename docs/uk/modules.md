@@ -108,7 +108,7 @@ export function mount({ onDestroy }: ModuleContext) {
 
 ## Монтування React-компонента {#attach-a-component}
 
-Перейменуйте `review.ts` на `review.tsx` і замініть вміст кодом нижче. Додайте `<div id="review"></div>` до сторінки застосунку. Оголосіть `Panel` усередині `mount`, щоб кожне підключення мало власний [батьківський інжектор](models.md#component-options).
+Перейменуйте `review.ts` на `review.tsx` і замініть вміст кодом нижче. Додайте `<div id="review"></div>` до сторінки застосунку. Викличте `component` усередині `mount` і передайте [батьківський інжектор](models.md#component-options) підключення.
 
 ```tsx
 import { component, inject } from '@xmob/core';
@@ -117,12 +117,11 @@ import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
 export function mount({ injector }: ModuleContext) {
-  @inject.model({ injector })
   class Panel {
     workspace = inject.get(Workspace);
   }
 
-  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>);
+  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>, { injector });
   const root = createRoot(document.getElementById('review')!);
   root.render(<Page />);
   return () => root.unmount();

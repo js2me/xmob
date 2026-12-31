@@ -4,19 +4,18 @@
 
 ## Варианты вызова inject {#models}
 
-| Вызов                                              | Результат                                            |
-| -------------------------------------------------- | ---------------------------------------------------- |
-| `inject(Cart)`                                     | Новый экземпляр модели `Cart` при каждом вызове      |
-| `inject(Product, { id })`                          | Новый экземпляр `Product` даже при том же `id`       |
-| `inject.singleton(Session)`                        | Один экземпляр `Session` на корневой инжектор        |
-| `inject.scoped(Cart)`                              | Один экземпляр `Cart` на текущий инжектор            |
-| `inject.factory(Product)`                          | Синхронная фабрика новых экземпляров `Product`       |
-| `inject.lazy(() => import('./product-form'))`      | Асинхронная фабрика новых экземпляров `ProductForm`  |
-| `inject.get(token, options?)`                      | Значение ближайшего провайдера для `token`           |
-| `inject.optional(token, options?)`                 | Результат `get` или `null`, если провайдер не найден |
-| `inject.token<string>('API_URL')`                  | Новый ключ для значения типа `string`                |
-| `inject.token.shared<string>(id)`                  | Общий ключ для одинакового `id` в разных сборках     |
-| [`@inject.model({ injector, providers })`](#model) | Локальные провайдеры модели и родительский инжектор  |
+| Вызов                                         | Результат                                            |
+| --------------------------------------------- | ---------------------------------------------------- |
+| `inject(Cart)`                                | Новый экземпляр модели `Cart` при каждом вызове      |
+| `inject(Product, { id })`                     | Новый экземпляр `Product` даже при том же `id`       |
+| `inject.singleton(Session)`                   | Один экземпляр `Session` на корневой инжектор        |
+| `inject.scoped(Cart)`                         | Один экземпляр `Cart` на текущий инжектор            |
+| `inject.factory(Product)`                     | Синхронная фабрика новых экземпляров `Product`       |
+| `inject.lazy(() => import('./product-form'))` | Асинхронная фабрика новых экземпляров `ProductForm`  |
+| `inject.get(token, options?)`                 | Значение ближайшего провайдера для `token`           |
+| `inject.optional(token, options?)`            | Результат `get` или `null`, если провайдер не найден |
+| `inject.token<string>('API_URL')`             | Новый ключ для значения типа `string`                |
+| `inject.token.shared<string>(id)`             | Общий ключ для одинакового `id` в разных сборках     |
 
 ## Ленивая загрузка модели {#lazy}
 
@@ -38,26 +37,25 @@
 
 :::
 
-## @inject.model {#model}
+## Регистрация локального сервиса {#model}
 
-Оба поля `ModelDependencies` необязательны. Вызов `@inject.model()` равнозначен `@inject.model({})`. Если модель не требует настройки, декоратор можно пропустить. Для объявления `@inject.model` не нужен активный инжектор.
+Модель — обычный класс. Вызовите `inject.scoped`, чтобы зарегистрировать и получить сервис в текущем инжекторе.
 
 ```ts
 import { inject } from '@xmob/core';
 
 class Cart {}
 
-@inject.model({ providers: [Cart] })
 class Page {
-  cart = inject.get(Cart);
+  cart = inject.scoped(Cart);
 }
 ```
 
-`providers` задаёт зависимости, доступные уже при инициализации полей. У каждого экземпляра `Page` свой `Cart`. Вложенные компоненты получают тот же экземпляр через `inject.get(Cart)`.
+При инициализации поля каждый экземпляр `Page` получает свой `Cart`. Вложенные компоненты могут получить тот же экземпляр через `inject.get(Cart)`. Если провайдер уже зарегистрирован в текущем инжекторе, он имеет приоритет.
 
-`injector` задаёт [родительский инжектор](/ru/models.md#component-options) для `component` и `createModel`. У `inject` родителем остаётся текущий инжектор, у `inject.factory` и `inject.lazy` — инжектор, в котором создали фабрику. Во всех случаях действуют локальные `providers`.
+При явной настройке области зависимостей передайте [`injector` и `providers`](/ru/models.md#component-options) в параметры `component` или `createModel`. Локальные провайдеры регистрируются до инициализации полей и вызова конструктора модели.
 
-Подкласс наследует настройки, которые вы не указали в его декораторе. Если задать `providers`, новый список целиком заменит список базового класса.
+У моделей, созданных через `inject`, `inject.factory` или `inject.lazy`, родителем остаётся текущий или захваченный инжектор. В собственном инжекторе модели можно зарегистрировать сервис через `inject.scoped` или другие токены через `inject.get(Injector).provide([...])` до первого обращения к ним.
 
 ## Поиск провайдера {#lookup}
 
@@ -94,7 +92,7 @@ root.destroy();
 Объявите ключ один раз на уровне модуля. Для `inject.token` не нужен активный инжектор. Два вызова с одинаковым именем создадут разные ключи.
 
 ```ts
-import { inject } from '@xmob/core';
+import { component, inject } from '@xmob/core';
 
 export const API_URL = inject.token<string>('API_URL');
 
@@ -102,10 +100,13 @@ class Client {
   url = inject.get(API_URL);
 }
 
-@inject.model({ providers: [{ provide: API_URL, useValue: '/api' }] })
 class Page {
   client = inject(Client);
 }
+
+export const View = component(Page, (page) => page.client.url, {
+  providers: [{ provide: API_URL, useValue: '/api' }],
+});
 ```
 
 Если провайдера нет, можно задать значение по умолчанию через `inject.token('API_URL', { factory: () => '/api' })`. TypeScript выведет тип `string`. Каждый корневой инжектор вызовет фабрику при первом обращении и сохранит результат.
@@ -125,6 +126,6 @@ class Page {
 
 ## Требования к классам {#class-requirements}
 
-- Для `inject(Class, ...args)` подойдёт обычный класс. Экземпляр должен позволять добавление свойства `Symbol.dispose` для `using`. Каждый экземпляр получает свой [дочерний инжектор](/ru/di.md#owned-models).
+- Для `inject(Class, ...args)` подойдёт обычный класс. Экземпляр должен позволять добавление свойства `Symbol.dispose` для `using`. У каждого экземпляра свой [дочерний инжектор и подписки](/ru/di.md#owned-models).
 - `inject.scoped(Class, ...args)` выводит типы аргументов из конструктора. Например, `inject.scoped(Product, { id })` регистрирует один экземпляр `Product` в текущем инжекторе. Аргументы используются только при регистрации нового локального провайдера; последующие вызовы возвращают тот же экземпляр, а ранее зарегистрированный провайдер имеет приоритет. Вложенные модели могут получить этот экземпляр через `inject.get(Product)`.
 - Для `inject.singleton(Class)` по-прежнему нужен класс без обязательных аргументов. При [SSR](/ru/ssr.md#per-request-state) создавайте отдельный корневой инжектор для каждого запроса.

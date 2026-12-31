@@ -33,9 +33,9 @@ root.destroy();
 
 ## Where to register a service {#register-providers}
 
-For one `Service` per [component model](models.md#choose-a-factory-lifetime), place `@inject.model({ providers: [Service] })` above the class. Local providers take precedence over inherited ones and are available in field initializers.
+For one `Service` per [component model](models.md#choose-a-factory-lifetime), call `inject.scoped(Service)` in a field initializer or constructor. It registers and resolves a service in the current injector, unless a provider is already registered there. Descendants can use `inject.get(Service)` to share that instance.
 
-`providers` accepts the same entries as `createInjector()`. Use [`@inject.model({ injector: root })`](models.md#component-options) to select a parent injector. To override dependencies in a test, use [`createModel`](api/create-model.md#parameters).
+For explicit scope configuration, `component` and `createModel` accept `injector` and `providers` in their options. The latter uses the same entries as `createInjector()` and registers them before model initialization. Use the options of [`createModel`](api/create-model.md#parameters) to substitute providers in tests.
 
 | Registration                                                 | Who creates and releases the value?                                                     |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
@@ -72,7 +72,7 @@ class ProductPage {
 }
 ```
 
-The factory captures the injector of `ProductPage`, so it works after `await`. Each `Product` has a child injector for its `providers`. Destroying the parent releases its models, queries and subscriptions. Use [`using`](api/inject.md#lazy) to release a model earlier.
+The factory captures the injector of `ProductPage`, so it works after `await`. Each `Product` has its own child injector. Destroying the parent releases its models, queries and subscriptions. Use [`using`](api/inject.md#lazy) to release a model earlier.
 
 ## How inject finds a dependency {#resolve-dependencies}
 
@@ -88,10 +88,10 @@ Import DI and store functions by name from `@xmob/core` so bundlers can drop unu
 
 ### Use a prop to create a service {#register-a-service-from-constructor-inputs}
 
-The injector caches the first `Client` instance. Changing `props.url` won’t rerun the provider factory.
+Pass constructor arguments directly to `inject.scoped`. The injector caches the first `Client` instance. Changing `props.url` won’t recreate it.
 
 ```ts
-import { inject, Injector } from '@xmob/core';
+import { inject } from '@xmob/core';
 
 class Client {
   constructor(readonly url: string) {}
@@ -101,10 +101,7 @@ class Panel {
   readonly client: Client;
 
   constructor(readonly props: { url: string }) {
-    inject
-      .get(Injector)
-      .provide([{ provide: Client, useFactory: () => new Client(this.props.url) }]);
-    this.client = inject.get(Client);
+    this.client = inject.scoped(Client, this.props.url);
   }
 }
 ```

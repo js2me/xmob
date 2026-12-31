@@ -106,18 +106,22 @@ test('Solid passes live props to a fallback and disposes it before creating the 
 test('a Solid model can select an explicit parent inside a different view tree', () => {
   const token = inject.token<string>('key');
   using root = createInjector([{ provide: token, useValue: 'root' }]);
-  @inject.model({ providers: [{ provide: token, useValue: 'parent' }] })
   class Parent {}
-  @inject.model({ injector: root })
   class Child {
     name = inject.get(token);
   }
   const seen: string[] = [];
-  const Nested = renderComponent(Child, (child) => {
-    seen.push(child.name);
-    return child.name;
+  const Nested = renderComponent(
+    Child,
+    (child) => {
+      seen.push(child.name);
+      return child.name;
+    },
+    { injector: root },
+  );
+  const Page = renderComponent(Parent, () => createComponent(Nested, {}), {
+    providers: [{ provide: token, useValue: 'parent' }],
   });
-  const Page = renderComponent(Parent, () => createComponent(Nested, {}));
   const mount = () =>
     createRoot((stop) => {
       createComponent(Page, {});
@@ -219,7 +223,6 @@ test('a lazy JSX read after mount resolves once and cleans up with the enclosing
       autorun(() => events.push(count.get()));
     }
   }
-  @inject.model({ providers: [Logger] })
   class Status {}
   let status!: Status;
   let lookup!: () => Logger | undefined;
@@ -229,10 +232,14 @@ test('a lazy JSX read after mount resolves once and cleans up with the enclosing
       return null;
     });
   }
-  const Badge = renderComponent(Status, (model) => {
-    status = model;
-    return createComponent(Subcomp, {});
-  });
+  const Badge = renderComponent(
+    Status,
+    (model) => {
+      status = model;
+      return createComponent(Subcomp, {});
+    },
+    { providers: [Logger] },
+  );
   const dispose = createRoot((stop) => {
     createComponent(Badge, {});
     return stop;

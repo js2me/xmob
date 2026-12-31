@@ -24,7 +24,7 @@ export const Button = component(Counter, ({ props, count }) => (
 
 - `Model: ModelType<P, M>` はクラスです。コンストラクターは props オブジェクトを受け取り、xmob はそのオブジェクトを直接更新します。トップレベルのプロパティの変更を追跡するには、JSX または[計算用ゲッター](computed.md)でその値を読み取ります。
 - `view(model)` が受け取るのは `M` のインスタンスです。コンポーネントはコンストラクターと同じ props `P` を受け取り、`view` が返す内容を表示します。
-- 省略可能な第 3 引数 `ComponentOptions<P>` には `fallback` だけを指定できます。モデルの依存先は [`@inject.model`](/ja/models.md#component-options) で設定します。
+- 省略可能な第 3 引数 `ComponentOptions<P>` には `injector` (親インジェクター)、`providers` (モデルの初期化前に登録するローカルプロバイダー)、`fallback` (マウント前のプレースホルダー) を指定できます。[モデルのスコープ設定](/ja/models.md#component-options)を参照してください。
 
 ## ブラウザーでのマウントまで表示する内容 {#fallback}
 

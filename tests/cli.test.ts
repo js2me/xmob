@@ -145,10 +145,7 @@ test.each([
   });
   expect(log).toContain(file);
   expect(await readdir(resolve(cwd, directory))).toEqual(['model.ts']);
-  expect(await readFile(file, 'utf8')).toBe(`import { inject } from '@xmob/core';
-
-@inject.model()
-export class ${name} {}
+  expect(await readFile(file, 'utf8')).toBe(`export class ${name} {}
 `);
   await writeFile(file, 'my model');
   await expect(runCli(['generate', 'model', input], commands, cwd)).rejects.toThrow(

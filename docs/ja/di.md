@@ -33,9 +33,9 @@ root.destroy();
 
 ## サービスの登録先 {#register-providers}
 
-[コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに `Service` を作成するには、クラスに `@inject.model({ providers: [Service] })` を付けます。ローカルの登録は親の登録より優先され、フィールドの初期化時から利用できます。
+[コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに `Service` を作成するには、フィールドの初期化時かコンストラクターで `inject.scoped(Service)` を呼びます。現在のインジェクターにプロバイダーがなければ登録して取得します。子孫のモデルは `inject.get(Service)` で同じインスタンスを共有できます。
 
-`providers` には `createInjector()` と同じ形式の登録を指定できます。親インジェクターは [`@inject.model({ injector: root })`](models.md#component-options) で選択します。テストで依存先を差し替えるには [`createModel`](api/create-model.md#parameters) を使います。
+スコープを明示的に設定する場合、`component` と `createModel` のオプションに `injector` と `providers` を渡します。`providers` には `createInjector()` と同じ形式で指定でき、モデルの初期化前に登録されます。テストで依存先を差し替えるには [`createModel`](api/create-model.md#parameters) のオプションを使います。
 
 | 登録方法                                                     | 値を作成・解放するのは誰か                                                          |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
@@ -72,7 +72,7 @@ class ProductPage {
 }
 ```
 
-ファクトリーは `ProductPage` のインジェクターを保持するので、`await` の後でも使えます。各 `Product` インスタンスには `providers` 用の子インジェクターがあります。親を破棄するとモデルとそのリクエストや購読が解放されます。早めに解放するには [`using`](api/inject.md#lazy) を使います。
+ファクトリーは `ProductPage` のインジェクターを保持するので、`await` の後でも使えます。各 `Product` インスタンスには固有の子インジェクターがあります。親を破棄するとモデルとそのリクエストや購読が解放されます。早めに解放するには [`using`](api/inject.md#lazy) を使います。
 
 ## inject が依存先を探す手順 {#resolve-dependencies}
 
@@ -88,10 +88,10 @@ DI とストアの関数は `@xmob/core` から名前付きでインポートす
 
 ### prop を使ってサービスを作る {#register-a-service-from-constructor-inputs}
 
-インジェクターは最初の `Client` インスタンスをキャッシュします。`props.url` が変わってもプロバイダーのファクトリーは再実行されません。
+コンストラクターの引数を `inject.scoped` に直接渡します。インジェクターは最初の `Client` インスタンスをキャッシュします。`props.url` が変わってもインスタンスは再作成されません。
 
 ```ts
-import { inject, Injector } from '@xmob/core';
+import { inject } from '@xmob/core';
 
 class Client {
   constructor(readonly url: string) {}
@@ -101,10 +101,7 @@ class Panel {
   readonly client: Client;
 
   constructor(readonly props: { url: string }) {
-    inject
-      .get(Injector)
-      .provide([{ provide: Client, useFactory: () => new Client(this.props.url) }]);
-    this.client = inject.get(Client);
+    this.client = inject.scoped(Client, this.props.url);
   }
 }
 ```

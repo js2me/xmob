@@ -78,7 +78,7 @@ description: Функции xmob по пакетам. Для каждой фун
 - **Эффекты** · [`IAutorunOptions`](api/autorun.md#options) · [`IReactionOptions`](api/reaction.md#options) · [`IWhenOptions`](api/when.md#options-and-cancellation) · [`CancellablePromise`](api/flow.md)
 - **Отслеживание** · [`IReactionDisposer`, `IReactionContext`](api/autorun.md#callback-and-return-value) · [`IReactionPublic`](api/reaction.md#parameters-and-return-value) · [`IAtom`, `Lambda`](api/create-atom.md#iatom)
 - **Представления** · [`ComponentOptions`, `ModelType`](api/component.md#parameters-and-result) · [`OnMount`](api/component.md#lifetime)
-- **Внедрение зависимостей** · [`ModelDependencies`](api/inject.md#model) · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
+- **Внедрение зависимостей** · [`Type`, `Provider`](api/create-injector.md#providers) · [`Token`, `InjectOptions`](api/inject.md#parameters-and-return-value)
 
 ## @xmob/core/model
 
@@ -129,7 +129,7 @@ pnpm exec xmob generate --help
 ```
 
 - `component UserCard` создаёт [компонент для React или Solid](models.md) в `user-card/index.tsx` и класс `UserCardVM` в `user-card/model/vm.ts`. Пропсы можно добавить в тип `UserCardProps` в файле `vm.ts`.
-- `model Session` создаёт отдельный класс `Session` в `session/model.ts`. Зависимости класса можно настроить через [`@inject.model()`](api/inject.md#model).
+- `model Session` создаёт отдельный класс `Session` в `session/model.ts`. При необходимости добавьте зависимости через [`inject.scoped` или `inject.get`](api/inject.md#models).
 
 Обе команды принимают имена в PascalCase и kebab-case и сохраняют существующие файлы. Для генерации клиента по OpenAPI используйте [`xmob generate api`](queries-api.md#install-and-generate).
 
