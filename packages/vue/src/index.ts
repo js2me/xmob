@@ -57,7 +57,9 @@ function inline(result: any) {
   return typeof result === 'function' ? render(result) : result;
 }
 
-/** @internal Vue compiles templates to a render method or a function returned by setup. */
+/** @internal Vue compiles templates to a render method or a function returned by setup.
+ * [**documentation**](https://js2me.github.io/xmob/vite.html#options)
+ */
 export function bindComponent(component: { render?: Fn; setup?: Fn }) {
   const { setup } = component;
   if (component.render) component.render = render(component.render);
@@ -83,7 +85,9 @@ function tracked<F extends Fn>(fn: F): F {
   return read as F;
 }
 
-/** @internal */
+/** @internal
+ * [**documentation**](https://js2me.github.io/xmob/api/computed.html#signatures-and-return-values)
+ */
 export const computed: typeof vueComputed = ((
   source: ComputedGetter<any> | WritableComputedOptions<any>,
   options?: DebuggerOptions,
@@ -108,7 +112,9 @@ function watchScoped(start: (stop: () => void) => WatchHandle): WatchHandle {
   }
 }
 
-/** @internal */
+/** @internal
+ * [**documentation**](https://js2me.github.io/xmob/api/autorun.html#options)
+ */
 export const watchEffect: typeof vueWatchEffect = (effect, options) =>
   watchScoped(() => vueWatchEffect(tracked(effect), options));
 
@@ -119,7 +125,9 @@ function readDeep(value: any, depth: number, seen = new Map<object, number>()) {
   for (const child of values(value)) readDeep(child, depth - 1, seen);
 }
 
-/** @internal */
+/** @internal
+ * [**documentation**](https://js2me.github.io/xmob/api/autorun.html#callback-and-return-value)
+ */
 export const watch: typeof vueWatch = (source: any, callback: Fn, options?: WatchOptions) => {
   if (typeof source !== 'function' && (!Array.isArray(source) || isReactive(source)))
     return vueWatch(source, callback, options);

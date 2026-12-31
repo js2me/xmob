@@ -2,9 +2,13 @@ export type QueryKey = readonly unknown[];
 export type QueryStatus = 'pending' | 'success' | 'error';
 
 export interface QueryDefaults {
-  /** Milliseconds until a successful response becomes stale. Default 0. */
+  /** Milliseconds until a successful response becomes stale. Default 0.
+   * [**documentation**](https://js2me.github.io/xmob/api/create-query-client.html#options-and-lifetime)
+   */
   staleTime?: number;
-  /** Milliseconds to retain a cache entry without subscribers. Default 300000. */
+  /** Milliseconds to retain a cache entry without subscribers. Default 300000.
+   * [**documentation**](https://js2me.github.io/xmob/api/create-query-client.html#options-and-lifetime)
+   */
   gcTime?: number;
 }
 
@@ -20,7 +24,9 @@ export interface QueryContext {
 export interface FetchOptions<T> extends QueryDefaults {
   key: QueryKey;
   fn: (context: QueryContext) => T | PromiseLike<T>;
-  /** Present only when appending or prepending a page. */
+  /** Present only when appending or prepending a page.
+   * [**documentation**](https://js2me.github.io/xmob/api/infinite-query.html#options)
+   */
   fetchDirection?: 'forward' | 'backward';
 }
 
@@ -71,7 +77,9 @@ export interface QueryClient {
   setQueryData<T>(key: QueryKey, value: QueryUpdater<T>): T | undefined;
   fetchQuery<T>(options: FetchOptions<T>): Promise<T>;
   prefetchQuery<T>(options: FetchOptions<T>): Promise<void>;
-  /** Emit the current snapshot synchronously. Return a function to release the subscription. */
+  /** Emit the current snapshot synchronously. Return a function to release the subscription.
+   * [**documentation**](https://js2me.github.io/xmob/api/create-query-client.html#cache-methods)
+   */
   subscribe<T>(options: QueryOptions<T>, listener: (state: QueryState<T>) => void): () => void;
   invalidateQueries(filter?: QueryFilter, options?: FilterOptions): Promise<void>;
   refetchQueries(filter?: QueryFilter, options?: FilterOptions): Promise<void>;

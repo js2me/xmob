@@ -17,26 +17,44 @@ type Loader<C extends Model> = () => Promise<C | { default: C }>;
 
 type Constructor = new (...args: any[]) => any;
 
-/** The callable injection API retains the constructor's parameter tuple and instance type. */
+/** The callable injection API retains the constructor's parameter tuple and instance type.
+ * [**documentation**](https://js2me.github.io/xmob/api/inject.html#models)
+ */
 export interface Injection {
   <C extends Model>(Class: C, ...args: ConstructorParameters<C>): Owned<C>;
-  /** Create a typed key. Use token.shared for a key shared across bundles. */
+  /** Create a typed key. Use token.shared for a key shared across bundles.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#injectiontoken-and-injectable)
+   */
   token: typeof token;
-  /** Resolve the nearest registered provider without creating a local binding. */
+  /** Resolve the nearest registered provider without creating a local binding.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#lookup)
+   */
   get: Injector['get'];
-  /** Read the nearest binding, returning null only for a missing provider. */
+  /** Read the nearest binding, returning null only for a missing provider.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#parameters-and-return-value)
+   */
   optional<T>(token: Token<T>, options?: Omit<InjectOptions, 'optional'>): T | null;
-  /** Share one service in the current injector; arguments apply on first construction. */
+  /** Share one service in the current injector; arguments apply on first construction.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#model)
+   */
   scoped<T>(Class: Type<T>): T;
   scoped<C extends Constructor>(Class: C, ...args: ConstructorParameters<C>): InstanceType<C>;
-  /** Register a local class provider without constructing it. */
+  /** Register a local class provider without constructing it.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#model)
+   */
   provide<T>(Class: Type<T>): void;
   provide<C extends Constructor>(Class: C, ...args: ConstructorParameters<C>): void;
-  /** Resolve the class once per root, including a separate root for each SSR request. */
+  /** Resolve the class once per root, including a separate root for each SSR request.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#models)
+   */
   singleton<T>(Class: Type<T>): T;
-  /** Capture the owner now and create a fresh model on every call. */
+  /** Capture the owner now and create a fresh model on every call.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#models)
+   */
   factory<C extends Model>(Class: C): (...args: ConstructorParameters<C>) => Owned<C>;
-  /** Load a default export or selected constructor on first use. */
+  /** Load a default export or selected constructor on first use.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#lazy)
+   */
   lazy<C extends Model>(
     load: Loader<C>,
   ): (...args: ConstructorParameters<C>) => Promise<Owned<C>>;
@@ -95,7 +113,9 @@ function create<C extends Model>(
   }
 }
 
-/** @internal A JSX read can stage provider startup until its own view commits. */
+/** @internal A JSX read can stage provider startup until its own view commits.
+ * [**documentation**](https://js2me.github.io/xmob/api/component.html#lifetime)
+ */
 export function bindInjection(
   context: () => Injector,
   queue?: Setup,
@@ -166,7 +186,9 @@ export function bindInjection(
   );
 }
 
-/** Create a new model owned by the current injector. Use inject.get for provider lookup. */
+/** Create a new model owned by the current injector. Use inject.get for provider lookup.
+ * [**documentation**](https://js2me.github.io/xmob/api/inject.html#models)
+ */
 export const inject: ReturnType<typeof bindInjection> = /* @__PURE__ */ bindInjection(
   () => getCurrentInjector() || fail(8),
 );

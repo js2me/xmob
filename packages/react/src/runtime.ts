@@ -77,18 +77,24 @@ function useViewInjector() {
   return view.inject;
 }
 
-/** @internal An explicit observer or model view already tracks its reads. */
+/** @internal An explicit observer or model view already tracks its reads.
+ * [**documentation**](https://js2me.github.io/xmob/api/observer.html#react)
+ */
 export function useInjection<T>(render: (read: typeof inject) => T): T {
   return render(useViewInjector());
 }
 
-/** @internal A plain JSX function also needs a staged React subscription. */
+/** @internal A plain JSX function also needs a staged React subscription.
+ * [**documentation**](https://js2me.github.io/xmob/api/observer.html#react)
+ */
 export function useInjectedObserver<T>(render: (read: typeof inject) => T): T {
   const read = useViewInjector();
   return useTrackedRender(() => render(read), 'Observer', true);
 }
 
-/** Internal bridge selected by the xmob Vite plugin. */
+/** Internal bridge selected by the xmob Vite plugin.
+ * [**documentation**](https://js2me.github.io/xmob/api/component.html#parameters-and-result)
+ */
 export function renderComponent<P extends object, M extends object>(
   Model: ModelType<P, M>,
   view: (model: M) => ReactNode,

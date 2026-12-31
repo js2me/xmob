@@ -15,12 +15,16 @@ import {
 import { disposeAll } from './context.js';
 
 export interface IReactionContext extends IReactionPublic {
-  /** Register synchronous cleanup before the next run and on disposal. */
+  /** Register synchronous cleanup before the next run and on disposal.
+   * [**documentation**](https://js2me.github.io/xmob/api/autorun.html#cleanup-example)
+   */
   onCleanup(fn: Lambda): void;
 }
 
 interface ScopeOptions {
-  /** Keep the subscription alive until explicitly stopped. */
+  /** Keep the subscription alive until explicitly stopped.
+   * [**documentation**](https://js2me.github.io/xmob/api/autorun.html#options)
+   */
   manualCleanup?: boolean;
 }
 

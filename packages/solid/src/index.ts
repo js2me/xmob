@@ -85,7 +85,9 @@ export function disableObservableTracking(): void {
   bridge.reactions.clear();
 }
 
-/** @deprecated With `xmob()`, read observables directly in JSX or in Solid's `createMemo`. */
+/** @deprecated With `xmob()`, read observables directly in JSX or in Solid's `createMemo`.
+ * [**documentation**](https://js2me.github.io/xmob/api.html#react-and-solid-adapters)
+ */
 export function obs<T>(read: () => T): Accessor<T> {
   if (isServer) {
     const value = renderStatic(read);

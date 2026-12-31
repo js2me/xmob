@@ -30,7 +30,9 @@ export function mountModel(owner: Injector, model: object) {
   });
 }
 
-/** @internal Used by the Vite transform for discarded timer handles. */
+/** @internal Used by the Vite transform for discarded timer handles.
+ * [**documentation**](https://js2me.github.io/xmob/ssr.html#automatic-requests-and-timers)
+ */
 export function mountTimer(
   start: () => number | ReturnType<typeof setTimeout>,
   interval = false,
@@ -43,7 +45,9 @@ export function mountTimer(
   });
 }
 
-/** @internal Keep the entire promise chain lazy, including browser-only arguments. */
+/** @internal Keep the entire promise chain lazy, including browser-only arguments.
+ * [**documentation**](https://js2me.github.io/xmob/ssr.html#automatic-requests-and-timers)
+ */
 export function mountFetch(
   run: (wrap: (request: typeof fetch) => typeof fetch) => Promise<unknown>,
 ) {
