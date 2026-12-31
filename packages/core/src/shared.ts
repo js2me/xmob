@@ -34,14 +34,14 @@ export function fail(
 
 // Inline compact protocol keys consistently in all bundles.
 export const enum GraphKey {
-  Capturing = 'p',
+  Revision = 'v',
+  Capturing = 'P',
   Actions = 'n',
-  Context = 's',
-  Active = 'r',
-  Batch = 't',
+  Context = 'S',
+  Active = 'R',
+  Batch = 'T',
   Queue = 'q',
   LastWrite = 'w',
-  LastRead = 'l',
 }
 export const enum AnnotationKey {
   Wrap = 'f',
@@ -56,46 +56,56 @@ export const enum ScopeKey {
 }
 export const enum AtomKey {
   Primary = 'p',
+  Readers = 's',
+  Pending = 'b',
+  SourceVersion = 'v',
+  Epoch = 'i',
+  Owner = 'c',
   ReadVersion = 'n',
   Live = 'a',
   Read = 'g',
-  Observed = 'o',
+  Observed = 'j',
   Unobserved = 'e',
   Refresh = 'r',
   Release = 'f',
 }
 export const enum ReactionKey {
-  Tracking = 'p',
+  Tracking = 'y',
   Dirty = 'd',
   Output = 'o',
-  Inputs = 'c',
+  Record = 'x',
+  Sources = 's',
+  Epoch = 'h',
+  Count = 'm',
 }
 
 // Bundles share the graph; each root owns its services.
 export interface Graph {
+  [GraphKey.Revision]: 5;
   devtools?: DevTools;
   [GraphKey.Capturing]?: true | Reaction['capture'];
   [GraphKey.Context]?: Injector;
   [GraphKey.Active]: Reaction | undefined;
-  [GraphKey.Batch]?: Set<Atom>;
+  [GraphKey.Batch]?: { add(atom: Atom): unknown };
   [GraphKey.Actions]: number;
   enforceActions?: 'never' | 'always' | 'observed';
   [GraphKey.Queue]: Reaction[];
   [GraphKey.LastWrite]?: Atom;
-  // Older v4 bundles cache a set here instead of its atom.
-  [GraphKey.LastRead]?: Atom | Set<unknown>;
 }
 
 export const hasOwn = Object.hasOwn;
 export const defineProperty = Object.defineProperty;
 export const getPrototypeOf = Object.getPrototypeOf;
 export const isFunction = (value: unknown): value is Function => typeof value === 'function';
-export const $mobx = Symbol.for('@xmob/4/a');
-// Version the shared graph protocol.
+export const $mobx = Symbol.for('@xmob/5/a');
+// Keep the inspector entry stable. Mixing embedded cores from different
+// graph revisions is unsupported; a new core rejects an older graph.
 export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/4')] ??= {
+  [GraphKey.Revision]: 5,
   [GraphKey.Actions]: 0,
   [GraphKey.Queue]: [],
 });
+if (state[GraphKey.Revision] !== 5) throw Error('Incompatible xmob graph revision');
 
 // The NODE_ENV guard removes devtools; DEV protects direct browser ESM imports.
 if (

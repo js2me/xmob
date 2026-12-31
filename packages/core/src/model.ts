@@ -2,7 +2,7 @@ import { DEV, state, hasOwn, defineProperty } from './shared.js';
 import { Injector } from './di.js';
 import { bindInjection, inject } from './inject.js';
 import type { ComponentOptions, ModelType } from './component.js';
-import { disposeAll, failInitialization, type Setup } from './context.js';
+import { disposeAll, failInitialization, startTasks, type Setup } from './context.js';
 import { renderStatic, runInAction } from './graph.js';
 import { createRecord } from './objects.js';
 import type { Renderer } from './devtools-protocol.js';
@@ -30,10 +30,7 @@ export function prepareView(owner: Injector | undefined, onCleanup?: (fn: () => 
     mounted = true;
     if (!tasks.size || !owner || owner.destroyed) return;
     owner.activate();
-    for (const start of tasks) {
-      if (owner.destroyed) break;
-      start();
-    }
+    startTasks(owner, tasks);
     tasks.clear();
   }
   return {
@@ -79,8 +76,8 @@ export function createModel<P extends object, M extends object>(
   const injector = new Injector(undefined, options.injector, options.deferred);
   const props: P = createRecord(Object.prototype);
   // Keep lazy children unevaluated until entering the model scope.
-  const children = Object.getOwnPropertyDescriptor(initial, 'children');
-  if (children?.get) defineProperty(props, 'children', { get: children.get });
+  const children = Object.getOwnPropertyDescriptor(initial, 'children')?.get;
+  if (children) defineProperty(props, 'children', { get: children });
 
   function update(next: P) {
     if (injector.destroyed) return;
@@ -89,8 +86,7 @@ export function createModel<P extends object, M extends object>(
         if (!hasOwn(next, key)) Reflect.deleteProperty(props, key);
       }
       for (const key of Object.keys(next)) {
-        if (key !== 'children' || !children?.get)
-          Reflect.set(props, key, Reflect.get(next, key));
+        if (key !== 'children' || !children) Reflect.set(props, key, next[key as keyof P]);
       }
     });
   }

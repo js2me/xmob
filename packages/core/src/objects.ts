@@ -11,7 +11,7 @@ import {
 } from './shared.js';
 import { wrapAction } from './action.js';
 import { Derived } from './computed.js';
-import { Atom, type KeyedAtom, runInAction, transaction, untracked } from './graph.js';
+import { Atom, observeKey, runInAction, transaction, untracked } from './graph.js';
 import {
   type Fields,
   fieldsKey,
@@ -165,19 +165,24 @@ export function createRecord(
   convert?: typeof enhance,
   options?: CreateObservableOptions,
 ) {
-  const keys: KeyedAtom = new Atom();
-  const proxy: any = trackKeys(Object.create(prototype), keys, {
-    get(target, key) {
-      if (!(key in target)) keys.reportObserved(administration(keys), key);
-      return Reflect.get(target, key, proxy);
+  const keys: Atom = new Atom();
+  const proxy: any = trackKeys(
+    { __proto__: prototype },
+    keys,
+    {
+      get(target, key) {
+        if (!(key in target)) observeKey(keys, key);
+        return Reflect.get(target, key, proxy);
+      },
+      set(target, key, value) {
+        if (hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
+        install(target, key, new Box(value, convert, options), true);
+        transaction(() => changeKey(keys, key));
+        return true;
+      },
     },
-    set(target, key, value) {
-      if (hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
-      install(proxy, key, new Box(value, convert, options), true);
-      transaction(() => changeKey(keys, key));
-      return true;
-    },
-  });
+    true,
+  );
 
   return proxy;
 }

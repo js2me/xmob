@@ -8,6 +8,7 @@ import {
   failInitialization,
   type Setup,
   type Resources,
+  startTasks,
 } from './context.js';
 import { dispose, InjectionToken, provider } from './tokens.js';
 import { mountModel } from './mount.js';
@@ -186,7 +187,7 @@ export class Injector implements Disposable {
     try {
       const tasks = this[ScopeKey.Pending];
       this[ScopeKey.Pending] = undefined;
-      this.#start(tasks);
+      startTasks(this, tasks);
     } catch (error) {
       failInitialization(this, error);
     }
@@ -238,18 +239,8 @@ export class Injector implements Disposable {
       const start = (entry[ScopeKey.Start] = () => {
         if (entry[ScopeKey.Start] !== start) return;
         entry[ScopeKey.Start] = undefined;
-        attempt(() => this.#start(tasks));
+        attempt(() => startTasks(this, tasks));
       });
-    }
-  }
-
-  // Iterate the live set so tasks can cancel later tasks.
-  #start(tasks?: Setup) {
-    if (tasks) {
-      for (const fn of tasks) {
-        if (this.destroyed) return;
-        fn();
-      }
     }
   }
 }

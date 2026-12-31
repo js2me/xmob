@@ -1,5 +1,5 @@
 import { isArray } from './compare.js';
-import { transaction, isAtom, Atom, type KeyedAtom, type IAtom, type Lambda } from './graph.js';
+import { transaction, isAtom, Atom, observeKey, type IAtom, type Lambda } from './graph.js';
 import { AtomKey, fail, hasOwn, defineProperty } from './shared.js';
 
 // Keep collection metadata distinct from arbitrary map entry keys.
@@ -7,9 +7,10 @@ export interface Fields extends Map<any, Atom> {
   root?: Atom;
   // Backing object, not the proxy.
   proxy?: object;
+  view?: object;
 }
 
-export const fieldsKey = Symbol.for('@xmob/4/m');
+export const fieldsKey = Symbol.for('@xmob/5/m');
 // Store metadata on its owner so bound methods and models can be collected together.
 export const lookup = (target: any): Fields | undefined =>
   target != null && hasOwn(target, fieldsKey) ? target[fieldsKey] : undefined;
@@ -63,8 +64,9 @@ export const changeKey = (atom: Atom, key: unknown) => {
 
 export function trackKeys<T extends object>(
   source: T,
-  atom: KeyedAtom,
+  atom: Atom,
   handlers: ProxyHandler<T>,
+  record?: boolean,
 ): T {
   const fields = administration(source);
   fields.root = atom;
@@ -89,9 +91,10 @@ export function trackKeys<T extends object>(
     },
     has(target, key) {
       if (isArray(target)) atom[AtomKey.Read]();
-      else atom.reportObserved(administration(atom), key);
+      else observeKey(atom, key);
       return key in target;
     },
   });
+  fields.view = record ? proxy : undefined;
   return proxy;
 }

@@ -12,6 +12,8 @@ import {
   hasOwn,
 } from './shared.js';
 
+import { administration } from './metadata.js';
+
 export { atomKind, state };
 
 export type Lambda = () => void;
@@ -86,10 +88,10 @@ export const isAtom = (value: unknown): value is Atom & { get?: () => unknown } 
   value != null && hasOwn(value, atomKind);
 
 export class Reaction implements IReactionPublic {
-  sources = new Map<Atom, number>();
-  // Compatibility with v4 ordered-prefix caches.
-  declare [ReactionKey.Inputs]?: [Atom, number][];
-
+  [ReactionKey.Sources] = new Map<Atom, number>();
+  get sources(): ReadonlyMap<Atom, number> {
+    return new Map(this[ReactionKey.Sources]);
+  }
   declare [ReactionKey.Tracking]?: boolean;
   // Direct writes are dirty; computed values and writes during reads need version checks.
   declare [ReactionKey.Dirty]?: boolean;
@@ -116,7 +118,7 @@ export class Reaction implements IReactionPublic {
   changed(observe?: boolean) {
     if (!observe && this[ReactionKey.Dirty]) return true;
     this.stale = false;
-    for (const [atom, version] of this.sources) {
+    for (const [atom, version] of this[ReactionKey.Sources]) {
       if (refresh(atom, observe) !== version) return true;
     }
     return false;
@@ -132,8 +134,6 @@ export class Reaction implements IReactionPublic {
   track<T>(fn: () => T): T | undefined {
     if (this.disposed) return;
     return transaction(() => {
-      // Invalidate cross-bundle read cache when changing readers.
-      state[GraphKey.LastRead] = undefined;
       this[ReactionKey.Dirty] = this.stale = false;
       this[ReactionKey.Tracking] = true;
 
@@ -150,10 +150,9 @@ export class Reaction implements IReactionPublic {
   }
 
   #sweep(clear = true) {
-    state[GraphKey.LastRead] = undefined;
     // Reads store -(version + 1) or update the cached reader's slot.
     // Use the newest version; a negative result means neither path read the atom.
-    this.sources.forEach((version, atom) => {
+    this[ReactionKey.Sources].forEach((version, atom) => {
       let next = -1 - version;
       if (atom[AtomKey.Primary] === this) {
         if (atom[AtomKey.ReadVersion] > next) next = atom[AtomKey.ReadVersion];
@@ -161,14 +160,14 @@ export class Reaction implements IReactionPublic {
       }
       if (clear || next < 0) {
         if (atom[AtomKey.Primary] === this) atom[AtomKey.Primary] = undefined;
-        this.sources.delete(atom);
-        atom.observers.delete(this);
+        this[ReactionKey.Sources].delete(atom);
+        atom[AtomKey.Readers]?.delete(this);
         state[GraphKey.Batch]!.add(atom);
       } else if (next !== version) {
         // Subscribe after tracking to avoid scheduling writes made during the initial read.
-        this.sources.set(atom, next);
+        this[ReactionKey.Sources].set(atom, next);
         atom[AtomKey.Primary] ??= this;
-        atom.observers.add(this);
+        (atom[AtomKey.Readers] ??= new Set()).add(this);
       }
     });
   }
@@ -187,10 +186,6 @@ export class Reaction implements IReactionPublic {
   }
 }
 
-export interface KeyedAtom extends Atom {
-  reportObserved(fields?: Map<any, Atom>, key?: unknown): boolean;
-}
-
 export const enum AtomKind {
   Atom = 1,
   Box,
@@ -203,9 +198,9 @@ export class Atom implements IAtom {
   [AtomKey.ReadVersion] = -1;
   readonly [atomKind]: AtomKind = AtomKind.Atom;
   version = 0;
-  #readers?: Set<Reaction>;
-  get observers() {
-    return (this.#readers ??= new Set<Reaction>());
+  [AtomKey.Readers]?: Set<Reaction>;
+  get observers(): ReadonlySet<Reaction> {
+    return new Set(this[AtomKey.Readers]);
   }
   declare [AtomKey.Observed]?: Set<Lambda>;
   declare [AtomKey.Unobserved]?: Set<Lambda>;
@@ -215,49 +210,31 @@ export class Atom implements IAtom {
   declare [AtomKey.Release]?: Lambda;
 
   // Only ordinary cached reads can skip refresh; other reads record their versions.
-  [AtomKey.Read](reader = state[GraphKey.Active]) {
-    if (reader) {
-      if (this[AtomKey.Primary] === reader && this[AtomKey.Live] && !reader.capture)
-        this[AtomKey.ReadVersion] = this.version;
-      else this.reportObserved();
-    }
-  }
-  reportObserved(): boolean;
-  reportObserved(this: KeyedAtom, fields?: Map<any, Atom>, key?: unknown): boolean {
-    const observer = state[GraphKey.Active];
-    if (!observer || observer.disposed) return false;
-    if (observer.capture) {
-      // Compare computed results across commit; compare versions for other atoms.
-      const read = this[AtomKey.Refresh] ?? (() => this.version);
-      const snapshot = read();
-      observer.capture.push(
-        () => this.reportObserved(fields, key) && !Object.is(read(), snapshot),
-      );
+  [AtomKey.Read](reader = state[GraphKey.Active]): boolean {
+    if (!reader) return false;
+    if (this[AtomKey.Primary] === reader && this[AtomKey.Live] && !reader.capture) {
+      this[AtomKey.ReadVersion] = this.version;
       return true;
     }
-
-    let atom: Atom | undefined = this;
-    if (fields) {
-      atom = fields.get(key);
-      if (!atom) {
-        fields.set(key, (atom = new Atom()));
-        atom[AtomKey.Release] = () => fields.delete(key);
-      }
-    }
-    // Temporary computed links track versions without starting external subscriptions.
+    return this.reportObserved(reader);
+  }
+  reportObserved(observer = state[GraphKey.Active]): boolean {
+    if (!observer || observer.disposed) return false;
+    if (observer.capture)
+      return captureRead(this, observer.capture, () => this.reportObserved());
     refresh(
-      atom,
+      this,
       !observer[ReactionKey.Output]?.[AtomKey.Release] ||
         observer[ReactionKey.Output][AtomKey.Live],
     );
-    // Invalidate the cross-bundle ordered-prefix cache.
-    observer[ReactionKey.Inputs] = undefined;
-    observer.sources.set(atom, -1 - atom.version);
-    return !!atom[AtomKey.Live];
+    observer[ReactionKey.Sources].set(this, -1 - this.version);
+    return !!this[AtomKey.Live];
   }
 
   notify() {
-    for (const r of this.observers) {
+    const readers = this[AtomKey.Readers];
+    if (!readers) return;
+    for (const r of readers) {
       // A direct write stays dirty after indirect invalidation, even if computed inputs match.
       if (!this[AtomKey.Refresh]) r[ReactionKey.Dirty] = !r[ReactionKey.Tracking];
       if (!r.stale) {
@@ -270,7 +247,13 @@ export class Atom implements IAtom {
 
   reportChanged() {
     if (DEV) {
-      state.devtools?.trace('write', 'Observable', this, undefined, this.observers.size);
+      state.devtools?.trace(
+        'write',
+        'Observable',
+        this,
+        undefined,
+        this[AtomKey.Readers]?.size ?? 0,
+      );
       if (
         !state[GraphKey.Actions] &&
         (state.enforceActions === 'always' ||
@@ -280,11 +263,34 @@ export class Atom implements IAtom {
     }
     this.version++;
     // Coalesce writes until another read checks the version, even within a batch.
-    if (this.observers.size && state[GraphKey.LastWrite] !== this) {
+    if (this[AtomKey.Readers]?.size && state[GraphKey.LastWrite] !== this) {
       state[GraphKey.LastWrite] = this;
       transaction(this.notify, this);
     }
   }
+}
+
+export function observeKey(atom: Atom, key: unknown, fields?: Map<any, Atom>): boolean {
+  const observer = state[GraphKey.Active];
+  if (!observer || observer.disposed) return false;
+  if (observer.capture)
+    return captureRead(atom, observer.capture, () => observeKey(atom, key, fields));
+  fields ??= administration(atom);
+  let entry = fields.get(key);
+  if (!entry) {
+    fields.set(key, (entry = new Atom()));
+    entry[AtomKey.Release] = () => {
+      if (fields.get(key) === entry) fields.delete(key);
+    };
+  }
+  return entry[AtomKey.Read](observer);
+}
+
+function captureRead(atom: Atom, captures: Array<() => boolean>, replay: () => boolean) {
+  const read = atom[AtomKey.Refresh];
+  const snapshot = read ? read() : atom.version;
+  captures.push(() => replay() && !Object.is(read ? read() : atom.version, snapshot));
+  return true;
 }
 
 function refresh(atom: Atom, observe?: boolean) {
@@ -321,11 +327,12 @@ function finish(queue = state[GraphKey.Queue], rethrow?: Lambda) {
     } else {
       pending.forEach((atom) => {
         pending.delete(atom);
-        if (atom[AtomKey.Live] && !atom.observers.size) {
+        if (atom[AtomKey.Live] && !atom[AtomKey.Readers]?.size) {
           atom[AtomKey.Live] = false;
           atom[AtomKey.Unobserved]?.forEach(attempt);
         }
-        if (atom[AtomKey.Release] && !atom.observers.size) attempt(atom[AtomKey.Release]);
+        if (atom[AtomKey.Release] && !atom[AtomKey.Readers]?.size)
+          attempt(atom[AtomKey.Release]);
       });
     }
   }

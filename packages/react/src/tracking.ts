@@ -17,20 +17,23 @@ const abandonedRenders = /* @__PURE__ */ new FinalizationRegistry<ObserverState>
   state.dispose(),
 );
 
-class ObserverState {
+// A model revision uses the same external-store state without a reader.
+export class ObserverState {
   reaction?: Reaction;
-  private version = Symbol();
+  private version: object = {};
   private listener?: () => void;
 
-  constructor(private name: string) {}
+  // A tuple distinguishes an observer from a revision-only state even if
+  // the model name is empty or absent at runtime.
+  constructor(private name?: [string]) {}
+
+  retry = () => {
+    this.version = {};
+    this.listener?.();
+  };
 
   createReaction() {
-    const reaction = new Reaction(this.name, () => {
-      this.version = Symbol();
-      this.listener?.();
-    });
-    this.reaction = reaction;
-    return reaction;
+    return (this.reaction = new Reaction(this.name![0], this.retry));
   }
 
   dispose() {
@@ -47,27 +50,29 @@ class ObserverState {
   getSnapshot = () => this.version;
 
   subscribe = (listener: () => void) => {
-    abandonedRenders.unregister(this);
-    this.listener = listener;
-    const reaction = this.reaction;
-    if (reaction?.capture) {
-      const reads = reaction.capture;
-      reaction.capture = undefined;
-      try {
-        reaction.track(() => {
-          for (const read of reads) {
-            if (read()) this.version = Symbol();
-          }
-        });
-      } catch (error) {
-        this.dispose();
-        throw error;
+    if (this.name) {
+      abandonedRenders.unregister(this);
+      this.listener = listener;
+      const reaction = this.reaction;
+      if (reaction?.capture) {
+        const reads = reaction.capture;
+        reaction.capture = undefined;
+        try {
+          reaction.track(() => {
+            for (const read of reads) {
+              if (read()) this.version = {};
+            }
+          });
+        } catch (error) {
+          this.dispose();
+          throw error;
+        }
+      } else if (!reaction) {
+        this.createReaction();
+        // Track a fresh render on StrictMode subscription replay.
+        this.version = {};
       }
-    } else if (!reaction) {
-      this.createReaction();
-      // Track a fresh render on StrictMode subscription replay.
-      this.version = Symbol();
-    }
+    } else this.listener = listener;
     return () => {
       this.listener = undefined;
       this.dispose();
@@ -80,8 +85,8 @@ const subscribeStatic = () => () => {};
 
 export function useTrackedRender<T>(render: () => T, name: string, staged = false): T {
   const ref = useRef<ObserverState | null>(null);
-  const state = (ref.current ??= new ObserverState(name));
-  const snapshot = useSyncExternalStore<symbol | null>(
+  const state = (ref.current ??= new ObserverState([name]));
+  const snapshot = useSyncExternalStore<object | null>(
     staticRendering ? subscribeStatic : state.subscribe,
     staticRendering ? getStaticSnapshot : state.getSnapshot,
     getStaticSnapshot,

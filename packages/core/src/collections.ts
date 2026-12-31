@@ -1,4 +1,4 @@
-import { Atom, type KeyedAtom, runInAction, transaction } from './graph.js';
+import { Atom, observeKey, runInAction, transaction } from './graph.js';
 import { type Fields, fieldsKey, administration, changeKey, trackKeys } from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
 import { isFunction, AtomKey, hasOwn, getPrototypeOf } from './shared.js';
@@ -9,9 +9,9 @@ export type IObservableSetInitialValues<T> = Iterable<T>;
 // Derive iterator types from the consumer's TypeScript lib.
 export class ObservableMap<K, V> extends Map<K, V> {
   declare private [fieldsKey]: Fields;
-  #all: KeyedAtom = new Atom();
+  #all: Atom = new Atom();
   // Track key order and size separately from map values.
-  #keysAtom: KeyedAtom = (administration(this).root = new Atom());
+  #keysAtom: Atom = (administration(this).root = new Atom());
 
   #options?: CreateObservableOptions;
 
@@ -23,12 +23,12 @@ export class ObservableMap<K, V> extends Map<K, V> {
   }
 
   override get(key: K) {
-    this.#all.reportObserved(this[fieldsKey], key);
+    observeKey(this.#all, key, this[fieldsKey]);
     return super.get(key);
   }
 
   override has(key: K) {
-    this.#keysAtom.reportObserved(administration(this.#keysAtom), key);
+    observeKey(this.#keysAtom, key);
     return super.has(key);
   }
 
@@ -38,11 +38,8 @@ export class ObservableMap<K, V> extends Map<K, V> {
       const entry = fields.get(key);
       entry?.reportChanged();
       if (keys) {
-        // An old lookup must not release the entry created by a later insertion.
-        if (entry) {
-          entry[AtomKey.Release] = undefined;
-          fields.delete(key);
-        }
+        // Keyed releases verify their own generation.
+        fields.delete(key);
         changeKey(this.#keysAtom, key);
       }
       this.#all.reportChanged();
