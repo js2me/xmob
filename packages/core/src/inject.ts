@@ -15,6 +15,33 @@ type Owned<C extends Model> = InstanceType<C> & Disposable;
 type Stage = () => Injector;
 type Loader<C extends Model> = () => Promise<C | { default: C }>;
 
+type Constructor = new (...args: any[]) => any;
+
+/** The callable injection API retains the constructor's parameter tuple and instance type. */
+export interface Injection {
+  <C extends Model>(Class: C, ...args: ConstructorParameters<C>): Owned<C>;
+  /** Create a typed key. Use token.shared for a key shared across bundles. */
+  token: typeof token;
+  /** Resolve the nearest registered provider without creating a local binding. */
+  get: Injector['get'];
+  /** Read the nearest binding, returning null only for a missing provider. */
+  optional<T>(token: Token<T>, options?: Omit<InjectOptions, 'optional'>): T | null;
+  /** Share one service in the current injector; arguments apply on first construction. */
+  scoped<T>(Class: Type<T>): T;
+  scoped<C extends Constructor>(Class: C, ...args: ConstructorParameters<C>): InstanceType<C>;
+  /** Register a local class provider without constructing it. */
+  provide<T>(Class: Type<T>): void;
+  provide<C extends Constructor>(Class: C, ...args: ConstructorParameters<C>): void;
+  /** Resolve the class once per root, including a separate root for each SSR request. */
+  singleton<T>(Class: Type<T>): T;
+  /** Capture the owner now and create a fresh model on every call. */
+  factory<C extends Model>(Class: C): (...args: ConstructorParameters<C>) => Owned<C>;
+  /** Load a default export or selected constructor on first use. */
+  lazy<C extends Model>(
+    load: Loader<C>,
+  ): (...args: ConstructorParameters<C>) => Promise<Owned<C>>;
+}
+
 const construct = <T, Args extends any[]>(
   Class: new (...args: Args) => T,
   args: Args,
@@ -74,7 +101,7 @@ export function bindInjection(
   queue?: Setup,
   afterRead?: () => void,
   stage?: Stage,
-) {
+): Injection {
   const read = <T>(
     token: Token<T>,
     options?: InjectOptions,
@@ -90,41 +117,27 @@ export function bindInjection(
     <C extends Model>(Class: C, ...args: ConstructorParameters<C>) =>
       create(context(), Class, args, stage),
     {
-      /** Create a typed key. Use token.shared for a key shared across bundles. */
       token,
-      /** Resolve the nearest registered provider without creating a local binding. */
       get: read as Injector['get'],
-      /** Read the nearest binding, returning null only for a missing provider. */
       optional<T>(token: Token<T>, options?: Omit<InjectOptions, 'optional'>) {
         return read(token, { ...options, optional: true });
       },
-      /** Share a service in the current injector; arguments apply on first construction. */
-      scoped<T, Args extends any[] = []>(
-        Class: new (...args: Args) => T,
-        ...args: NoInfer<Args>
-      ): T {
-        return read(Class, {}, construct(Class, args)) as T;
+      scoped(Class: Constructor, ...args: any[]) {
+        return read(Class, {}, construct(Class, args));
       },
-      /** Register a local class provider without constructing it. */
-      provide<T, Args extends any[] = []>(
-        Class: new (...args: Args) => T,
-        ...args: NoInfer<Args>
-      ): void {
+      provide(Class: Constructor, ...args: any[]): void {
         context()[ScopeKey.Register](Class, construct(Class, args));
       },
-      /** Resolve the class once per root, including a separate root for each SSR request. */
       singleton<T>(Class: Type<T>): T {
         let root = context();
         assertAlive(root);
         while (root.parent) root = root.parent;
         return read(Class, {}, Class, root) as T;
       },
-      /** Capture the owner now and create a fresh model on every call. */
       factory<C extends Model>(Class: C) {
         const owner = context();
         return (...args: ConstructorParameters<C>) => create(owner, Class, args);
       },
-      /** Load a default export or selected constructor on first use. */
       lazy<C extends Model>(load: Loader<C>) {
         const owner = context();
         let pending: Promise<C | undefined> | undefined;

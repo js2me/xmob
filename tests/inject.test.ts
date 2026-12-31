@@ -373,6 +373,56 @@ test('lazy providers in prepared models start only when the owner commits', () =
   expect(log.at(-1)).toBe('stop committed');
 });
 
+test('provide supports generic classes and overloaded zero-argument constructors', () => {
+  using root = createInjector();
+  const child = root.createChild();
+  const constructed = vi.fn();
+  class Box<T> {
+    constructor(readonly value: T) {
+      constructed(value);
+    }
+  }
+  class OptionalBox<T> {
+    constructor(readonly value?: T) {
+      constructed(value);
+    }
+  }
+  class Api {
+    constructor();
+    constructor(id: string);
+    constructor(readonly id = 'default') {
+      constructed(id);
+    }
+  }
+  root.run(() => {
+    expectTypeOf(inject.provide(Box, 'value')).toEqualTypeOf<void>();
+    inject.provide(OptionalBox, 'optional');
+    inject.provide(Api);
+  });
+  child.run(() => {
+    expectTypeOf(inject.provide(Box<number>, 7)).toEqualTypeOf<void>();
+    inject.provide(OptionalBox);
+    inject.provide(Api, 'child');
+  });
+  expect(constructed).not.toHaveBeenCalled();
+  expect(root.get(Box).value).toBe('value');
+  expect(root.get(OptionalBox).value).toBe('optional');
+  expect(root.get(Api).id).toBe('default');
+  expect(child.get(Box<number>).value).toBe(7);
+  expect(child.get(OptionalBox).value).toBeUndefined();
+  expect(child.get(Api).id).toBe('child');
+  if (false) {
+    // @ts-expect-error Generic constructors still require necessary arguments.
+    inject.provide(Box);
+    // @ts-expect-error Specializing the class fixes its constructor argument type.
+    inject.provide(Box<number>, 'wrong');
+    // @ts-expect-error An overloaded constructor expects a string.
+    inject.provide(Api, 1);
+    // @ts-expect-error A generic constructor accepts only one argument.
+    inject.provide(Box, 1, 2);
+  }
+});
+
 test('scoped constructor args do not replace existing provider overrides', () => {
   const constructed = vi.fn();
   class Api {
@@ -709,7 +759,7 @@ test('constructor tuples and return types survive both factories and module shap
   expectTypeOf(root.run(() => inject.provide(Product, { id: 3 }, 'GBP'))).toEqualTypeOf<void>();
   expectTypeOf(root.run(() => inject.provide(Cart))).toEqualTypeOf<void>();
   expectTypeOf(
-    root.run(() => inject.provide<Product, [{ id: number }, string?]>(Product, { id: 3 })),
+    root.run(() => inject.provide<typeof Product>(Product, { id: 3 })),
   ).toEqualTypeOf<void>();
   if (false) {
     // @ts-expect-error Missing required parameter.
@@ -740,6 +790,154 @@ test('constructor tuples and return types survive both factories and module shap
     inject.lazy(() => import('../examples/models/dialog'));
     // @ts-expect-error A lazy call requires the same parameter as the constructor.
     lazy();
+  }
+});
+
+test('scoped supports generic constructors and zero-argument overloads', () => {
+  class Box<T> {
+    constructor(readonly value: T) {}
+  }
+  class OptionalBox<T> {
+    constructor(readonly value?: T) {}
+  }
+  class Api {
+    constructor();
+    constructor(id: string);
+    constructor(readonly id = 'default') {}
+  }
+  using root = createInjector();
+  const box = root.run(() => inject.scoped(Box, 'value'));
+  const optional = root.run(() => inject.scoped(OptionalBox, 1));
+  const api = root.run(() => inject.scoped(Api));
+  expectTypeOf(box).toEqualTypeOf<Box<unknown>>();
+  expectTypeOf(optional).toEqualTypeOf<OptionalBox<unknown>>();
+  expectTypeOf(api).toEqualTypeOf<Api>();
+  expect(box.value).toBe('value');
+  expect(optional.value).toBe(1);
+  expect(api.id).toBe('default');
+  expect(root.run(() => inject.scoped<Api>(Api))).toBe(api);
+  const child = root.createChild();
+  expect(child.run(() => inject.scoped(Api, 'child')).id).toBe('child');
+  const empty = child.run(() => inject.scoped(OptionalBox));
+  expectTypeOf(empty).toEqualTypeOf<OptionalBox<unknown>>();
+  expect(empty.value).toBeUndefined();
+  if (false) {
+    // @ts-expect-error The generic constructor still requires its argument.
+    inject.scoped(Box);
+    // @ts-expect-error The overloaded constructor expects a string.
+    inject.scoped(Api, 1);
+    // @ts-expect-error The generic constructor accepts only one argument.
+    inject.scoped(Box, 1, 2);
+  }
+});
+
+test('generic classes work across owned, shared and lookup injection APIs', async () => {
+  class Box<T> {
+    constructor(readonly value: T) {}
+  }
+  class OptionalBox<T> {
+    constructor(readonly value?: T) {}
+  }
+  class GenericModel<T> {
+    readonly dependency = inject.scoped(OptionalBox<string>);
+    constructor(readonly value: T) {}
+  }
+  using root = createInjector();
+  using direct = root.run(() => inject(Box, 'owned'));
+  using directTyped = root.run(() => inject(Box<string>, 'typed'));
+  using model = root.run(() => inject(GenericModel<number>, 1));
+  const shared = root.run(() => inject.scoped(Box<string>, 'shared'));
+  const singleton = root.run(() => inject.singleton(OptionalBox));
+  const singletonTyped = root.run(() => inject.singleton(OptionalBox<string>));
+  const found = root.run(() => inject.get(Box));
+  const foundTyped = root.run(() => inject.get(Box<string>));
+  const foundExplicit = root.run(() => inject.get<Box<string>>(Box));
+  const optional = root.run(() => inject.optional(Box));
+  const optionalTyped = root.run(() => inject.optional(Box<string>));
+  const optionalExplicit = root.run(() => inject.optional<Box<string>>(Box));
+  const factory = root.run(() => inject.factory(Box));
+  const factoryTyped = root.run(() => inject.factory(Box<string>));
+  using made = factory(1);
+  using madeTyped = factoryTyped('factory');
+  const lazy = root.run(() => inject.lazy(async () => Box));
+  const lazyTyped = root.run(() => inject.lazy(async () => ({ default: Box<string> })));
+  using loaded = await lazy(2);
+  using loadedTyped = await lazyTyped('lazy');
+  const key = inject.token<Box<string>>('generic box');
+  const alias = inject.token.shared<Box<string>>('generic box alias');
+  root.provide([
+    { provide: key, useExisting: Box<string> },
+    { provide: alias, useExisting: key },
+  ]);
+  const byKey = root.run(() => inject.get(key));
+  const byAlias = root.run(() => inject.get(alias));
+  expectTypeOf(direct).toEqualTypeOf<Box<unknown> & Disposable>();
+  expectTypeOf(directTyped).toEqualTypeOf<Box<string> & Disposable>();
+  expectTypeOf(model).toEqualTypeOf<GenericModel<number> & Disposable>();
+  expectTypeOf(model.dependency).toEqualTypeOf<OptionalBox<string>>();
+  expectTypeOf(shared).toEqualTypeOf<Box<string>>();
+  expectTypeOf(singleton).toEqualTypeOf<OptionalBox<unknown>>();
+  expectTypeOf(singletonTyped).toEqualTypeOf<OptionalBox<string>>();
+  expectTypeOf(found).toEqualTypeOf<Box<unknown>>();
+  expectTypeOf(foundTyped).toEqualTypeOf<Box<string>>();
+  expectTypeOf(foundExplicit).toEqualTypeOf<Box<string>>();
+  expectTypeOf(optional).toEqualTypeOf<Box<unknown> | null>();
+  expectTypeOf(optionalTyped).toEqualTypeOf<Box<string> | null>();
+  expectTypeOf(optionalExplicit).toEqualTypeOf<Box<string> | null>();
+  expectTypeOf(factory).parameters.toEqualTypeOf<[value: unknown]>();
+  expectTypeOf(factoryTyped).parameters.toEqualTypeOf<[value: string]>();
+  expectTypeOf(made).toEqualTypeOf<Box<unknown> & Disposable>();
+  expectTypeOf(madeTyped).toEqualTypeOf<Box<string> & Disposable>();
+  expectTypeOf(lazy).parameters.toEqualTypeOf<[value: unknown]>();
+  expectTypeOf(lazyTyped).parameters.toEqualTypeOf<[value: string]>();
+  expectTypeOf(loaded).toEqualTypeOf<Box<unknown> & Disposable>();
+  expectTypeOf(loadedTyped).toEqualTypeOf<Box<string> & Disposable>();
+  expectTypeOf(byKey).toEqualTypeOf<Box<string>>();
+  expectTypeOf(byAlias).toEqualTypeOf<Box<string>>();
+  expect(direct.value).toBe('owned');
+  expect(directTyped.value).toBe('typed');
+  expect(model.value).toBe(1);
+  expect(model.dependency).toBeInstanceOf(OptionalBox);
+  expect(model.dependency).not.toBe(singleton);
+  expect(shared.value).toBe('shared');
+  expect(singletonTyped).toBe(singleton);
+  for (const value of [
+    found,
+    foundTyped,
+    foundExplicit,
+    optional,
+    optionalTyped,
+    optionalExplicit,
+    byKey,
+    byAlias,
+  ]) {
+    expect(value).toBe(shared);
+  }
+  expect(made.value).toBe(1);
+  expect(madeTyped.value).toBe('factory');
+  expect(loaded.value).toBe(2);
+  expect(loadedTyped.value).toBe('lazy');
+  if (false) {
+    // @ts-expect-error The generic constructor requires an argument.
+    inject(Box);
+    // @ts-expect-error The specialized constructor expects a string.
+    inject(Box<string>, 1);
+    // @ts-expect-error The specialized scoped constructor expects a string.
+    inject.scoped(Box<string>, 1);
+    // @ts-expect-error Singleton constructors cannot require arguments.
+    inject.singleton(Box);
+    // @ts-expect-error The factory requires an argument.
+    factory();
+    // @ts-expect-error The specialized factory expects a string.
+    factoryTyped(1);
+    // @ts-expect-error The lazy factory requires an argument.
+    lazy();
+    // @ts-expect-error The specialized lazy factory expects a string.
+    lazyTyped(1);
+    // @ts-expect-error The token fixes Box's value type to string.
+    inject.get<Box<number>>(key);
+    // @ts-expect-error The shared token also fixes the value type.
+    inject.optional<Box<number>>(alias);
   }
 });
 
