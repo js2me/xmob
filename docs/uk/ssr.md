@@ -80,7 +80,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 ## Як ізолювати запити {#per-request-state}
 
-Створюйте `root` і оголошуйте `Header` усередині `createPage`. Тоді кожен запит матиме власне значення `Project`. Якщо створити `root` на рівні модуля, усі запити використовуватимуть його спільно.
+Створюйте `root` усередині `createPage` й передавайте його як батьківський інжектор під час створення `Page`. Тоді кожен запит матиме власне значення `Project`. Якщо створити `root` на рівні модуля, усі запити використовуватимуть його спільно.
 
 ```tsx
 // page.tsx
@@ -91,12 +91,11 @@ const Project = inject.token<string>('project');
 export function createPage(project: string) {
   const root = createInjector([{ provide: Project, useValue: project }]);
 
-  @inject.model({ injector: root })
   class Header {
     project = inject.get(Project);
   }
 
-  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector: root });
   return { Page, destroy: () => root.destroy() };
 }
 ```

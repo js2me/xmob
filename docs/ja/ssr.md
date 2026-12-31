@@ -80,7 +80,7 @@ export const PeopleOnline = component(Presence, (model) => (
 
 ## リクエストごとに状態を分ける {#per-request-state}
 
-`createPage` 内で `root` を作成し、`Header` を宣言すると、リクエストごとに異なる `Project` の値を使えます。モジュールのトップレベルで `root` を作成すると、すべてのリクエストで共有されます。
+`createPage` 内で `root` を作成し、`Page` の定義時に親インジェクターとして渡すと、リクエストごとに異なる `Project` の値を使えます。モジュールのトップレベルで `root` を作成すると、すべてのリクエストで共有されます。
 
 ```tsx
 // page.tsx
@@ -91,12 +91,11 @@ const Project = inject.token<string>('project');
 export function createPage(project: string) {
   const root = createInjector([{ provide: Project, useValue: project }]);
 
-  @inject.model({ injector: root })
   class Header {
     project = inject.get(Project);
   }
 
-  const Page = component(Header, (model) => <h1>{model.project}</h1>);
+  const Page = component(Header, (model) => <h1>{model.project}</h1>, { injector: root });
   return { Page, destroy: () => root.destroy() };
 }
 ```

@@ -4,19 +4,18 @@
 
 ## inject の呼び出し方 {#models}
 
-| 呼び出し                                           | 戻り値                                                      |
-| -------------------------------------------------- | ----------------------------------------------------------- |
-| `inject(Cart)`                                     | 呼び出すたびに新しい `Cart` モデルのインスタンス            |
-| `inject(Product, { id })`                          | 同じ `id` でも新しい `Product` インスタンス                 |
-| `inject.singleton(Session)`                        | ルートインジェクターごとに 1 つの `Session` インスタンス    |
-| `inject.scoped(Cart)`                              | 現在のインジェクター内で共有する 1 つの `Cart` インスタンス |
-| `inject.factory(Product)`                          | 新しい `Product` インスタンスを作る同期ファクトリー         |
-| `inject.lazy(() => import('./product-form'))`      | 新しい `ProductForm` インスタンスを作る非同期ファクトリー   |
-| `inject.get(token, options?)`                      | `token` に対応する最も近いプロバイダーの値                  |
-| `inject.optional(token, options?)`                 | `get` と同じ値。プロバイダーがなければ `null`               |
-| `inject.token<string>('API_URL')`                  | `string` 型の値に対応する新しいキー                         |
-| `inject.token.shared<string>(id)`                  | バンドルが異なっても同じ `id` で共有できるキー              |
-| [`@inject.model({ injector, providers })`](#model) | モデルのローカルプロバイダーと親インジェクター              |
+| 呼び出し                                      | 戻り値                                                      |
+| --------------------------------------------- | ----------------------------------------------------------- |
+| `inject(Cart)`                                | 呼び出すたびに新しい `Cart` モデルのインスタンス            |
+| `inject(Product, { id })`                     | 同じ `id` でも新しい `Product` インスタンス                 |
+| `inject.singleton(Session)`                   | ルートインジェクターごとに 1 つの `Session` インスタンス    |
+| `inject.scoped(Cart)`                         | 現在のインジェクター内で共有する 1 つの `Cart` インスタンス |
+| `inject.factory(Product)`                     | 新しい `Product` インスタンスを作る同期ファクトリー         |
+| `inject.lazy(() => import('./product-form'))` | 新しい `ProductForm` インスタンスを作る非同期ファクトリー   |
+| `inject.get(token, options?)`                 | `token` に対応する最も近いプロバイダーの値                  |
+| `inject.optional(token, options?)`            | `get` と同じ値。プロバイダーがなければ `null`               |
+| `inject.token<string>('API_URL')`             | `string` 型の値に対応する新しいキー                         |
+| `inject.token.shared<string>(id)`             | バンドルが異なっても同じ `id` で共有できるキー              |
 
 ## モデルの遅延読み込み {#lazy}
 
@@ -38,26 +37,25 @@
 
 :::
 
-## @inject.model {#model}
+## ローカルサービスを登録する {#model}
 
-`ModelDependencies` の 2 つのフィールドはどちらも省略できます。`@inject.model()` は `@inject.model({})` と同じ意味です。設定が不要なクラスにはデコレーターも不要です。`@inject.model` の宣言時にアクティブなインジェクターは必要ありません。
+モデルは通常のクラスです。`inject.scoped` を使うと、現在のインジェクターにサービスを登録して取得できます。
 
 ```ts
 import { inject } from '@xmob/core';
 
 class Cart {}
 
-@inject.model({ providers: [Cart] })
 class Page {
-  cart = inject.get(Cart);
+  cart = inject.scoped(Cart);
 }
 ```
 
-`providers` に登録した依存先はフィールドの初期化時から使えます。`Page` のインスタンスごとに別の `Cart` が作られます。子コンポーネントは `inject.get(Cart)` で同じインスタンスを取得できます。
+フィールドの初期化時に、`Page` ごとに専用の `Cart` が作られます。子コンポーネントは `inject.get(Cart)` で同じインスタンスを取得できます。現在のインジェクターにすでに登録されているプロバイダーがあれば、そちらが優先されます。
 
-`injector` は `component` と `createModel` の[親インジェクター](/ja/models.md#component-options)を指定します。`inject` では現在のインジェクター、`inject.factory` と `inject.lazy` ではファクトリーを作成したときのインジェクターが親になります。どの方法でもローカルの `providers` が適用されます。
+モデルのスコープを明示的に設定するには、`component` または `createModel` のオプションで [`injector` と `providers`](/ja/models.md#component-options) を渡します。ローカルプロバイダーはフィールドの初期化とコンストラクターの実行より前に登録されます。
 
-サブクラスでは、省略した設定は基底クラスから継承されます。`providers` を指定すると、基底クラスのリスト全体が置き換わります。
+`inject`、`inject.factory`、`inject.lazy` で作成したモデルの親は、それぞれ呼び出し時またはファクトリー作成時のインジェクターです。モデル自身のインジェクターには `inject.scoped` でサービスを登録したり、最初の検索前に `inject.get(Injector).provide([...])` で別のトークンを登録したりできます。
 
 ## プロバイダーの検索 {#lookup}
 
@@ -94,7 +92,7 @@ root.destroy();
 キーはモジュールのトップレベルで一度だけ宣言します。`inject.token` にアクティブなインジェクターは不要です。同じ名前で 2 回呼び出すと別々のキーが作られます。
 
 ```ts
-import { inject } from '@xmob/core';
+import { component, inject } from '@xmob/core';
 
 export const API_URL = inject.token<string>('API_URL');
 
@@ -102,10 +100,13 @@ class Client {
   url = inject.get(API_URL);
 }
 
-@inject.model({ providers: [{ provide: API_URL, useValue: '/api' }] })
 class Page {
   client = inject(Client);
 }
+
+export const View = component(Page, (page) => page.client.url, {
+  providers: [{ provide: API_URL, useValue: '/api' }],
+});
 ```
 
 `inject.token('API_URL', { factory: () => '/api' })` でプロバイダーがない場合の既定値を指定できます。TypeScript は型を `string` と推論します。各ルートインジェクターは初回の参照時にファクトリーを呼び出し、結果を保存します。
@@ -123,6 +124,6 @@ class Page {
 
 ## クラスの要件 {#class-requirements}
 
-- `inject(Class, ...args)` に基底クラスは不要です。xmob が列挙不可の `Symbol.dispose` を追加できるように、インスタンスは拡張可能にしてください。各インスタンスに専用の[プロバイダーと購読](/ja/di.md#owned-models)があります。
+- `inject(Class, ...args)` に基底クラスは不要です。xmob が列挙不可の `Symbol.dispose` を追加できるように、インスタンスは拡張可能にしてください。各インスタンスには固有の[子インジェクターと購読](/ja/di.md#owned-models)があります。
 - `inject.scoped(Class, ...args)` はコンストラクターから引数の型を推論します。例えば `inject.scoped(Product, { id })` は現在のインジェクターに `Product` のインスタンスを 1 つ登録します。引数を使うのはローカルプロバイダーを新規登録する場合だけです。以降の呼び出しでは同じインスタンスを返し、登録済みのプロバイダーが優先されます。子孫のモデルは `inject.get(Product)` で同じインスタンスを取得できます。
 - `inject.singleton(Class)` には引き続き必須引数のないクラスが必要です。[SSR](/ja/ssr.md#per-request-state) ではリクエストごとにルートを分けてください。

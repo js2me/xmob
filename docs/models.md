@@ -88,7 +88,7 @@ export class Images {
 
 ### One factory per component {#one-factory-per-mount}
 
-Each `Avatar` gets its own `ImagesFactory`. Its field initializer can look up the factory before the constructor body runs.
+Each `Avatar` gets its own `ImagesFactory`. The field initializer registers and resolves the local factory with `inject.scoped`.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -102,9 +102,8 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
-@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  private factory = inject.get(ImagesFactory);
+  private factory = inject.scoped(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -129,7 +128,7 @@ React can evaluate a getter more than once during hydration. Keep resources that
 
 ### A shared factory {#one-factory-per-root}
 
-A stateless factory can serve the entire app. Remove `@inject.model({ providers: [ImagesFactory] })` from `Avatar` so the local registration won’t hide the shared one.
+A stateless factory can serve the entire app. In `Avatar`, replace `inject.scoped(ImagesFactory)` with `inject.get(ImagesFactory)` so a local registration won’t hide the shared one.
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -143,11 +142,11 @@ class ImagesFactory {
 }
 ```
 
-Two top-level components have separate root injectors by default. To share one `ImagesFactory` instance, set `@inject.model({ injector: root })` on both models or render them under a common model.
+Two top-level components have separate root injectors by default. To share one `ImagesFactory` instance, pass `{ injector: root }` to both `component` calls or render them under a common model.
 
 ## Parent injector and local providers {#component-options}
 
-With [`@inject.model`](api/inject.md#model), `injector` takes precedence over the enclosing component’s injector. Each mount gets a child injector with its own `providers`.
+In [`component`](api/component.md#parameters-and-result), the explicit `injector` option takes precedence over the enclosing component’s injector. Each mount creates a child injector with its own local `providers`, if supplied, before the model initializes.
 
 <<< ../examples/models/app.tsx
 

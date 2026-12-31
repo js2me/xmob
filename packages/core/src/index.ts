@@ -3,4 +3,4 @@ export { createInjector, Injector, Injectable, runInInjectionContext } from './d
 export { InjectionToken } from './tokens.js';
 export { getCurrentInjector } from './context.js';
 export { inject } from './inject.js';
-export type { Type, Token, Provider, InjectOptions, ModelDependencies } from './di.js';
+export type { Type, Token, Provider, InjectOptions } from './di.js';

@@ -9,10 +9,9 @@ class Feed {
   }
 }
 
-@inject.model({ providers: [Feed] })
 class Results implements OnMount {
   title = 'ready';
-  feed = inject.get(Feed);
+  feed = inject.scoped(Feed);
 
   constructor(readonly props: { id: string }) {
     makeAutoObservable(this);

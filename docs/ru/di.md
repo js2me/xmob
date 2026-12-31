@@ -33,9 +33,9 @@ root.destroy();
 
 ## Где зарегистрировать сервис {#register-providers}
 
-Чтобы у каждой [модели компонента](models.md#choose-a-factory-lifetime) был свой `Service`, добавьте `@inject.model({ providers: [Service] })` над классом. Локальный провайдер имеет приоритет перед родительским и доступен уже при инициализации полей.
+Чтобы у каждой [модели компонента](models.md#choose-a-factory-lifetime) был свой `Service`, вызовите `inject.scoped(Service)` при инициализации поля или в конструкторе. Он регистрирует и возвращает сервис из текущего инжектора, если в нём ещё нет провайдера. Вложенные модели получают тот же экземпляр через `inject.get(Service)`.
 
-В `providers` можно передать те же записи, что и в `createInjector()`. Для выбора родительского инжектора используйте [`@inject.model({ injector: root })`](models.md#component-options). Для подмены зависимостей в тесте есть [`createModel`](api/create-model.md#parameters).
+Для явной настройки области передайте `injector` и `providers` в параметрах `component` или `createModel`. В `providers` можно задать те же записи, что и в `createInjector()`: они регистрируются до инициализации модели. Для подмены зависимостей в тесте используйте параметры [`createModel`](api/create-model.md#parameters).
 
 | Регистрация                                                  | Кто создаёт и освобождает значение                                                                                   |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
@@ -72,7 +72,7 @@ class ProductPage {
 }
 ```
 
-Фабрика сохраняет инжектор `ProductPage` и работает после `await`. Каждый экземпляр `Product` получает дочерний инжектор для своих `providers`. При уничтожении родителя xmob освобождает модели, их запросы и подписки. Для досрочной очистки используйте [`using`](api/inject.md#lazy).
+Фабрика сохраняет инжектор `ProductPage` и работает после `await`. У каждого экземпляра `Product` свой дочерний инжектор. При уничтожении родителя xmob освобождает модели, их запросы и подписки. Для досрочной очистки используйте [`using`](api/inject.md#lazy).
 
 ## Как inject ищет зависимость {#resolve-dependencies}
 
@@ -88,10 +88,10 @@ class ProductPage {
 
 ### Как передать пропс в сервис {#register-a-service-from-constructor-inputs}
 
-Инжектор кеширует первый экземпляр `Client`. Изменение `props.url` не вызовет фабрику провайдера повторно.
+Передайте аргументы конструктора напрямую в `inject.scoped`. Инжектор кеширует первый экземпляр `Client`. Изменение `props.url` не приведёт к созданию нового экземпляра.
 
 ```ts
-import { inject, Injector } from '@xmob/core';
+import { inject } from '@xmob/core';
 
 class Client {
   constructor(readonly url: string) {}
@@ -101,10 +101,7 @@ class Panel {
   readonly client: Client;
 
   constructor(readonly props: { url: string }) {
-    inject
-      .get(Injector)
-      .provide([{ provide: Client, useFactory: () => new Client(this.props.url) }]);
-    this.client = inject.get(Client);
+    this.client = inject.scoped(Client, this.props.url);
   }
 }
 ```

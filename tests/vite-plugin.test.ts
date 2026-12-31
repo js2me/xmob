@@ -1042,7 +1042,7 @@ test('React tracks inline component fallbacks without any dependency reads', asy
 });
 
 test.each(['react', 'solid'] as const)(
-  'declaring tokens and model decorators in a %s view needs no injection hook',
+  'declaring tokens in a %s view needs no injection hook',
   async (framework) => {
     const source = `import { inject as read } from '@xmob/core';
       import * as di from '@xmob/core/di';
@@ -1050,8 +1050,6 @@ test.each(['react', 'solid'] as const)(
         const key = read.token<string>('API_URL');
         const other = read['token']('other');
         const shared = di.inject.token.shared<string>('example/v1/url');
-        const configure = read.model({ providers: [Cart] });
-        const withRoot = di.inject['model']({ injector: root });
         return <span>{key.description}</span>;
       }`;
     const plugin = xmob({ framework });
@@ -1063,8 +1061,6 @@ test.each(['react', 'solid'] as const)(
     expect(code).toContain("read.token<string>('API_URL')");
     expect(code).toContain("read['token']('other')");
     expect(code).toContain("di.inject.token.shared<string>('example/v1/url')");
-    expect(code).toContain('read.model({ providers: [Cart] })');
-    expect(code).toContain("di.inject['model']({ injector: root })");
     expect(code).toContain('__xmobInject.get(shared)');
   },
 );

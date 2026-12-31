@@ -48,7 +48,6 @@ test('nested models share parent services, keep live props and dispose on key ch
   const seen = new Set<Panel>();
   const active = new Set<Panel>();
   const log: string[] = [];
-  @inject.model({ injector: parent })
   class Panel {
     name = inject.get(Name);
     scope = inject.get(Injector);
@@ -75,12 +74,16 @@ test('nested models share parent services, keep live props and dispose on key ch
       </span>
     );
   });
-  const Page = renderComponent(Panel, () => (
-    <>
-      <Row />
-      <Row />
-    </>
-  ));
+  const Page = renderComponent(
+    Panel,
+    () => (
+      <>
+        <Row />
+        <Row />
+      </>
+    ),
+    { injector: parent },
+  );
   await render(
     <StrictMode>
       <Page label="one" extra="!" />
@@ -211,12 +214,51 @@ test('React preserves ready-made JSX, a render function and null during SSR', ()
   expect(renderToString(<Empty id={4} />)).toBe('');
 });
 
+test('React composition options isolate mounts of one class and override scoped services before construction', async () => {
+  const name = inject.token<string>('name');
+  using first = createInjector([{ provide: name, useValue: 'first' }]);
+  using second = createInjector([{ provide: name, useValue: 'second' }]);
+  const constructed = vi.fn();
+  class Service {
+    constructor(readonly id: number) {
+      constructed(id);
+    }
+  }
+  class Model {
+    name = inject.get(name);
+    service: Service;
+    constructor(props: { id: number }) {
+      this.service = inject.scoped(Service, props.id);
+    }
+  }
+  const view = (model: Model) => <span>{model.name + '/' + model.service.id}</span>;
+  const Left = renderComponent(Model, view, {
+    injector: first,
+    providers: [
+      { provide: name, useValue: 'local' },
+      { provide: Service, useValue: { id: 42 } },
+    ],
+    fallback: null,
+  });
+  const Right = renderComponent(Model, view, { injector: second });
+
+  await render(
+    <>
+      <Left id={1} />
+      <Right id={2} />
+    </>,
+  );
+  expect(element.textContent).toBe('local/42second/2');
+  expect(constructed).toHaveBeenCalledExactlyOnceWith(2);
+  expect(first.get(name)).toBe('first');
+  expect(second.get(name)).toBe('second');
+  await render(null);
+});
+
 test('an explicit parent injector takes precedence over the surrounding React model', async () => {
   const key = inject.token<string>('key');
   using root = createInjector([{ provide: key, useValue: 'root' }]);
-  @inject.model({ providers: [{ provide: key, useValue: 'outer' }] })
   class Outer {}
-  @inject.model({ injector: root })
   class Inner {
     value = inject.get(key);
   }
@@ -224,8 +266,10 @@ test('an explicit parent injector takes precedence over the surrounding React mo
     parent = inject.get(Inner);
   }
   const Child = renderComponent(Row, (row) => <span>{row.parent.value}</span>);
-  const Nested = renderComponent(Inner, () => <Child />);
-  const App = renderComponent(Outer, () => <Nested />);
+  const Nested = renderComponent(Inner, () => <Child />, { injector: root });
+  const App = renderComponent(Outer, () => <Nested />, {
+    providers: [{ provide: key, useValue: 'outer' }],
+  });
   await render(<App />);
   expect(element.textContent).toBe('root');
   await render(null);
@@ -295,13 +339,12 @@ test('restoring a suspended subtree waits for a fresh parent scope', async () =>
 test('a parent disconnected between render and commit cannot start a late subscription', async () => {
   const parent = createInjector();
   const start = vi.fn();
-  @inject.model({ injector: parent })
   class Panel {
     constructor() {
       autorun(start);
     }
   }
-  const Page = renderComponent(Panel, () => <p>late</p>);
+  const Page = renderComponent(Panel, () => <p>late</p>, { injector: parent });
   function Disconnect() {
     useLayoutEffect(() => parent.destroy(), []);
     return null;
@@ -428,7 +471,6 @@ test('an abandoned tree does not activate views, services or reactions, even thr
     }
   }
   const parent = createInjector([Service]);
-  @inject.model({ injector: parent })
   class Model {
     service = inject.get(Service);
     constructor() {
@@ -447,7 +489,7 @@ test('an abandoned tree does not activate views, services or reactions, even thr
       });
     }
   }
-  const Page = renderComponent(Model, () => <p>{source.get()}</p>);
+  const Page = renderComponent(Model, () => <p>{source.get()}</p>, { injector: parent });
   const pending = new Promise<never>(() => {});
   function Block(): never {
     throw pending;
@@ -621,13 +663,12 @@ test('destroying the host disconnects a mounted model and drops its view subscri
   const stopped = vi.fn();
   const count = observable.box(2);
   onBecomeUnobserved(count, released);
-  @inject.model({ injector: root })
   class Model {
     constructor() {
       autorun(({ onCleanup: cleanup }) => cleanup(stopped));
     }
   }
-  const Page = renderComponent(Model, () => <p>{count.get()}</p>);
+  const Page = renderComponent(Model, () => <p>{count.get()}</p>, { injector: root });
   await render(<Page />);
   expect(element.textContent).toBe('2');
   await act(() => root.destroy());
@@ -750,7 +791,6 @@ test('a plain child only starts a lazy service when its own Suspense boundary co
     }
   }
   const host = createInjector([Service]);
-  @inject.model({ injector: host })
   class Panel {
     value = value;
   }
@@ -777,11 +817,15 @@ test('a plain child only starts a lazy service when its own Suspense boundary co
       );
     });
   }
-  const Page = renderComponent(Panel, () => (
-    <Suspense fallback="wait">
-      <Subcomp />
-    </Suspense>
-  ));
+  const Page = renderComponent(
+    Panel,
+    () => (
+      <Suspense fallback="wait">
+        <Subcomp />
+      </Suspense>
+    ),
+    { injector: host },
+  );
   try {
     await render(
       <StrictMode>
@@ -823,7 +867,6 @@ test('a child can request a provider for the first time after its parent commits
       });
     }
   }
-  @inject.model({ providers: [Service] })
   class Panel {}
   function Toolbar() {
     return useInjectedObserver((read) => {
@@ -833,7 +876,7 @@ test('a child can request a provider for the first time after its parent commits
       return <b>shown</b>;
     });
   }
-  const Page = renderComponent(Panel, () => <Toolbar />);
+  const Page = renderComponent(Panel, () => <Toolbar />, { providers: [Service] });
   await render(<Page />);
   expect(events).toEqual([]);
   await act(() => visible.set(true));

@@ -33,9 +33,9 @@ root.destroy();
 
 ## Où enregistrer un service {#register-providers}
 
-Pour créer une instance de `Service` par [modèle de composant](models.md#choose-a-factory-lifetime), ajoutez `@inject.model({ providers: [Service] })` au-dessus de la classe. Le fournisseur local a priorité sur celui du parent et il est disponible dès l’initialisation des champs.
+Pour créer une instance de `Service` par [modèle de composant](models.md#choose-a-factory-lifetime), appelez `inject.scoped(Service)` dans un champ ou le constructeur. Il enregistre et résout le service dans l’injecteur courant, sauf si un fournisseur y est déjà enregistré. Les descendants retrouvent la même instance avec `inject.get(Service)`.
 
-`providers` accepte les mêmes entrées que `createInjector()`. Choisissez l’injecteur parent avec [`@inject.model({ injector: root })`](models.md#component-options). Pour remplacer des dépendances dans un test, utilisez [`createModel`](api/create-model.md#parameters).
+Pour définir explicitement la portée, `component` et `createModel` acceptent les options `injector` et `providers`. Ces fournisseurs utilisent le même format que `createInjector()` et sont enregistrés avant l’initialisation du modèle. Pour remplacer des dépendances dans un test, utilisez les options de [`createModel`](api/create-model.md#parameters).
 
 | Enregistrement                                               | Qui crée et libère la valeur ?                                                                               |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -72,7 +72,7 @@ class ProductPage {
 }
 ```
 
-La fabrique conserve l’injecteur de `ProductPage` et fonctionne après `await`. Chaque instance de `Product` reçoit un injecteur enfant pour ses `providers`. La destruction du parent libère les modèles, leurs requêtes et leurs abonnements. Utilisez [`using`](api/inject.md#lazy) pour libérer une instance plus tôt.
+La fabrique conserve l’injecteur de `ProductPage` et fonctionne après `await`. Chaque instance de `Product` dispose de son propre injecteur enfant. La destruction du parent libère les modèles, leurs requêtes et leurs abonnements. Utilisez [`using`](api/inject.md#lazy) pour libérer une instance plus tôt.
 
 ## Comment inject trouve une dépendance {#resolve-dependencies}
 
@@ -88,10 +88,10 @@ Importez les fonctions d’injection et de store par leur nom depuis `@xmob/core
 
 ### Créer un service à partir d’une prop {#register-a-service-from-constructor-inputs}
 
-L’injecteur met en cache la première instance de `Client`. Modifier `props.url` ne relance pas la fabrique du fournisseur.
+Passez les arguments du constructeur directement à `inject.scoped`. L’injecteur met en cache la première instance de `Client`. Modifier `props.url` ne recrée pas l’instance.
 
 ```ts
-import { inject, Injector } from '@xmob/core';
+import { inject } from '@xmob/core';
 
 class Client {
   constructor(readonly url: string) {}
@@ -101,10 +101,7 @@ class Panel {
   readonly client: Client;
 
   constructor(readonly props: { url: string }) {
-    inject
-      .get(Injector)
-      .provide([{ provide: Client, useFactory: () => new Client(this.props.url) }]);
-    this.client = inject.get(Client);
+    this.client = inject.scoped(Client, this.props.url);
   }
 }
 ```

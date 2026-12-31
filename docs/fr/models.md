@@ -88,7 +88,7 @@ export class Images {
 
 ### Une fabrique par composant {#one-factory-per-mount}
 
-Chaque `Avatar` a sa propre instance de `ImagesFactory`. Elle est disponible dès l’initialisation des champs, avant l’exécution du corps du constructeur.
+Chaque instance d’`Avatar` reçoit son propre `ImagesFactory`. À l’initialisation du champ, `inject.scoped` enregistre et résout la fabrique locale.
 
 ```tsx
 import { component, computed, inject } from '@xmob/core';
@@ -102,9 +102,8 @@ class ImagesFactory {
 
 type Props = { id: string; compact: boolean };
 
-@inject.model({ providers: [ImagesFactory] })
 class Avatar {
-  private factory = inject.get(ImagesFactory);
+  private factory = inject.scoped(ImagesFactory);
 
   constructor(readonly props: Props) {}
 
@@ -129,7 +128,7 @@ React peut évaluer un getter plusieurs fois lors de l’hydratation. Évitez d�
 
 ### Une fabrique partagée {#one-factory-per-root}
 
-Une fabrique sans état peut servir toute l’application. Retirez `@inject.model({ providers: [ImagesFactory] })` de `Avatar` pour que le fournisseur local ne masque pas le fournisseur partagé.
+Une fabrique sans état peut servir toute l’application. Remplacez `inject.scoped(ImagesFactory)` par `inject.get(ImagesFactory)` dans `Avatar` pour que le fournisseur local ne masque pas le fournisseur partagé.
 
 ```ts
 import { Injectable } from '@xmob/core';
@@ -143,11 +142,11 @@ class ImagesFactory {
 }
 ```
 
-Deux composants de premier niveau ont par défaut des injecteurs racines distincts. Pour partager une instance de `ImagesFactory`, déclarez `@inject.model({ injector: root })` sur les deux modèles ou placez les composants sous un modèle commun.
+Deux composants de premier niveau ont par défaut des injecteurs racines distincts. Pour partager une instance de `ImagesFactory`, passez `{ injector: root }` aux deux appels à `component` ou placez les composants sous un modèle commun.
 
 ## Injecteur parent et fournisseurs locaux {#component-options}
 
-Le champ `injector` de [`@inject.model`](api/inject.md#model) a priorité sur l’injecteur du composant parent. À chaque montage, xmob crée un injecteur enfant et y enregistre les `providers`.
+Dans [`component`](api/component.md#parameters-and-result), l’option explicite `injector` a priorité sur l’injecteur du composant parent. À chaque montage, xmob crée un injecteur enfant et y enregistre les `providers` locaux éventuellement fournis avant l’initialisation du modèle.
 
 <<< ../../examples/models/app.tsx
 

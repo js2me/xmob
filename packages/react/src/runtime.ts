@@ -1,5 +1,11 @@
-import { runInAction, type ModelType, type inject, type Injector } from '@xmob/core';
-import { createModel, getModelDependencies, prepareView } from '@xmob/core/model';
+import {
+  runInAction,
+  type ModelType,
+  type inject,
+  type Injector,
+  type ComponentOptions,
+} from '@xmob/core';
+import { createModel, prepareView } from '@xmob/core/model';
 import {
   createContext,
   createElement,
@@ -89,9 +95,14 @@ export function useInjectedObserver<T>(render: (read: typeof inject) => T): T {
 export function renderComponent<P extends object, M extends object>(
   Model: ModelType<P, M>,
   view: (model: M) => ReactNode,
-  { fallback }: { fallback?: ReactNode | ComponentType<NoInfer<P>> } = {},
+  {
+    fallback,
+    injector: explicit,
+    providers,
+  }: Pick<ComponentOptions, 'injector' | 'providers'> & {
+    fallback?: ReactNode | ComponentType<NoInfer<P>>;
+  } = {},
 ) {
-  const explicit = getModelDependencies(Model)?.injector;
   const View = memo(({ model }: { model: M }) =>
     useTrackedRender(() => view(model), Model.name, true),
   );
@@ -107,7 +118,7 @@ export function renderComponent<P extends object, M extends object>(
       () =>
         parent?.destroyed
           ? undefined
-          : createModel(Model, props, { injector: parent, deferred: true }, 'React'),
+          : createModel(Model, props, { injector: parent, providers, deferred: true }, 'React'),
       [Model, parent, generation],
     );
 

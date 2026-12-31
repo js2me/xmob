@@ -108,7 +108,7 @@ export function mount({ onDestroy }: ModuleContext) {
 
 ## React コンポーネントのマウント {#attach-a-component}
 
-`review.ts` を `review.tsx` に変更し、中身を次のコードに置き換えます。ホストページに `<div id="review"></div>` を追加します。`mount` の中で `Panel` を宣言すると接続ごとに別の[親インジェクター](models.md#component-options)を使えます。
+`review.ts` を `review.tsx` に変更し、中身を次のコードに置き換えます。ホストページに `<div id="review"></div>` を追加します。`mount` の中で `component` を呼び出し、接続の[親インジェクター](models.md#component-options)を渡します。
 
 ```tsx
 import { component, inject } from '@xmob/core';
@@ -117,12 +117,11 @@ import { createRoot } from 'react-dom/client';
 import { Workspace } from './workspace.js';
 
 export function mount({ injector }: ModuleContext) {
-  @inject.model({ injector })
   class Panel {
     workspace = inject.get(Workspace);
   }
 
-  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>);
+  const Page = component(Panel, (panel) => <h1>{panel.workspace.name}</h1>, { injector });
   const root = createRoot(document.getElementById('review')!);
   root.render(<Page />);
   return () => root.unmount();

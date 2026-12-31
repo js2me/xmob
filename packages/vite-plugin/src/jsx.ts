@@ -394,8 +394,8 @@ export function componentAnalysis(
         current.injections.push(callee.node);
       } else if (
         callee.isMemberExpression() &&
-        // Declaring a token or configuring a model needs no current injector.
-        !['token', 'model'].includes(memberName(callee.node) || '') &&
+        // Declaring a token needs no current injector.
+        memberName(callee.node) !== 'token' &&
         isImportedCall(callee.get('object'), ['inject'], injectionModules, false)
       ) {
         // Retain the method (get, optional, scoped, ...), replacing only the

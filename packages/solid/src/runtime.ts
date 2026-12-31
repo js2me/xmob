@@ -1,11 +1,5 @@
-import type { ModelType, inject, Injector } from '@xmob/core';
-import {
-  createModel,
-  getModelDependencies,
-  prepareView,
-  renderStatic,
-  type ModelScope,
-} from '@xmob/core/model';
+import type { ModelType, inject, Injector, ComponentOptions } from '@xmob/core';
+import { createModel, prepareView, renderStatic, type ModelScope } from '@xmob/core/model';
 import { isServer } from 'solid-js/web';
 import {
   createComponent,
@@ -33,9 +27,14 @@ export function useInjection<T>(render: (read: typeof inject) => T): T {
 export function renderComponent<P extends object, M extends object>(
   Model: ModelType<P, M>,
   view: (model: M) => JSX.Element,
-  { fallback }: { fallback?: string | null | ((props: NoInfer<P>) => JSX.Element) } = {},
+  {
+    fallback,
+    injector: explicit,
+    providers,
+  }: Pick<ComponentOptions, 'injector' | 'providers'> & {
+    fallback?: string | null | ((props: NoInfer<P>) => JSX.Element);
+  } = {},
 ) {
-  const explicit = getModelDependencies(Model)?.injector;
   function Component(props: P): JSX.Element {
     const injector = explicit ?? useContext(Context);
     if (injector?.destroyed) return null;
@@ -50,7 +49,8 @@ export function renderComponent<P extends object, M extends object>(
       }
       untrack(() => {
         if (binding) binding.update(next);
-        else binding = createModel(Model, next, { injector, deferred: true }, 'Solid');
+        else
+          binding = createModel(Model, next, { injector, providers, deferred: true }, 'Solid');
       });
     });
     onCleanup(binding.destroy);

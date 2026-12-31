@@ -17,7 +17,7 @@ export const commands: CommandRegistry = {
       entry: fileURLToPath(new URL('./generate/component/index.js', import.meta.url)),
     },
     model: {
-      description: 'Create a standalone model with @inject.model()',
+      description: 'Create a standalone model',
       entry: fileURLToPath(new URL('./generate/model/index.js', import.meta.url)),
     },
   },

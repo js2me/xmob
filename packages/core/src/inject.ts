@@ -1,4 +1,4 @@
-import type { Injector, InjectOptions, Provider, Token, Type } from './di.js';
+import type { Injector, InjectOptions, Token, Type } from './di.js';
 import {
   assertAlive,
   failInitialization,
@@ -12,29 +12,14 @@ import { fail, isFunction, ScopeKey, defineProperty } from './shared.js';
 
 type Model = new (...args: any[]) => object;
 type Owned<C extends Model> = InstanceType<C> & Disposable;
-type Stage = (providers?: readonly Provider[]) => Injector;
+type Stage = () => Injector;
 type Loader<C extends Model> = () => Promise<C | { default: C }>;
-
-export interface ModelDependencies {
-  /** Parent injector for component mounts and createModel. Its creator owns its lifetime. */
-  injector?: Injector;
-  /** Local providers registered before the model's fields and constructor run. */
-  providers?: readonly Provider[];
-}
-
-// Share metadata across bundles while keeping each class and its injector collectible.
-const modelKey = Symbol.for('@xmob/4/model');
-type ModelClass = abstract new (...args: any[]) => object;
-type Configured = { [modelKey]?: Readonly<ModelDependencies> };
-
-/** @internal Read dependencies without constructing the model. */
-export const getModelDependencies = (Class: ModelClass) => (Class as Configured)[modelKey];
 
 // A field belongs to its declaring model. A speculative JSX call stays detached
 // until the renderer commits that particular view.
 function create<C extends Model>(
   parent: Injector,
-  Class: C & Configured,
+  Class: C,
   args: ConstructorParameters<C>,
   stage?: Stage,
 ): Owned<C> {
@@ -44,8 +29,7 @@ function create<C extends Model>(
       if (scope[ScopeKey.Constructing] === Class) fail(10, Class);
     }
   }
-  const providers = Class[modelKey]?.providers;
-  const owner = stage ? stage(providers) : parent.createChild(providers);
+  const owner = stage ? stage() : parent.createChild();
   if (!args.length) owner[ScopeKey.Constructing] = Class;
   const queue = !stage && parent[ScopeKey.Pending];
   if (queue) owner[ScopeKey.Pending] = new Set();
@@ -100,13 +84,6 @@ export function bindInjection(
     <C extends Model>(Class: C, ...args: ConstructorParameters<C>) =>
       create(context(), Class, args, stage),
     {
-      /** Configure model dependencies with `@inject.model({ injector: root, providers: [Cart] })`. */
-      model(options?: ModelDependencies): (Class: ModelClass) => void {
-        return (Class: ModelClass & Configured) => {
-          // A subclass inherits omitted options without changing its parent.
-          Class[modelKey] = { ...Class[modelKey], ...options };
-        };
-      },
       /** Create a typed key. Use token.shared for a key shared across bundles. */
       token,
       /** Resolve the nearest registered provider without creating a local binding. */

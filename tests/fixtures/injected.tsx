@@ -5,7 +5,7 @@ const scope = di.inject.token<string>('scope');
 
 class Session {}
 
-@inject.model({
+const options = {
   providers: [
     {
       provide: scope,
@@ -13,7 +13,8 @@ class Session {}
         inject.optional(scope, { skipSelf: true }) === null ? 'local' : 'override',
     },
   ],
-})
+};
+
 class Status {
   session = inject.singleton(Session);
   count = 0;
@@ -51,20 +52,28 @@ function Subcomp() {
 
 // Solid evaluates this expression again outside the original setup call.
 const Count = observer(() => <span>{inject.get(Status).count}</span>);
-const Inner = component(Status, () => (
-  <div>
-    <Subcomp />
-    <Count />
-  </div>
-));
+const Inner = component(
+  Status,
+  () => (
+    <div>
+      <Subcomp />
+      <Count />
+    </div>
+  ),
+  options,
+);
 
-const Badge = component(Status, () => (
-  <section>
-    <Subcomp />
-    <Count />
-    <Inner label="nested" />
-  </section>
-));
+const Badge = component(
+  Status,
+  () => (
+    <section>
+      <Subcomp />
+      <Count />
+      <Inner label="nested" />
+    </section>
+  ),
+  options,
+);
 
 export function FileList() {
   return (
