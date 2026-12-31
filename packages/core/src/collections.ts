@@ -1,7 +1,7 @@
 import { Atom, type KeyedAtom, runInAction, transaction } from './graph.js';
 import { type Fields, fieldsKey, administration, changeKey, trackKeys } from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
-import { isFunction, AtomKey } from './shared.js';
+import { isFunction, AtomKey, hasOwn, getPrototypeOf } from './shared.js';
 
 export type IObservableMapInitialValues<K, V> = Iterable<readonly [K, V]> | Record<string, V>;
 export type IObservableSetInitialValues<T> = Iterable<T>;
@@ -254,9 +254,9 @@ export function array<T = any>(
   // Array.prototype is an array too. An index added to it grows its length,
   // so saved methods can detect inherited indices at call time without a scan.
   let nativePrototype =
-    prototype === Object.getPrototypeOf(initial) &&
-    !Object.hasOwn(initial, 'map') &&
-    !Object.hasOwn(initial, 'constructor') &&
+    prototype === getPrototypeOf(initial) &&
+    !hasOwn(initial, 'map') &&
+    !hasOwn(initial, 'constructor') &&
     prototype.map === nativeMethods.get('map') &&
     prototype;
   const convert = (v: T) => enhance(v, options);
@@ -270,12 +270,12 @@ export function array<T = any>(
       let count: number;
       for (count = 0; count < next.length; count++) next[count] = convert(next[count]);
       const prev = prototype.slice.call(
-        nativePrototype === Object.getPrototypeOf(items) && !prototype.length ? items : result,
+        nativePrototype === getPrototypeOf(items) && !prototype.length ? items : result,
       );
       // A species hook in slice can lock an index. Recheck so the proxy
       // reports partial writes even when a later assignment fails.
       const rows =
-        nativePrototype === Object.getPrototypeOf(items) &&
+        nativePrototype === getPrototypeOf(items) &&
         !prototype.length &&
         Object.isExtensible(items)
           ? items
@@ -308,7 +308,7 @@ export function array<T = any>(
               (key === 'push'
                 ? (args = nativeMethods.get('map')!.call(args, convert)).length
                 : target.length) &&
-              nativePrototype === Object.getPrototypeOf(items) &&
+              nativePrototype === getPrototypeOf(items) &&
               !prototype.length &&
               Object.isExtensible(items)
             ) {
@@ -327,7 +327,7 @@ export function array<T = any>(
         ) {
           if (
             this === result &&
-            nativePrototype === Object.getPrototypeOf(items) &&
+            nativePrototype === getPrototypeOf(items) &&
             !prototype.length &&
             isFunction(callback) &&
             (key === 'reduce' ? arguments.length > 1 : arg === undefined)
@@ -351,7 +351,7 @@ export function array<T = any>(
       return value;
     },
     set(target, key, value) {
-      if (Object.hasOwn(target, key) && value === (target as any)[key]) return true;
+      if (hasOwn(target, key) && value === (target as any)[key]) return true;
       if (!Reflect.set(target, key, convert(value))) return false;
       atom.reportChanged();
       return true;

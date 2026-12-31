@@ -1,6 +1,6 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 
-import { isFunction, DEV, fail, GraphKey, ScopeKey, state } from './shared.js';
+import { isFunction, DEV, fail, GraphKey, ScopeKey, state, hasOwn } from './shared.js';
 import {
   type Lookup,
   assertAlive,
@@ -59,6 +59,15 @@ export class Injector implements Disposable {
   #cleanups = new Set<Cleanup>();
   #rollback?: Resources;
   #controller = new AbortController();
+  #definitions = new Map<Token<any>, Binding>();
+
+  private [ScopeKey.Scopes] = new Set<Injector>();
+  /** @internal Work waiting for the first committed view. */
+  declare [ScopeKey.Pending]?: Setup;
+  /** @internal Transient constructor currently running in this child. */
+  declare [ScopeKey.Constructing]?: Token<object>;
+  declare readonly parent?: Injector;
+
   get signal() {
     return this.#controller.signal;
   }
@@ -76,15 +85,6 @@ export class Injector implements Disposable {
     }
     return () => this.#cleanups.delete(fn);
   }
-
-  #definitions = new Map<Token<any>, Binding>();
-
-  private [ScopeKey.Scopes] = new Set<Injector>();
-  /** @internal Work waiting for the first committed view. */
-  declare [ScopeKey.Pending]?: Setup;
-  /** @internal Transient constructor currently running in this child. */
-  declare [ScopeKey.Constructing]?: Token<object>;
-  declare readonly parent?: Injector;
 
   constructor(providers?: readonly Provider[], parent?: Injector, deferred?: boolean) {
     assertAlive(parent);
@@ -151,7 +151,7 @@ export class Injector implements Disposable {
       const use = (token as any)[provider] as Recipe | true | undefined;
       if (use === true) return this as unknown as T;
       let entry = this.#definitions.get(token);
-      if (!entry && use && !this.parent && Object.hasOwn(token, provider))
+      if (!entry && use && !this.parent && hasOwn(token, provider))
         this.#definitions.set(token, (entry = { [ScopeKey.Recipe]: use }));
       // scoped() and singleton() supply a class only when this owner has no binding.
       if (!entry && register)
@@ -168,6 +168,28 @@ export class Injector implements Disposable {
     if ((!self || skipSelf) && this.parent)
       return (this.parent.get as Lookup)(token, { self, optional }, queue);
     return optional ? null : fail(11, token);
+  }
+
+  /** Attach a prepared scope only when its owner commits. */
+  activate() {
+    const parent = this.parent;
+    if (!this[ScopeKey.Pending]) return;
+    if (parent?.destroyed) return this.destroy();
+    // React commits children first. Link before starting the parent so a
+    // failure there also tears down the child.
+    parent?.[ScopeKey.Scopes].add(this);
+    parent?.activate();
+    try {
+      const tasks = this[ScopeKey.Pending];
+      this[ScopeKey.Pending] = undefined;
+      this.#start(tasks);
+    } catch (error) {
+      failInitialization(this, error);
+    }
+  }
+
+  [dispose]() {
+    this.destroy();
   }
 
   #resolve(entry: Binding, factory: Recipe, queue?: Setup) {
@@ -226,28 +248,6 @@ export class Injector implements Disposable {
         fn();
       }
     }
-  }
-
-  /** Attach a prepared scope only when its owner commits. */
-  activate() {
-    const parent = this.parent;
-    if (!this[ScopeKey.Pending]) return;
-    if (parent?.destroyed) return this.destroy();
-    // React commits children first. Link before starting the parent so a
-    // failure there also tears down the child.
-    parent?.[ScopeKey.Scopes].add(this);
-    parent?.activate();
-    try {
-      const tasks = this[ScopeKey.Pending];
-      this[ScopeKey.Pending] = undefined;
-      this.#start(tasks);
-    } catch (error) {
-      failInitialization(this, error);
-    }
-  }
-
-  [dispose]() {
-    this.destroy();
   }
 }
 

@@ -124,4 +124,5 @@ Dans une [vue JSX imbriquée](/fr/models.md#inject-a-parent-model), récupérez 
 ## Contraintes sur les classes {#class-requirements}
 
 - Une classe ordinaire suffit pour `inject(Class, ...args)`. L’instance doit être extensible pour que xmob puisse ajouter une propriété non énumérable `Symbol.dispose`. Chaque instance a ses propres [fournisseurs et abonnements](/fr/di.md#owned-models).
-- `scoped` et `singleton` exigent une classe sans argument obligatoire. Un fournisseur enregistré dans l’injecteur choisi a priorité. Pour le [SSR](/fr/ssr.md#per-request-state), créez une racine par requête.
+- `inject.scoped(Class, ...args)` déduit les types des arguments à partir du constructeur. Par exemple, `inject.scoped(Product, { id })` enregistre une instance de `Product` dans l’injecteur courant. Les arguments ne servent qu’à enregistrer un nouveau fournisseur local ; les appels suivants renvoient la même instance et un fournisseur déjà enregistré a priorité. Les modèles descendants peuvent obtenir cette instance avec `inject.get(Product)`.
+- `inject.singleton(Class)` exige toujours une classe sans argument obligatoire. Pour le [SSR](/fr/ssr.md#per-request-state), créez une racine par requête.

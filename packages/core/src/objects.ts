@@ -1,4 +1,14 @@
-import { AnnotationKey, isFunction, DEV, fail, GraphKey, state } from './shared.js';
+import {
+  AnnotationKey,
+  isFunction,
+  DEV,
+  fail,
+  GraphKey,
+  state,
+  hasOwn,
+  defineProperty,
+  getPrototypeOf,
+} from './shared.js';
 import { wrapAction } from './action.js';
 import { Derived } from './computed.js';
 import { Atom, type KeyedAtom, runInAction, transaction, untracked } from './graph.js';
@@ -56,23 +66,19 @@ function apply(
     for (
       let obj = source;
       obj && obj !== Object.prototype && obj !== Function.prototype;
-      obj = target === source && Object.getPrototypeOf(obj)
+      obj = target === source && getPrototypeOf(obj)
     ) {
       for (const key of Reflect.ownKeys(obj)) {
         fields ||= administration(target);
-        if (
-          obj !== source
-            ? key === 'constructor' || Object.hasOwn(target, key)
-            : key === fieldsKey
-        )
+        if (obj !== source ? key === 'constructor' || hasOwn(target, key) : key === fieldsKey)
           continue;
         const desc = Object.getOwnPropertyDescriptor(obj, key)!;
         const ann =
-          annotations != null && Object.hasOwn(annotations, key)
+          annotations != null && hasOwn(annotations, key)
             ? (annotations[key] ?? true)
             : !manual;
         if (!ann) {
-          if (target !== source) Object.defineProperty(target, key, desc);
+          if (target !== source) defineProperty(target, key, desc);
           continue;
         }
         let { value, get, set } = desc;
@@ -90,14 +96,14 @@ function apply(
                 : ann[AnnotationKey.Wrap];
         }
         if (wrap) {
-          Object.defineProperty(target, key, {
+          defineProperty(target, key, {
             value: wrap(value),
             writable: true,
             configurable: true,
             enumerable: false,
           });
         } else if (!get && set) {
-          Object.defineProperty(target, key, {
+          defineProperty(target, key, {
             get, // Clear any previous getter on an extendObservable target.
             // Only inferred record setters write new properties as plain fields.
             set: wrapAction(fields.proxy ? set.bind(fields.proxy) : set),
@@ -148,7 +154,7 @@ export function object<T extends object>(
   options?: CreateObservableOptions,
 ): T {
   return apply(
-    createRecord(Object.getPrototypeOf(props), enhance, options),
+    createRecord(getPrototypeOf(props), enhance, options),
     props,
     annotations,
     options,
@@ -168,7 +174,7 @@ export function createRecord(
       return Reflect.get(target, key, proxy);
     },
     set(target, key, value) {
-      if (Object.hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
+      if (hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
       install(proxy, key, new Box(value, convert, options), true);
       transaction(() => changeKey(keys, key));
       return true;

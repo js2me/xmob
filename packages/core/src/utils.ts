@@ -2,7 +2,7 @@ import { isArray } from './compare.js';
 import { isObservable, lookup } from './metadata.js';
 import type { IComputedValue } from './computed.js';
 import { Atom, isAtom, runInAction } from './graph.js';
-import { AtomKey, GraphKey, state } from './shared.js';
+import { AtomKey, GraphKey, state, defineProperty } from './shared.js';
 
 // Only objects annotated in place need an explicit read. Proxies already
 // track enumeration through ownKeys, including during a speculative render.
@@ -88,7 +88,7 @@ export function toJS<T>(value: T): T {
       else if (item instanceof Map) result.set(k, copy(v));
       else {
         // Assignment would invoke inherited setters such as __proto__.
-        Object.defineProperty(result, k as PropertyKey, {
+        defineProperty(result, k as PropertyKey, {
           value: copy(v),
           writable: true,
           configurable: true,

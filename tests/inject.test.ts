@@ -121,6 +121,123 @@ test('scoped registers locally and singleton ignores child overrides and isolate
   expect(session.owner.destroyed).toBe(false);
 });
 
+test('scoped takes constructor arguments once per scope and preserves the class lifecycle', () => {
+  using root = createInjector();
+  const constructed = vi.fn();
+  const mounted = vi.fn();
+  const stopped = vi.fn();
+  const disposed = vi.fn();
+  class Api {
+    owner = inject.get(Injector);
+    constructor(
+      readonly id: number,
+      readonly config = { retry: 3 },
+    ) {
+      expect(new.target).toBe(Api);
+      constructed(id, config);
+    }
+    onMount(signal: AbortSignal) {
+      expect(inject.get(Api)).toBe(this);
+      mounted(this, signal);
+      return () => stopped(this);
+    }
+    [Symbol.dispose]() {
+      disposed(this);
+    }
+  }
+  class Page {
+    api: Api;
+    constructor(props: { id: number }) {
+      this.api = inject.scoped(Api, props.id, { retry: props.id });
+    }
+  }
+  const first = createModel(Page, { id: 1 }, { injector: root });
+  const second = createModel(Page, { id: 2 }, { injector: root });
+  const api = first.model.api;
+  expectTypeOf(api).toEqualTypeOf<Api>();
+  expect(api).toBeInstanceOf(Api);
+  expect(api.id).toBe(1);
+  expect(api.config).toEqual({ retry: 1 });
+  expect(api.owner).toBe(first.injector);
+  expect(first.injector.run(() => inject.scoped(Api, 99))).toBe(api);
+  expect(second.model.api.id).toBe(2);
+  expect(second.model.api).not.toBe(api);
+  expect(root.run(() => inject.optional(Api))).toBeNull();
+
+  const child = first.injector.createChild();
+  expect(child.get(Api)).toBe(api);
+  const own = child.run(() => inject.scoped(Api, 3));
+  expect(own).not.toBe(api);
+  expect(own.config).toEqual({ retry: 3 });
+  expect(constructed.mock.calls).toEqual([
+    [1, { retry: 1 }],
+    [2, { retry: 2 }],
+    [3, { retry: 3 }],
+  ]);
+  expect(mounted).toHaveBeenCalledTimes(3);
+  first.update({ id: 4 });
+  expect(first.model.api).toBe(api);
+  expect(api.id).toBe(1);
+  first.destroy();
+  expect(stopped.mock.calls).toEqual([[own], [api]]);
+  expect(disposed.mock.calls).toEqual([[own], [api]]);
+  expect(second.injector.destroyed).toBe(false);
+  second.destroy();
+  expect(stopped).toHaveBeenCalledTimes(3);
+  expect(disposed).toHaveBeenCalledTimes(3);
+});
+
+test('scoped constructor args do not replace existing provider overrides', () => {
+  const constructed = vi.fn();
+  class Api {
+    constructor(readonly id: number) {
+      constructed(id);
+    }
+  }
+  class Page {
+    api: Api;
+    constructor(props: { id: number }) {
+      this.api = inject.scoped(Api, props.id);
+    }
+  }
+  const mock: Api = { id: 42 };
+  const page = createModel(Page, { id: 1 }, { providers: [{ provide: Api, useValue: mock }] });
+  expect(page.model.api).toBe(mock);
+  expect(page.injector.get(Api)).toBe(mock);
+  expect(constructed).not.toHaveBeenCalled();
+  page.destroy();
+});
+
+test('parameterized scoped services wait for the owner to commit', () => {
+  using root = createInjector();
+  const log: string[] = [];
+  class Api {
+    constructor(readonly name: string) {
+      autorun(() => log.push('watch ' + name));
+    }
+    onMount() {
+      log.push('start ' + this.name);
+      return () => log.push('stop ' + this.name);
+    }
+  }
+  class Page {
+    api: Api;
+    constructor(props: { name: string }) {
+      this.api = inject.scoped(Api, props.name);
+    }
+  }
+  const prepare = (name: string) =>
+    createModel(Page, { name }, { injector: root, deferred: true });
+  const discarded = prepare('discarded');
+  discarded.destroy();
+  const page = prepare('committed');
+  expect(log).toEqual([]);
+  page.injector.activate();
+  expect(log).toEqual(['watch committed', 'start committed']);
+  page.destroy();
+  expect(log).toEqual(['watch committed', 'start committed', 'stop committed']);
+});
+
 test('existing aliases, values and factories take precedence and optional preserves errors', () => {
   const dispose = vi.fn();
   class Session {
@@ -399,11 +516,21 @@ test('constructor tuples and return types survive both factories and module shap
   expectTypeOf(named).toEqualTypeOf(lazy);
   expectTypeOf(await lazy({ id: 1 })).toEqualTypeOf<ProductForm & Disposable>();
   expectTypeOf(optional).toEqualTypeOf<Cart | null>();
+  const scoped = root.run(() => inject.scoped(Product, { id: 2 }, 'GBP'));
+  expectTypeOf(scoped).toEqualTypeOf<Product>();
+  expect(scoped.currency).toBe('GBP');
+  expectTypeOf(root.run(() => inject.scoped<Cart>(Cart))).toEqualTypeOf<Cart>();
   if (false) {
     // @ts-expect-error Missing required parameter.
     inject(Product);
-    // @ts-expect-error Shared services have no per-call parameters.
+    // @ts-expect-error Missing required scoped constructor parameter.
     inject.scoped(Product);
+    // @ts-expect-error The scoped constructor expects a numeric id.
+    inject.scoped(Product, { id: '1' });
+    // @ts-expect-error Too many scoped constructor parameters.
+    inject.scoped(Product, { id: 1 }, 'EUR', false);
+    // @ts-expect-error A lookup token cannot be constructed.
+    inject.scoped(showDialog);
     // @ts-expect-error Product has a required parameter.
     inject.singleton(Product);
     // @ts-expect-error A lookup token cannot be constructed.
@@ -414,6 +541,155 @@ test('constructor tuples and return types survive both factories and module shap
     inject.lazy(() => import('../examples/models/dialog'));
     // @ts-expect-error A lazy call requires the same parameter as the constructor.
     lazy();
+  }
+});
+
+test('scoped supports generic constructors and zero-argument overloads', () => {
+  class Box<T> {
+    constructor(readonly value: T) {}
+  }
+  class OptionalBox<T> {
+    constructor(readonly value?: T) {}
+  }
+  class Api {
+    constructor();
+    constructor(id: string);
+    constructor(readonly id = 'default') {}
+  }
+  using root = createInjector();
+  const box = root.run(() => inject.scoped(Box, 'value'));
+  const optional = root.run(() => inject.scoped(OptionalBox, 1));
+  const api = root.run(() => inject.scoped(Api));
+  expectTypeOf(box).toEqualTypeOf<Box<unknown>>();
+  expectTypeOf(optional).toEqualTypeOf<OptionalBox<unknown>>();
+  expectTypeOf(api).toEqualTypeOf<Api>();
+  expect(box.value).toBe('value');
+  expect(optional.value).toBe(1);
+  expect(api.id).toBe('default');
+  expect(root.run(() => inject.scoped<Api>(Api))).toBe(api);
+  const child = root.createChild();
+  expect(child.run(() => inject.scoped(Api, 'child')).id).toBe('child');
+  const empty = child.run(() => inject.scoped(OptionalBox));
+  expectTypeOf(empty).toEqualTypeOf<OptionalBox<unknown>>();
+  expect(empty.value).toBeUndefined();
+  if (false) {
+    // @ts-expect-error The generic constructor still requires its argument.
+    inject.scoped(Box);
+    // @ts-expect-error The overloaded constructor expects a string.
+    inject.scoped(Api, 1);
+    // @ts-expect-error The generic constructor accepts only one argument.
+    inject.scoped(Box, 1, 2);
+  }
+});
+
+test('generic classes work across owned, shared and lookup injection APIs', async () => {
+  class Box<T> {
+    constructor(readonly value: T) {}
+  }
+  class OptionalBox<T> {
+    constructor(readonly value?: T) {}
+  }
+  @inject.model({ providers: [OptionalBox] })
+  class Decorated<T> {
+    readonly dependency = inject.get(OptionalBox<string>);
+    constructor(readonly value: T) {}
+  }
+  using root = createInjector();
+  using direct = root.run(() => inject(Box, 'owned'));
+  using directTyped = root.run(() => inject(Box<string>, 'typed'));
+  using decorated = root.run(() => inject(Decorated<number>, 1));
+  const shared = root.run(() => inject.scoped(Box<string>, 'shared'));
+  const singleton = root.run(() => inject.singleton(OptionalBox));
+  const singletonTyped = root.run(() => inject.singleton(OptionalBox<string>));
+  const found = root.run(() => inject.get(Box));
+  const foundTyped = root.run(() => inject.get(Box<string>));
+  const foundExplicit = root.run(() => inject.get<Box<string>>(Box));
+  const optional = root.run(() => inject.optional(Box));
+  const optionalTyped = root.run(() => inject.optional(Box<string>));
+  const optionalExplicit = root.run(() => inject.optional<Box<string>>(Box));
+  const factory = root.run(() => inject.factory(Box));
+  const factoryTyped = root.run(() => inject.factory(Box<string>));
+  using made = factory(1);
+  using madeTyped = factoryTyped('factory');
+  const lazy = root.run(() => inject.lazy(async () => Box));
+  const lazyTyped = root.run(() => inject.lazy(async () => ({ default: Box<string> })));
+  using loaded = await lazy(2);
+  using loadedTyped = await lazyTyped('lazy');
+  const key = inject.token<Box<string>>('generic box');
+  const alias = inject.token.shared<Box<string>>('generic box alias');
+  root.provide([
+    { provide: key, useExisting: Box<string> },
+    { provide: alias, useExisting: key },
+  ]);
+  const byKey = root.run(() => inject.get(key));
+  const byAlias = root.run(() => inject.get(alias));
+  expectTypeOf(direct).toEqualTypeOf<Box<unknown> & Disposable>();
+  expectTypeOf(directTyped).toEqualTypeOf<Box<string> & Disposable>();
+  expectTypeOf(decorated).toEqualTypeOf<Decorated<number> & Disposable>();
+  expectTypeOf(decorated.dependency).toEqualTypeOf<OptionalBox<string>>();
+  expectTypeOf(shared).toEqualTypeOf<Box<string>>();
+  expectTypeOf(singleton).toEqualTypeOf<OptionalBox<unknown>>();
+  expectTypeOf(singletonTyped).toEqualTypeOf<OptionalBox<string>>();
+  expectTypeOf(found).toEqualTypeOf<Box<unknown>>();
+  expectTypeOf(foundTyped).toEqualTypeOf<Box<string>>();
+  expectTypeOf(foundExplicit).toEqualTypeOf<Box<string>>();
+  expectTypeOf(optional).toEqualTypeOf<Box<unknown> | null>();
+  expectTypeOf(optionalTyped).toEqualTypeOf<Box<string> | null>();
+  expectTypeOf(optionalExplicit).toEqualTypeOf<Box<string> | null>();
+  expectTypeOf(factory).parameters.toEqualTypeOf<[value: unknown]>();
+  expectTypeOf(factoryTyped).parameters.toEqualTypeOf<[value: string]>();
+  expectTypeOf(made).toEqualTypeOf<Box<unknown> & Disposable>();
+  expectTypeOf(madeTyped).toEqualTypeOf<Box<string> & Disposable>();
+  expectTypeOf(lazy).parameters.toEqualTypeOf<[value: unknown]>();
+  expectTypeOf(lazyTyped).parameters.toEqualTypeOf<[value: string]>();
+  expectTypeOf(loaded).toEqualTypeOf<Box<unknown> & Disposable>();
+  expectTypeOf(loadedTyped).toEqualTypeOf<Box<string> & Disposable>();
+  expectTypeOf(byKey).toEqualTypeOf<Box<string>>();
+  expectTypeOf(byAlias).toEqualTypeOf<Box<string>>();
+  expect(direct.value).toBe('owned');
+  expect(directTyped.value).toBe('typed');
+  expect(decorated.value).toBe(1);
+  expect(decorated.dependency).toBeInstanceOf(OptionalBox);
+  expect(decorated.dependency).not.toBe(singleton);
+  expect(shared.value).toBe('shared');
+  expect(singletonTyped).toBe(singleton);
+  for (const value of [
+    found,
+    foundTyped,
+    foundExplicit,
+    optional,
+    optionalTyped,
+    optionalExplicit,
+    byKey,
+    byAlias,
+  ]) {
+    expect(value).toBe(shared);
+  }
+  expect(made.value).toBe(1);
+  expect(madeTyped.value).toBe('factory');
+  expect(loaded.value).toBe(2);
+  expect(loadedTyped.value).toBe('lazy');
+  if (false) {
+    // @ts-expect-error The generic constructor requires an argument.
+    inject(Box);
+    // @ts-expect-error The specialized constructor expects a string.
+    inject(Box<string>, 1);
+    // @ts-expect-error The specialized scoped constructor expects a string.
+    inject.scoped(Box<string>, 1);
+    // @ts-expect-error Singleton constructors cannot require arguments.
+    inject.singleton(Box);
+    // @ts-expect-error The factory requires an argument.
+    factory();
+    // @ts-expect-error The specialized factory expects a string.
+    factoryTyped(1);
+    // @ts-expect-error The lazy factory requires an argument.
+    lazy();
+    // @ts-expect-error The specialized lazy factory expects a string.
+    lazyTyped(1);
+    // @ts-expect-error The token fixes Box's value type to string.
+    inject.get<Box<number>>(key);
+    // @ts-expect-error The shared token also fixes the value type.
+    inject.optional<Box<number>>(alias);
   }
 });
 
@@ -433,7 +709,7 @@ test('a failed shared service rolls back its own work and can retry without clos
   class Service {
     session = inject.singleton(Session);
     ngOnDestroy = dispose;
-    constructor() {
+    constructor(readonly name: string) {
       forms.push(inject(Cart));
       inject.get(Injector).onDestroy(sharedCleanup);
       autorun(() => events.push(source.get()));
@@ -442,7 +718,7 @@ test('a failed shared service rolls back its own work and can retry without clos
       if (!ready) throw Error('not ready');
     }
   }
-  const start = () => root.run(() => inject.scoped(Service));
+  const start = () => root.run(() => inject.scoped(Service, 'shared'));
   expect(start).toThrow('not ready');
   expect(dispose).toHaveBeenCalledOnce();
   expect(forms[0].owner.destroyed).toBe(true);
@@ -451,7 +727,9 @@ test('a failed shared service rolls back its own work and can retry without clos
   source.set(1);
   expect(events).toEqual([0]);
   ready = true;
-  expect(start().session).toBe(root.get(Session));
+  const service = start();
+  expect(service.session).toBe(root.get(Session));
+  expect(service.name).toBe('shared');
   source.set(2);
   root.destroy();
   expect(events).toEqual([0, 1, 2]);
