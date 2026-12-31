@@ -49,8 +49,8 @@ function watch<T>(
   const owner = state[GraphKey.Context];
   let queue = owner?.[ScopeKey.Pending];
   let unregister: Lambda | undefined;
-  const cleanups: Lambda[] = [];
-  const clean = () => cleanups.length && untracked(() => disposeAll(cleanups));
+  let cleanups: Lambda[] | undefined;
+  const clean = () => cleanups?.length && untracked(() => disposeAll(cleanups!));
   const { signal, delay, scheduler } = options;
   let value: T, timer: ReturnType<typeof setTimeout>;
   // Seed reaction's previous value synchronously; autorun/when can run on invalidation.
@@ -74,7 +74,7 @@ function watch<T>(
   const stop = () => {
     queue?.delete(start);
     unregister?.();
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
     try {
       tracker.dispose();
@@ -91,7 +91,7 @@ function watch<T>(
     dispose: stop,
     onCleanup(fn: Lambda) {
       if (tracker.disposed) untracked(fn);
-      else cleanups.push(fn);
+      else (cleanups ??= []).push(fn);
     },
   };
 
@@ -118,7 +118,10 @@ function watch<T>(
 
   function run() {
     try {
-      transaction(!owner || owner.destroyed ? evaluate : () => owner.run(evaluate));
+      if (!owner || owner.destroyed) {
+        if (state[GraphKey.Batch]) evaluate();
+        else transaction(evaluate);
+      } else transaction(() => owner.run(evaluate));
     } catch (e) {
       fail(e);
     }

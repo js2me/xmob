@@ -63,7 +63,8 @@ export function enableObservableTracking(): void {
         try {
           return current.track(() => fn(previous));
         } finally {
-          if (current.sources.size && !current.disposed) bridge.reactions.add(current);
+          if ((current.hasSources ?? !!current.sources.size) && !current.disposed)
+            bridge.reactions.add(current);
           else bridge.reactions.delete(current);
         }
       },

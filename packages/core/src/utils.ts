@@ -1,13 +1,13 @@
 import { isArray } from './compare.js';
-import { isObservable, lookup } from './metadata.js';
+import { lookup, rootAtom } from './metadata.js';
 import type { IComputedValue } from './computed.js';
-import { Atom, isAtom, runInAction } from './graph.js';
-import { AtomKey, GraphKey, state, defineProperty } from './shared.js';
+import { isAtom, runInAction } from './graph.js';
+import { AtomKey, GraphKey, state, defineProperty, getPrototypeOf } from './shared.js';
 
 // Only non-proxied observable objects need explicit enumeration tracking.
 function observeKeys<T>(target: T): T {
   const fields = state[GraphKey.Active] && lookup(target);
-  if (fields && !fields.proxy) (fields.root ??= new Atom())[AtomKey.Read]();
+  if (fields && !fields.proxy) rootAtom(fields)[AtomKey.Read]();
   return target;
 }
 
@@ -64,34 +64,68 @@ export function remove(target: any, key: any): void {
   else delete target[key];
 }
 
+const enumerable = Object.prototype.propertyIsEnumerable;
+const nativeArray = Array;
+const objectPrototype = Object.prototype;
 export function toJS<T>(value: IComputedValue<T>): T;
 export function toJS<T>(value: T): T;
 export function toJS<T>(value: T): T {
   const seen = new Map();
   const copy = (item: any): any => {
-    if (!isObservable(item)) return item;
-    if (isAtom(item) && item.get) return copy(item.get());
-    if (seen.get(item)) return seen.get(item);
-    const result: any =
-      item instanceof Set
-        ? new Set()
-        : item instanceof Map
-          ? new Map()
-          : isArray(item)
-            ? Array(item.length)
-            : {};
+    if (item == null || (typeof item !== 'object' && typeof item !== 'function')) return item;
+    const atom = isAtom(item);
+    const fields = atom ? undefined : lookup(item);
+    if (!atom && !fields) return item;
+    if (atom && item.get) return copy(item.get());
+    const previous = seen.get(item);
+    if (previous) return previous;
+    const set = item instanceof Set;
+    const map = item instanceof Map;
+    const array = isArray(item);
+    const native = array && Array === nativeArray;
+    const result: any = set ? new Set() : map ? new Map() : array ? Array(item.length) : {};
     seen.set(item, result);
-    for (const [k, v] of isArray(item) ? Object.entries(item) : entries(item)) {
-      if (item instanceof Set) result.add(copy(v));
-      else if (item instanceof Map) result.set(k, copy(v));
+    let pairs: [any, any][];
+    if (set || map) pairs = [...item.entries()];
+    else if (fields && fields.view === item) {
+      // The array proxy only wraps lowercase method names. Other keys read the same
+      // backing property with the original receiver, then track the root atom.
+      const source = fields.proxy!;
+      const root = state[GraphKey.Active] ? rootAtom(fields) : fields.root;
+      root?.[AtomKey.Read]();
+      const names = Object.getOwnPropertyNames(source);
+      // Compact the dense native key list in place: no extra array or inherited index setters.
+      pairs = names as unknown as [any, any][];
+      let count = 0;
+      for (let i = 0; i < names.length; i++) {
+        const key = names[i];
+        if (!enumerable.call(source, key)) continue;
+        const direct = !array || key < 'a';
+        const value = direct ? Reflect.get(source, key, item) : (item as any)[key];
+        if (array && direct) root?.[AtomKey.Read]();
+        pairs[count++] = [key, value];
+      }
+      pairs.length = count;
+    } else pairs = Object.entries(array ? item : observeKeys(item));
+    for (const [k, v] of pairs) {
+      if (set) result.add(copy(v));
+      else if (map) result.set(k, copy(v));
       else {
-        // Avoid invoking inherited setters such as __proto__.
-        defineProperty(result, k as PropertyKey, {
-          value: copy(v),
-          writable: true,
-          configurable: true,
-          enumerable: true,
-        });
+        const value = copy(v);
+        // Only use assignment on ordinary outputs without an inherited property.
+        // Recheck the array prototype after recursive getters have run.
+        if (
+          (!array || (native && getPrototypeOf(nativeArray.prototype) === objectPrototype)) &&
+          !(k in result)
+        )
+          result[k] = value;
+        else
+          defineProperty(result, k as PropertyKey, {
+            value,
+            writable: true,
+            configurable: true,
+            enumerable: true,
+          });
       }
     }
     return result;

@@ -1,7 +1,14 @@
-import { Atom, type KeyedAtom, runInAction, transaction } from './graph.js';
-import { type Fields, fieldsKey, administration, changeKey, trackKeys } from './metadata.js';
+import { Atom, type KeyedAtom, runInAction, state, transaction } from './graph.js';
+import {
+  type Fields,
+  fieldsKey,
+  administration,
+  changeKey,
+  observeKey,
+  trackKeys,
+} from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
-import { isFunction, AtomKey, hasOwn, getPrototypeOf } from './shared.js';
+import { isFunction, AtomKey, GraphKey, hasOwn, getPrototypeOf } from './shared.js';
 
 export type IObservableMapInitialValues<K, V> = Iterable<readonly [K, V]> | Record<string, V>;
 export type IObservableSetInitialValues<T> = Iterable<T>;
@@ -23,30 +30,29 @@ export class ObservableMap<K, V> extends Map<K, V> {
   }
 
   override get(key: K) {
-    this.#all.reportObserved(this[fieldsKey], key);
+    if (state[GraphKey.Active]) this.#all.reportObserved(this[fieldsKey], key);
     return super.get(key);
   }
 
   override has(key: K) {
-    this.#keysAtom.reportObserved(administration(this.#keysAtom), key);
+    observeKey(this.#keysAtom, key);
     return super.has(key);
   }
 
-  #changed(key: K, keys: boolean) {
-    transaction(() => {
-      const fields = this[fieldsKey];
-      const entry = fields.get(key);
-      entry?.reportChanged();
-      if (keys) {
-        // An old lookup must not release the entry created by a later insertion.
-        if (entry) {
-          entry[AtomKey.Release] = undefined;
-          fields.delete(key);
-        }
-        changeKey(this.#keysAtom, key);
+  #changed(key: K, keys: boolean): void {
+    if (!state[GraphKey.Batch]) return transaction(() => this.#changed(key, keys));
+    const fields = this[fieldsKey];
+    const entry = fields.get(key);
+    entry?.reportChanged();
+    if (keys) {
+      // An old lookup must not release the entry created by a later insertion.
+      if (entry) {
+        entry[AtomKey.Release] = undefined;
+        fields.delete(key);
       }
-      this.#all.reportChanged();
-    });
+      changeKey(this.#keysAtom, key);
+    }
+    this.#all.reportChanged();
   }
 
   override set(key: K, value: V) {
@@ -239,6 +245,26 @@ const nativeMethods = new Map<PropertyKey, Function>(
   ].map((key) => [key, prototype[key as keyof typeof prototype] as Function]),
 );
 
+const nativeArray = Array;
+const nativeIsArray = Array.isArray;
+const nativeMap = nativeMethods.get('map')!;
+const nativeSlice = prototype.slice;
+const descriptor = Object.getOwnPropertyDescriptor;
+const speciesGetter = descriptor(nativeArray, Symbol.species)?.get;
+const intrinsic = (value: unknown, name: string) =>
+  isFunction(value) &&
+  Function.prototype.toString.call(value) === `function ${name}() { [native code] }`;
+const canProveNativeArray =
+  intrinsic(nativeArray, 'Array') &&
+  intrinsic(nativeIsArray, 'isArray') &&
+  intrinsic(nativeMap, 'map') &&
+  intrinsic(nativeSlice, 'slice') &&
+  intrinsic(speciesGetter, 'get [Symbol.species]') &&
+  getPrototypeOf(Reflect.apply(nativeMap, { length: 0 }, [() => undefined])) === prototype;
+const defaultSpecies = () => descriptor(nativeArray, Symbol.species)?.get === speciesGetter;
+const setPrototypeOf = Object.setPrototypeOf;
+const { min, max, trunc } = Math;
+
 export function array<T = any>(
   initial: readonly T[] = [],
   options?: CreateObservableOptions,
@@ -254,10 +280,53 @@ export function array<T = any>(
     prototype.map === nativeMethods.get('map') &&
     prototype;
   const convert = (v: T) => enhance(v, options);
-  const items = initial.map(convert);
+  const map = initial.map;
+  let sliceSafe = false;
+  let items: T[];
+  if (nativePrototype && canProveNativeArray && map === nativeMap && nativeIsArray(initial)) {
+    // Match native LengthOfArrayLike before ArraySpeciesCreate, including a
+    // proxy's coercion and constructor getter. Don't invoke either twice.
+    const length = min(Number.MAX_SAFE_INTEGER, max(0, trunc(+initial.length) || 0));
+    nativeIsArray(initial);
+    const ctor = initial.constructor;
+    if (ctor === undefined || (ctor === nativeArray && defaultSpecies())) {
+      // The intrinsic map allocates in this Array's realm. A fresh result
+      // is unexposed; null prototype makes writes CreateDataProperty-equivalent.
+      items = new nativeArray(length);
+      setPrototypeOf(items, null);
+      sliceSafe = true;
+      for (let i = 0; i < length; i++) {
+        if (i in initial) items[i] = convert(initial[i]);
+        else sliceSafe = false;
+      }
+      setPrototypeOf(items, prototype);
+    } else {
+      // Use the native species algorithm for exotic constructors. The fresh
+      // facade avoids invariants if the input was frozen during coercion.
+      items = Reflect.apply(
+        map,
+        new Proxy([], {
+          get(_, key) {
+            return key === 'length'
+              ? length
+              : key === 'constructor'
+                ? ctor
+                : Reflect.get(initial, key, initial);
+          },
+          has(_, key) {
+            return key in initial;
+          },
+        }),
+        [convert],
+      );
+    }
+  } else items = Reflect.apply(map, initial, [convert]);
+  // Revoke the dense-data proof before paths that expose or mutate the backing receiver.
+  let sliceWrapper: Function | undefined;
 
   const replace = (values: readonly T[]) =>
     runInAction(() => {
+      sliceSafe = false;
       // Snapshot for replace(self); indexed copies avoid argument limits.
       const next = [...values];
       let count: number;
@@ -283,71 +352,114 @@ export function array<T = any>(
       if (key === 'replace') return replace;
       if (key === 'remove')
         return (value: T) => {
+          sliceSafe = false;
           const index = target.indexOf(value);
           return index >= 0 && !!result.splice(index, 1);
         };
       const value = Reflect.get(target, key, receiver);
-      if (key === fieldsKey) return value;
-      // Only native push/shift can bypass the proxy; conversion may mutate the array.
-      if (mutators.has(key as string))
-        return (...args: T[]) =>
-          runInAction(() => {
+      if (key === fieldsKey) {
+        sliceSafe = false;
+        return value;
+      }
+      // Only lowercase string method names can need wrappers; ordinary index reads do not.
+      if (typeof key === 'string' && key >= 'a') {
+        if (
+          key === 'slice' &&
+          value === nativeSlice &&
+          (sliceSafe || sliceWrapper) &&
+          !hasOwn(target, key)
+        ) {
+          // Retrieving a method is observable, even if it is never invoked.
+          atom[AtomKey.Read]();
+          return (sliceWrapper ??= {
+            slice(this: T[], start?: number, end?: number) {
+              const reader = state[GraphKey.Active];
+              if (
+                this === result &&
+                sliceSafe &&
+                atom.version === 0 &&
+                (!reader || (atom[AtomKey.Live] && !reader.capture)) &&
+                (start === undefined || typeof start === 'number') &&
+                (end === undefined || typeof end === 'number') &&
+                getPrototypeOf(items) === prototype &&
+                !hasOwn(items, 'constructor') &&
+                descriptor(prototype, 'constructor')?.value === nativeArray &&
+                defaultSpecies()
+              ) {
+                atom[AtomKey.Read]();
+                return Reflect.apply(nativeSlice, target, [start, end]);
+              }
+              return Reflect.apply(nativeSlice, this, arguments);
+            },
+          }.slice);
+        }
+        // Only native push/shift can bypass the proxy; conversion may mutate the array.
+        if (mutators.has(key))
+          return (...args: T[]) =>
+            runInAction(() => {
+              if (
+                value &&
+                value === nativeMethods.get(key) &&
+                receiver === result &&
+                (key === 'push'
+                  ? (args = nativeMethods.get('map')!.call(args, convert)).length
+                  : target.length) &&
+                nativePrototype === getPrototypeOf(items) &&
+                !prototype.length &&
+                Object.isExtensible(items)
+              ) {
+                atom.reportChanged();
+                return value.apply(target, args);
+              }
+              return value.apply(receiver, args);
+            });
+        // Track once and pass the proxy to callbacks; other call forms use the native path.
+        if (value && nativePrototype && value === nativeMethods.get(key))
+          return (wrappers[key] ??= function (this: T[], callback: Function, arg?: unknown) {
             if (
-              value &&
-              value === nativeMethods.get(key) &&
-              receiver === result &&
-              (key === 'push'
-                ? (args = nativeMethods.get('map')!.call(args, convert)).length
-                : target.length) &&
+              this === result &&
               nativePrototype === getPrototypeOf(items) &&
               !prototype.length &&
-              Object.isExtensible(items)
+              isFunction(callback) &&
+              (key === 'reduce' ? arguments.length > 1 : arg === undefined)
             ) {
-              atom.reportChanged();
-              return value.apply(target, args);
-            }
-            return value.apply(receiver, args);
-          });
-      // Track once and pass the proxy to callbacks; other call forms use the native path.
-      if (value && nativePrototype && value === nativeMethods.get(key))
-        return (wrappers[key as string] ??= function (
-          this: T[],
-          callback: Function,
-          arg?: unknown,
-        ) {
-          if (
-            this === result &&
-            nativePrototype === getPrototypeOf(items) &&
-            !prototype.length &&
-            isFunction(callback) &&
-            (key === 'reduce' ? arguments.length > 1 : arg === undefined)
-          ) {
-            atom[AtomKey.Read]();
-            if (key === 'reduce')
-              return value.call(
-                target,
-                (a: unknown, item: T, i: number) => callback(a, item, i, result),
-                arg,
+              sliceSafe = false;
+              atom[AtomKey.Read]();
+              if (key === 'reduce')
+                return value.call(
+                  target,
+                  (a: unknown, item: T, i: number) => callback(a, item, i, result),
+                  arg,
+                );
+              return value.call(target, (item: T, i: number, _array: T[]) =>
+                callback(item, i, result),
               );
-            return value.call(target, (item: T, i: number, _array: T[]) =>
-              callback(item, i, result),
-            );
-          }
-          return value.apply(this, arguments);
-        });
+            }
+            return value.apply(this, arguments);
+          });
+      }
       atom[AtomKey.Read]();
       return value;
     },
     set(target, key, value) {
       if (hasOwn(target, key) && value === (target as any)[key]) return true;
+      sliceSafe = false;
       if (!Reflect.set(target, key, convert(value))) return false;
       atom.reportChanged();
       return true;
     },
     // Custom index getters must receive the proxy as their receiver.
     defineProperty(target, key, descriptor) {
-      nativePrototype = false;
+      sliceSafe = nativePrototype = false;
       return Reflect.defineProperty(target, key, descriptor);
+    },
+    setPrototypeOf(target, value) {
+      sliceSafe = false;
+      return Reflect.setPrototypeOf(target, value);
+    },
+    getOwnPropertyDescriptor(target, key) {
+      if (key === fieldsKey) sliceSafe = false;
+      return Reflect.getOwnPropertyDescriptor(target, key);
     },
   }) as IObservableArray<T>;
 
