@@ -5,11 +5,13 @@ import ts from 'typescript';
 // Use the declarations that an editor sees in the installed consumer.
 const file = resolve('model-completions.ts');
 const source = `import { component, inject } from '@xmob/core';
-@inject.model()
-class Session {}
-@inject.model({})
-class AppModel {}
-const App = component(AppModel, () => 'ready');`;
+class Cart {
+  constructor(readonly id: string) {}
+}
+class AppModel {
+  cart = inject.scoped(Cart, 'current');
+}
+const App = component(AppModel, () => 'ready', {});`;
 const service = ts.createLanguageService({
   getCurrentDirectory: ts.sys.getCurrentDirectory,
   fileExists: ts.sys.fileExists,
@@ -42,6 +44,7 @@ function checkCompletions(prefix, names) {
     const item = service.getCompletionEntryDetails(file, position, name, {}, undefined, {});
     assert.ok(item?.documentation?.length, `Missing description for ${name}`);
   }
+  return list.entries;
 }
 
 try {
@@ -49,15 +52,27 @@ try {
     service.getSemanticDiagnostics(file).map((d) => d.messageText),
     [],
   );
-  checkCompletions('@inject.', ['model']);
-  checkCompletions('@inject.model({', ['injector', 'providers']);
+  const injection = checkCompletions('inject.', ['scoped']);
+  assert.ok(
+    injection.some((entry) => entry.name === 'get'),
+    'Missing inject.get',
+  );
+  assert.ok(
+    !injection.some((entry) => entry.name === 'model'),
+    'Removed decorator is suggested',
+  );
+  checkCompletions("component(AppModel, () => 'ready', {", [
+    'injector',
+    'providers',
+    'fallback',
+  ]);
   const info = service.getQuickInfoAtPosition(file, source.indexOf('component('));
   const example = info?.tags?.find((tag) => tag.name === 'example');
   assert.match(
     ts.displayPartsToString(example?.text),
-    /@inject\.model\(\{ injector: root, providers: \[Cart\] \}\)/,
+    /component\(AppModel, view, \{ injector: root, providers: \[Cart\] \}\)/,
   );
-  console.log('Model decorator completions and component example passed');
+  console.log('Scoped injection, component options completions and component example passed');
 } finally {
   service.dispose();
 }
