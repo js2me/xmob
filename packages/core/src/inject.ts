@@ -15,6 +15,14 @@ type Owned<C extends Model> = InstanceType<C> & Disposable;
 type Stage = () => Injector;
 type Loader<C extends Model> = () => Promise<C | { default: C }>;
 
+const construct = <T, Args extends any[]>(
+  Class: new (...args: Args) => T,
+  args: Args,
+): Type<T> & (() => T) =>
+  function () {
+    return new Class(...args);
+  } as Type<T> & (() => T);
+
 // Keep speculative JSX injections detached until the view commits.
 function create<C extends Model>(
   parent: Injector,
@@ -23,17 +31,18 @@ function create<C extends Model>(
   stage?: Stage,
 ): Owned<C> {
   // Allow recursive models with constructor inputs, e.g. tree nodes.
-  if (!args.length) {
+  const empty = !args.length;
+  if (empty) {
     for (let scope: Injector | undefined = parent; scope; scope = scope.parent) {
       if (scope[ScopeKey.Constructing] === Class) fail(10, Class);
     }
   }
   const owner = stage ? stage() : parent.createChild();
-  if (!args.length) owner[ScopeKey.Constructing] = Class;
+  if (empty) owner[ScopeKey.Constructing] = Class;
   const queue = !stage && parent[ScopeKey.Pending];
   if (queue) owner[ScopeKey.Pending] = new Set();
   try {
-    owner.provide([{ provide: Class, useFactory: () => new Class(...args) }]);
+    owner.provide([{ provide: Class, useFactory: construct(Class, args) }]);
     // Resolve in the child, not the caller's potentially different pending context.
     const model = owner.run(() => owner.get(Class));
     // The child owns the original disposer; using closes it without double cleanup.
@@ -66,16 +75,16 @@ export function bindInjection(
   afterRead?: () => void,
   stage?: Stage,
 ) {
-  function read<T>(
+  const read = <T>(
     token: Token<T>,
     options?: InjectOptions,
     register?: Type<T>,
     owner = context(),
-  ) {
+  ) => {
     const value = (owner.get as Lookup)(token, options, queue, register);
     afterRead?.();
     return value;
-  }
+  };
 
   return Object.assign(
     <C extends Model>(Class: C, ...args: ConstructorParameters<C>) =>
@@ -94,10 +103,14 @@ export function bindInjection(
         Class: new (...args: Args) => T,
         ...args: NoInfer<Args>
       ): T {
-        // Preserve the class token and class-provider lifecycle.
-        return read(Class, {}, function () {
-          return new Class(...args);
-        } as unknown as Type<T>) as T;
+        return read(Class, {}, construct(Class, args)) as T;
+      },
+      /** Register a local class provider without constructing it. */
+      provide<T, Args extends any[] = []>(
+        Class: new (...args: Args) => T,
+        ...args: NoInfer<Args>
+      ): void {
+        context()[ScopeKey.Register](Class, construct(Class, args));
       },
       /** Resolve the class once per root, including a separate root for each SSR request. */
       singleton<T>(Class: Type<T>): T {

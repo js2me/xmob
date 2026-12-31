@@ -9,7 +9,12 @@ class Cart {
   constructor(readonly id: string) {}
 }
 class AppModel {
-  cart = inject.scoped(Cart, 'current');
+  constructor() {
+    inject.provide(Cart, 'current');
+  }
+  get cart() {
+    return inject.get(Cart);
+  }
 }
 const App = component(AppModel, () => 'ready', {});`;
 const service = ts.createLanguageService({
@@ -52,7 +57,7 @@ try {
     service.getSemanticDiagnostics(file).map((d) => d.messageText),
     [],
   );
-  const injection = checkCompletions('inject.', ['scoped']);
+  const injection = checkCompletions('inject.', ['scoped', 'provide']);
   assert.ok(
     injection.some((entry) => entry.name === 'get'),
     'Missing inject.get',
@@ -72,7 +77,7 @@ try {
     ts.displayPartsToString(example?.text),
     /component\(AppModel, view, \{ injector: root, providers: \[Cart\] \}\)/,
   );
-  console.log('Scoped injection, component options completions and component example passed');
+  console.log('Scoped and lazy provider injection, component options and example passed');
 } finally {
   service.dispose();
 }

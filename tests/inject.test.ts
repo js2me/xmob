@@ -5,6 +5,7 @@ import {
   createInjector,
   getCurrentInjector,
   inject,
+  Injectable,
   Injector,
   observable,
   reaction,
@@ -196,6 +197,180 @@ test('scoped takes constructor arguments once per scope and preserves the class 
   second.destroy();
   expect(stopped).toHaveBeenCalledTimes(3);
   expect(disposed).toHaveBeenCalledTimes(3);
+});
+
+test('provide registers a local class lazily with typed constructor arguments', () => {
+  using root = createInjector();
+  const constructed = vi.fn();
+  const mounted = vi.fn();
+  const stopped = vi.fn();
+  const disposed = vi.fn();
+  class TodoStore {
+    owner = inject.get(Injector);
+    constructor(
+      readonly listId: number,
+      readonly limit = 20,
+    ) {
+      expect(new.target).toBe(TodoStore);
+      constructed(listId, limit);
+    }
+    onMount(signal: AbortSignal) {
+      expect(inject.get(TodoStore)).toBe(this);
+      mounted(this, signal);
+      return () => stopped(this);
+    }
+    [Symbol.dispose]() {
+      disposed(this);
+    }
+  }
+  class TodoAppVM {
+    constructor(props: { listId: number }) {
+      const result = inject.provide(TodoStore, props.listId, 5);
+      expectTypeOf(result).toEqualTypeOf<void>();
+      expect(result).toBeUndefined();
+      inject.provide(TodoStore, 99);
+    }
+  }
+  class TodoListVM {
+    store = inject.get(TodoStore);
+  }
+  root.run(() => inject.provide(TodoStore, 0));
+  const first = createModel(TodoAppVM, { listId: 1 }, { injector: root });
+  const second = createModel(TodoAppVM, { listId: 2 }, { injector: root });
+  const unused = createModel(TodoAppVM, { listId: 3 }, { injector: root });
+  expect(constructed).not.toHaveBeenCalled();
+  expect(mounted).not.toHaveBeenCalled();
+
+  const list = first.injector.run(() => inject(TodoListVM));
+  const store = list.store;
+  expect(store).toBeInstanceOf(TodoStore);
+  expect(store.listId).toBe(1);
+  expect(store.limit).toBe(5);
+  expect(store.owner).toBe(first.injector);
+  expect(first.injector.run(() => inject.scoped(TodoStore, 99))).toBe(store);
+  first.injector.run(() => inject.provide(TodoStore, 99));
+  expect(first.injector.get(TodoStore)).toBe(store);
+  expect(second.injector.get(TodoStore).listId).toBe(2);
+  expect(root.get(TodoStore).listId).toBe(0);
+  expect(constructed.mock.calls).toEqual([
+    [1, 5],
+    [2, 5],
+    [0, 20],
+  ]);
+  expect(mounted).toHaveBeenCalledTimes(3);
+
+  unused.destroy();
+  expect(disposed).not.toHaveBeenCalled();
+  first.destroy();
+  expect(stopped.mock.calls).toEqual([[store]]);
+  expect(disposed.mock.calls).toEqual([[store]]);
+  second.destroy();
+  root.destroy();
+  expect(stopped).toHaveBeenCalledTimes(3);
+  expect(disposed).toHaveBeenCalledTimes(3);
+  expect(() => inject.provide(TodoStore, 1)).toThrow('context');
+});
+
+test('provide preserves unresolved mock providers and does not instantiate either service', () => {
+  const real = vi.fn();
+  const mocked = vi.fn();
+  class Store {
+    constructor(readonly id: number) {
+      real();
+    }
+  }
+  class MockStore {
+    readonly id = 42;
+    constructor() {
+      mocked();
+    }
+  }
+  class Page {
+    constructor(props: { id: number }) {
+      inject.provide(Store, props.id);
+      inject.provide(Store, 99);
+    }
+  }
+  const page = createModel(
+    Page,
+    { id: 1 },
+    {
+      providers: [{ provide: Store, useClass: MockStore }],
+    },
+  );
+  expect(real).not.toHaveBeenCalled();
+  expect(mocked).not.toHaveBeenCalled();
+  const child = page.injector.createChild();
+  const store = child.run(() => inject.get(Store));
+  expect(store).toBeInstanceOf(MockStore);
+  expect(child.get(Store)).toBe(store);
+  expect(page.injector.run(() => inject.scoped(Store, 99))).toBe(store);
+  expect(mocked).toHaveBeenCalledOnce();
+  expect(real).not.toHaveBeenCalled();
+  page.destroy();
+});
+
+test('provide retains root defaults and rejects a released context', () => {
+  const constructed = vi.fn();
+  @Injectable({ providedIn: 'root' })
+  class Service {
+    constructor(readonly value = 1) {
+      constructed(value);
+    }
+  }
+  const root = createInjector();
+  const child = root.createChild();
+  root.run(() => inject.provide(Service, 2));
+  child.run(() => inject.provide(Service, 3));
+  expect(constructed).not.toHaveBeenCalled();
+  expect(root.get(Service).value).toBe(1);
+  expect(child.get(Service).value).toBe(3);
+  child.run(() => {
+    child.destroy();
+    expect(() => inject.provide(Service)).toThrow('destroyed');
+  });
+  root.destroy();
+});
+
+test('lazy providers in prepared models start only when the owner commits', () => {
+  using root = createInjector();
+  const log: string[] = [];
+  class Store {
+    constructor(readonly name: string) {
+      log.push('construct ' + name);
+      autorun(() => log.push('watch ' + name));
+    }
+    onMount() {
+      log.push('start ' + this.name);
+      return () => log.push('stop ' + this.name);
+    }
+  }
+  class Page {
+    constructor(props: { name: string }) {
+      inject.provide(Store, props.name);
+    }
+  }
+  const prepare = (name: string) =>
+    createModel(Page, { name }, { injector: root, deferred: true });
+  const unused = prepare('unused');
+  unused.destroy();
+  const discarded = prepare('discarded');
+  discarded.injector.get(Store);
+  discarded.destroy();
+  const page = prepare('committed');
+  expect(log).toEqual(['construct discarded']);
+  const store = page.injector.get(Store);
+  expect(log).toEqual(['construct discarded', 'construct committed']);
+  page.injector.activate();
+  expect(log).toEqual([
+    'construct discarded',
+    'construct committed',
+    'watch committed',
+    'start committed',
+  ]);
+  expect(page.injector.get(Store)).toBe(store);
+  page.destroy();
+  expect(log.at(-1)).toBe('stop committed');
 });
 
 test('scoped constructor args do not replace existing provider overrides', () => {
@@ -531,6 +706,11 @@ test('constructor tuples and return types survive both factories and module shap
   expectTypeOf(scoped).toEqualTypeOf<Product>();
   expect(scoped.currency).toBe('GBP');
   expectTypeOf(root.run(() => inject.scoped<Cart>(Cart))).toEqualTypeOf<Cart>();
+  expectTypeOf(root.run(() => inject.provide(Product, { id: 3 }, 'GBP'))).toEqualTypeOf<void>();
+  expectTypeOf(root.run(() => inject.provide(Cart))).toEqualTypeOf<void>();
+  expectTypeOf(
+    root.run(() => inject.provide<Product, [{ id: number }, string?]>(Product, { id: 3 })),
+  ).toEqualTypeOf<void>();
   if (false) {
     // @ts-expect-error Missing required parameter.
     inject(Product);
@@ -542,6 +722,14 @@ test('constructor tuples and return types survive both factories and module shap
     inject.scoped(Product, { id: 1 }, 'EUR', false);
     // @ts-expect-error A lookup token cannot be constructed.
     inject.scoped(showDialog);
+    // @ts-expect-error Missing required provider constructor parameter.
+    inject.provide(Product);
+    // @ts-expect-error The provider expects a numeric id.
+    inject.provide(Product, { id: '1' });
+    // @ts-expect-error Too many provider constructor parameters.
+    inject.provide(Product, { id: 1 }, 'EUR', false);
+    // @ts-expect-error A lookup token cannot be constructed.
+    inject.provide(showDialog);
     // @ts-expect-error Product has a required parameter.
     inject.singleton(Product);
     // @ts-expect-error A lookup token cannot be constructed.

@@ -33,7 +33,7 @@ root.destroy();
 
 ## Où enregistrer un service {#register-providers}
 
-Pour créer une instance de `Service` par [modèle de composant](models.md#choose-a-factory-lifetime), appelez `inject.scoped(Service)` dans un champ ou le constructeur. Il enregistre et résout le service dans l’injecteur courant, sauf si un fournisseur y est déjà enregistré. Les descendants retrouvent la même instance avec `inject.get(Service)`.
+Pour créer une instance de `Service` par [modèle de composant](models.md#choose-a-factory-lifetime), appelez `inject.scoped(Service)` dans un champ ou le constructeur. Il enregistre et résout le service dans l’injecteur courant, sauf si un fournisseur y est déjà enregistré. Les descendants retrouvent la même instance avec `inject.get(Service)`. Utilisez `inject.provide(Service, ...args)` pour un enregistrement différé si seuls les descendants ont besoin du service.
 
 Pour définir explicitement la portée, `component` et `createModel` acceptent les options `injector` et `providers`. Ces fournisseurs utilisent le même format que `createInjector()` et sont enregistrés avant l’initialisation du modèle. Pour remplacer des dépendances dans un test, utilisez les options de [`createModel`](api/create-model.md#parameters).
 

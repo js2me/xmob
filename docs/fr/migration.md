@@ -116,7 +116,7 @@ React et Solid utilisent tous deux `component(Model, view)` depuis `@xmob/core`.
 
 Déclarez les services locaux partagés avec `inject.scoped(Service, ...args)` dans une classe de modèle ordinaire. Pour configurer explicitement la portée, passez `{ injector: root, providers: [Images] }` à [`component`](api/component.md#parameters-and-result). Le troisième argument accepte également [`fallback`](api/component.md#fallback).
 
-Lors d’une mise à jour depuis une version avec `@inject.model`, supprimez le décorateur : déplacez l’injecteur parent et les fournisseurs explicites dans les options de `component` ou `createModel`, ou utilisez `inject.scoped` pour les classes de service locales. Pour les modèles créés par `inject`, `inject.factory` ou `inject.lazy`, enregistrez les jetons supplémentaires dans l’injecteur courant du modèle avant leur première résolution.
+Lors d’une mise à jour depuis une version avec `@inject.model`, supprimez le décorateur : déplacez l’injecteur parent et les fournisseurs explicites dans les options de `component` ou `createModel`, ou utilisez `inject.scoped` pour les classes de service locales. Pour les modèles créés par `inject`, `inject.factory` ou `inject.lazy`, enregistrez les jetons supplémentaires dans l’injecteur courant du modèle avant leur première résolution. Utilisez plutôt `inject.provide(Service, ...args)` si seuls les descendants en ont besoin.
 
 Lors de la mise à jour de xmob, remplacez les recherches `inject(Token)` par `inject.get(Token)` ou `inject.optional(Token)`. Remplacez `inject(DestroyRef)` par `inject.get(Injector)`. Mettez à jour le cœur, l’adaptateur et le plugin Vite ensemble.
 

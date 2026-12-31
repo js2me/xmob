@@ -49,6 +49,7 @@ export const enum AnnotationKey {
 export const enum ScopeKey {
   Start = 'a',
   Recipe = 'r',
+  Register = 'p',
   Scopes = 'c',
   Constructing = 'm',
   Pending = 't',

@@ -116,7 +116,7 @@ React と Solid はどちらも `@xmob/core` の `component(Model, view)` を使
 
 普通のモデルクラス内で `inject.scoped(Service, ...args)` を使ってローカルの共有サービスを登録します。スコープを明示的に設定する場合は [`component`](api/component.md#parameters-and-result) に `{ injector: root, providers: [Images] }` を渡します。第 3 引数には [`fallback`](api/component.md#fallback) も指定できます。
 
-`@inject.model` があったバージョンから更新する場合はデコレーターを削除し、親インジェクターと明示的なプロバイダーを `component` または `createModel` のオプションに移すか、ローカルのサービスクラスに `inject.scoped` を使います。`inject`、`inject.factory`、`inject.lazy` で作成するモデルでは追加のトークンを最初の参照前にモデルの現在のインジェクターへ登録します。
+`@inject.model` があったバージョンから更新する場合はデコレーターを削除し、親インジェクターと明示的なプロバイダーを `component` または `createModel` のオプションに移すか、ローカルのサービスクラスに `inject.scoped` を使います。`inject`、`inject.factory`、`inject.lazy` で作成するモデルでは追加のトークンを最初の参照前にモデルの現在のインジェクターへ登録します。 子孫コンポーネントのみがサービスを必要とする場合は、代わりに `inject.provide(Service, ...args)` を使います。
 
 xmob を更新する際は、既存の検索用の `inject(Token)` を `inject.get(Token)` または `inject.optional(Token)` に変更します。`inject(DestroyRef)` は `inject.get(Injector)` に変更します。コア、アダプター、Vite プラグインを一緒に更新してください。
 

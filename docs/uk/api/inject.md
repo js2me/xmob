@@ -4,18 +4,19 @@
 
 ## Варіанти виклику inject {#models}
 
-| Виклик                                        | Результат                                               |
-| --------------------------------------------- | ------------------------------------------------------- |
-| `inject(Cart)`                                | Новий екземпляр моделі `Cart` під час кожного виклику   |
-| `inject(Product, { id })`                     | Новий екземпляр `Product` навіть за однакового `id`     |
-| `inject.singleton(Session)`                   | Один екземпляр `Session` на кореневий інжектор          |
-| `inject.scoped(Cart)`                         | Один екземпляр `Cart` на поточний інжектор              |
-| `inject.factory(Product)`                     | Синхронна фабрика нових екземплярів `Product`           |
-| `inject.lazy(() => import('./product-form'))` | Асинхронна фабрика нових екземплярів `ProductForm`      |
-| `inject.get(token, options?)`                 | Значення найближчого провайдера для `token`             |
-| `inject.optional(token, options?)`            | Результат `get` або `null`, якщо провайдера не знайдено |
-| `inject.token<string>('API_URL')`             | Новий ключ для значення типу `string`                   |
-| `inject.token.shared<string>(id)`             | Спільний ключ для однакового `id` у різних збірках      |
+| Виклик                                        | Результат                                                 |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `inject(Cart)`                                | Новий екземпляр моделі `Cart` під час кожного виклику     |
+| `inject(Product, { id })`                     | Новий екземпляр `Product` навіть за однакового `id`       |
+| `inject.singleton(Session)`                   | Один екземпляр `Session` на кореневий інжектор            |
+| `inject.scoped(Cart)`                         | Один екземпляр `Cart` на поточний інжектор                |
+| `inject.provide(Cart)`                        | Реєстрація локального провайдера без створення екземпляра |
+| `inject.factory(Product)`                     | Синхронна фабрика нових екземплярів `Product`             |
+| `inject.lazy(() => import('./product-form'))` | Асинхронна фабрика нових екземплярів `ProductForm`        |
+| `inject.get(token, options?)`                 | Значення найближчого провайдера для `token`               |
+| `inject.optional(token, options?)`            | Результат `get` або `null`, якщо провайдера не знайдено   |
+| `inject.token<string>('API_URL')`             | Новий ключ для значення типу `string`                     |
+| `inject.token.shared<string>(id)`             | Спільний ключ для однакового `id` у різних збірках        |
 
 ## Ліниве завантаження моделі {#lazy}
 
@@ -52,6 +53,28 @@ class Page {
 ```
 
 Під час ініціалізації поля кожен екземпляр `Page` отримує власний `Cart`. Вкладені компоненти можуть отримати той самий екземпляр через `inject.get(Cart)`. Уже зареєстрований у поточному інжекторі провайдер має пріоритет.
+
+Якщо сервіс потрібен лише вкладеним компонентам, викликайте `inject.provide(Class, ...args)` у конструкторі батьківської моделі замість збереження зайвого екземпляра.
+
+```ts
+import { inject } from '@xmob/core';
+
+class TodoStore {
+  constructor(readonly listId: number) {}
+}
+
+class TodoAppVM {
+  constructor(props: { listId: number }) {
+    inject.provide(TodoStore, props.listId);
+  }
+}
+
+class TodoListVM {
+  store = inject.get(TodoStore);
+}
+```
+
+Перший виклик `inject.get(TodoStore)` створить сховище із зареєстрованими аргументами. `inject.provide` повертає `void`; повторна реєстрація зберігає перший локальний провайдер, зокрема підміну в тестах. Як і з `inject.scoped`, за сервіс та його звільнення відповідає поточний інжектор.
 
 Для явного налаштування області передайте [`injector` і `providers`](/uk/models.md#component-options) у параметрах `component` або `createModel`. Локальні провайдери реєструються до ініціалізації полів і виклику конструктора моделі.
 

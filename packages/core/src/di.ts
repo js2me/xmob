@@ -135,12 +135,18 @@ export class Injector implements Disposable {
     }
   }
 
+  /** @internal Register a fallback without resolving it. */
+  [ScopeKey.Register]<T>(token: Token<T>, register: Type<T>) {
+    (this.get as Lookup)(token, {}, null, register);
+  }
+
   get<T>(token: Token<T>, options?: InjectOptions & { optional?: false }): T;
   get<T>(token: Token<T>, options?: InjectOptions): T | null;
   get<T>(
     token: Token<T>,
     options: InjectOptions = {},
-    queue = state[GraphKey.Context]?.[ScopeKey.Pending] ?? this[ScopeKey.Pending],
+    queue: Setup | null | undefined = state[GraphKey.Context]?.[ScopeKey.Pending] ??
+      this[ScopeKey.Pending],
     register?: Type<T>,
   ): T | null {
     assertAlive(this);
@@ -155,6 +161,7 @@ export class Injector implements Disposable {
       if (!entry && register)
         this.#definitions.set(token, (entry = { [ScopeKey.Recipe]: { useClass: register } }));
       if (entry) {
+        if (queue === null) return null;
         if (!('value' in entry))
           this.#resolve(entry, entry[ScopeKey.Recipe] || fail(10, token), queue);
         if (queue && entry[ScopeKey.Start]) queue.add(entry[ScopeKey.Start]);

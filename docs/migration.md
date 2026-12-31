@@ -116,7 +116,7 @@ Both React and Solid use `component(Model, view)` from `@xmob/core`. Define the 
 
 Declare local shared services with `inject.scoped(Service, ...args)` in an ordinary model class. Pass `{ injector: root, providers: [Images] }` to [`component`](api/component.md#parameters-and-result) when configuring the composition root explicitly. The third argument also accepts [`fallback`](api/component.md#fallback).
 
-When upgrading from a version with `@inject.model`, remove the decorator: move the parent injector and explicit providers into the options of `component` or `createModel`, or use `inject.scoped` for local class services. For models created through `inject`, `inject.factory` or `inject.lazy`, register any additional tokens in the current model injector before the first lookup.
+When upgrading from a version with `@inject.model`, remove the decorator: move the parent injector and explicit providers into the options of `component` or `createModel`, or use `inject.scoped` for local class services. For models created through `inject`, `inject.factory` or `inject.lazy`, register any additional tokens in the current model injector before the first lookup. Use `inject.provide(Service, ...args)` instead if only descendants need it.
 
 When upgrading xmob, replace existing `inject(Token)` lookups with `inject.get(Token)` or `inject.optional(Token)`. Replace `inject(DestroyRef)` with `inject.get(Injector)`. Upgrade the core, renderer and Vite plugin together.
 

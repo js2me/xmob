@@ -10,6 +10,7 @@ The current injector owns [models created with `inject`](/di.md#owned-models). D
 | `inject(Product, { id })`                     | A new `Product` instance even for the same `id`           |
 | `inject.singleton(Session)`                   | One `Session` instance per root injector                  |
 | `inject.scoped(Cart)`                         | One `Cart` instance per current injector                  |
+| `inject.provide(Cart)`                        | Register a local provider without constructing it         |
 | `inject.factory(Product)`                     | A synchronous factory for new `Product` instances         |
 | `inject.lazy(() => import('./product-form'))` | An async factory for new `ProductForm` instances          |
 | `inject.get(token, options?)`                 | The value from the nearest provider for `token`           |
@@ -52,6 +53,28 @@ class Page {
 ```
 
 Each `Page` gets its own `Cart` when the field initializes. Children can access the same instance with `inject.get(Cart)`. A provider already registered in the current injector takes precedence over the default service.
+
+When only descendants need a service, use `inject.provide(Class, ...args)` in the parent constructor instead of storing an unused instance.
+
+```ts
+import { inject } from '@xmob/core';
+
+class TodoStore {
+  constructor(readonly listId: number) {}
+}
+
+class TodoAppVM {
+  constructor(props: { listId: number }) {
+    inject.provide(TodoStore, props.listId);
+  }
+}
+
+class TodoListVM {
+  store = inject.get(TodoStore);
+}
+```
+
+The first lookup with `inject.get(TodoStore)` constructs the store using the registered arguments. `inject.provide` returns `void`; repeated registrations preserve the first local provider, including a test override. As with `inject.scoped`, the current injector owns the service and releases it when destroyed.
 
 Pass [`injector` and `providers`](/models.md#component-options) in the options of `component` or `createModel` when configuring the composition root. The optional local providers are registered before the model’s fields and constructor run.
 

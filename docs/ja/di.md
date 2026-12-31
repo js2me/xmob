@@ -33,7 +33,7 @@ root.destroy();
 
 ## サービスの登録先 {#register-providers}
 
-[コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに `Service` を作成するには、フィールドの初期化時かコンストラクターで `inject.scoped(Service)` を呼びます。現在のインジェクターにプロバイダーがなければ登録して取得します。子孫のモデルは `inject.get(Service)` で同じインスタンスを共有できます。
+[コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに `Service` を作成するには、フィールドの初期化時かコンストラクターで `inject.scoped(Service)` を呼びます。現在のインジェクターにプロバイダーがなければ登録して取得します。子孫のモデルは `inject.get(Service)` で同じインスタンスを共有できます。 子孫コンポーネントのみがサービスを必要とする場合は、`inject.provide(Service, ...args)` で遅延登録します。
 
 スコープを明示的に設定する場合、`component` と `createModel` のオプションに `injector` と `providers` を渡します。`providers` には `createInjector()` と同じ形式で指定でき、モデルの初期化前に登録されます。テストで依存先を差し替えるには [`createModel`](api/create-model.md#parameters) のオプションを使います。
 
