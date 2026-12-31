@@ -112,8 +112,7 @@ function* references(binding: Binding, react: boolean) {
     for (const ref of current.referencePaths) {
       const use = enclosingWrapper(ref);
       yield use;
-      // Only follow aliases that preserve the exact function. A wrapper call
-      // has its own identity, and a reassigned variable may be unrelated.
+      // Follow only aliases that preserve function identity, not calls or reassignments.
       if (!react || !current.constant || use.kind || use.value.key !== 'init') continue;
       const parent = use.value.parentPath;
       if (!parent?.isVariableDeclarator() || parent.node.id.type !== 'Identifier') continue;
@@ -165,8 +164,7 @@ function helperCall(value: NodePath) {
   return mapCall(value);
 }
 
-// A fallback is mounted by the renderer as its own component. Only treat the
-// property as a view when the options belong to xmob's component() call.
+// Treat fallback as a separate view only inside xmob component() options.
 function isComponentFallback(value: NodePath) {
   const field = value.parentPath;
   if (value.key !== 'value' || !field?.isObjectProperty()) return false;
@@ -238,7 +236,7 @@ function componentRole(
     !(react && markedHelper(value));
   if (!candidate && (!react || !id)) return false;
 
-  // A lowercase helper can supply JSX to a caller but cannot acquire hooks.
+  // Lowercase JSX helpers cannot acquire React hooks.
   const annotation = id?.typeAnnotation;
   const typed =
     react &&
@@ -249,7 +247,7 @@ function componentRole(
   const binding = id && parent.scope.getBinding(id.name);
   const calls: Node[] = [];
   for (const use of binding ? references(binding, react) : []) {
-    // An existing observer takes precedence even if we saw a JSX tag first.
+    // Prefer explicit observers over automatic JSX detection.
     if (candidate && use.kind === 'observed') return 'observed';
     if (confirmed) continue;
     if (candidate && ((react && use.kind === 'confirmed') || isElementType(use.value, react))) {
@@ -348,7 +346,7 @@ export function componentAnalysis(
   const stack: (View | undefined)[] = [];
   let current: View | undefined;
 
-  // Calls in nested functions, class fields and parameter defaults are not render calls.
+  // Exclude nested functions, fields and parameter defaults from render calls.
   function suspend() {
     stack.push(current);
     current = undefined;
@@ -375,7 +373,6 @@ export function componentAnalysis(
         current = { path, kind, results, observed: false, injections: [] };
         if (typeof role === 'string') candidates.push(current);
         else {
-          // A helper can return JSX for a component declared earlier in the file.
           for (const call of role.calls) callResults.set(call, results);
         }
       },
@@ -394,12 +391,11 @@ export function componentAnalysis(
         current.injections.push(callee.node);
       } else if (
         callee.isMemberExpression() &&
-        // Declaring a token needs no current injector.
+        // Token declarations do not require an injector.
         memberName(callee.node) !== 'token' &&
         isImportedCall(callee.get('object'), ['inject'], injectionModules, false)
       ) {
-        // Retain the method (get, optional, scoped, ...), replacing only the
-        // imported binding. Namespace imports and aliases use the same bridge.
+        // Replace only the inject binding; preserve methods across aliases and namespaces.
         current.injections.push(callee.node.object);
       } else if (!current.observed && framework === 'react') {
         current.observed =
@@ -430,7 +426,7 @@ export function componentAnalysis(
     if (!candidates.length) return;
     const imports = new Map<string, Set<string>>();
     const read = unique('__xmobInject');
-    // A render may refer to a helper or mapped value declared later in the module.
+    // Helpers used by a render can be declared later in the module.
     for (const { path, kind, results, injections, observed } of candidates) {
       const track = framework === 'react' && kind !== 'observed' && !observed;
       if (!track && !injections.length) continue;
@@ -439,8 +435,7 @@ export function componentAnalysis(
         if (!results.some((result) => rendersJsx(result, callResults, seen))) continue;
       }
       const output = edit();
-      // Read the framework context once at the top, even if a lookup is conditional.
-      // Keep the call and its arguments in place for Solid's lazy JSX expressions.
+      // Read context unconditionally once; keep Solid's lazy calls and arguments in place.
       const helper = !injections.length
         ? 'useObserver'
         : track

@@ -3,8 +3,8 @@ import { findGraph, getRegistry, Inspector } from './inspector.js';
 import { watchGraph, type GraphActivity } from './graph-activity.js';
 import { errorText } from './values.js';
 
-// Runs in the page, with no extension APIs, message listeners or network access.
-// Panels share one recorder, but never selections, expanded values or commands.
+// Page recorder uses no extension APIs, listeners or network.
+// Panels share recording only, not inspection or commands.
 const key = Symbol.for(bridgeKey);
 if (!Object.hasOwn(globalThis, key)) {
   const documentId = String(performance.timeOrigin);
@@ -13,11 +13,10 @@ if (!Object.hasOwn(globalThis, key)) {
   let graph: object | undefined;
   let registry: ReturnType<typeof getRegistry>;
   let activity: GraphActivity | undefined;
-  // The panel can disappear between injecting this file and its first read.
+  // A panel can close before its first read.
   const cancelIdle = expire(uninstall);
 
-  // Page code can replace setTimeout and pause its clock without stopping
-  // user input. Prefer a cancellable delayed task on Chromium's scheduler.
+  // Use Chromium's scheduler because the page can replace or pause timers.
   function expire(end: () => void) {
     type Scheduler = {
       postTask(
@@ -70,8 +69,7 @@ if (!Object.hasOwn(globalThis, key)) {
     else updateRecording();
   }
 
-  // A synchronous action can block both a poll and its expiry timer. Let the
-  // timer end the lease between tasks, never halfway through an action.
+  // Expire recording leases between tasks, never during a synchronous action.
   function updateRecording() {
     const recording = Array.from(clients.values()).some((client) => client.recording);
     if (registry) registry.recordUntil = recording ? Infinity : 0;
@@ -105,7 +103,6 @@ if (!Object.hasOwn(globalThis, key)) {
       }
       let client = clients.get(token);
       if (task.kind === 'keepalive') {
-        // A paused panel keeps its history but does not own a recording lease.
         if (client && document === documentId) renew(token, client, false);
         return { message: 'Paused' };
       }
@@ -118,8 +115,7 @@ if (!Object.hasOwn(globalThis, key)) {
         try {
           return client.inspector.execute(task);
         } finally {
-          // The panel defers polls while a command is running. Give its first
-          // follow-up read a full lease before dropping the recorded events.
+          // Allow a full lease after a command delays polling.
           if (clients.get(token) === client) renew(token, client, client.recording);
         }
       }
@@ -131,7 +127,7 @@ if (!Object.hasOwn(globalThis, key)) {
       if (!client) {
         client = { inspector: new Inspector(documentId, activity), recording: false };
         clients.set(token, client);
-        // Start at the live edge even if another panel recorded while we were hidden.
+        // Resume from the live edge, not another panel's history.
         task = { ...task, after: undefined };
       }
       cancelIdle();

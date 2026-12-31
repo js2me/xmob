@@ -34,8 +34,7 @@ type Prepare = (
   signal: AbortSignal,
 ) => Promise<false | Redirect | (() => void)>;
 
-// Shared by independently bundled instances of this package. A history has one
-// navigation owner so guards can run before any location or route is published.
+// Share one navigation owner per history across bundles to run guards before publication.
 export const control = Symbol.for('@xmob/routing/history/v1');
 
 export interface History extends HistoryUpdate, Disposable {
@@ -123,11 +122,11 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
     const task = begin();
     const { signal } = task;
     const pop = !refresh && target.action === 'POP';
-    // Only the final redirect writes an entry, even after a native Back.
+    // Commit only the final redirect, including after Back.
     const sourceIndex = pop ? index : driver.index;
     let committed = false;
     try {
-      // A browser Back can be awaiting a guard when a push supersedes it.
+      // A push can supersede a guarded native Back.
       const restore = !pop && driver.restore?.();
       if (restore) await restore;
       const visited = new Set<string>();
@@ -142,7 +141,7 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
             action,
             location,
             async retry() {
-              // Allow the blocker's call stack to unwind and any POP to roll back.
+              // Allow the blocker to unwind and pending POP to roll back.
               await Promise.resolve();
               if (destroyed) return false;
               const restoring = driver.restore?.();
@@ -179,8 +178,7 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
           }
           committed = true;
           pending = undefined;
-          // Once the URL is committed, a failing hook must not leave other
-          // subscribers unaware of the new entry.
+          // Notify all subscribers after URL commit, even if a hook fails.
           const callbacks = result ? [result] : [];
           if (!refresh) {
             for (const listener of listeners)
@@ -211,8 +209,7 @@ export function createHistory(driver: HistoryDriver, deferred = false): History 
   async function go(delta: number) {
     if (destroyed || !Number.isInteger(delta) || !delta) return false;
     connect();
-    // A native traversal may have to wait for an earlier POP to roll back.
-    // Own that wait until the native event hands off to dispatch().
+    // Keep ownership while native traversal waits for a prior POP rollback.
     const task = begin();
     try {
       if (task.signal.aborted) return false;
@@ -348,7 +345,6 @@ export function createMemoryHistory(options: MemoryHistoryOptions = {}): MemoryH
   const history = createHistory(driver);
   return Object.defineProperty(history, 'index', {
     get() {
-      // The entry and its index change in the same history commit.
       void history.location;
       return driver.index;
     },

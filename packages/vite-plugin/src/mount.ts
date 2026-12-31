@@ -20,8 +20,7 @@ function property({ computed, property }: MemberExpression) {
   if (computed && property.type === 'StringLiteral') return property.value;
 }
 
-// Match a discarded result, never an assigned promise, a timer handle or a
-// call inside a callback. Only promise methods can extend the fetch chain.
+// Transform only discarded results, not handles or callbacks; follow promise methods only.
 function task(statement: Expression) {
   let expression = unwrap(statement);
   if (expression.type === 'UnaryExpression' && expression.operator === 'void')
@@ -67,7 +66,7 @@ export function constructorTasks(code: string, edit: () => MagicString) {
       if (!match || path.scope.getBinding(match.global)) return;
       const constructor = path.findParent((p) => p.isFunction() || p.isStaticBlock());
       if (!constructor?.isClassMethod({ kind: 'constructor' })) return;
-      // Babel does not register TypeScript parameter properties as bindings.
+      // Babel omits TS parameter properties from bindings.
       if (
         constructor.node.params.some((param) => {
           if (param.type !== 'TSParameterProperty') return false;
@@ -89,7 +88,7 @@ export function constructorTasks(code: string, edit: () => MagicString) {
       output.appendLeft(expression.start!, local + '(' + (request ? wrap : '()') + ' => ');
       if (request) {
         output.appendLeft(callee.start!, wrap + '(');
-        // A custom window.fetch implementation may depend on its receiver.
+        // Preserve the receiver of custom window.fetch.
         output.prependLeft(
           callee.end!,
           callee.type === 'MemberExpression' ? '.bind(' + match.global + '))' : ')',

@@ -70,7 +70,7 @@ export function createModule(parent?: Injector) {
         if (module.providers) scope.provide(module.providers);
         const result = scope.run(() => module.mount(connection));
         const cleanup = !result || typeof result === 'function' ? result : await result;
-        // A late initializer must still release its UI if the connection already closed.
+        // Release UI returned after the connection closes.
         if (cleanup) scope.onDestroy(cleanup);
         finish(!signal.aborted);
       } catch (error) {

@@ -82,7 +82,7 @@ function encodeBody(
   if (body === undefined) return;
   const type = headers.get('content-type') ?? contentType;
   if (body instanceof FormData || type?.startsWith('multipart/form-data')) {
-    // fetch must supply its own multipart boundary.
+    // Let Fetch generate the multipart boundary.
     headers.delete('content-type');
     if (body instanceof FormData) return body;
     const form = new FormData();

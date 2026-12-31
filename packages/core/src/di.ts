@@ -45,8 +45,7 @@ export const runInInjectionContext = <T>(injector: Injector, fn: () => T): T =>
 type Recipe =
   Exclude<Provider, Type<any>> | { useFactory: () => any } | { useClass: Type<any> };
 
-// Keep the recipe until resolution starts. A null recipe without an own value
-// means the factory is on the stack. A cached undefined is still a value.
+// A null recipe without an own value marks an active factory; undefined can be cached.
 interface Binding {
   [ScopeKey.Start]?: () => void;
   [ScopeKey.Recipe]: Recipe | null;
@@ -152,7 +151,7 @@ export class Injector implements Disposable {
       let entry = this.#definitions.get(token);
       if (!entry && use && !this.parent && hasOwn(token, provider))
         this.#definitions.set(token, (entry = { [ScopeKey.Recipe]: use }));
-      // scoped() and singleton() supply a class only when this owner has no binding.
+      // Explicit bindings take priority over scoped/singleton fallbacks.
       if (!entry && register)
         this.#definitions.set(token, (entry = { [ScopeKey.Recipe]: { useClass: register } }));
       if (entry) {
@@ -174,8 +173,7 @@ export class Injector implements Disposable {
     const parent = this.parent;
     if (!this[ScopeKey.Pending]) return;
     if (parent?.destroyed) return this.destroy();
-    // React commits children first. Link before starting the parent so a
-    // failure there also tears down the child.
+    // Link the child before parent activation so failure also tears it down.
     parent?.[ScopeKey.Scopes].add(this);
     parent?.activate();
     try {
@@ -193,8 +191,7 @@ export class Injector implements Disposable {
 
   #resolve(entry: Binding, factory: Recipe, queue?: Setup) {
     entry[ScopeKey.Recipe] = null;
-    // Construction and deferred startup own the same resources. If either fails,
-    // undo only this service, preserving successfully resolved nested providers.
+    // Roll back construction/startup resources without undoing resolved nested providers.
     const resources: Resources = [];
     const attempt = (work: () => void, outer = this.#rollback) => {
       this.#rollback = resources;
@@ -222,14 +219,14 @@ export class Injector implements Disposable {
           if (isFunction(close)) this.onDestroy(close.bind(value));
           return value;
         });
-        // Publish before the hook so a service can look itself up in onMount.
+        // Publish before onMount to allow self-lookup.
         if ('useClass' in factory) mountModel(this, entry.value);
       });
     } finally {
-      // A failed factory may already have closed this scope.
+      // Do not resurrect a scope the factory closed.
       this[ScopeKey.Pending] &&= previous;
     }
-    // Another view may commit the same service after its first requester was discarded.
+    // A service can outlive a discarded requesting view and start at another commit.
     if (tasks?.size) {
       const start = (entry[ScopeKey.Start] = () => {
         if (entry[ScopeKey.Start] !== start) return;
@@ -239,7 +236,7 @@ export class Injector implements Disposable {
     }
   }
 
-  // Tasks can cancel later tasks by deleting them from this Set while iterating.
+  // Iterate the live set so tasks can cancel later tasks.
   #start(tasks?: Setup) {
     if (tasks) {
       for (const fn of tasks) {

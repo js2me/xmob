@@ -5,7 +5,7 @@ import { DEV } from './env.js';
 
 export { DEV };
 
-// Each stable code has a guide in docs/errors. Keep token names out of production.
+// Stable error codes link to docs; omit token names from production.
 export function fail(
   code: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11,
   token?: Token<unknown>,
@@ -32,8 +32,7 @@ export function fail(
   throw Error('xmob ' + code + url);
 }
 
-// Internal field names are part of the cross-bundle protocol. Inline them
-// with tsc so production and development builds use identical compact keys.
+// Inline compact protocol keys consistently in all bundles.
 export const enum GraphKey {
   Capturing = 'p',
   Actions = 'n',
@@ -71,7 +70,7 @@ export const enum ReactionKey {
   Inputs = 'c',
 }
 
-// Bundles in one realm share the graph and current call stack. Each root owns its services.
+// Bundles share the graph; each root owns its services.
 export interface Graph {
   devtools?: DevTools;
   [GraphKey.Capturing]?: true | Reaction['capture'];
@@ -86,20 +85,18 @@ export interface Graph {
   [GraphKey.LastRead]?: Atom | Set<unknown>;
 }
 
-// Frequently used built-ins, shared by stores and dependency injection.
 export const hasOwn = Object.hasOwn;
 export const defineProperty = Object.defineProperty;
 export const getPrototypeOf = Object.getPrototypeOf;
 export const isFunction = (value: unknown): value is Function => typeof value === 'function';
 export const $mobx = Symbol.for('@xmob/4/a');
-// A new graph protocol must not reuse the queue of an incompatible bundle.
+// Version the shared graph protocol.
 export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/4')] ??= {
   [GraphKey.Actions]: 0,
   [GraphKey.Queue]: [],
 });
 
-// The local NODE_ENV check lets esbuild drop even the registry factory.
-// DEV also protects direct ESM imports in browsers without a Node global.
+// The NODE_ENV guard removes devtools; DEV protects direct browser ESM imports.
 if (
   DEV &&
   process.env.NODE_ENV !== 'production' &&

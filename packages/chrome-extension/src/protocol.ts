@@ -2,11 +2,10 @@ import type { DevEvent, Renderer } from '../../core/src/devtools-protocol.js';
 
 export type { DevEvent, Renderer };
 
-// Older panels left a permanent v1 handler in already-open documents.
+// Avoid the legacy v1 handler in already-open documents.
 export const bridgeKey = '@xmob/chrome-extension/2';
 export const pollInterval = 500;
-// DevTools can tear down its execution context without delivering close.
-// Tolerate a missed poll and a little scheduling jitter.
+// Allow missed polls and jitter; teardown may omit close.
 export const lease = 2 * pollInterval + 100;
 export type Group =
   'State' | 'Props' | 'Methods' | 'Providers' | 'Stores' | 'Root services' | 'Runtime';

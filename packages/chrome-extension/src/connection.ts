@@ -13,8 +13,7 @@ export interface SideClient {
 type Target = 'devtools' | SideClient['target'];
 export type Select = (target?: Target, message?: string) => void;
 
-// Chrome serializes this function into the inspected page's main world. It
-// must have no closed-over names. All dynamic inputs travel as data.
+// Chrome serializes this into the page; pass all inputs as data, not closures.
 function invoke(key: string, request: Request): Reply {
   const handler = Object.getOwnPropertyDescriptor(globalThis, Symbol.for(key))?.value;
   if (typeof handler === 'function') return handler(request);
@@ -86,22 +85,21 @@ export class Connection {
           files: ['page.js'],
         });
       }
-      // Never retry a command. It could already have changed application state.
+      // Do not repeat commands that may already have mutated the app.
       if (current()) response = await this.send(request);
     }
-    // A hide can race injection or the first read. Don't leave an orphan,
-    // and don't close a new session if the user already switched back.
+    // Close only the stale session if hiding races injection or first read.
     if (!current()) this.release(token);
     else if (
       this.target !== 'devtools' &&
       !this.port &&
       ('document' in response || task.kind === 'keepalive')
     ) {
-      // Let the worker close this exact client even if Chrome destroys the panel.
+      // The worker can close this client after panel teardown.
       const port = chrome.runtime.connect({ name: bridgeKey });
       this.port = port;
       port.onDisconnect.addListener(() => {
-        // A worker can go idle. Register again on the next poll.
+        // Re-register after the worker goes idle.
         if (this.port === port) this.port = undefined;
       });
       port.postMessage({ target: this.target, token } satisfies SideClient);
@@ -114,8 +112,7 @@ export class Connection {
       await navigator.clipboard.writeText(text);
     } catch (error) {
       if (!this.alive || this.target !== 'devtools') throw error;
-      // DevTools provides its own clipboard helper when the embedded frame
-      // does not have focus. The copied string is passed as a JSON literal.
+      // Use DevTools clipboard when the frame lacks focus; pass the text as JSON.
       await evaluate('copy(' + JSON.stringify(text) + '); null');
     }
   }
@@ -191,8 +188,7 @@ export function observeTarget(select: Select) {
           func: () => null,
         });
       const [frame] = await probe().catch(async () => {
-        // activeTab can expose the URL before scripting access reaches the renderer.
-        // Retry only this read-only probe and only while the target is unchanged.
+        // Retry only the read-only probe while activeTab permission reaches the renderer.
         await new Promise((resolve) => window.setTimeout(resolve, pollInterval));
         return revision === generation ? probe() : [];
       });

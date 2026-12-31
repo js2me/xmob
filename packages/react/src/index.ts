@@ -16,7 +16,7 @@ export function useObserver<T>(render: () => T, name = 'Observer'): T {
   return useTrackedRender(render, name);
 }
 
-// Keep React's own memo and forwardRef fields on the wrapper.
+// Preserve memo/forwardRef statics.
 const reactStatics = {
   $$typeof: true,
   render: true,
@@ -34,14 +34,13 @@ function copyStatics<T extends object>(source: object, target: T): T {
   return target;
 }
 
-// React 18's FunctionComponent and forwardRef both include defaultProps?: Partial<P>.
-// JSX makes every key in defaultProps optional, so keep only the defaults actually declared.
+// React 18 types expose Partial<P> defaults; only declared defaults make JSX props optional.
 type React18Component<P, D> = NamedExoticComponent<P> &
   Omit<FunctionComponent<P>, 'defaultProps'> & {
     defaultProps: { [K in keyof D as {} extends Pick<D, K> ? never : K]: D[K] };
   };
 
-// React 19 no longer supplies defaultProps for function components.
+// React 19 function components have no defaultProps.
 type ObserverComponent<P, C> = 'defaultProps' extends keyof FunctionComponent
   ? C extends { defaultProps: infer D }
     ? React18Component<P, D>

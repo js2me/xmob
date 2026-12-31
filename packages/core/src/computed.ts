@@ -35,8 +35,7 @@ export class Derived<T> extends Atom {
   declare get: () => T;
   declare set: (value: T) => void;
 
-  // Class accessors already supply a context and descriptor. Reuse them
-  // without copying the options into a new object for every instance.
+  // Reuse class accessor context/descriptors instead of allocating per-instance options.
   constructor(
     read: () => T,
     options: IComputedValueOptions<T> = {},
@@ -55,8 +54,7 @@ export class Derived<T> extends Atom {
       }
     };
 
-    // An empty cache has no status. A failed read caches the thrown value
-    // (ready = false) until its dependencies change.
+    // Cache failures until dependencies change; ready === undefined means uninitialized.
     let value: T | undefined;
     let ready: boolean | undefined;
 
@@ -66,8 +64,7 @@ export class Derived<T> extends Atom {
     };
 
     this[AtomKey.Refresh] = (observe) => {
-      // Temporary links can invalidate the result, but must not pin an
-      // external source if React discards the render before subscribing.
+      // Speculative reads invalidate results without starting external subscriptions.
       if (!tracker) {
         tracker = new Reaction(options.name ?? '', evaluate);
         tracker[ReactionKey.Output] = this;
@@ -90,16 +87,14 @@ export class Derived<T> extends Atom {
         }
         this.version++;
       }
-      // A captured failure must force another read on commit, including
-      // when a getter throws undefined and later returns undefined.
+      // Force a retry on commit even when a thrown and returned value are both undefined.
       return ready ? value : {};
     };
 
     this.get = () => {
       if (reading) fail(3);
       if (!state[GraphKey.Batch]) {
-        // A standalone getter needs a batch for its nested reads, but no
-        // dependency links of its own unless the result stays cached.
+        // Batch standalone reads without retaining dependencies unless the result stays cached.
         if (ready == null || tracker.stale)
           return transaction(ready == null && !options.keepAlive ? evaluate : this.get);
       } else if (!this.reportObserved()) this[AtomKey.Refresh]!();

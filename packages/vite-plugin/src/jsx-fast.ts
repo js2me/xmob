@@ -34,8 +34,7 @@ function jsx(node: Node | null | undefined): boolean {
   return node?.type === 'JSXElement' || node?.type === 'JSXFragment';
 }
 
-// Check decoded names, including aliased imports and escaped member keys.
-// These forms need bindings or collision-safe import names.
+// Aliased imports and escaped member names require binding-aware transforms.
 const needsBindings = new Set([
   'fallback',
   'memo',
@@ -55,9 +54,8 @@ function returnsJsx(body: Body) {
     : jsx(body);
 }
 
-// An isolated component with a direct JSX return needs no scope analysis.
-// Any other use of its name (even a shadowed one) requires the full visitor.
-// Defer edits until the entire file has passed these checks.
+// Only isolated direct JSX returns qualify; other name references need the full visitor.
+// Validate the entire file before editing.
 export function tryReact(ast: File, edit: () => MagicString, visit: typeof traverseFast) {
   const names = new Map<string, number>();
   const bodies = new Map<string, Body>();
@@ -85,7 +83,7 @@ export function tryReact(ast: File, edit: () => MagicString, visit: typeof trave
     )
       return;
     if (fn.async || fn.generator) return;
-    // Treat every unresolved parameter type as a potential helper signature.
+    // Unknown parameter types may describe helper signatures.
     if (!returnsJsx(fn.body) || hasHelperSignature(fn.params, id, () => true))
       return visit.stop;
     bodies.set(id.name, fn.body);

@@ -21,14 +21,14 @@ function collect(target: object) {
     for (const [key, annotation] of stored) {
       if (!annotation || !(key in target) || (owner !== target && own.has(key))) continue;
       result[key] = annotation;
-      // Не применяем унаследованный декоратор повторно после super().
+      // Avoid applying inherited decorators twice after super().
       own.set(key, undefined);
     }
   }
   return result;
 }
 
-// Ядро различает аннотации методов по ссылке.
+// Preserve method annotation identity.
 function unwrap<T>(map: T): T {
   if (!map || typeof map !== 'object') return map;
   const source = map as Record<PropertyKey, Callable>;

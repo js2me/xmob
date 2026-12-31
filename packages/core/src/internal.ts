@@ -7,9 +7,7 @@ export const signal = <T>(value: T): IObservableValue<T> => new Box(value);
 
 /** @internal Coalesce renderer notifications until queued reactions have run. */
 export function createBatchScheduler(flush: Lambda): Lambda {
-  // The outer transaction drains this set after all reaction rounds. A
-  // private, unobserved atom gives the callback a single reusable entry,
-  // including when another v4 bundle owns the transaction.
+  // Reuse an unobserved atom to flush renderer callbacks after all cross-bundle reactions.
   const entry = new Atom();
   entry[AtomKey.Release] = flush;
   return () => {

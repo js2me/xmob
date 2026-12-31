@@ -25,7 +25,7 @@ export interface Injection {
   get: Injector['get'];
   /** Read the nearest binding, returning null only for a missing provider. */
   optional<T>(token: Token<T>, options?: Omit<InjectOptions, 'optional'>): T | null;
-  /** Share one service with the current injector and its consumers. */
+  /** Share one service in the current injector; arguments apply on first construction. */
   scoped<T>(Class: Type<T>): T;
   scoped<C extends Constructor>(Class: C, ...args: ConstructorParameters<C>): InstanceType<C>;
   /** Resolve the class once per root, including a separate root for each SSR request. */
@@ -38,15 +38,14 @@ export interface Injection {
   ): (...args: ConstructorParameters<C>) => Promise<Owned<C>>;
 }
 
-// A field belongs to its declaring model. A speculative JSX call stays detached
-// until the renderer commits that particular view.
+// Keep speculative JSX injections detached until the view commits.
 function create<C extends Model>(
   parent: Injector,
   Class: C,
   args: ConstructorParameters<C>,
   stage?: Stage,
 ): Owned<C> {
-  // Constructor inputs allow recursive structures such as a tree of nodes.
+  // Allow recursive models with constructor inputs, e.g. tree nodes.
   if (!args.length) {
     for (let scope: Injector | undefined = parent; scope; scope = scope.parent) {
       if (scope[ScopeKey.Constructing] === Class) fail(10, Class);
@@ -58,11 +57,9 @@ function create<C extends Model>(
   if (queue) owner[ScopeKey.Pending] = new Set();
   try {
     owner.provide([{ provide: Class, useFactory: () => new Class(...args) }]);
-    // Enter the child before resolving: a caller may be running in a different
-    // pending context from the one that supplied this factory.
+    // Resolve in the child, not the caller's potentially different pending context.
     const model = owner.run(() => owner.get(Class));
-    // The injector has already captured any original disposer. 'using' closes
-    // this one child and subsequent parent cleanup cannot dispose it twice.
+    // The child owns the original disposer; using closes it without double cleanup.
     defineProperty(model, dispose, {
       value: () => owner.destroy(),
       configurable: true,
@@ -113,8 +110,7 @@ export function bindInjection(
         return read(token, { ...options, optional: true });
       },
       scoped(Class: Constructor, ...args: any[]) {
-        // Keep the original class as the lookup token and use the existing
-        // class provider path so mount, rollback and cleanup stay intact.
+        // Preserve the class token and class-provider lifecycle.
         return read(Class, {}, function () {
           return new Class(...args);
         } as unknown as Type<any>);
@@ -135,8 +131,7 @@ export function bindInjection(
         return async (...args: ConstructorParameters<C>): Promise<Owned<C>> => {
           assertAlive(owner);
           let unlink!: () => void;
-          // Only cache the constructor. Settle cancellation with void so an unresolved
-          // import cannot retain the abort reason's stack and the closed owner.
+          // Cache the constructor; cancel with void to avoid retaining the owner or error stack.
           const Class = await (pending ??= Promise.race([
             load(),
             new Promise<void>((resolve) => {
@@ -149,7 +144,7 @@ export function bindInjection(
               pending = undefined;
               throw error;
             }));
-          // A cancellation always aborts the signal before settling the race.
+          // Cancellation aborts the signal before resolving the race.
           owner.signal.throwIfAborted();
           return create(owner, Class!, args);
         };

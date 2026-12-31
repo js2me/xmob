@@ -6,8 +6,7 @@ import type { QueryParams } from './query.js';
 export type InputParam = string | number | boolean;
 type Simplify<T> = { [K in keyof T]: T[K] };
 
-// Track optional groups separately from segment boundaries. A group can be
-// nested or contain just part of a segment, e.g. /files/:name{.:ext}.
+// Track nested or partial optional groups separately from segments (e.g. /files/:name{.:ext}).
 type Delimiter =
   | '/'
   | '.'

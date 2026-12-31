@@ -39,8 +39,7 @@ export async function analyze(root: string, aliases: Alias[]) {
   const packages = new Map<string, Package>();
   const users = new Map(aliases.map(({ name }) => [name, new Set<Package>()]));
 
-  // Cache by real manifest path, not name. Nested installs can have different
-  // peers. Record reverse edges before walking back up, including cycles.
+  // Cache real manifest paths; record reverse edges before traversing cyclic nested installs.
   async function visit(
     file: string,
     name: string,
@@ -77,7 +76,7 @@ export async function analyze(root: string, aliases: Alias[]) {
           return;
         }
         const child = await findDepPkgJsonPath(dep, pkg.dir);
-        // Vite accepts "parent > child" for a non-hoisted optimizer entry.
+        // Use Vite's parent > child syntax for nested dependencies.
         if (child) await visit(child, dep, id ? id + ' > ' + dep : dep, pkg);
       }),
     );
@@ -94,8 +93,7 @@ export async function analyze(root: string, aliases: Alias[]) {
   const names = new Set<string>();
   const consumers = new Map<Package, Set<string>>();
   for (const { name, replacement } of aliases) {
-    // An aliased adapter goes through Vite even when Node would otherwise load
-    // the package. Route direct imports through the same module instance.
+    // Use the same Vite module for aliased adapters and direct imports.
     if (name !== 'mobx') names.add(replacement);
     const affected = users.get(name)!;
     for (const pkg of affected) {
@@ -129,14 +127,13 @@ export async function analyze(root: string, aliases: Alias[]) {
 
   function inlineRules(skip: string[], build = false) {
     const included = packagesToInline.filter((name) => !skip.includes(name));
-    // На сервере пакет плагина может отсутствовать после установки без devDependencies.
+    // The server may omit plugin devDependencies.
     if (build && users.has('mobx') && !skip.includes('@xmob/vite-plugin')) {
       included.push('@xmob/vite-plugin');
     }
     if (!included.length) return;
 
-    // Vite matches package names. Vitest also applies noExternal to file paths.
-    // Stop at the last node_modules so unrelated nested packages stay external.
+    // Match the last node_modules segment so nested unrelated packages stay external.
     const pattern = included
       .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('|');
@@ -151,7 +148,7 @@ export async function analyze(root: string, aliases: Alias[]) {
     const skip = Array.isArray(external) ? external : [];
     const noExternal = inlineRules(skip, build);
     if (!noExternal) return;
-    // Production builds already convert CommonJS when bundling.
+    // Production bundling already converts CommonJS.
     if (build) return { resolve: { noExternal } };
     const deps = await candidates(options.resolve?.conditions ?? defaultServerConditions);
     const entries = deps.filter(
@@ -167,8 +164,7 @@ export async function analyze(root: string, aliases: Alias[]) {
     const file = await findDepPkgJsonPath('vitest', root);
     const version: string | undefined =
       file && JSON.parse(await readFile(file, 'utf8')).version;
-    // Vitest 4.0 collects inline dependencies in config, before configEnvironment.
-    // Pure ESM imports need the aliases too, even without the CommonJS optimizer.
+    // Set Vitest 4.0 inline deps early; pure ESM also needs aliases.
     const deps = config.test?.server?.deps;
     let inline: RegExp[] | undefined;
     if (version?.startsWith('4.0.') && deps?.inline !== true) {
@@ -190,13 +186,12 @@ export async function analyze(root: string, aliases: Alias[]) {
         defaultClientConditions,
     );
     if (!ssr.length && !browser.length) return server && { test: { server } };
-    // Vitest 4 renamed the browser optimizer. Passing both keys causes a
-    // deprecation warning in Vitest 5.
+    // Use only the version-specific browser optimizer key to avoid Vitest 5 warnings.
     const client = version && parseInt(version, 10) < 4 ? 'web' : 'client';
     const optimizer = config.test?.deps?.optimizer;
     const forTest = (entries: string[], options?: Optimizer) => {
       if (options?.enabled === false) return;
-      // Solid DOM tests need the browser conditions selected by vite-plugin-solid.
+      // Preserve vite-plugin-solid browser conditions for DOM tests.
       if (entries.includes('@xmob/solid')) entries.push('solid-js', 'solid-js/web');
       const deps = optimize(entries, shared, options);
       if (deps) return { ...deps, enabled: true };
@@ -222,7 +217,7 @@ interface Optimizer {
   exclude?: string[];
 }
 
-// Vitest is optional. It reads SSR noExternal but disables optimization by default.
+// Vitest reads SSR noExternal but disables the optimizer by default.
 interface TestConfig {
   test?: {
     server?: { deps?: { inline?: true | (string | RegExp)[]; external?: (string | RegExp)[] } };
@@ -230,7 +225,7 @@ interface TestConfig {
   };
 }
 
-// CommonJS consumers must share the app's runtime. Keep explicit user choices.
+// Share the app runtime while respecting explicit optimizer choices.
 function optimize(entries: string[], shared: string[], options?: Optimizer) {
   if (!entries.length) return;
   const include = entries.filter((id) => !isDepExcluded(id, options?.exclude ?? []));

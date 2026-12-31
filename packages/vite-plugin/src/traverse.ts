@@ -8,7 +8,7 @@ import { constructorTasks } from './mount.js';
 
 type Walk = (node: Node, visitors: TraverseOptions) => void;
 
-// Babel 7 publishes the traversal function as a CommonJS default.
+// Unwrap Babel 7's CommonJS default.
 const walk =
   (traverse as unknown as { default?: Walk }).default ?? (traverse as unknown as Walk);
 

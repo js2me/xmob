@@ -47,7 +47,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
     find: new RegExp(`^${name}$`),
     replacement,
   }));
-  // Старые и новые импорты должны использовать одни и те же декораторы.
+  // Legacy and modern imports must share decorator identity.
   if (enabled.some(({ name }) => name === 'mobx')) {
     alias.push({
       find: /^@xmob\/core$/,
@@ -71,8 +71,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
       }
       for (const { name, replacement } of enabled) if (name !== 'mobx') dedupe.add(replacement);
       const defaults = {
-        // The initial scan cannot see virtual modules or generated imports.
-        // Late optimization can reload a hydrating page and repeat requests.
+        // Virtual/generated imports can miss initial scan; late optimization reloads hydration.
         optimizeDeps: {
           include: !adapter
             ? []
@@ -94,8 +93,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
       if (env.command === 'build') {
         return import('vite').then(({ version, BuildEnvironment }) => {
           if (version !== '6.0.0') return defaults;
-          // Only Vite 6.0.0 skips per-environment plugins for workers.
-          // Instantiate its own CommonJS plugin separately for each bundle.
+          // Vite 6.0.0 worker bundles need a separate CommonJS plugin instance.
           let resolved: ResolvedConfig;
           plugin.configResolved = (config) => {
             resolved = config;
@@ -144,14 +142,14 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
         return;
       }
       if (id === resolvedCoreEntry) {
-        // A module-local binding allows React and Solid apps to coexist in one realm.
+        // Bind renderers locally so React and Solid can coexist.
         return `
           export * from '@xmob/core';
           export { renderComponent as component } from '@xmob/${framework}/runtime';
           ${framework === 'react' ? "export { observer } from '@xmob/react';" : 'export const observer = view => view;'}
         `;
       }
-      // Require the same ESM entry so mixed imports enable tracking only once.
+      // Share the ESM entry so mixed imports enable tracking once.
       if (framework === 'solid' && id === resolvedSolidCjsEntry)
         return `require('${solidEntry}');`;
       if (framework === 'solid' && id === resolvedSolidEntry) {
@@ -159,7 +157,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
       }
     },
   };
-  // A linked workspace adapter can live outside node_modules. It must import Vue itself.
+  // Let linked adapters outside node_modules import Vue directly.
   let vueAdapter: string | undefined;
   plugin.buildStart = async function () {
     if (framework === 'vue') vueAdapter = (await this.resolve('@xmob/vue'))?.id;
@@ -194,8 +192,7 @@ export function xmob({ framework: requested, compat = false }: XmobOptions = {})
   };
   plugin.transform = framework === 'vue' ? vueTransform : jsxTransform;
   if (requested === undefined) {
-    // Vite sorts plugins after apply, before config. Vue needs the compiled SFC
-    // after vite:vue but before the dev server resolves newly added imports.
+    // Transform Vue SFCs after vite:vue but before dev-server import resolution.
     plugin.apply = ({ plugins }) => {
       framework = hasPlugin('solid', plugins)
         ? 'solid'

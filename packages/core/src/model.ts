@@ -42,13 +42,13 @@ export function prepareView(owner: Injector | undefined, onCleanup?: (fn: () => 
           () => owner,
           tasks,
           () => {
-            // Solid can first evaluate a JSX expression after mount.
+            // Solid may evaluate lazy JSX after mount.
             if (mounted) activate();
           },
           () => {
             const child = new Injector(undefined, owner, !mounted);
             if (!mounted) tasks.add(() => child.activate());
-            // Solid tracks the lifetime of each expression. React replaces a whole render.
+            // Solid cleans up each expression; React cleans up the entire render.
             if (onCleanup) onCleanup(() => child.destroy());
             else models.push(child);
             return child;
@@ -78,7 +78,7 @@ export function createModel<P extends object, M extends object>(
 ): ModelScope<P, M> {
   const injector = new Injector(undefined, options.injector, options.deferred);
   const props: P = createRecord(Object.prototype);
-  // Pass lazy children through without evaluating them outside the model scope.
+  // Keep lazy children unevaluated until entering the model scope.
   const children = Object.getOwnPropertyDescriptor(initial, 'children');
   if (children?.get) defineProperty(props, 'children', { get: children.get });
 

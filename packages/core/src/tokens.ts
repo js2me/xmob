@@ -1,13 +1,12 @@
-// Keep token declarations independent of the injector and model lifecycle.
 export const provider = Symbol.for('@xmob/4/di');
 
-// Use the same key as esbuild's `using` helper in older browsers.
+// Match esbuild's using fallback on older browsers.
 export const dispose: typeof Symbol.dispose =
   Symbol.dispose ?? /* @__PURE__ */ Symbol.for('Symbol.dispose');
 
 type TokenOptions<T> = { factory: () => T };
 
-// Keep the property lookup outside the class so bundlers can drop unused tokens.
+// Keep the Symbol lookup tree-shakeable.
 const shared = Symbol.for as <T>(id: string) => symbol & { readonly type: T };
 
 export class InjectionToken<T> {

@@ -43,7 +43,7 @@ export function renderComponent<P extends object, M extends object>(
       const next = Object.create(null) as P;
       for (const key of Object.keys(props)) {
         if (key === 'children') {
-          // Creating JSX children here would run them outside their parent provider.
+          // Keep children lazy until the parent provider is active.
           Object.defineProperty(next, key, { get: () => Reflect.get(props, key) });
         } else Reflect.set(next, key, Reflect.get(props, key));
       }
@@ -66,7 +66,7 @@ export function renderComponent<P extends object, M extends object>(
 
   return function ClientOnly(props: P): JSX.Element {
     const [ready, mount] = createSignal(false);
-    // Both branches stay lazy and have independent Solid cleanup scopes.
+    // Keep branches lazy and independently disposable.
     const content = createComponent(Show, {
       keyed: true,
       get when() {
@@ -79,7 +79,7 @@ export function renderComponent<P extends object, M extends object>(
         return createComponent(Component, props);
       },
     });
-    // Register after the placeholder so its own mount hooks can run first.
+    // Let placeholder mount hooks run before this registration.
     onMount(() => mount(true));
     return content;
   };

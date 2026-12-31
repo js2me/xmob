@@ -24,7 +24,7 @@ type Flight = {
 function later(fn: () => void, ms: number) {
   if (ms === Infinity) return;
   const timer = setTimeout(fn, Math.min(ms, 2147483647));
-  // A cache should not keep a Node process alive.
+  // Don't keep Node running for cache expiry.
   (timer as { unref?: () => void }).unref?.();
   return timer;
 }
@@ -145,7 +145,7 @@ export class BaseQueryClient implements QueryClient {
         : value;
     if (data === undefined) return;
     const entry = this.#entry(key);
-    // An older read must not overwrite a mutation's result.
+    // Cancel older reads so they cannot overwrite this value.
     entry.cancel();
     this.#store(entry, data);
     return data;
@@ -189,7 +189,7 @@ export class BaseQueryClient implements QueryClient {
         throw error;
       },
     );
-    // Publish the flight before invoking user code so reentrant reads join it.
+    // Publish the flight before user code to dedupe reentrant reads.
     if (entry.state.status === 'error' && entry.state.data === undefined)
       entry.state = emptyState();
     entry.flight = { controller, promise, pinned, direction: options.fetchDirection };
@@ -210,8 +210,7 @@ export class BaseQueryClient implements QueryClient {
       this.#collect(entry);
       return Promise.resolve(state.data as T);
     }
-    // Standalone prefetches have their own lifetime. A mounted view's refetch
-    // should still be cancelled if the last consumer goes away.
+    // Keep prefetches independent; cancel refetches when their last consumer leaves.
     return this.#load(entry, options, !entry.watchers.size) as Promise<T>;
   }
 

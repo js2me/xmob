@@ -43,8 +43,7 @@ function requestSchema(route: ParsedRoute) {
   return object(fields);
 }
 
-// Convert one shared schema graph, preserving recursion and omitting unrelated
-// components. Zod understands JSON Schema references under definitions/$defs.
+// Preserve recursive references and omit unrelated components in the schema graph.
 export function zodContracts(
   operations: [string, ParsedRoute][],
   document: unknown,
@@ -73,7 +72,7 @@ export function zodContracts(
     JSON.parse(
       JSON.stringify(value, (key, value) => {
         if (key === '$parsed' || key === '$prepared') return;
-        // Binary strings in the wire schema are Blob objects on both sides of Fetch.
+        // Represent Fetch binary schemas as Blob.
         if (
           value?.type === 'file' ||
           (value?.type === 'string' && ['binary', 'file'].includes(value.format))
@@ -110,7 +109,7 @@ export function zodContracts(
     if (!value) throw new Error(`Unknown Zod contract reference "${name}"`);
     definitions[key] = clean(value);
   }
-  // Fail before replacing working output if the optional dependency or a contract is invalid.
+  // Validate dependencies and contracts before replacing output.
   z.fromJSONSchema(root, { defaultTarget });
   return `import * as xmobZod from 'zod';
     const contracts = (xmobZod.fromJSONSchema(${JSON.stringify(root)}, {defaultTarget: "${defaultTarget}"}) as xmobZod.ZodObject<Record<string, xmobZod.ZodType>>).shape;`;

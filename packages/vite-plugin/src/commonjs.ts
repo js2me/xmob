@@ -12,8 +12,7 @@ export interface PackageEntries {
   files?: string[];
 }
 
-// Vite imports each optimizer entry as ESM. A require-only branch of a dual
-// package doesn't make the import branch CommonJS.
+// Vite optimizes ESM entries; a require-only branch does not make imports CommonJS.
 function importTarget(value: unknown, conditions: Set<string>): string | null | undefined {
   if (typeof value === 'string' || value === null) return value;
   if (!value || typeof value !== 'object') return;
@@ -24,7 +23,7 @@ function importTarget(value: unknown, conditions: Set<string>): string | null | 
   }
 }
 
-// Exact exports and more specific patterns, including null, take precedence.
+// Prefer exact and more specific exports, including null exclusions.
 function overrides(key: string, pattern: string, subpath: string) {
   const star = key.indexOf('*');
   if (star < 0) return key === subpath;
@@ -47,8 +46,7 @@ export async function commonJsEntries(
   const entries: string[] = [];
   if (!exports) {
     if (pkg.legacy) return pkg.legacy;
-    // Older libraries expose sibling entry points without an exports map.
-    // Avoid prebundling unrelated scripts such as build and test configs.
+    // Skip unrelated config scripts when discovering legacy sibling entries.
     const files = await glob('*.{js,cjs}', { cwd: dir, followSymbolicLinks: false });
     const entry = main?.replace(/^\.\//, '') ?? 'index.js';
     if ((main || files.includes(entry)) && isCommonJs(entry)) entries.push(id);
@@ -73,8 +71,7 @@ export async function commonJsEntries(
       if (isCommonJs(file)) entries.push(id + path.slice(1));
       continue;
     }
-    // Vite's glob expansion also includes the package root, which may not
-    // exist, and cannot resolve a pattern inside a "parent > child" entry.
+    // Expand patterns explicitly: Vite includes absent roots and misses nested entries.
     if (!file.includes('*') || (!file.endsWith('*') && !isCommonJs(file))) continue;
     const [prefix, suffix] = file.slice(2).split('*');
     pkg.files ??= await glob('**/*.{js,cjs}', {

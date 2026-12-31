@@ -60,8 +60,7 @@ function apply(
   manual?: boolean,
 ) {
   return untracked(() => {
-    // Enumerate the initial keys before adding metadata. Register the owner
-    // before converting its first value, which can refer back to the owner.
+    // Collect keys before metadata; register the owner before converting self-references.
     let fields: Fields | undefined;
     for (
       let obj = source;
@@ -86,8 +85,8 @@ function apply(
         if (isFunction(value)) {
           if (ann === true ? options?.autoBind : ann[AnnotationKey.Wrap])
             value = value.bind(target);
-          // A prototype method or explicit action/flow stays a method. An
-          // inferred own callback goes through the same box as other fields.
+          // Prototype/explicit methods stay methods; inferred callbacks become observable
+          // fields.
           wrap =
             ann === true
               ? obj !== source && inferMethod
@@ -123,9 +122,8 @@ function apply(
         }
       }
     }
-    // Empty records and classes are observable too.
     fields ||= administration(target);
-    // Ignore nested deep conversions and stores owned by a DI scope.
+    // Only register stores outside DI and nested conversions.
     if (DEV && !state[GraphKey.Context] && (target === source || options?.name))
       state.devtools?.store(target, options?.name);
     return target;
@@ -161,7 +159,7 @@ export function object<T extends object>(
   );
 }
 
-// A shallow model can reuse key tracking without including deep collection conversion.
+// Reuse record key tracking without bringing deep conversion into model bundles.
 export function createRecord(
   prototype: object | null,
   convert?: typeof enhance,

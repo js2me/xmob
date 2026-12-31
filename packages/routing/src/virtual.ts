@@ -62,13 +62,11 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
         ({ show, query }, prev) => {
           if (this.disposed) return;
           if (!this.transition && this.pending.get()) {
-            // A reactive dependency changed during the URL guard.
             this.owner.refresh();
             return;
           }
           if (this.transition) {
-            // Ignore the expected feedback from a manual query write. If the
-            // source reverses direction, an older guard must not keep it pending.
+            // Ignore manual-write feedback; a reversed source invalidates the pending guard.
             if (show !== undefined && show !== prev.show && show !== this.isOpening) {
               this.transition.abort();
               this.transition = undefined;
@@ -92,8 +90,7 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
     }
   }
 
-  // A query-driven modal can veto Back or Forward just like a page. Preview
-  // only its query field, keeping the committed router visible to all guards.
+  // Preview only the modal query field so guards see the committed router.
   stage(location: Location, query: RawQuery): Change | undefined {
     const { checkOpened, beforeOpen, beforeClose } = this.options;
     if (!checkOpened || !this.started || this.disposed || this.transition) return;
@@ -127,7 +124,7 @@ export class Virtual<P extends object, M> implements VirtualRoute<P, M> {
     if (this.disposed || !this.started) return false;
     const previous = this.transition;
     const task = (this.transition = new AbortController());
-    // Invalidate a still-pending URL preview before a manual change takes over.
+    // Cancel a pending URL preview before manual writes.
     if (!previous && this.pending.get()) this.owner.refresh();
     const { signal } = task;
     previous?.abort();

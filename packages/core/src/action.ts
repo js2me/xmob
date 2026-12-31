@@ -9,8 +9,7 @@ export const enum Wrapper {
   Flow,
 }
 
-// The same adapter binds both an action and a flow. The annotation carries
-// its factory so stores that infer all their methods don't import decorators.
+// Store inference uses the shared wrapper without importing decorators.
 export function bindMethod(wrap: (fn: any) => any) {
   function bound(fn: Fn | undefined, context: Context): any {
     const key = context.name;
@@ -43,7 +42,7 @@ function createAction<F extends Fn>(name: string, fn: F): F;
 function createAction(name: string): typeof action;
 function createAction(fn: string | Fn | undefined, second?: Fn | Context): any {
   const handler = typeof fn === 'string' ? (second as Fn) : fn;
-  // A field decorator receives undefined and returns an initializer.
+  // An undefined handler is a field decorator: return its initializer.
   return handler ? wrapAction(handler) : action;
 }
 

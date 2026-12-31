@@ -105,7 +105,7 @@ export interface Endpoint<P extends object, T, E = unknown> extends EndpointConf
 
 export class Endpoint<P extends object, T, E = unknown> {
   static {
-    // Keep Function methods such as bind and apply on the callable instance.
+    // Preserve Function.prototype methods on the callable endpoint.
     Object.setPrototypeOf(this.prototype, Function.prototype);
   }
 
@@ -113,7 +113,7 @@ export class Endpoint<P extends object, T, E = unknown> {
     readonly configuration: EndpointConfiguration,
     private clients: Clients = {},
   ) {
-    // Calling the endpoint and invoking .request() share one interceptable method.
+    // Use a single interceptable path for calls and request().
     const call = ((...args: Args<P>) => call.request(...args)) as Endpoint<P, T, E>;
     return Object.assign(
       Object.setPrototypeOf(call, new.target.prototype),
@@ -258,8 +258,7 @@ export class Endpoint<P extends object, T, E = unknown> {
     return Object.assign(view, { start: view.mutate });
   }
 
-  // Keep reads lazy so model field initializers can reference constructor props.
-  // Capture clients before any deferred fetch or asynchronous callback runs.
+  // Defer reads until constructor props exist; capture clients before async work.
   private reader<R, O extends EndpointQueryOptions<P, T, E, R>, C extends QueryContext>(
     source: Source<O>,
     transport?: { httpClient?: HttpClient },
@@ -314,7 +313,7 @@ export class Endpoint<P extends object, T, E = unknown> {
       const key = this.key(params, uniqKey, !!merge, transportClient, options.transform);
       const client = this.client(options);
       const hash = hashQueryKey(key);
-      // Another observer can keep the old flight alive after this view switches keys.
+      // A key change must not cancel requests still observed elsewhere.
       if (active?.hash !== hash || active.client !== client) {
         clear();
         active = { hash, client };
@@ -349,7 +348,7 @@ export class Endpoint<P extends object, T, E = unknown> {
         update,
         start(params: Input<P>) {
           update({ params } as Partial<O>);
-          // An enclosing action defers the key change until its reactions run.
+          // Key changes inside actions publish after reactions run.
           const pending =
             applied === overrides.get() ? view.refetch() : Promise.resolve().then(view.refetch);
           return pending as ReturnType<V['refetch']>;

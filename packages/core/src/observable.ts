@@ -29,8 +29,8 @@ interface Options extends CreateObservableOptions {
   shallow?: true;
 }
 
-// The second argument of observable() is a set of annotations for a record,
-// but an options object for collections. Nested values receive no annotations.
+// Record arguments are annotations; collection arguments are options. Nested values have no
+// annotations.
 function convert(value: any, collections?: Options, options?: Options, annotations?: any) {
   if (isObservable(value)) return value;
   if (isArray(value)) return array(value, collections);
@@ -40,8 +40,7 @@ function convert(value: any, collections?: Options, options?: Options, annotatio
   return proto && proto !== Object.prototype ? value : object(value, annotations, options);
 }
 
-// Only prototype methods share a wrapper. Assigning a plain callback creates
-// a fresh action or flow, while assigning a wrapper preserves its identity.
+// Cache wrappers only for prototype methods; preserve already wrapped callbacks.
 export function inferMethod(fn: (...args: any[]) => any, own?: boolean) {
   const previous = wrappers.get(fn);
   if (previous) {
@@ -64,7 +63,7 @@ export const enhance = <T>(value: T, options?: Options): T => {
   return value;
 };
 
-// Reuse the same accessors across instances without retaining arbitrary keys.
+// Reuse accessors with a bounded key cache.
 const descriptors = /* @__PURE__ */ new Map<PropertyKey, PropertyDescriptor>();
 
 export const accessors = (key: PropertyKey) => ({
@@ -83,8 +82,7 @@ export function install(
   enumerable?: boolean,
   fields = administration(target),
 ) {
-  // Records already pass through a proxy. Bind directly to their field so
-  // reads avoid a second proxy lookup. Classes share accessors by key.
+  // Proxy-backed fields bind directly; classes reuse accessors by key.
   let descriptor = fields.set(key, atom).proxy ? atom : descriptors.get(key);
   if (!descriptor) {
     if (descriptors.size === 256) descriptors.clear();
@@ -199,7 +197,6 @@ export class Box<T> extends Atom implements IObservableValue<T> {
       return value;
     };
     this.set = (next) => {
-      // Compare the original input so rejected writes skip deep conversion.
       if (!equals(value, next, options?.equals)) {
         value = wrap ? wrap(next, options) : next;
         if (DEV) state.devtools?.callback?.(this, value);

@@ -1,7 +1,6 @@
 import type { DevEvent } from './protocol.js';
 
-// Production v4 bundles share these three slots across copies of core. Observe
-// just this graph, never Array.prototype, store objects or application methods.
+// Observe shared v4 graph slots only, never global prototypes or application methods.
 export function watchGraph(graph: object) {
   const descriptor = Object.getOwnPropertyDescriptor;
   const actions = descriptor(graph, 'n');
@@ -41,7 +40,7 @@ export function watchGraph(graph: object) {
       flush();
       return sequence;
     },
-    // Runtime reads data descriptors only. Never invoke a foreign getter.
+    // Read data descriptors without invoking application getters.
     value(field?: PropertyDescriptor) {
       if (field?.get === getDepth) return depth;
       if (field?.get === getLast) return last;
@@ -81,7 +80,7 @@ export function watchGraph(graph: object) {
       events.push(event);
       sequence = event.seq;
     } catch {
-      // Flushing a repeated write must never interrupt the app's batch cleanup.
+      // Tracing must not interrupt batch cleanup.
     }
   }
 
@@ -112,9 +111,7 @@ export function watchGraph(graph: object) {
   function setDepth(next: number) {
     try {
       if (typeof next === 'number' && next > depth) record('action', 'runInAction');
-    } catch {
-      // A failed trace must not break the action or its finally block.
-    }
+    } catch {}
     depth = next;
   }
 
@@ -125,8 +122,7 @@ export function watchGraph(graph: object) {
       const next = descriptor(last, 'version')?.value;
       if (typeof next === 'number' && next !== version) {
         version = next;
-        // Older v4 bundles read w even when the last observer has left.
-        // They store observers in a data property. Do not invoke a getter.
+        // Older v4 reads w without observers; inspect only the observers data property.
         if (tentative) {
           const observers = descriptor(last, 'observers')?.value;
           if (
@@ -138,21 +134,19 @@ export function watchGraph(graph: object) {
         record('write', 'Observable #' + id(last), tentative);
       }
     } catch {
-      // A proxy can refuse reflection. Never interrupt a write.
+      // Ignore reflection errors without interrupting writes.
     }
   }
 
   function getLast() {
-    // reportChanged reads w for a subscribed atom. A changed version on the
-    // previous atom can also come from a write after its last reader left.
+    // A previous atom's version can change even after its last reader leaves.
     flush();
     observeWrite(true);
     return last;
   }
 
   function setLast(next: unknown) {
-    // A different atom immediately replaces w. Only a read without that
-    // assignment confirms a repeated write. Clearing w ends the batch.
+    // Reading w without replacement confirms a repeated write; clearing w ends the batch.
     if (next) repeat = undefined;
     else flush();
     last = next;
@@ -172,9 +166,7 @@ export function watchGraph(graph: object) {
             'Queued ' +
               (typeof name === 'string' && name ? name.slice(0, 120) : 'reaction #' + id(item)),
           );
-        } catch {
-          // Enqueuing must succeed even when a reaction cannot be described.
-        }
+        } catch {}
       }
     }
     return length;

@@ -9,8 +9,7 @@ import type {
 
 const renderTypes = new Set(['ForwardRefRenderFunction', 'FunctionComponent', 'FC']);
 
-// A render function can be exported and passed to forwardRef in a different file.
-// Type-only imports are useful here even though they cannot be called at runtime.
+// An exported render may be used by forwardRef elsewhere; include type-only imports.
 export function isReactRenderType(type: TSType, scope: Scope): boolean {
   if (type.type === 'TSParenthesizedType') return isReactRenderType(type.typeAnnotation, scope);
   if (type.type !== 'TSTypeReference') return false;
@@ -36,8 +35,7 @@ export function isReactRenderType(type: TSType, scope: Scope): boolean {
   );
 }
 
-// React passes a props object. Be conservative about unknown types: a type
-// reference, generic or union with an object branch might describe props.
+// Unknown references, generics and union members may represent React props.
 type Lookup = (name: string) => boolean;
 
 function excludesProps(type: TSType, lookup: Lookup): boolean {
@@ -78,7 +76,7 @@ function annotation(id: Identifier) {
 }
 
 function positionalParameters(params: FunctionParameter[], lookup: Lookup): boolean {
-  // A TypeScript `this` parameter is erased before the function is called.
+  // Ignore erased TypeScript this parameters.
   const first = params[0]?.type === 'Identifier' && params[0].name === 'this' ? 1 : 0;
   if (params.length > first + 1) return true;
   const param = params[first];
@@ -109,8 +107,7 @@ export function hasHelperSignature(
   );
 }
 
-// Babel's value bindings don't include TS aliases. Only resolve unambiguous
-// module-level declarations. Never load other files or construct a TS program.
+// Resolve only unambiguous module-local TS aliases; never load a TS program.
 export function helperSignatures(program: Program) {
   let aliases: Map<string, TSType | boolean> | undefined;
   function resolve(name: string): boolean {
@@ -130,7 +127,6 @@ export function helperSignatures(program: Program) {
     const type = aliases.get(name);
     if (type === undefined) return name === 'Array' || name === 'ReadonlyArray';
     if (typeof type === 'boolean') return type;
-    // Cut cycles before following a chain of aliases.
     aliases.set(name, false);
     const result = excludesProps(type, resolve);
     aliases.set(name, result);
