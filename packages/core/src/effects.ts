@@ -39,28 +39,36 @@ export interface IReactionOptions<
   fireImmediately?: Immediate;
 }
 
+interface Once {
+  timeout(fail: (error: unknown) => void): ReturnType<typeof setTimeout> | undefined;
+  abort?: Lambda;
+  reject?: (error: unknown) => void;
+}
+
+type After<T> = (next: T, tracker: Reaction, handle: IReactionContext, clean: Lambda) => void;
+
+// Only scheduling, ownership and cleanup live here. Evaluation-specific behavior
+// is supplied by each public operation, so unused kinds can be tree-shaken.
 function watch<T>(
   read: (r: IReactionContext) => T,
-  effect?: (next: T, old: T, r: IReactionContext) => void,
-  options: IReactionOptions<T> & IWhenOptions = {},
-  once?: Lambda,
-  reject?: (e: unknown) => void,
+  options: IAutorunOptions = {},
+  after?: After<T>,
+  synchronous?: () => boolean,
+  once?: Once,
 ): IReactionDisposer {
   const owner = state[GraphKey.Context];
   let queue = owner?.[ScopeKey.Pending];
   let unregister: Lambda | undefined;
-  const cleanups: Lambda[] = [];
-  const clean = () => cleanups.length && untracked(() => disposeAll(cleanups));
+  let cleanups: Lambda[] | undefined;
+  const clean = () => cleanups?.length && untracked(() => disposeAll(cleanups!));
   const { signal, delay, scheduler } = options;
-  let value: T, timer: ReturnType<typeof setTimeout>;
-  // Seed reaction's previous value synchronously; autorun/when can run on invalidation.
-  let initialized = !effect;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const tracker = new Reaction(
     options.name ?? '',
     scheduler || delay
       ? () => {
           try {
-            if (!initialized) run();
+            if (synchronous?.()) run();
             else if (scheduler) scheduler(run);
             else timer = setTimeout(run, delay);
           } catch (error) {
@@ -74,7 +82,7 @@ function watch<T>(
   const stop = () => {
     queue?.delete(start);
     unregister?.();
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
     try {
       tracker.dispose();
@@ -84,36 +92,22 @@ function watch<T>(
   };
   const abort = () => {
     stop();
-    reject?.(Error('WHEN_ABORTED'));
+    once?.abort?.();
   };
   stop[Symbol.dispose] = stop;
   const handle = {
     dispose: stop,
     onCleanup(fn: Lambda) {
       if (tracker.disposed) untracked(fn);
-      else cleanups.push(fn);
+      else (cleanups ??= []).push(fn);
     },
   };
 
   const track = once ? (read as () => T) : () => read(handle);
   const evaluate = () => {
-    if (!effect) clean();
+    if (!synchronous) clean();
     const next = tracker.track(track) as T;
-    if (tracker.disposed) return;
-    if (effect) {
-      const old = value;
-      const fire = initialized ? !equals(old, next, options.equals) : options.fireImmediately;
-      value = next;
-      initialized = true;
-      if (fire)
-        runInAction(() => {
-          clean();
-          if (!tracker.disposed) effect(next, old, handle);
-        });
-    } else if (next && once) {
-      stop();
-      runInAction(once);
-    }
+    if (!tracker.disposed) after?.(next, tracker, handle, clean);
   };
 
   function run() {
@@ -125,7 +119,7 @@ function watch<T>(
   }
 
   function fail(e: unknown) {
-    const handler = reject || options.onError;
+    const handler = once?.reject || options.onError;
     try {
       if (once) stop();
       if (!handler) throw e;
@@ -140,8 +134,7 @@ function watch<T>(
     queue = undefined;
     if (signal?.aborted || owner?.destroyed) return abort();
     signal?.addEventListener('abort', abort);
-    if (options.timeout != null && once)
-      timer = setTimeout(fail, options.timeout, Error('WHEN_TIMEOUT'));
+    if (once) timer = once.timeout(fail);
     tracker[ReactionKey.Dirty] = tracker.stale = true;
     transaction(() => state[GraphKey.Queue].push(tracker));
   }
@@ -152,19 +145,39 @@ function watch<T>(
   return stop;
 }
 
-export const autorun = (view: (r: IReactionContext) => unknown, options?: IAutorunOptions) => {
-  return watch(view, undefined, options);
-};
+export const autorun = (view: (r: IReactionContext) => unknown, options?: IAutorunOptions) =>
+  watch(view, options);
 
-export const reaction: <T, Immediate extends boolean = false>(
+export function reaction<T, Immediate extends boolean = false>(
   expression: (r: IReactionPublic) => T,
   effect: (
     next: T,
     old: Immediate extends true ? T | undefined : T,
     r: IReactionContext,
   ) => void,
-  options?: IReactionOptions<T, Immediate>,
-) => IReactionDisposer = watch;
+  options: IReactionOptions<T, Immediate> = {},
+): IReactionDisposer {
+  if (!effect) return watch(expression, options);
+  let value: T;
+  let initialized = false;
+  return watch(
+    expression,
+    options,
+    (next, tracker, handle, clean) => {
+      const old = value;
+      const fire = initialized ? !equals(old, next, options.equals) : options.fireImmediately;
+      value = next;
+      initialized = true;
+      if (fire)
+        runInAction(() => {
+          clean();
+          if (!tracker.disposed)
+            effect(next, old as Immediate extends true ? T | undefined : T, handle);
+        });
+    },
+    () => !initialized,
+  );
+}
 
 export interface IWhenOptions extends ScopeOptions {
   name?: string;
@@ -174,6 +187,33 @@ export interface IWhenOptions extends ScopeOptions {
 }
 
 export type CancellablePromise<T> = Promise<T> & { cancel(): void };
+
+function watchOnce(
+  predicate: () => boolean,
+  effect: Lambda,
+  options?: IWhenOptions,
+  reject?: (error: unknown) => void,
+) {
+  return watch(
+    predicate,
+    options,
+    (next, _, handle) => {
+      if (next) {
+        handle.dispose();
+        runInAction(effect);
+      }
+    },
+    undefined,
+    {
+      timeout: (fail) =>
+        options?.timeout != null
+          ? setTimeout(fail, options.timeout, Error('WHEN_TIMEOUT'))
+          : undefined,
+      abort: reject && (() => reject(Error('WHEN_ABORTED'))),
+      reject,
+    },
+  );
+}
 
 export function when(
   predicate: () => boolean,
@@ -189,11 +229,11 @@ export function when(
   effect?: Lambda | IWhenOptions,
   options?: IWhenOptions,
 ): CancellablePromise<void> | IReactionDisposer {
-  if (isFunction(effect)) return watch(predicate, undefined, options, effect);
+  if (isFunction(effect)) return watchOnce(predicate, effect, options);
   let cancel!: Lambda;
   return Object.assign(
     new Promise<void>((resolve, reject) => {
-      const stop = watch(predicate, undefined, effect, resolve, reject);
+      const stop = watchOnce(predicate, resolve, effect, reject);
       cancel = () => {
         reject(Error('WHEN_CANCELLED'));
         stop();

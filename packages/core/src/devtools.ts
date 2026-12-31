@@ -1,4 +1,3 @@
-import { GraphKey, type Graph } from './shared.js';
 import type { DevModel, DevRegistry, EventKind } from './devtools-protocol.js';
 import type { Injector } from './di.js';
 
@@ -28,7 +27,7 @@ export interface DevTools extends DevRegistry {
   ): void;
 }
 
-export function createDevTools(state: Graph): DevTools {
+export function createDevTools(state: { n: number; q: readonly unknown[] }): DevTools {
   let nextId = 0;
   const models: DevRegistry['models'] = new Map();
   let nextStore = 0;
@@ -122,8 +121,8 @@ export function createDevTools(state: Graph): DevTools {
       label: field || (typeof label === 'string' ? label : kind),
       modelId: source?.id,
       modelName: source?.name,
-      depth: state[GraphKey.Actions],
-      pending: state[GraphKey.Queue].length,
+      depth: state.n,
+      pending: state.q.length,
       readers,
     });
   }
@@ -139,7 +138,7 @@ export function createDevTools(state: Graph): DevTools {
     sources.set(model, { id, name });
     // Index boxed values and callbacks without invoking getters.
     function index(target: object, prefix: string) {
-      const fields = Object.getOwnPropertyDescriptor(target, Symbol.for('@xmob/4/m'))?.value;
+      const fields = Object.getOwnPropertyDescriptor(target, Symbol.for('@xmob/5/m'))?.value;
       if (fields instanceof Map) {
         for (const [key, atom] of fields) {
           // Avoid coercing collection keys with user-defined hooks.

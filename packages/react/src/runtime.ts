@@ -19,30 +19,10 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { useTrackedRender } from './tracking.js';
+import { ObserverState, useTrackedRender } from './tracking.js';
 
 const Context = /* @__PURE__ */ createContext<Injector | undefined>(undefined);
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
-// Replayed layout effects need a fresh scope. React 18 hydration can flush child
-// external-store updates first, so keep provider and consumers at the same sync priority.
-function createRevision() {
-  let value = 0;
-  let notify: (() => void) | undefined;
-  return {
-    get: () => value,
-    subscribe(listener: () => void) {
-      notify = listener;
-      return () => {
-        notify = undefined;
-      };
-    },
-    retry() {
-      value++;
-      notify?.();
-    },
-  };
-}
 
 // Defer startup until after Strict Mode's passive replay.
 function useActivation(
@@ -107,8 +87,14 @@ export function renderComponent<P extends object, M extends object>(
   function Component(props: P) {
     const inherited = useContext(Context);
     const parent = explicit ?? inherited;
-    const [revision] = useState(createRevision);
-    const generation = useSyncExternalStore(revision.subscribe, revision.get, revision.get);
+    // Replayed layout effects need a fresh scope. Keep its revision and the
+    // child observer updates at the same sync priority during hydration.
+    const [revision] = useState(() => new ObserverState());
+    const generation = useSyncExternalStore(
+      revision.subscribe,
+      revision.getSnapshot,
+      revision.getSnapshot,
+    );
     // Prepare detached models during SSR/hydration; attach and subscribe only at commit.
     const scope = useMemo(
       () =>

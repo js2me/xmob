@@ -1,5 +1,5 @@
 import { Reaction, autorun, untracked } from '@xmob/core';
-import { createBatchScheduler } from '@xmob/core/internal';
+import { createBatchScheduler, hasSources } from '@xmob/core/internal';
 import { renderStatic } from '@xmob/core/model';
 import {
   batch,
@@ -63,7 +63,7 @@ export function enableObservableTracking(): void {
         try {
           return current.track(() => fn(previous));
         } finally {
-          if (current.sources.size && !current.disposed) bridge.reactions.add(current);
+          if (hasSources(current) && !current.disposed) bridge.reactions.add(current);
           else bridge.reactions.delete(current);
         }
       },

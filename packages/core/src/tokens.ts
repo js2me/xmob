@@ -1,4 +1,4 @@
-export const provider = Symbol.for('@xmob/4/di');
+export const provider = Symbol.for('@xmob/5/di');
 
 // Match esbuild's using fallback on older browsers.
 export const dispose: typeof Symbol.dispose =

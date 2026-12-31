@@ -50,13 +50,22 @@ const labels: Record<string, string> = {
   t: 'batch',
   w: 'lastWrite',
   l: 'lastSet',
+  v: 'protocolRevision',
+  R: 'active',
+  P: 'capturing',
+  S: 'context',
+  T: 'batch',
 };
 
 function* globals(key: string, graph: object, activity?: GraphActivity) {
   const compact = key === '@xmob/4' || key === '@xmob/3';
   const keys = new Set([
     ...Object.keys(graph),
-    ...(compact ? ['r', 'p', 's', 't'] : []),
+    ...(compact
+      ? Object.getOwnPropertyDescriptor(graph, 'v')?.value === 5
+        ? ['R', 'P', 'S', 'T']
+        : ['r', 'p', 's', 't']
+      : []),
     'enforceActions',
   ]);
   for (const field of keys) {
