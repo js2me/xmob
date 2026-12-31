@@ -33,7 +33,7 @@ root.destroy();
 
 ## Where to register a service {#register-providers}
 
-For one `Service` per [component model](models.md#choose-a-factory-lifetime), call `inject.scoped(Service)` in a field initializer or constructor. It registers and resolves a service in the current injector, unless a provider is already registered there. Descendants can use `inject.get(Service)` to share that instance.
+For one `Service` per [component model](models.md#choose-a-factory-lifetime), call `inject.scoped(Service)` in a field initializer or constructor. It registers and resolves a service in the current injector, unless a provider is already registered there. Descendants can use `inject.get(Service)` to share that instance. Use `inject.provide(Service, ...args)` to register lazily when only descendants need the service.
 
 For explicit scope configuration, `component` and `createModel` accept `injector` and `providers` in their options. The latter uses the same entries as `createInjector()` and registers them before model initialization. Use the options of [`createModel`](api/create-model.md#parameters) to substitute providers in tests.
 

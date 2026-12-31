@@ -10,6 +10,7 @@
 | `inject(Product, { id })`                     | 同じ `id` でも新しい `Product` インスタンス                 |
 | `inject.singleton(Session)`                   | ルートインジェクターごとに 1 つの `Session` インスタンス    |
 | `inject.scoped(Cart)`                         | 現在のインジェクター内で共有する 1 つの `Cart` インスタンス |
+| `inject.provide(Cart)`                        | インスタンスを作成せずにローカルプロバイダーを登録する      |
 | `inject.factory(Product)`                     | 新しい `Product` インスタンスを作る同期ファクトリー         |
 | `inject.lazy(() => import('./product-form'))` | 新しい `ProductForm` インスタンスを作る非同期ファクトリー   |
 | `inject.get(token, options?)`                 | `token` に対応する最も近いプロバイダーの値                  |
@@ -52,6 +53,28 @@ class Page {
 ```
 
 フィールドの初期化時に、`Page` ごとに専用の `Cart` が作られます。子コンポーネントは `inject.get(Cart)` で同じインスタンスを取得できます。現在のインジェクターにすでに登録されているプロバイダーがあれば、そちらが優先されます。
+
+子孫コンポーネントのみがサービスを必要とする場合は、使わないインスタンスを保持せず、親コンストラクター内で `inject.provide(Class, ...args)` を呼び出します。
+
+```ts
+import { inject } from '@xmob/core';
+
+class TodoStore {
+  constructor(readonly listId: number) {}
+}
+
+class TodoAppVM {
+  constructor(props: { listId: number }) {
+    inject.provide(TodoStore, props.listId);
+  }
+}
+
+class TodoListVM {
+  store = inject.get(TodoStore);
+}
+```
+
+最初の `inject.get(TodoStore)` で、登録時の引数を使ってストアを作成します。`inject.provide` は `void` を返し、再登録してもテスト用の差し替えを含め最初のローカルプロバイダーが維持されます。`inject.scoped` と同様に、現在のインジェクターがサービスを管理し、破棄時に解放します。
 
 モデルのスコープを明示的に設定するには、`component` または `createModel` のオプションで [`injector` と `providers`](/ja/models.md#component-options) を渡します。ローカルプロバイダーはフィールドの初期化とコンストラクターの実行より前に登録されます。
 

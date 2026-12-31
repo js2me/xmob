@@ -14,6 +14,7 @@ type Model = new (...args: any[]) => object;
 type Owned<C extends Model> = InstanceType<C> & Disposable;
 type Stage = () => Injector;
 type Loader<C extends Model> = () => Promise<C | { default: C }>;
+
 type Constructor = new (...args: any[]) => any;
 
 /** The callable injection API retains the constructor's parameter tuple and instance type. */
@@ -28,6 +29,9 @@ export interface Injection {
   /** Share one service in the current injector; arguments apply on first construction. */
   scoped<T>(Class: Type<T>): T;
   scoped<C extends Constructor>(Class: C, ...args: ConstructorParameters<C>): InstanceType<C>;
+  /** Register a local class provider without constructing it. */
+  provide<T>(Class: Type<T>): void;
+  provide<C extends Constructor>(Class: C, ...args: ConstructorParameters<C>): void;
   /** Resolve the class once per root, including a separate root for each SSR request. */
   singleton<T>(Class: Type<T>): T;
   /** Capture the owner now and create a fresh model on every call. */
@@ -38,6 +42,14 @@ export interface Injection {
   ): (...args: ConstructorParameters<C>) => Promise<Owned<C>>;
 }
 
+const construct = <T, Args extends any[]>(
+  Class: new (...args: Args) => T,
+  args: Args,
+): Type<T> & (() => T) =>
+  function () {
+    return new Class(...args);
+  } as Type<T> & (() => T);
+
 // Keep speculative JSX injections detached until the view commits.
 function create<C extends Model>(
   parent: Injector,
@@ -46,17 +58,18 @@ function create<C extends Model>(
   stage?: Stage,
 ): Owned<C> {
   // Allow recursive models with constructor inputs, e.g. tree nodes.
-  if (!args.length) {
+  const empty = !args.length;
+  if (empty) {
     for (let scope: Injector | undefined = parent; scope; scope = scope.parent) {
       if (scope[ScopeKey.Constructing] === Class) fail(10, Class);
     }
   }
   const owner = stage ? stage() : parent.createChild();
-  if (!args.length) owner[ScopeKey.Constructing] = Class;
+  if (empty) owner[ScopeKey.Constructing] = Class;
   const queue = !stage && parent[ScopeKey.Pending];
   if (queue) owner[ScopeKey.Pending] = new Set();
   try {
-    owner.provide([{ provide: Class, useFactory: () => new Class(...args) }]);
+    owner.provide([{ provide: Class, useFactory: construct(Class, args) }]);
     // Resolve in the child, not the caller's potentially different pending context.
     const model = owner.run(() => owner.get(Class));
     // The child owns the original disposer; using closes it without double cleanup.
@@ -89,16 +102,16 @@ export function bindInjection(
   afterRead?: () => void,
   stage?: Stage,
 ): Injection {
-  function read<T>(
+  const read = <T>(
     token: Token<T>,
     options?: InjectOptions,
     register?: Type<T>,
     owner = context(),
-  ) {
+  ) => {
     const value = (owner.get as Lookup)(token, options, queue, register);
     afterRead?.();
     return value;
-  }
+  };
 
   return Object.assign(
     <C extends Model>(Class: C, ...args: ConstructorParameters<C>) =>
@@ -110,10 +123,10 @@ export function bindInjection(
         return read(token, { ...options, optional: true });
       },
       scoped(Class: Constructor, ...args: any[]) {
-        // Preserve the class token and class-provider lifecycle.
-        return read(Class, {}, function () {
-          return new Class(...args);
-        } as unknown as Type<any>);
+        return read(Class, {}, construct(Class, args));
+      },
+      provide(Class: Constructor, ...args: any[]): void {
+        context()[ScopeKey.Register](Class, construct(Class, args));
       },
       singleton<T>(Class: Type<T>): T {
         let root = context();

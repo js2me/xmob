@@ -2,11 +2,11 @@ import { fail, GraphKey, isFunction, state } from './shared.js';
 import type { InjectOptions, Injector, Token, Type } from './di.js';
 
 export type Setup = Set<() => void>;
-// Pass the requesting view's startup queue through active ancestors.
+// Pass the view's startup queue through ancestors; null means register without resolving.
 export type Lookup = <T>(
   token: Token<T>,
   options?: InjectOptions,
-  queue?: Setup,
+  queue?: Setup | null,
   register?: Type<T>,
 ) => T | null;
 export const getCurrentInjector = () => state[GraphKey.Context];

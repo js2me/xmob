@@ -4,18 +4,19 @@
 
 ## Варианты вызова inject {#models}
 
-| Вызов                                         | Результат                                            |
-| --------------------------------------------- | ---------------------------------------------------- |
-| `inject(Cart)`                                | Новый экземпляр модели `Cart` при каждом вызове      |
-| `inject(Product, { id })`                     | Новый экземпляр `Product` даже при том же `id`       |
-| `inject.singleton(Session)`                   | Один экземпляр `Session` на корневой инжектор        |
-| `inject.scoped(Cart)`                         | Один экземпляр `Cart` на текущий инжектор            |
-| `inject.factory(Product)`                     | Синхронная фабрика новых экземпляров `Product`       |
-| `inject.lazy(() => import('./product-form'))` | Асинхронная фабрика новых экземпляров `ProductForm`  |
-| `inject.get(token, options?)`                 | Значение ближайшего провайдера для `token`           |
-| `inject.optional(token, options?)`            | Результат `get` или `null`, если провайдер не найден |
-| `inject.token<string>('API_URL')`             | Новый ключ для значения типа `string`                |
-| `inject.token.shared<string>(id)`             | Общий ключ для одинакового `id` в разных сборках     |
+| Вызов                                         | Результат                                                 |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `inject(Cart)`                                | Новый экземпляр модели `Cart` при каждом вызове           |
+| `inject(Product, { id })`                     | Новый экземпляр `Product` даже при том же `id`            |
+| `inject.singleton(Session)`                   | Один экземпляр `Session` на корневой инжектор             |
+| `inject.scoped(Cart)`                         | Один экземпляр `Cart` на текущий инжектор                 |
+| `inject.provide(Cart)`                        | Регистрация локального провайдера без создания экземпляра |
+| `inject.factory(Product)`                     | Синхронная фабрика новых экземпляров `Product`            |
+| `inject.lazy(() => import('./product-form'))` | Асинхронная фабрика новых экземпляров `ProductForm`       |
+| `inject.get(token, options?)`                 | Значение ближайшего провайдера для `token`                |
+| `inject.optional(token, options?)`            | Результат `get` или `null`, если провайдер не найден      |
+| `inject.token<string>('API_URL')`             | Новый ключ для значения типа `string`                     |
+| `inject.token.shared<string>(id)`             | Общий ключ для одинакового `id` в разных сборках          |
 
 ## Ленивая загрузка модели {#lazy}
 
@@ -52,6 +53,28 @@ class Page {
 ```
 
 При инициализации поля каждый экземпляр `Page` получает свой `Cart`. Вложенные компоненты могут получить тот же экземпляр через `inject.get(Cart)`. Если провайдер уже зарегистрирован в текущем инжекторе, он имеет приоритет.
+
+Если сервис нужен только вложенным компонентам, вызовите `inject.provide(Class, ...args)` в конструкторе родителя вместо сохранения лишнего экземпляра.
+
+```ts
+import { inject } from '@xmob/core';
+
+class TodoStore {
+  constructor(readonly listId: number) {}
+}
+
+class TodoAppVM {
+  constructor(props: { listId: number }) {
+    inject.provide(TodoStore, props.listId);
+  }
+}
+
+class TodoListVM {
+  store = inject.get(TodoStore);
+}
+```
+
+Первый вызов `inject.get(TodoStore)` создаст хранилище с зарегистрированными аргументами. `inject.provide` возвращает `void`; повторная регистрация сохраняет первый локальный провайдер, в том числе подмену в тестах. Как и с `inject.scoped`, за сервис и его освобождение отвечает текущий инжектор.
 
 При явной настройке области зависимостей передайте [`injector` и `providers`](/ru/models.md#component-options) в параметры `component` или `createModel`. Локальные провайдеры регистрируются до инициализации полей и вызова конструктора модели.
 

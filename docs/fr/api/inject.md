@@ -10,6 +10,7 @@ L’injecteur courant gère les [modèles créés avec `inject`](/fr/di.md#owned
 | `inject(Product, { id })`                     | Une nouvelle instance de `Product` même à `id` identique        |
 | `inject.singleton(Session)`                   | Une instance de `Session` par injecteur racine                  |
 | `inject.scoped(Cart)`                         | Une instance de `Cart` propre à l’injecteur courant             |
+| `inject.provide(Cart)`                        | Enregistre un fournisseur local sans le créer                   |
 | `inject.factory(Product)`                     | Une fabrique synchrone d’instances de `Product`                 |
 | `inject.lazy(() => import('./product-form'))` | Une fabrique asynchrone d’instances de `ProductForm`            |
 | `inject.get(token, options?)`                 | La valeur du fournisseur le plus proche pour `token`            |
@@ -52,6 +53,28 @@ class Page {
 ```
 
 Chaque instance de `Page` reçoit son propre `Cart` lors de l’initialisation du champ. Les composants enfants retrouvent la même instance avec `inject.get(Cart)`. Un fournisseur déjà enregistré dans l’injecteur courant reste prioritaire.
+
+Si seuls les descendants ont besoin du service, appelez `inject.provide(Class, ...args)` dans le constructeur du parent au lieu de conserver une instance inutilisée.
+
+```ts
+import { inject } from '@xmob/core';
+
+class TodoStore {
+  constructor(readonly listId: number) {}
+}
+
+class TodoAppVM {
+  constructor(props: { listId: number }) {
+    inject.provide(TodoStore, props.listId);
+  }
+}
+
+class TodoListVM {
+  store = inject.get(TodoStore);
+}
+```
+
+Le premier appel à `inject.get(TodoStore)` crée le store avec les arguments enregistrés. `inject.provide` renvoie `void` ; les enregistrements suivants conservent le premier fournisseur local, y compris un remplacement de test. Comme avec `inject.scoped`, l’injecteur courant gère le service et le libère à sa destruction.
 
 Pour configurer explicitement la portée du modèle, passez [`injector` et `providers`](/fr/models.md#component-options) dans les options de `component` ou `createModel`. Les fournisseurs locaux sont enregistrés avant l’initialisation des champs et l’appel du constructeur.
 
