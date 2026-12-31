@@ -13,7 +13,7 @@ export interface ApiAdapter {
   matches(value: string | undefined, filter?: Filter): boolean;
 }
 
-// The adapter owns the peer dependency and supplies the route type from its installation.
+// Resolve the shared route peer from the API adapter.
 export interface ApiOptions<Route> {
   input: string | object;
   /** Directory for the generated index.ts. */

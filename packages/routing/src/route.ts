@@ -28,8 +28,7 @@ export interface RouteOwner {
   report(error: unknown): void;
 }
 
-// Match the encoded pathname exposed by the URL API. Preserve escapes already
-// present in literal segments so e.g. %20 never becomes %2520.
+// Match encoded paths without double-escaping literals (e.g. %20 to %2520).
 function encodePath(text: string) {
   return encodeURI(text)
     .replace(/%25([0-9a-f]{2})/gi, '%$1')
@@ -142,7 +141,6 @@ export class PathRoute {
     try {
       return (prefix ? this.prefix : this.exact)(path) || null;
     } catch (error) {
-      // A malformed percent escape in an incoming URL is a failed match.
       if (error instanceof URIError) return null;
       throw error;
     }
@@ -162,9 +160,7 @@ export class PathRoute {
   resolve(location: Location, childParams?: ParamData): PathHit | null {
     let pathname = location.pathname;
     if (childParams) {
-      // An optional parent segment must not swallow a child's first segment.
-      // Use the child's captures to count segments, and keep the original URL
-      // spelling (including escapes) for subsequent parent updates.
+      // Count child captures to avoid swallowing child segments; preserve URL escapes.
       const path = this.build(childParams);
       const end = path === '/' ? 1 : path.split('/').length;
       const prefix = pathname.slice(this.base.length).split('/').slice(0, end).join('/');

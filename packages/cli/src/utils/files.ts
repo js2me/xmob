@@ -11,14 +11,14 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-// Scaffolds become user code. Never follow a directory symlink or replace an existing file.
+// Protect existing user files; never follow scaffolding directory symlinks.
 export async function createFiles(directory: string, contents: Record<string, string>) {
   const files = Object.entries(contents).map(([path, code]) => ({
     path: join(directory, path),
     code,
   }));
   const createdDirs: string[] = [];
-  // Keep the handles open so a replaced file's inode cannot be reused during rollback.
+  // Keep handles open to prevent inode reuse during rollback.
   const created = new Map<string, FileHandle>();
   try {
     for (const dir of new Set([directory, ...files.map(({ path }) => dirname(path))])) {
@@ -38,7 +38,7 @@ export async function createFiles(directory: string, contents: Record<string, st
     }
     return [...created.keys()];
   } catch (error) {
-    // An editor may have replaced the path with a new file since we opened it.
+    // Check file identity in case an editor replaced the path.
     for (const [path, file] of created) {
       const original = await file.stat({ bigint: true });
       const current = await lstat(path, { bigint: true }).catch(() => undefined);
@@ -55,7 +55,7 @@ export async function createFiles(directory: string, contents: Record<string, st
   }
 }
 
-// Generated API clients, unlike scaffolds, can be regenerated in place.
+// API clients can be regenerated; scaffolds cannot.
 export async function replaceFile(path: string, contents: string) {
   const directory = dirname(path);
   const temporary = join(directory, `.xmob-${randomUUID()}.tmp`);

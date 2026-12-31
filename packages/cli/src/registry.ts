@@ -5,7 +5,7 @@ export type CommandRegistry = Record<
   Record<string, { description: string; entry: string }>
 >;
 
-// Built-ins belong to the running CLI. Package entries resolve from the user's project.
+// Resolve built-ins locally and external packages from the consumer.
 export const commands: CommandRegistry = {
   generate: {
     api: {

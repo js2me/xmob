@@ -39,8 +39,6 @@ export interface IReactionOptions<
   fireImmediately?: Immediate;
 }
 
-// All three subscriptions own one reaction, timer and abort listener.
-// A reaction compares successive values. A when predicate stops on its first match.
 function watch<T>(
   read: (r: IReactionContext) => T,
   effect?: (next: T, old: T, r: IReactionContext) => void,
@@ -55,8 +53,7 @@ function watch<T>(
   const clean = () => cleanups.length && untracked(() => disposeAll(cleanups));
   const { signal, delay, scheduler } = options;
   let value: T, timer: ReturnType<typeof setTimeout>;
-  // Only reaction needs a synchronous first read to seed the previous value.
-  // Synchronous subscriptions can run directly on every invalidation.
+  // Seed reaction's previous value synchronously; autorun/when can run on invalidation.
   let initialized = !effect;
   const tracker = new Reaction(
     options.name ?? '',
@@ -148,8 +145,7 @@ function watch<T>(
     tracker[ReactionKey.Dirty] = tracker.stale = true;
     transaction(() => state[GraphKey.Queue].push(tracker));
   }
-  // Destroying a prepared model must also settle a pending when() promise.
-  // Only the owner holds a disposer before activation, never an external signal.
+  // Before commit, the owner must be able to settle pending when() without an abort listener.
   if (!options.manualCleanup) unregister = owner?.onDestroy(abort);
   if (queue) queue.add(start);
   else start();

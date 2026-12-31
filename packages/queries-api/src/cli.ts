@@ -8,7 +8,7 @@ export function defineConfig(config: GenerateApiOptions) {
   return config;
 }
 
-// Resolve optional peers from queries-api, even when pnpm installs core separately.
+// Resolve optional peers from this package, not core.
 export const { generateApi, run } = createApiGenerator<ParsedRoute>({
   resolve: import.meta.resolve,
   matches,

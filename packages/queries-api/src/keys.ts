@@ -25,8 +25,7 @@ const prefix = '@xmob/queries-api';
 const transforms = new WeakMap<object, number>();
 let nextTransform = 0;
 
-// Optional properties may be explicitly undefined. Leave non-JSON objects
-// intact so the query client's key validation still catches them.
+// Preserve non-JSON objects for validation; handle undefined optional keys.
 function compact(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(compact);
   if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype)
@@ -46,8 +45,7 @@ export function endpointKey(
   uniqKey?: unknown,
   transform?: object,
 ): QueryKey {
-  // Exclude transport options and credentials. Use uniqKey for the account
-  // or tenant when authorization affects which data the server returns.
+  // Exclude transport/credentials; include account or tenant in uniqKey when data differs.
   const { requestParams, headers, ...input } = params as {
     requestParams?: unknown;
     headers?: object;
@@ -67,8 +65,7 @@ export function endpointKey(
     compact({ ...input, headers: vary }),
     compact(uniqKey ?? null),
   ];
-  // The cache stores the transformed value. Never return a projection to a
-  // caller expecting the raw data. An explicit uniqKey is stable across SSR.
+  // Separate raw and projected cache keys. An explicit uniqKey is stable across SSR.
   if (transform && uniqKey == null) {
     if (!transforms.has(transform)) transforms.set(transform, ++nextTransform);
     key.push(transforms.get(transform));

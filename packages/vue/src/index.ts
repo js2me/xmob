@@ -21,13 +21,13 @@ import {
 
 type Fn = (...args: any[]) => any;
 
-// Only invalidate Vue's reader. Vue owns scheduling, caching and tracking its own refs.
+// Invalidate Vue readers; let Vue schedule and track its own refs.
 function tracker() {
   const signal = shallowRef();
   const reaction = new Reaction('Vue', () => triggerRef(signal));
   return {
     run(fn: Fn, receiver: unknown, args: unknown[]) {
-      // Vue computed refs can still be read after their original scope stops.
+      // Computed refs may outlive their original Vue scope.
       if (reaction.disposed) return fn.apply(receiver, args);
       void signal.value;
       return reaction.track(() => fn.apply(receiver, args));
@@ -70,7 +70,7 @@ export function bindComponent(component: { render?: Fn; setup?: Fn }) {
   return component;
 }
 
-// A computed created outside setup can outlive every component that reads it.
+// Computed values outside setup may outlive all readers.
 const detached = /* @__PURE__ */ new FinalizationRegistry<() => void>((dispose) => dispose());
 
 function tracked<F extends Fn>(fn: F): F {
@@ -95,7 +95,7 @@ export const computed: typeof vueComputed = ((
         options,
       )) as typeof vueComputed;
 
-// A watch handle can be stopped before the enclosing component unmounts.
+// Stop watches independently of component cleanup.
 function watchScoped(start: (stop: () => void) => WatchHandle): WatchHandle {
   const scope = effectScope();
   const stop = () => scope.stop();
@@ -112,7 +112,7 @@ function watchScoped(start: (stop: () => void) => WatchHandle): WatchHandle {
 export const watchEffect: typeof vueWatchEffect = (effect, options) =>
   watchScoped(() => vueWatchEffect(tracked(effect), options));
 
-// Vue traverses a deep source after the getter returns, outside Reaction.track.
+// Vue deep traversal runs outside Reaction.track.
 function readDeep(value: any, depth: number, seen = new Map<object, number>()) {
   if (depth <= 0 || !isObservable(value) || (seen.get(value) ?? 0) >= depth) return;
   seen.set(value, depth);

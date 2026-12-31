@@ -5,7 +5,7 @@ import type { GuardResult, RouteHooks } from './types.js';
 
 export type Pending = 'opening' | 'closing' | undefined;
 
-// URL routes and query-controlled overlays participate in a single commit.
+// Commit URL routes and overlays together.
 export interface Change {
   route: { depth: number; order: number; pending: IObservableValue<Pending> };
   phase: Pending;
@@ -20,8 +20,7 @@ export interface Snapshot {
   location: Location;
 }
 
-// A guard can ignore the signal or never settle. Release its caller immediately
-// and keep a rejection handler on the obsolete promise.
+// Release obsolete guard callers immediately; handle late promise rejection.
 export function waitForGuard(result: GuardResult | Promise<GuardResult>, signal: AbortSignal) {
   if (!result || typeof result !== 'object' || !('then' in result)) return result;
   return new Promise<GuardResult>((resolve, reject) => {

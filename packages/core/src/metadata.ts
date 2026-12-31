@@ -2,16 +2,15 @@ import { isArray } from './compare.js';
 import { transaction, isAtom, Atom, type KeyedAtom, type IAtom, type Lambda } from './graph.js';
 import { AtomKey, fail, hasOwn, defineProperty } from './shared.js';
 
-// The collection itself is separate from entries, which can use any map key.
+// Keep collection metadata distinct from arbitrary map entry keys.
 export interface Fields extends Map<any, Atom> {
   root?: Atom;
-  // The backing object of a proxied record or array.
+  // Backing object, not the proxy.
   proxy?: object;
 }
 
 export const fieldsKey = Symbol.for('@xmob/4/m');
-// Keep metadata on its owner so that a short-lived model and its bound
-// methods can be collected together, without a global weak-map entry.
+// Store metadata on its owner so bound methods and models can be collected together.
 export const lookup = (target: any): Fields | undefined =>
   target != null && hasOwn(target, fieldsKey) ? target[fieldsKey] : undefined;
 export const administration = (target: any): Fields =>
@@ -41,8 +40,7 @@ export const getAtom = (target: object, key?: any): IAtom => {
   const fields = lookup(target) || fail(5);
   if (key === undefined) return (fields.root ??= new Atom());
   let atom = fields.get(key);
-  // An explicitly requested map entry lives until deletion, even between
-  // subscriptions. Checking membership here must not subscribe the caller.
+  // Explicit map atoms survive between subscriptions; check membership without tracking.
   if (target instanceof Map && Map.prototype.has.call(target, key)) {
     if (atom) atom[AtomKey.Release] = undefined;
     else fields.set(key, (atom = new Atom()));
@@ -57,8 +55,7 @@ export function createAtom(_name: string, observed?: Lambda, unobserved?: Lambda
   return atom;
 }
 
-// Object membership and map.has share a lazy index, separate from value reads.
-// Notify membership and enumeration together in the caller’s batch.
+// Batch membership and enumeration notifications independently of value reads.
 export const changeKey = (atom: Atom, key: unknown) => {
   lookup(atom)?.get(key)?.reportChanged();
   atom.reportChanged();

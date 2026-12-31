@@ -33,8 +33,7 @@ export interface QueryParams {
   param<T>(name: string, schema: QueryField<T>): QueryParam<T>;
 }
 
-// Plain reads of a computed value do not retain subscriptions. Reuse the last
-// decoded URL value until its source changes, even outside a tracked view.
+// Cache decoded URL values outside tracked views until the source changes.
 export function decodeField<T, R>(source: () => T, parse: (input: T) => R) {
   let cached: { input: T; result: R } | undefined;
   return computed(() => {

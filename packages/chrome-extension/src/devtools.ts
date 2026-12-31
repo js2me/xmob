@@ -1,7 +1,6 @@
 chrome.devtools.panels.create('xmob', 'icon.png', 'panel.html?devtools', (panel) => {
   let content: Window | undefined;
-  // onShown can precede the panel's React effects. Keep its current state
-  // on the extension document so initialisation never implies visibility.
+  // Persist visibility before React effects run; initialization does not mean visible.
   function visible(shown: boolean) {
     if (!content) return;
     content.document.documentElement.toggleAttribute('data-xmob-visible', shown);

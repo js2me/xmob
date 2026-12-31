@@ -41,8 +41,7 @@ export function createDevTools(state: Graph): DevTools {
   });
   const collected = new FinalizationRegistry<number>((id) => models.delete(id));
   const sources = new WeakMap<object, Source | null>();
-  // A callback may escape before mount or be replaced after mount. Index the
-  // wrapped value without invoking getters or subscribing the current view.
+  // Index callbacks across mount/replacement without invoking getters or tracking reads.
   const callbacks = new WeakMap<object, Function>();
   function link(value: unknown, source: Source) {
     if (typeof value !== 'function' || !registry.methods.has(value)) return;
@@ -69,7 +68,7 @@ export function createDevTools(state: Graph): DevTools {
     },
     scope(owner, bindings, deferred) {
       registry.providers.set(owner, bindings);
-      // An app can use root DI services without mounting any components.
+      // Expose root DI even when no components mount.
       if (owner.parent || deferred) return;
       const id = ++nextStore;
       roots.set(id, new WeakRef(owner));
@@ -102,8 +101,7 @@ export function createDevTools(state: Graph): DevTools {
       registry.recordUntil = 0;
       return;
     }
-    // Arrow handlers often run without a receiver. A shared prototype method
-    // only identifies the model when it has an actual receiver.
+    // Attribute a shared method only when the receiver identifies its model.
     const receiver = sources.get(target as object);
     const handler = method && sources.get(method);
     const source = receiver ?? handler;
@@ -139,12 +137,12 @@ export function createDevTools(state: Graph): DevTools {
     collected.register(entry, id, entry);
     const { name, model, props } = entry;
     sources.set(model, { id, name });
-    // Link existing xmob boxes and wrapped functions, without invoking getters.
+    // Index boxed values and callbacks without invoking getters.
     function index(target: object, prefix: string) {
       const fields = Object.getOwnPropertyDescriptor(target, Symbol.for('@xmob/4/m'))?.value;
       if (fields instanceof Map) {
         for (const [key, atom] of fields) {
-          // A collection key can have a user-defined coercion hook.
+          // Avoid coercing collection keys with user-defined hooks.
           if (typeof key !== 'string' && typeof key !== 'symbol') continue;
           const source = { id, name, field: prefix + String(key) };
           sources.set(atom, source);
@@ -164,7 +162,7 @@ export function createDevTools(state: Graph): DevTools {
       /* Inspection must not prevent a proxied model from mounting. */
     }
     trace('mount', name, model);
-    // The owning injector is the only strong reference to this record.
+    // Retain the record only for the injector's lifetime.
     owner.onDestroy(() => {
       trace('unmount', name, model);
       collected.unregister(entry);

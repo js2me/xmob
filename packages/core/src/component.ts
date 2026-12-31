@@ -8,7 +8,7 @@ export interface OnMount {
   onMount(signal: AbortSignal): void | (() => void) | Promise<void | (() => void)>;
 }
 
-// Accept React elements structurally without importing a renderer into core.
+// Accept React elements without a renderer dependency.
 type FallbackContent =
   | string
   | number
@@ -28,8 +28,7 @@ export interface ComponentOptions<P extends object = object> {
     FallbackContent | ((props: P) => unknown) | (new (props: P) => { render(): unknown });
 }
 
-// Vite binds these two exports per application. There is no process-wide renderer,
-// so independently compiled React and Solid views can share the same core.
+// Vite binds the renderer per app so React and Solid can share core.
 
 /**
  * Give the view a model with live props and its own injector per mount.

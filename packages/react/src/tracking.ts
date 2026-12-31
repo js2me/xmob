@@ -12,7 +12,7 @@ export function isUsingStaticRendering(): boolean {
   return staticRendering;
 }
 
-// React may discard a render without ever calling subscribe.
+// Discarded renders may never subscribe.
 const abandonedRenders = /* @__PURE__ */ new FinalizationRegistry<ObserverState>((state) =>
   state.dispose(),
 );
@@ -65,7 +65,7 @@ class ObserverState {
       }
     } else if (!reaction) {
       this.createReaction();
-      // A StrictMode subscription replay needs a fresh render to track its reads.
+      // Track a fresh render on StrictMode subscription replay.
       this.version = Symbol();
     }
     return () => {
@@ -98,7 +98,7 @@ export function useTrackedRender<T>(render: () => T, name: string, staged = fals
     reaction.capture.length = 0;
   }
 
-  // Run user code during render so React can handle hooks, errors and suspension.
+  // Run during React render to preserve hooks and suspension.
   try {
     return reaction.track(render) as T;
   } catch (error) {

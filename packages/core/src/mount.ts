@@ -3,7 +3,7 @@ import { getCurrentInjector } from './context.js';
 import type { OnMount } from './component.js';
 import type { Injector } from './di.js';
 
-// Re-enter the declaring scope so inject() works in delayed arguments and hooks.
+// Enter the declaring scope for delayed injections.
 export function afterMount(owner: Injector, start: () => void) {
   const queue = owner[ScopeKey.Pending];
   if (queue) queue.add(() => owner.run(start));
@@ -20,7 +20,7 @@ export function mountModel(owner: Injector, model: object) {
   afterMount(owner, () => {
     const mount = (model as Partial<OnMount>).onMount;
     if (!isFunction(mount)) return;
-    // onDestroy also runs a late disposer if the model closed during await.
+    // A disposer returned after destruction still runs.
     const result = mount.call(model, owner.signal);
     if (isFunction(result)) owner.onDestroy(result);
     else
@@ -50,8 +50,7 @@ export function mountFetch(
   const owner = getCurrentInjector();
   if (!owner) return void run((request) => request);
   afterMount(owner, () => {
-    // A delayed request may compose a new signal after run() returns.
-    // Read it when the rejection arrives.
+    // Read the composed signal on rejection, not when starting the chain.
     let signal = owner.signal;
     run((request) => (input, init) => {
       const previous =

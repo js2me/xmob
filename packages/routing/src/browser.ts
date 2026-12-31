@@ -67,8 +67,7 @@ export function webHistory(
   let restoring: Promise<void> | undefined;
   let closed = false;
 
-  // history.go has no return value. Match our calls to the resulting native event.
-  // Out-of-range traversals can be silently ignored by the browser.
+  // Match history.go to native events; the browser may ignore out-of-range moves.
   function travel(delta: number, signal?: AbortSignal): Promise<boolean> {
     return new Promise((resolve, reject) => {
       let arrive!: () => void;
@@ -102,8 +101,7 @@ export function webHistory(
 
   function restore(): Promise<void> | undefined {
     if (closed || restoring) return restoring;
-    // A programmatic write can arrive between history.go() and popstate.
-    // Let the native move settle before restoring the committed entry.
+    // Wait for an in-flight native traversal before restoring the committed URL.
     if (request) {
       request.cancelled = true;
       request.resolve(false);
@@ -123,24 +121,23 @@ export function webHistory(
   }
 
   function onMove() {
-    // One hash traversal can emit both popstate and hashchange.
+    // Deduplicate popstate/hashchange for one traversal.
     if (location.href === seen && history.state?.[marker]?.index === position) return;
     seen = location.href;
     const next = read();
-    // Entries that predate this history have no marker. A requested traversal
-    // tells us its direction, while a direct hash edit adds a new entry.
+    // For unmarked entries, use requested direction; direct hash edits add entries.
     position = next.index ?? position + (request?.delta ?? 1);
     if (next.index === undefined) write(next.location, position, true);
 
     const pending = request;
-    // Stop the native-event timeout before waiting for any asynchronous guard.
+    // Cancel the event timeout before awaiting guards.
     pending?.finish();
     if (restoring || pending?.cancelled) {
       pending?.resolve(!pending.cancelled);
       return;
     }
     if (pending?.signal?.aborted) {
-      // A router can detach between history.go() and the native event.
+      // The router may detach before the native event.
       Promise.resolve(restore()).then(() => pending.resolve(false), pending.reject);
       return;
     }

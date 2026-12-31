@@ -5,8 +5,7 @@ chrome.action.onClicked.addListener(({ windowId }) => {
   void chrome.sidePanel.open({ windowId });
 });
 
-// Chrome can tear down a side panel before its own final executeScript runs.
-// The port belongs to one panel session, even across a rapid tab switch.
+// Close the port's exact panel session even if the panel's final script never runs.
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== bridgeKey || port.sender?.url !== chrome.runtime.getURL('panel.html'))
     return;

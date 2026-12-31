@@ -1,4 +1,4 @@
-// Keep this predicate independent of the shared graph for standalone utilities.
+// Keep standalone comparers free of the reactive graph.
 export const isArray = Array.isArray;
 export const compareDefault = Object.is;
 
@@ -9,7 +9,6 @@ const equal = (a: any, b: any, depth: number, seen?: Map<object, object>): boole
   for (const Type of [Map, Set, Date, RegExp]) {
     if (a instanceof Type !== b instanceof Type) return false;
   }
-  // Primitive values and identical references need no cycle detection.
   seen ??= new Map();
   if (seen.get(a)) return seen.get(a) === b;
   seen.set(a, b);
@@ -18,8 +17,7 @@ const equal = (a: any, b: any, depth: number, seen?: Map<object, object>): boole
     if (a instanceof Date) return +a === +b;
     if (a instanceof Set) return equal([...a], [...b], depth, seen);
 
-    // A map exposes insertion order. Check each next key by identity before
-    // comparing the corresponding values at the requested depth.
+    // Compare map keys by identity and insertion order before comparing values.
     const map = a instanceof Map;
     const keys = map ? [...a.keys()] : Object.keys(a);
     const other = map ? [...b.keys()] : Object.keys(b);

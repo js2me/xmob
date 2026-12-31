@@ -6,11 +6,11 @@ import { isFunction, AtomKey, hasOwn, getPrototypeOf } from './shared.js';
 export type IObservableMapInitialValues<K, V> = Iterable<readonly [K, V]> | Record<string, V>;
 export type IObservableSetInitialValues<T> = Iterable<T>;
 
-// Derive iterator signatures from the consumer’s lib, including TypeScript 5.5.
+// Derive iterator types from the consumer's TypeScript lib.
 export class ObservableMap<K, V> extends Map<K, V> {
   declare private [fieldsKey]: Fields;
   #all: KeyedAtom = new Atom();
-  // Map hooks follow enumeration and size, independently of individual keys.
+  // Track key order and size separately from map values.
   #keysAtom: KeyedAtom = (administration(this).root = new Atom());
 
   #options?: CreateObservableOptions;
@@ -38,8 +38,7 @@ export class ObservableMap<K, V> extends Map<K, V> {
       const entry = fields.get(key);
       entry?.reportChanged();
       if (keys) {
-        // A missing lookup and each insertion have distinct lifetimes. An old
-        // reader must not delete the new entry when the batch ends.
+        // An old lookup must not release the entry created by a later insertion.
         if (entry) {
           entry[AtomKey.Release] = undefined;
           fields.delete(key);
@@ -116,21 +115,18 @@ export class ObservableMap<K, V> extends Map<K, V> {
         );
         for (const key of super.keys()) if (!next.has(key)) this.delete(key);
 
-        // Keep the matching prefix. Move the rest into order without notifying
-        // individual get/has readers about a change in iteration order alone.
+        // Reorder keys without invalidating readers of unchanged values.
         const order = super.keys();
         let moved: boolean | undefined;
         for (let [key, value] of next) {
           this.set(key, value);
           if ((moved ||= key !== order.next().value)) {
-            // Reinsert the enhanced value, preserving its identity.
+            // Preserve the enhanced value when reordering.
             value = super.get(key)!;
             super.delete(key);
             super.set(key, value);
           }
         }
-        // All iterators also read the key order. Moving a key alone does not
-        // change the value seen by get(key), even in a pending render.
         if (moved) this.#keysAtom.reportChanged();
       });
     return this;
@@ -224,7 +220,7 @@ const mutators = new Set([
   'fill',
 ]);
 
-// Save the original functions once. A later prototype override must receive the proxy.
+// Use native fast paths only for the saved array methods.
 const prototype = Array.prototype;
 const nativeMethods = new Map<PropertyKey, Function>(
   [
@@ -249,10 +245,8 @@ export function array<T = any>(
 ): IObservableArray<T> {
   const wrappers: Record<string, Function> = {};
   const atom = new Atom();
-  // A custom map or species can create getters before the proxy exists. Avoid
-  // evaluating any inherited or own getters just to decide on an optimization.
-  // Array.prototype is an array too. An index added to it grows its length,
-  // so saved methods can detect inherited indices at call time without a scan.
+  // Custom map/species hooks may create accessors before the proxy exists.
+  // Avoid invoking getters during detection. Array.prototype.length detects inherited indices.
   let nativePrototype =
     prototype === getPrototypeOf(initial) &&
     !hasOwn(initial, 'map') &&
@@ -264,16 +258,14 @@ export function array<T = any>(
 
   const replace = (values: readonly T[]) =>
     runInAction(() => {
-      // Snapshot and enhance before writing, even for replace(self). Indexed
-      // copies also avoid the engine's argument limit on large replacements.
+      // Snapshot for replace(self); indexed copies avoid argument limits.
       const next = [...values];
       let count: number;
       for (count = 0; count < next.length; count++) next[count] = convert(next[count]);
       const prev = prototype.slice.call(
         nativePrototype === getPrototypeOf(items) && !prototype.length ? items : result,
       );
-      // A species hook in slice can lock an index. Recheck so the proxy
-      // reports partial writes even when a later assignment fails.
+      // Recheck after slice's species hook; the proxy must report partial writes.
       const rows =
         nativePrototype === getPrototypeOf(items) &&
         !prototype.length &&
@@ -296,8 +288,7 @@ export function array<T = any>(
         };
       const value = Reflect.get(target, key, receiver);
       if (key === fieldsKey) return value;
-      // Only native push and shift can mutate a plain backing array here.
-      // Converting an argument may itself change the array or its prototype.
+      // Only native push/shift can bypass the proxy; conversion may mutate the array.
       if (mutators.has(key as string))
         return (...args: T[]) =>
           runInAction(() => {
@@ -317,8 +308,7 @@ export function array<T = any>(
             }
             return value.apply(receiver, args);
           });
-      // Report one read for the collection. Always pass the proxy to callbacks.
-      // Borrowed methods, explicit contexts and unseeded reductions use the original call.
+      // Track once and pass the proxy to callbacks; other call forms use the native path.
       if (value && nativePrototype && value === nativeMethods.get(key))
         return (wrappers[key as string] ??= function (
           this: T[],
@@ -333,14 +323,12 @@ export function array<T = any>(
             (key === 'reduce' ? arguments.length > 1 : arg === undefined)
           ) {
             atom[AtomKey.Read]();
-            // Select the callback signature once, before iterating.
             if (key === 'reduce')
               return value.call(
                 target,
                 (a: unknown, item: T, i: number) => callback(a, item, i, result),
                 arg,
               );
-            // Match the native callback signature but expose only the proxy.
             return value.call(target, (item: T, i: number, _array: T[]) =>
               callback(item, i, result),
             );

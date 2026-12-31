@@ -52,8 +52,7 @@ function cursor<T, P>(options: Options<T, P>, data: InfiniteData<T, P>, directio
   );
 }
 
-// Reload the visible window from the first retained cursor. A refresh may change
-// every subsequent cursor, so only publish once the entire window is consistent.
+// Reload from the first retained cursor; publish only a consistent window.
 async function refresh<T, P>(
   options: Options<T, P>,
   context: QueryContext,

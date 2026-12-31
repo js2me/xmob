@@ -66,7 +66,7 @@ export async function transform(code: string, source: Source, rolldownClient: bo
         break;
       if (!node.specifiers.length) offset = node.end!;
     }
-    // Rolldown can evaluate ESM dependencies before preceding CommonJS initializers.
+    // Rolldown may evaluate ESM before CommonJS initializers.
     const entry = rolldownClient && offset !== headerEnd ? solidCjsEntry : solidEntry;
     edit().appendLeft(offset, `\nimport '${entry}';\n`);
   }
@@ -108,7 +108,7 @@ export function transformVue(code: string, id: string, component: boolean) {
     };
 }
 
-// Resolve aliases, namespace imports and barrels without rewriting unrelated bindings.
+// Resolve aliases, namespaces and barrels without touching unrelated bindings.
 function bindImports(
   ast: File,
   edit: () => MagicString,
@@ -152,10 +152,10 @@ function bindImports(
   }
 }
 
-// React Refresh and the Solid compiler parse source before Vite lowers TypeScript.
+// React Refresh and Solid parse before Vite strips TypeScript.
 async function lowerDecorators(code: string, filename: string, map?: object) {
   const vite = await (compiler ??= import('vite'));
-  // Vite 8 uses Oxc and no longer installs esbuild by default.
+  // Vite 8 uses Oxc without default esbuild.
   const { transformWithOxc } = vite as { transformWithOxc?: typeof vite.transformWithEsbuild };
   if (transformWithOxc) {
     const options = { sourceType: 'module', jsx: 'preserve', target: 'es2022' } as const;

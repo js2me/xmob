@@ -24,7 +24,7 @@ export function parsePath(to: To, current?: Path): Path {
       (hash && !hash.startsWith('#') ? '#' : '') +
       hash;
   }
-  // Resolve relative references without using document.baseURI during SSR.
+  // Resolve relative URLs without a browser document.
   const { pathname, search, hash, origin: target } = new URL(to, origin + base);
   if (
     target !== origin ||

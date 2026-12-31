@@ -1,13 +1,11 @@
-// MobX integrations such as yummies/mobx import these internals even for
-// ordinary store helpers. This entry keeps DI out of dynamic namespace lookups.
+// Keep DI outside compatibility entry points used by MobX integrations.
 import { lookup } from './metadata.js';
 import { GraphKey, state } from './shared.js';
 
 export * from './store.js';
 export { $mobx } from './shared.js';
 
-// yummies/mobx temporarily sets inBatch to zero while draining the live queue.
-// Keep its override separate from the owner of the transaction's cache.
+// yummies/mobx clears inBatch while draining; preserve transaction cache ownership.
 function compatibilityState() {
   let override: number | undefined;
   const inBatch = () => (state[GraphKey.Batch] ? 1 : 0);

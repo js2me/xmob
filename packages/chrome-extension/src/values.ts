@@ -110,8 +110,7 @@ function describe(
 ): Member {
   const name = String(key);
   const info = { name, key };
-  // Only read the backing xmob box. Ordinary accessors (including Solid
-  // children) and computed functions require an explicit user gesture.
+  // Read xmob boxes directly; other accessors/computed values require explicit inspection.
   let value = desc.value;
   if (atom && data(atom, atomKey) === 2 && (desc.get || desc.set)) {
     const box = boxed(atom);
@@ -183,7 +182,7 @@ export function* members(target: object, registry?: DevRegistry): Generator<Memb
   const fields = data(target, fieldsKey);
   const seen = new Set<PropertyKey>();
   let proto: object | null = target;
-  // A proxy can provide an unbounded chain of synthetic prototypes.
+  // Bound traversal of potentially synthetic prototype chains.
   for (let level = 0; proto && !base.has(proto) && level < 32; level++) {
     for (const key of Reflect.ownKeys(proto)) {
       if (
@@ -208,7 +207,7 @@ export function* members(target: object, registry?: DevRegistry): Generator<Memb
   }
 }
 
-// Searching all instances should not read their properties or evaluate getters.
+// Search metadata without getters.
 export function hasMember(target: object, query: string) {
   try {
     let proto: object | null = target;
@@ -241,8 +240,7 @@ export function hint(props: object) {
   return '';
 }
 
-// Copy a bounded, getter-free snapshot. Never hand raw page values to Chrome's
-// serializer, which could invoke a user-provided toJSON or follow a cycle.
+// Use a bounded snapshot to avoid serializer-triggered getters, toJSON and cycles.
 export function copyValue(value: unknown): string {
   let remaining = 2000;
   const seen = new WeakSet<object>();

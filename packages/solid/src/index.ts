@@ -16,8 +16,7 @@ interface Tracking {
   reactions: Set<Reaction>;
 }
 
-// Solid installs external sources permanently. Reuse one per Solid runtime across HMR
-// and independently loaded modules, even when each bundles its own adapter.
+// Reuse Solid's permanent external source per runtime across HMR and bundled adapters.
 const key = Symbol.for('@xmob/solid/v1');
 const bridges: WeakMap<typeof enableExternalSource, Tracking> = ((globalThis as any)[key] ??=
   new WeakMap());
@@ -32,15 +31,14 @@ export function enableObservableTracking(): void {
   const bridge: Tracking = { enabled: true, reactions: new Set() };
   bridges.set(enableExternalSource, bridge);
 
-  // A trigger writes a Solid signal. Firing it immediately can run a child
-  // effect before its owner has even been invalidated. Release the batch
-  // only after xmob drains all rounds of reactions in the transaction.
+  // Flush Solid invalidations after xmob reaction rounds to avoid running children before
+  // owners.
   const pending = new Map<Reaction, () => void>();
   const schedule = createBatchScheduler(() => {
     batch(() => {
       try {
         pending.forEach((trigger, reaction) => {
-          // A Solid signal may have forced a new read before the flush.
+          // A signal can force a read before the batch flush.
           if (!reaction.disposed && reaction.stale) trigger();
         });
       } finally {

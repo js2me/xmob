@@ -1,5 +1,4 @@
-// Internal browser protocol, also used by the unpacked extension. Keep this
-// file type-only. Neither side needs to import the other's runtime.
+// Type-only protocol shared with the browser extension.
 export type Renderer = 'React' | 'Solid' | 'Model';
 
 export interface DevModel {
@@ -35,8 +34,7 @@ export interface DevRegistry {
   owners: WeakMap<object, number>;
   providers: WeakMap<object, ReadonlyMap<unknown, { value?: unknown }>>;
   methods: WeakMap<Function, 'action' | 'flow'>;
-  // Only panel heartbeats extend the trace lease. Never keep arguments,
-  // results, observers or models alive in the activity buffer.
+  // Only heartbeats renew the lease; activity must not retain app objects.
   recordUntil: number;
   events: DevEvent[];
   sequence: number;

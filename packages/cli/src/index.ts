@@ -45,7 +45,7 @@ export async function runCli(
   await run({ cwd, args });
 }
 
-// Resolve from the consuming project, including when core is in a pnpm store.
+// Resolve dependencies from the consumer, not the pnpm store.
 function resolvePackage(entry: string, cwd: string) {
   try {
     return createRequire(resolve(cwd, 'package.json')).resolve(entry);

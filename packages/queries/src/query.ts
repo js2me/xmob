@@ -25,8 +25,7 @@ export class QueryView<T, E> implements Query<T, E> {
   private closed = false;
 
   constructor(private source: Source<T>) {
-    // Class fields precede parameter properties and makeAutoObservable. Wait for
-    // the first read or end of construction. UI subscriptions already wait for commit.
+    // Wait for constructor props and observable setup; UI subscriptions wait for commit.
     let constructing = true;
     const unsubscribe = autorun(
       () => {
@@ -45,8 +44,7 @@ export class QueryView<T, E> implements Query<T, E> {
           next = this.read();
         } catch (error) {
           if (constructing) throw error;
-          // A reactive input may become valid again. Release the previous key
-          // without tearing down tracking or throwing from the startup microtask.
+          // Release invalid keys without stopping tracking or throwing from the startup microtask.
           runInAction(() =>
             this.bind(undefined, { ...emptyState<T>(), status: 'error', error }),
           );
@@ -108,7 +106,7 @@ export class QueryView<T, E> implements Query<T, E> {
     this.activate?.();
     const state = this.snapshot.get();
     if (state) return state;
-    // Server and speculative renders may inspect the cache without subscribing.
+    // Do not subscribe during SSR or speculative renders.
     const next = !this.closed && this.read();
     return (
       (next && next.client.getQueryState<T>(next.options.key, next.options.staleTime)) ||

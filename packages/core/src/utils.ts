@@ -4,8 +4,7 @@ import type { IComputedValue } from './computed.js';
 import { Atom, isAtom, runInAction } from './graph.js';
 import { AtomKey, GraphKey, state, defineProperty } from './shared.js';
 
-// Only objects annotated in place need an explicit read. Proxies already
-// track enumeration through ownKeys, including during a speculative render.
+// Only non-proxied observable objects need explicit enumeration tracking.
 function observeKeys<T>(target: T): T {
   const fields = state[GraphKey.Active] && lookup(target);
   if (fields && !fields.proxy) (fields.root ??= new Atom())[AtomKey.Read]();
@@ -82,12 +81,11 @@ export function toJS<T>(value: T): T {
             ? Array(item.length)
             : {};
     seen.set(item, result);
-    // Preserve the length and copy only present indices and custom keys.
     for (const [k, v] of isArray(item) ? Object.entries(item) : entries(item)) {
       if (item instanceof Set) result.add(copy(v));
       else if (item instanceof Map) result.set(k, copy(v));
       else {
-        // Assignment would invoke inherited setters such as __proto__.
+        // Avoid invoking inherited setters such as __proto__.
         defineProperty(result, k as PropertyKey, {
           value: copy(v),
           writable: true,

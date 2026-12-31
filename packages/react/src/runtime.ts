@@ -24,9 +24,8 @@ import { useTrackedRender } from './tracking.js';
 const Context = /* @__PURE__ */ createContext<Injector | undefined>(undefined);
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-// A replayed layout effect needs a new scope. React 18 can flush a child's
-// external-store update before a regular state update during hydration. Use
-// the same synchronous priority for the provider and its consumers.
+// Replayed layout effects need a fresh scope. React 18 hydration can flush child
+// external-store updates first, so keep provider and consumers at the same sync priority.
 function createRevision() {
   let value = 0;
   let notify: (() => void) | undefined;
@@ -45,13 +44,12 @@ function createRevision() {
   };
 }
 
-// Wait through Strict Mode's passive replay before starting a surviving view.
+// Defer startup until after Strict Mode's passive replay.
 function useActivation(
   scope: { activate(): void; release?(): void; readonly needsActivation?: boolean } | undefined,
 ) {
   const [, update] = useState(0);
   useEffect(() => {
-    // Resolving an already active model needs no scheduled work on updates.
     if (!scope || scope.needsActivation === false) return;
     let current = true;
     let started = false;
@@ -61,7 +59,6 @@ function useActivation(
       try {
         runInAction(() => scope.activate());
       } catch (error) {
-        // Deliver startup errors to the nearest React error boundary.
         update(() => {
           throw error;
         });
@@ -112,8 +109,7 @@ export function renderComponent<P extends object, M extends object>(
     const parent = explicit ?? inherited;
     const [revision] = useState(createRevision);
     const generation = useSyncExternalStore(revision.subscribe, revision.get, revision.get);
-    // Render a detached model immediately, including during SSR and hydration.
-    // Only a committed tree may subscribe or become reachable from the parent.
+    // Prepare detached models during SSR/hydration; attach and subscribe only at commit.
     const scope = useMemo(
       () =>
         parent?.destroyed
@@ -124,12 +120,12 @@ export function renderComponent<P extends object, M extends object>(
 
     useCommit(() => {
       if (!scope) return;
-      // React can replay layout effects after a StrictMode or Suspense cleanup.
+      // Reuse only live scopes after StrictMode/Suspense replay.
       if (scope.injector.destroyed) {
         revision.retry();
         return;
       }
-      // The host can close its injector without unmounting the React root.
+      // Host injector destruction can precede React unmount.
       const unlink = explicit?.onDestroy(revision.retry);
       return () => {
         unlink?.();
@@ -153,8 +149,7 @@ export function renderComponent<P extends object, M extends object>(
   Component.displayName = Model.name;
   if (fallback === undefined) return Component;
 
-  // Render component references through React so hooks and refs work normally.
-  // memo, forwardRef and lazy return objects, distinct from ready-made elements.
+  // Render memo/forwardRef/lazy references through React; distinguish actual elements.
   const tag = (fallback as { $$typeof?: symbol } | null)?.$$typeof;
   const isComponent =
     typeof fallback === 'function' ||

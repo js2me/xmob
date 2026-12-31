@@ -25,13 +25,12 @@ import { Virtual } from './virtual.js';
 function resolve(routes: readonly PathRoute[], { location }: HistoryUpdate) {
   const raw = parseSearchString(location.search);
   const matches = new Map<PathRoute, Hit>();
-  // Resolve descendants first so a parent's optional or wildcard parameter
-  // cannot consume the literal part of an active child's URL.
+  // Match descendants first so parent optional/wildcard segments cannot consume child literals.
   for (const route of routes) {
     if (matches.has(route)) continue;
     const hit = route.resolve(location);
     if (!hit) continue;
-    // A parent can be active only through a *declared*, fully matched child.
+    // Activate a parent only through a declared, fully matched child.
     const branch: [PathRoute, PathHit][] = [[route, hit]];
     let parent = route.parent;
     while (parent && !matches.has(parent)) {
@@ -41,8 +40,7 @@ function resolve(routes: readonly PathRoute[], { location }: HistoryUpdate) {
       parent = parent.parent;
     }
     if (parent && !matches.has(parent)) continue;
-    // Only a fully matched branch can reject navigation on query validation.
-    // Parse each parent once and pass its result down to the children.
+    // Validate only a fully matched branch; reuse parsed parent queries.
     let ancestor = parent ? matches.get(parent) : undefined;
     for (const [node, data] of branch.reverse()) {
       ancestor = node.withQuery(data, raw, ancestor);
@@ -107,7 +105,7 @@ async function prepare(
       return result;
     }
   }
-  // History invokes this in the same batch that publishes the new location.
+  // Publish routes in the same transaction as location.
   return function commit() {
     signal.removeEventListener('abort', clear);
     clear();

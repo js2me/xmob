@@ -1,6 +1,6 @@
 import type { QueryKey } from './types.js';
 
-// Only plain JSON values have a stable identity across renders and bundles.
+// Only plain JSON values yield stable cross-bundle keys.
 export function hashKey(key: QueryKey): string {
   if (!Array.isArray(key)) throw new TypeError('Expected an array query key');
   return JSON.stringify(key, (_, value) => {

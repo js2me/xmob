@@ -75,7 +75,6 @@ export function useInspection(connection?: Connection) {
         if (next === signature.current) return;
         signature.current = next;
         if (before && before.document !== reply.document) {
-          // A DevTools target can navigate in between polls.
           setSearch('');
           setExpanded([]);
           setSelected(undefined);
@@ -164,7 +163,6 @@ export function useInspection(connection?: Connection) {
     };
   }, [connection, refresh, paused]);
 
-  // A manual read (expand, select, refresh) is still useful while paused.
   const watches = JSON.stringify(watchIds);
   useEffect(() => {
     options.current = {

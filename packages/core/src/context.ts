@@ -1,9 +1,8 @@
 import { fail, GraphKey, isFunction, state } from './shared.js';
 import type { InjectOptions, Injector, Token, Type } from './di.js';
 
-// A prepared injector and each of its services can own a separate queue.
 export type Setup = Set<() => void>;
-// A view can request a service before it commits, even through an active ancestor.
+// Pass the requesting view's startup queue through active ancestors.
 export type Lookup = <T>(
   token: Token<T>,
   options?: InjectOptions,
@@ -16,7 +15,6 @@ export function assertAlive(owner?: Injector) {
   if (owner?.destroyed) fail(7);
 }
 
-// Both an injector and one run of a reaction can own a stack of resources.
 export type Resources = Array<(() => void) | Injector>;
 export function disposeAll(resources: Resources) {
   const errors = [];

@@ -55,7 +55,7 @@ export function mutation<TData, TVariables = void, TError = Error>(
     error: TError | null;
   }>(idle);
 
-  // Reset detaches earlier writes from the visible state without dropping their callbacks.
+  // Reset visible state without dropping in-flight callbacks.
   let group = { latest: 0, pending: 0 };
   function reset() {
     group = { latest: 0, pending: 0 };

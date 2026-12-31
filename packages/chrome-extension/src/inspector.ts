@@ -76,7 +76,7 @@ function* globals(key: string, graph: object, activity?: GraphActivity) {
 
 function* providers(entry: DevModel, registry: DevRegistry): Generator<Member> {
   let scope: { readonly parent?: object } | undefined = entry.owner;
-  // A provider's mere presence is useful. Never call injector.get() here.
+  // Inspect registered providers without resolving them.
   for (let level = 0; scope && level < 64; level++, scope = scope.parent) {
     const bindings = registry.providers.get(scope);
     if (!bindings) continue;
@@ -148,8 +148,7 @@ interface Handle {
   model?: DevModel;
 }
 
-// Follow the live edges already owned by xmob. A computed tracker points
-// to its output atom via the graph's compact ReactionKey.Output field.
+// Follow live graph edges, including each computed tracker's output atom.
 function describeLinks(atoms: Map<Atom, Row>) {
   for (const [atom, row] of atoms) {
     row.readers = [];
@@ -164,8 +163,7 @@ function describeLinks(atoms: Map<Atom, Row>) {
 const failure = (error: unknown): Result => ({ error: true, message: errorText(error) });
 const segment = (key: PropertyKey) => String(key).replaceAll('~', '~0').replaceAll('/', '~1');
 
-// A development registry outlives individual inspectors. Keep only weak key
-// identities there, never references to watched objects or their values.
+// Keep only weak identities in the registry, which outlives each inspector.
 const keys = Symbol.for(bridgeKey + '/keys');
 function watchKeys(registry: DevRegistry | undefined, fallback: WeakMap<WeakKey, string>) {
   if (!registry) return fallback;
@@ -182,12 +180,11 @@ interface Call {
   result?: Result;
 }
 
-// Only a pending command needs to cross a disconnect. Leave a data-only
-// receipt on the development registry, never the inspector or the promise.
+// Keep only data receipts for pending commands across disconnects.
 const calls = Symbol.for(bridgeKey + '/calls');
 function leaveCall(registry: DevRegistry, call: Call) {
   const saved: Call[] = Object.getOwnPropertyDescriptor(registry, calls)?.value ?? [];
-  // Bound abandoned receipts to the two extension surfaces.
+  // Limit abandoned receipts to two extension surfaces.
   Reflect.defineProperty(registry, calls, {
     value: [call, ...saved].slice(0, 2),
     configurable: true,
@@ -225,7 +222,7 @@ export class Inspector {
     this.evaluated.clear();
   }
 
-  // Revalidate edits by receiver and method identity even after a reconnect.
+  // Check receiver and method identity after reconnect.
   private identity(key: WeakKey, registry?: DevRegistry) {
     const ids = watchKeys(registry, this.localKeys);
     let id = ids.get(key);
@@ -236,13 +233,12 @@ export class Inspector {
     return id;
   }
 
-  // A Map/Set position changes when a sibling is removed. Keep watches bound
-  // to their key without storing strong references to object keys.
+  // Watch keys rather than positions, without retaining object keys.
   private segment(member: Member, registry?: DevRegistry) {
     const collection = Object.hasOwn(member, 'collectionKey');
     const key = collection ? member.collectionKey : member.key;
     if (typeof key === 'symbol' || isObject(key) || typeof key === 'function') {
-      // Global symbols are not weak keys. Their registry name is already stable.
+      // Use registry names for global symbols, which cannot be weak keys.
       const name = typeof key === 'symbol' ? Symbol.keyFor(key) : undefined;
       if (name !== undefined) return '~g' + segment(name);
       return this.identity(key, registry);
@@ -261,8 +257,7 @@ export class Inspector {
         message: 'The method result is no longer available.',
       };
     } else if (this.call?.result) {
-      // A hide can discard an in-flight snapshot. Keep the result until a
-      // subsequent poll no longer requests it, without repeating the command.
+      // Retain command results until acknowledged by a later poll; never repeat the command.
       if (id === this.call.id || this.last?.request.pendingCall !== this.call.id)
         snapshot.result = { ...this.call.result, callId: this.call.id };
       if (!id) this.call = undefined;
@@ -271,8 +266,7 @@ export class Inspector {
     return snapshot;
   }
 
-  // Re-resolve a command against the live object. Keeping descriptors between
-  // polls would retain otherwise collectible models, stores and bound functions.
+  // Resolve commands on demand so polling does not retain models or bound functions.
   private inspect(
     key: string,
     graph: object,
