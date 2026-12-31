@@ -124,4 +124,5 @@ class Page {
 ## クラスの要件 {#class-requirements}
 
 - `inject(Class, ...args)` に基底クラスは不要です。xmob が列挙不可の `Symbol.dispose` を追加できるように、インスタンスは拡張可能にしてください。各インスタンスに専用の[プロバイダーと購読](/ja/di.md#owned-models)があります。
-- `scoped` と `singleton` には必須引数のないクラスが必要です。選んだインジェクターに登録済みのプロバイダーがあれば優先されます。[SSR](/ja/ssr.md#per-request-state) ではリクエストごとにルートを分けてください。
+- `inject.scoped(Class, ...args)` はコンストラクターから引数の型を推論します。例えば `inject.scoped(Product, { id })` は現在のインジェクターに `Product` のインスタンスを 1 つ登録します。引数を使うのはローカルプロバイダーを新規登録する場合だけです。以降の呼び出しでは同じインスタンスを返し、登録済みのプロバイダーが優先されます。子孫のモデルは `inject.get(Product)` で同じインスタンスを取得できます。
+- `inject.singleton(Class)` には引き続き必須引数のないクラスが必要です。[SSR](/ja/ssr.md#per-request-state) ではリクエストごとにルートを分けてください。

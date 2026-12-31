@@ -121,6 +121,123 @@ test('scoped registers locally and singleton ignores child overrides and isolate
   expect(session.owner.destroyed).toBe(false);
 });
 
+test('scoped takes constructor arguments once per scope and preserves the class lifecycle', () => {
+  using root = createInjector();
+  const constructed = vi.fn();
+  const mounted = vi.fn();
+  const stopped = vi.fn();
+  const disposed = vi.fn();
+  class Api {
+    owner = inject.get(Injector);
+    constructor(
+      readonly id: number,
+      readonly config = { retry: 3 },
+    ) {
+      expect(new.target).toBe(Api);
+      constructed(id, config);
+    }
+    onMount(signal: AbortSignal) {
+      expect(inject.get(Api)).toBe(this);
+      mounted(this, signal);
+      return () => stopped(this);
+    }
+    [Symbol.dispose]() {
+      disposed(this);
+    }
+  }
+  class Page {
+    api: Api;
+    constructor(props: { id: number }) {
+      this.api = inject.scoped(Api, props.id, { retry: props.id });
+    }
+  }
+  const first = createModel(Page, { id: 1 }, { injector: root });
+  const second = createModel(Page, { id: 2 }, { injector: root });
+  const api = first.model.api;
+  expectTypeOf(api).toEqualTypeOf<Api>();
+  expect(api).toBeInstanceOf(Api);
+  expect(api.id).toBe(1);
+  expect(api.config).toEqual({ retry: 1 });
+  expect(api.owner).toBe(first.injector);
+  expect(first.injector.run(() => inject.scoped(Api, 99))).toBe(api);
+  expect(second.model.api.id).toBe(2);
+  expect(second.model.api).not.toBe(api);
+  expect(root.run(() => inject.optional(Api))).toBeNull();
+
+  const child = first.injector.createChild();
+  expect(child.get(Api)).toBe(api);
+  const own = child.run(() => inject.scoped(Api, 3));
+  expect(own).not.toBe(api);
+  expect(own.config).toEqual({ retry: 3 });
+  expect(constructed.mock.calls).toEqual([
+    [1, { retry: 1 }],
+    [2, { retry: 2 }],
+    [3, { retry: 3 }],
+  ]);
+  expect(mounted).toHaveBeenCalledTimes(3);
+  first.update({ id: 4 });
+  expect(first.model.api).toBe(api);
+  expect(api.id).toBe(1);
+  first.destroy();
+  expect(stopped.mock.calls).toEqual([[own], [api]]);
+  expect(disposed.mock.calls).toEqual([[own], [api]]);
+  expect(second.injector.destroyed).toBe(false);
+  second.destroy();
+  expect(stopped).toHaveBeenCalledTimes(3);
+  expect(disposed).toHaveBeenCalledTimes(3);
+});
+
+test('scoped constructor args do not replace existing provider overrides', () => {
+  const constructed = vi.fn();
+  class Api {
+    constructor(readonly id: number) {
+      constructed(id);
+    }
+  }
+  class Page {
+    api: Api;
+    constructor(props: { id: number }) {
+      this.api = inject.scoped(Api, props.id);
+    }
+  }
+  const mock: Api = { id: 42 };
+  const page = createModel(Page, { id: 1 }, { providers: [{ provide: Api, useValue: mock }] });
+  expect(page.model.api).toBe(mock);
+  expect(page.injector.get(Api)).toBe(mock);
+  expect(constructed).not.toHaveBeenCalled();
+  page.destroy();
+});
+
+test('parameterized scoped services wait for the owner to commit', () => {
+  using root = createInjector();
+  const log: string[] = [];
+  class Api {
+    constructor(readonly name: string) {
+      autorun(() => log.push('watch ' + name));
+    }
+    onMount() {
+      log.push('start ' + this.name);
+      return () => log.push('stop ' + this.name);
+    }
+  }
+  class Page {
+    api: Api;
+    constructor(props: { name: string }) {
+      this.api = inject.scoped(Api, props.name);
+    }
+  }
+  const prepare = (name: string) =>
+    createModel(Page, { name }, { injector: root, deferred: true });
+  const discarded = prepare('discarded');
+  discarded.destroy();
+  const page = prepare('committed');
+  expect(log).toEqual([]);
+  page.injector.activate();
+  expect(log).toEqual(['watch committed', 'start committed']);
+  page.destroy();
+  expect(log).toEqual(['watch committed', 'start committed', 'stop committed']);
+});
+
 test('existing aliases, values and factories take precedence and optional preserves errors', () => {
   const dispose = vi.fn();
   class Session {
@@ -399,11 +516,21 @@ test('constructor tuples and return types survive both factories and module shap
   expectTypeOf(named).toEqualTypeOf(lazy);
   expectTypeOf(await lazy({ id: 1 })).toEqualTypeOf<ProductForm & Disposable>();
   expectTypeOf(optional).toEqualTypeOf<Cart | null>();
+  const scoped = root.run(() => inject.scoped(Product, { id: 2 }, 'GBP'));
+  expectTypeOf(scoped).toEqualTypeOf<Product>();
+  expect(scoped.currency).toBe('GBP');
+  expectTypeOf(root.run(() => inject.scoped<Cart>(Cart))).toEqualTypeOf<Cart>();
   if (false) {
     // @ts-expect-error Missing required parameter.
     inject(Product);
-    // @ts-expect-error Shared services have no per-call parameters.
+    // @ts-expect-error Missing required scoped constructor parameter.
     inject.scoped(Product);
+    // @ts-expect-error The scoped constructor expects a numeric id.
+    inject.scoped(Product, { id: '1' });
+    // @ts-expect-error Too many scoped constructor parameters.
+    inject.scoped(Product, { id: 1 }, 'EUR', false);
+    // @ts-expect-error A lookup token cannot be constructed.
+    inject.scoped(showDialog);
     // @ts-expect-error Product has a required parameter.
     inject.singleton(Product);
     // @ts-expect-error A lookup token cannot be constructed.
@@ -433,7 +560,7 @@ test('a failed shared service rolls back its own work and can retry without clos
   class Service {
     session = inject.singleton(Session);
     ngOnDestroy = dispose;
-    constructor() {
+    constructor(readonly name: string) {
       forms.push(inject(Cart));
       inject.get(Injector).onDestroy(sharedCleanup);
       autorun(() => events.push(source.get()));
@@ -442,7 +569,7 @@ test('a failed shared service rolls back its own work and can retry without clos
       if (!ready) throw Error('not ready');
     }
   }
-  const start = () => root.run(() => inject.scoped(Service));
+  const start = () => root.run(() => inject.scoped(Service, 'shared'));
   expect(start).toThrow('not ready');
   expect(dispose).toHaveBeenCalledOnce();
   expect(forms[0].owner.destroyed).toBe(true);
@@ -451,7 +578,9 @@ test('a failed shared service rolls back its own work and can retry without clos
   source.set(1);
   expect(events).toEqual([0]);
   ready = true;
-  expect(start().session).toBe(root.get(Session));
+  const service = start();
+  expect(service.session).toBe(root.get(Session));
+  expect(service.name).toBe('shared');
   source.set(2);
   root.destroy();
   expect(events).toEqual([0, 1, 2]);

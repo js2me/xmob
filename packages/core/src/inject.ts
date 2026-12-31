@@ -116,8 +116,19 @@ export function bindInjection(
         return read(token, { ...options, optional: true });
       },
       /** Share one service with the current injector and its consumers. */
-      scoped<T>(Class: Type<T>): T {
-        return read(Class, undefined, Class) as T;
+      scoped<T, Args extends any[] = []>(
+        Class: new (...args: Args) => T,
+        ...args: NoInfer<Args>
+      ): T {
+        // Keep the original class as the lookup token and use the existing
+        // class provider path so mount, rollback and cleanup stay intact.
+        return read(
+          Class,
+          undefined,
+          (args.length
+            ? Function.prototype.bind.call(Class, undefined, ...args)
+            : Class) as Type<T>,
+        ) as T;
       },
       /** Resolve the class once per root, including a separate root for each SSR request. */
       singleton<T>(Class: Type<T>): T {

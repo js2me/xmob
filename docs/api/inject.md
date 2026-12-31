@@ -124,4 +124,5 @@ In a [nested JSX view](/models.md#inject-a-parent-model), look up dependencies d
 ## Class requirements {#class-requirements}
 
 - `inject(Class, ...args)` works without a base class. Keep instances extensible so xmob can add a non-enumerable `Symbol.dispose`. Each instance has its own [providers and subscriptions](/di.md#owned-models).
-- `scoped` and `singleton` require a class with no required arguments. A provider registered in the selected injector takes precedence. For [SSR](/ssr.md#per-request-state), use a separate root per request.
+- `inject.scoped(Class, ...args)` infers the argument types from the constructor. For example, `inject.scoped(Product, { id })` registers one `Product` in the current injector. Arguments are used only when registering a new local provider; later calls return the same instance and a pre-registered provider takes precedence. Descendants can share that instance with `inject.get(Product)`.
+- `inject.singleton(Class)` still requires a class with no required arguments. For [SSR](/ssr.md#per-request-state), use a separate root per request.

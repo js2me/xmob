@@ -421,8 +421,11 @@ test('remote factories attach models to the host scope and share the host root',
     cart = remote.inject.get(Cart);
     owner = remote.inject.get(remote.Injector);
   }
-  class Cart {}
-  const cart = page.run(() => remote.inject.scoped(Cart));
+  class Cart {
+    constructor(readonly id: number) {}
+  }
+  const cart = page.run(() => remote.inject.scoped(Cart, 7));
+  expect(cart.id).toBe(7);
   const create = page.run(() => remote.inject.lazy(async () => Form));
   const form = await create();
   expect(form.owner.parent).toBe(page);
