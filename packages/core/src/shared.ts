@@ -56,6 +56,9 @@ export const enum ScopeKey {
 }
 export const enum AtomKey {
   Primary = 'p',
+  Readers = 's',
+  Pending = 'b',
+  Diff = 'i',
   ReadVersion = 'n',
   Live = 'a',
   Read = 'g',
@@ -69,6 +72,7 @@ export const enum ReactionKey {
   Dirty = 'd',
   Output = 'o',
   Inputs = 'c',
+  Record = 'b',
 }
 
 // Bundles share the graph; each root owns its services.
@@ -77,7 +81,7 @@ export interface Graph {
   [GraphKey.Capturing]?: true | Reaction['capture'];
   [GraphKey.Context]?: Injector;
   [GraphKey.Active]: Reaction | undefined;
-  [GraphKey.Batch]?: Set<Atom>;
+  [GraphKey.Batch]?: { add(atom: Atom): unknown };
   [GraphKey.Actions]: number;
   enforceActions?: 'never' | 'always' | 'observed';
   [GraphKey.Queue]: Reaction[];

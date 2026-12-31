@@ -290,6 +290,86 @@ test('toJS unwraps boxes, nested arrays, maps and sets and preserves back-refere
   expect(toJS(observable.box(3))).toBe(3);
 });
 
+test('toJS copies primitive values and defines own fields without inherited setters', () => {
+  const key = '__xmobSnapshotSetter';
+  const value = Symbol('value');
+  const source = observable({ [key]: value, plain: 1, empty: null, big: 2n });
+  const setter = vi.fn();
+  Object.defineProperty(Object.prototype, key, { set: setter, configurable: true });
+  try {
+    const plain = toJS(source);
+    expect(setter).not.toHaveBeenCalled();
+    expect(Object.getOwnPropertyDescriptor(plain, key)).toEqual({
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    expect(plain.plain).toBe(1);
+    expect(plain.empty).toBeNull();
+    expect(plain.big).toBe(2n);
+  } finally {
+    Reflect.deleteProperty(Object.prototype, key);
+  }
+});
+
+test('toJS preserves record getter receivers, enumeration order and proxy traps', () => {
+  const source = observable({ first: 1, second: 2 });
+  const getter = vi.fn(function (this: typeof source) {
+    expect(this).toBe(source);
+    Reflect.deleteProperty(this, 'second');
+    return 7;
+  });
+  Object.defineProperty(source, 'first', { get: getter, enumerable: true, configurable: true });
+  expect(toJS(source)).toEqual({ first: 7 });
+  expect(getter).toHaveBeenCalledOnce();
+
+  const record = observable({ a: 1, b: 2 });
+  const ownKeys = vi.fn((target: typeof record) =>
+    Reflect.ownKeys(target).filter((key) => key !== 'b'),
+  );
+  const outer = new Proxy(record, {
+    ownKeys,
+    get(target, key, receiver) {
+      return key === 'a' ? 9 : Reflect.get(target, key, receiver);
+    },
+  });
+  expect(toJS(outer)).toEqual({ a: 9 });
+  expect(ownKeys).toHaveBeenCalledOnce();
+
+  const child = observable({ value: 1 });
+  const parent = observable({ child, tail: 2 });
+  Object.defineProperty(child, 'value', {
+    get() {
+      parent.tail = 9;
+      return 1;
+    },
+    enumerable: true,
+  });
+  expect(toJS(parent)).toEqual({ child: { value: 1 }, tail: 2 });
+  expect(parent.tail).toBe(9);
+});
+
+test('toJS tracks record values and key changes', () => {
+  const source = observable<Record<string, number>>({ a: 1 });
+  const snapshots: Record<string, number>[] = [];
+  const stop = autorun(() => snapshots.push(toJS(source)));
+  source.a = 2;
+  source.b = 3;
+  delete source.a;
+  stop();
+  expect(snapshots).toEqual([{ a: 1 }, { a: 2 }, { a: 2, b: 3 }, { b: 3 }]);
+});
+
+test('extendObservable respects external record proxy descriptor traps', () => {
+  const record = observable({ a: 1 });
+  const defineProperty = vi.fn(Reflect.defineProperty);
+  const outer = new Proxy(record, { defineProperty });
+  const model = extendObservable(outer, { b: 2 });
+  expect(model.b).toBe(2);
+  expect(defineProperty).toHaveBeenCalledWith(record, 'b', expect.any(Object));
+});
+
 test('custom equality, untracked reads and actions separate subscriptions from effects', () => {
   const a = observable.box(0);
   const b = observable.box(0);
