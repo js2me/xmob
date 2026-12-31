@@ -16,7 +16,9 @@ export interface ApiAdapter {
 // Resolve the shared route peer from the API adapter.
 export interface ApiOptions<Route> {
   input: string | object;
-  /** Directory for the generated index.ts. */
+  /** Directory for the generated index.ts.
+   * [**documentation**](https://js2me.github.io/xmob/queries-api.html#generator-options)
+   */
   output: string;
   groupBy?: 'tag';
   namespace?: string;

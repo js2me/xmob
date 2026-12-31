@@ -72,6 +72,7 @@ export function transaction<T>(fn: () => T, context?: unknown): T {
 /**
  * @internal Share computed results during one static render or model preparation.
  * No commit will replay these reads, so skip both subscriptions and snapshots.
+ * [**documentation**](https://js2me.github.io/xmob/api/create-model.html#parameters)
  */
 export function renderStatic<T>(render: () => T): T {
   return transaction(() => withObserver(render, undefined, true));

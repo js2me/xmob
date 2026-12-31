@@ -44,7 +44,9 @@ export function runAll(tasks: Disposer[]) {
   if (errors.length) throw new AggregateError(errors, 'Multiple routing callbacks failed');
 }
 
-/** The activation signal outlives individual navigation guards and updates. */
+/** The activation signal outlives individual navigation guards and updates.
+ * [**documentation**](https://js2me.github.io/xmob/api/create-router.html#navigation)
+ */
 export class Lifetime {
   readonly active = signal<AbortSignal | undefined>(undefined);
   private live?: { controller: AbortController; data: Snapshot; cleanup?: Disposer };

@@ -9,7 +9,9 @@ import { createPath, parsePath } from './url.js';
 
 export interface BrowserHistoryOptions {
   window?: Window;
-  /** Errors on browser-initiated traversals have no caller awaiting them. */
+  /** Errors on browser-initiated traversals have no caller awaiting them.
+   * [**documentation**](https://js2me.github.io/xmob/api/create-router.html#routeroptions)
+   */
   onError?: (error: unknown) => void;
 }
 

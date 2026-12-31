@@ -7,7 +7,9 @@ export type MutationStatus = 'idle' | 'pending' | 'success' | 'error';
 
 export interface MutationContext {
   readonly client: QueryClient;
-  /** Aborted when the mutation or its owning scope is destroyed. */
+  /** Aborted when the mutation or its owning scope is destroyed.
+   * [**documentation**](https://js2me.github.io/xmob/api/mutation.html#parameters)
+   */
   readonly signal: AbortSignal;
 }
 
@@ -29,7 +31,9 @@ export interface Mutation<TData = unknown, TVariables = void, TError = Error> {
   readonly error: TError | null;
   readonly status: MutationStatus;
   readonly isIdle: boolean;
-  /** Includes earlier concurrent writes even after the latest one has settled. */
+  /** Includes earlier concurrent writes even after the latest one has settled.
+   * [**documentation**](https://js2me.github.io/xmob/api/mutation.html#result)
+   */
   readonly isPending: boolean;
   readonly isSuccess: boolean;
   readonly isError: boolean;

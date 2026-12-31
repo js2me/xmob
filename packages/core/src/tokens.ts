@@ -26,7 +26,9 @@ export class InjectionToken<T> {
   }
 }
 
-/** Declare a fresh key without reading the current injection context. */
+/** Declare a fresh key without reading the current injection context.
+ * [**documentation**](https://js2me.github.io/xmob/api/inject.html#injectiontoken-and-injectable)
+ */
 export const token = /* @__PURE__ */ Object.assign(
   <T>(description: string, options?: TokenOptions<T>) =>
     new InjectionToken(description, options),

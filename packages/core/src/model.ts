@@ -21,6 +21,7 @@ export interface ModelScope<P extends object, M extends object> {
 /**
  * @internal Lookups use the enclosing model. Fresh instances belong to this render.
  * A speculative render can construct a model but must not start it.
+ * [**documentation**](https://js2me.github.io/xmob/api/component.html#lifetime)
  */
 export function prepareView(owner: Injector | undefined, onCleanup?: (fn: () => void) => void) {
   const models: Injector[] = [];
@@ -63,13 +64,19 @@ export function prepareView(owner: Injector | undefined, onCleanup?: (fn: () => 
   };
 }
 
-/** Configure the explicit parent and local providers for one model instance. */
+/** Configure the explicit parent and local providers for one model instance.
+ * [**documentation**](https://js2me.github.io/xmob/api/create-model.html#parameters)
+ */
 export interface ModelOptions extends Pick<ComponentOptions, 'injector' | 'providers'> {
-  /** Postpone startup until the renderer commits this model. */
+  /** Postpone startup until the renderer commits this model.
+   * [**documentation**](https://js2me.github.io/xmob/api/create-model.html#parameters)
+   */
   deferred?: boolean;
 }
 
-/** Both UI runtimes use the same scoped model and shallow live props. */
+/** Both UI runtimes use the same scoped model and shallow live props.
+ * [**documentation**](https://js2me.github.io/xmob/api/create-model.html#parameters)
+ */
 export function createModel<P extends object, M extends object>(
   Model: ModelType<P, M>,
   initial: NoInfer<P>,
