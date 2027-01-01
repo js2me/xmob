@@ -4,10 +4,10 @@
 
 **Инжектор** ищет сервис по **токену**. Таким ключом может быть сам класс или результат `inject.token`. **Провайдер** задаёт готовое значение или способ его создания. Дочерний инжектор сначала проверяет свои провайдеры, затем обращается к родителю.
 
-При монтировании `component` создаёт инжектор модели, а при размонтировании закрывает его. Для ручного управления временем жизни сервисов, например в тесте, используйте [`createInjector`](api/create-injector.md).
+В примере `root` — инжектор приложения, а `tab` — [дочерний инжектор](api/create-injector.md#injector-methods) вкладки. Вкладка получает название проекта из своего инжектора и общий сеанс из корневого.
 
 ```ts
-import { createInjector, inject, Injector } from '@xmob/core';
+import { createInjector, inject } from '@xmob/core';
 
 const Workspace = inject.token<string>('workspace');
 
@@ -18,20 +18,47 @@ class Session {
 class Tab {
   workspace = inject.get(Workspace);
   session = inject.singleton(Session);
-  lifetime = inject.get(Injector);
 }
 
 const root = createInjector();
 const tab = root.createChild([Tab, { provide: Workspace, useValue: 'project-a' }]);
 const model = tab.get(Tab);
 
-console.log(model.workspace, model.session === root.get(Session)); // project-a true
+console.log(model.workspace); // project-a
 tab.destroy();
-console.log(model.lifetime.signal.aborted); // true
+console.log(tab.signal.aborted); // true
+console.log(model.session === root.get(Session)); // true
 root.destroy();
 ```
 
-Вызов `inject.singleton(Session)` создаёт сеанс в корневом инжекторе `root`. После `tab.destroy()` другие вкладки могут пользоваться этим сеансом до вызова `root.destroy()`. При [серверном рендеринге](ssr.md#per-request-state) создавайте отдельный корневой инжектор для каждого запроса.
+## Когда вызывать injector.destroy() {#release-services}
+
+Метод [`destroy()`](api/create-injector.md#injector-methods) останавливает подписки инжектора и освобождает созданные им сервисы. В примере выше у приложения и вкладки разные инжекторы, поэтому мы закрываем их в разное время.
+
+- Когда пользователь закрывает вкладку, вызовите `tab.destroy()`. Общий сеанс `Session` останется доступен другим вкладкам, потому что его создал `root`.
+- Когда приложение завершает работу, вызовите `root.destroy()`. xmob закроет инжекторы всех оставшихся вкладок и освободит `Session`. При [серверном рендеринге](ssr.md#per-request-state) у каждого запроса свой `root`.
+
+Если вы используете [`component`](api/component.md), xmob сам создаёт инжектор модели и закрывает его при размонтировании компонента. Для очистки ресурсов модели верните функцию из [`onMount`](api/component.md#lifetime).
+
+Например, вкладка выводит в консоль имя выбранного файла. Чтобы подписка работала только до закрытия вкладки, создайте [`autorun`](api/autorun.md) внутри `tab.run(...)`.
+
+```ts
+import { autorun, createInjector, observable } from '@xmob/core';
+
+const root = createInjector();
+const tab = root.createChild();
+const file = observable.box('index.ts');
+
+tab.run(() => autorun(() => console.log(file.get()))); // index.ts
+file.set('app.ts'); // app.ts
+tab.destroy();
+file.set('test.ts'); // В консоли нет новой строки.
+root.destroy();
+```
+
+После `tab.destroy()` значение `file` изменится на `test.ts`, но `autorun` уже не запустится. Так же инжектор останавливает [`reaction` и `when`](reactions.md). Если вы указали [`manualCleanup: true`](api/autorun.md#options), вызовите функцию отписки самостоятельно.
+
+Повторный вызов `tab.destroy()` ничего не меняет. Попытка получить сервис через `tab.get(...)` после закрытия вызовет [ошибку xmob 7](errors/7.md). В [API инжектора](api/create-injector.md#lifetime) описано, как отменять запросы и освобождать ресурсы сервисов.
 
 ## Где зарегистрировать сервис {#register-providers}
 
@@ -115,18 +142,6 @@ class Panel {
 ```
 
 При изменении `props.url` инжектор продолжит возвращать тот же `Client`. Если для нового URL нужен другой клиент, [получите фабрику через `inject.get` и вызывайте её из вычисляемого геттера](models.md#choose-a-factory-lifetime).
-
-## Что делает destroy {#release-services}
-
-При вызове `destroy()` инжектор отправляет сигнал отмены. После этого `signal.aborted` равно `true`, а попытка получить сервис вызывает [ошибку xmob 7](errors/7.md).
-
-Сначала инжектор закрывает дочерние инжекторы, затем вызывает собственные обработчики очистки в обратном порядке регистрации. Если один из них выбросит исключение, остальные всё равно выполнятся.
-
-В сервисе, созданном инжектором, реализуйте `[Symbol.dispose]()` или `ngOnDestroy()` для синхронной очистки. Повторный вызов `destroy()` безопасен.
-
-При закрытии инжектор останавливает созданные в нём [`autorun`, `reaction` и `when`](reactions.md). Чтобы привязать подписку к конкретному инжектору, вызовите `injector.run(() => autorun(...))`. При каждом запуске реакции можно вызвать `inject.get(token)` в синхронной части обработчика.
-
-С `{ manualCleanup: true }` вызовите функцию отписки самостоятельно. Если подписка продолжит работать после закрытия инжектора, получите зависимости заранее.
 
 ## Подмена провайдера в тесте {#override-a-service-in-a-test}
 
