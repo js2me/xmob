@@ -461,6 +461,7 @@ function sourceFrames(stack: string): SourceFrame[] {
 }
 
 function TraceStack({ stack }: { stack: string }) {
+  const [sourceError, setSourceError] = useState('');
   const frames = sourceFrames(stack);
   if (!frames.length) return null;
   const appFrames = frames.filter(
@@ -470,8 +471,42 @@ function TraceStack({ stack }: { stack: string }) {
       !frame.url.startsWith('chrome-extension://'),
   );
   const callSite = appFrames[0];
-  const open = (frame: SourceFrame) =>
-    chrome.devtools.panels.openResource(frame.url, Math.max(0, frame.line - 1));
+  const open = async (frame: SourceFrame) => {
+    setSourceError('');
+    try {
+      const resources = await chrome.devtools.inspectedWindow.getResources();
+      const expected = new URL(frame.url);
+      const resource = resources.find((candidate) => {
+        try {
+          const actual = new URL(candidate.url);
+          return (
+            actual.href === expected.href ||
+            (actual.origin === expected.origin && actual.pathname === expected.pathname)
+          );
+        } catch {
+          return candidate.url === frame.url;
+        }
+      });
+      if (!resource) throw new Error('Frame URL is not available as a page resource.');
+      await new Promise<void>((resolve, reject) => {
+        resource.getContent((content) =>
+          content ? resolve() : reject(new Error('Chrome could not read this script source.')),
+        );
+      });
+      await new Promise<void>((resolve) =>
+        chrome.devtools.panels.openResource(
+          resource.url,
+          Math.max(0, frame.line - 1),
+          Math.max(0, frame.column - 1),
+          resolve,
+        ),
+      );
+    } catch (error) {
+      setSourceError(
+        error instanceof Error ? error.message : 'Unable to load this source frame.',
+      );
+    }
+  };
   return (
     <details className="trace-stack">
       <summary>
@@ -519,6 +554,7 @@ function TraceStack({ stack }: { stack: string }) {
             switch DevTools panels.
           </small>
         )}
+        {sourceError && <small className="trace-source-note danger">{sourceError}</small>}
       </div>
     </details>
   );

@@ -86,6 +86,8 @@ test.describe('Chrome DevTools', () => {
       await panel.run("document.querySelector('.trace-stack-frame button').disabled"),
     ).toBe(false);
     await panel.click('.trace-stack-frame button');
+    await expect.poll(() => panel.selected()).toBe('sources');
+    expect(await panel.exists('.trace-source-note.danger')).toBe(false);
   });
 });
 
