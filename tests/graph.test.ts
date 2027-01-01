@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import {
   Reaction,
   observable,
@@ -14,6 +14,432 @@ import {
   runInAction,
   untracked,
 } from '@xmob/core';
+
+test('alternating readers reuse the first live box and computed links until they detach', () => {
+  const n = observable.box(0);
+  const twice = computed(() => n.get() * 2);
+  const log: number[] = [];
+  const readers = [n, n, twice, twice].map((input) => autorun(() => log.push(input.get())));
+  using boxReads = vi.spyOn(getAtom(n), 'reportObserved');
+  using computedReads = vi.spyOn(getAtom(twice), 'reportObserved');
+  try {
+    n.set(1);
+    n.set(2);
+    expect(log).toEqual([0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 4, 4]);
+    expect(boxReads).not.toHaveBeenCalled();
+    expect(computedReads).not.toHaveBeenCalled();
+  } finally {
+    readers.forEach((stop) => stop());
+  }
+  onTestFinished(autorun(() => log.push(twice.get())));
+  expect(boxReads).toHaveBeenCalledOnce();
+  expect(computedReads).toHaveBeenCalledOnce();
+  n.set(3);
+  expect(log.slice(-2)).toEqual([4, 6]);
+});
+
+test('a reader can drop its first input and keep a different cached source', () => {
+  const a = observable.box(1);
+  const b = observable.box(2);
+  const chooseA = observable.box(true);
+  const log: number[] = [];
+  let first = true;
+  const detach = vi.fn();
+  onBecomeUnobserved(a, detach);
+  onTestFinished(
+    autorun(() => {
+      if (first) a.get();
+      first = false;
+      log.push((chooseA.get() ? a : b).get());
+    }),
+  );
+  chooseA.set(false);
+  expect(detach).toHaveBeenCalledOnce();
+  a.set(3);
+  b.set(4);
+  chooseA.set(true);
+  b.set(5);
+  expect(log).toEqual([1, 2, 4, 3]);
+});
+
+test('a standalone write cannot revisit a reader added by the only subscriber', () => {
+  const n = observable.box(0);
+  const log: (number | string)[] = [];
+  using nested = new Reaction('nested', () => log.push('nested'));
+  onTestFinished(
+    autorun(() => {
+      const value = n.get();
+      log.push(value);
+      if (value === 1)
+        nested.track(() => {
+          n.get();
+          n.set(2);
+        });
+    }),
+  );
+  n.set(1);
+  expect(log).toEqual([0, 1]);
+  n.set(3);
+  expect(log).toEqual([0, 1, 3, 'nested']);
+});
+
+test('a lone reader can queue another failure without losing the original error', () => {
+  const source = observable.box(0);
+  const nested = observable.box(0);
+  const first = new Error('first');
+  using outer = new Reaction('outer', () => {
+    nested.set(1);
+    throw first;
+  });
+  const fail = vi.fn(() => {
+    throw new Error('second');
+  });
+  using inner = new Reaction('inner', fail);
+  outer.track(source.get);
+  inner.track(nested.get);
+  expect(() => source.set(1)).toThrow(first);
+  expect(fail).toHaveBeenCalledOnce();
+});
+
+test.each([1, 1000])(
+  'an equal computed result needs one check with %i subscriber(s)',
+  (readers) => {
+    const count = observable.box(0);
+    const read = vi.fn(() => count.get() % 2);
+    const parity = computed(read);
+    const render = vi.fn(() => parity.get());
+    const stops = Array.from({ length: readers }, () => autorun(render));
+    const check = vi.spyOn(Reaction.prototype, 'changed');
+    try {
+      count.set(2);
+      expect(check).toHaveBeenCalledOnce();
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(render).toHaveBeenCalledTimes(readers);
+      count.set(3);
+      expect(render).toHaveBeenCalledTimes(2 * readers);
+      check.mockClear();
+      count.set(5);
+      expect(check).toHaveBeenCalledOnce();
+      expect(render).toHaveBeenCalledTimes(2 * readers);
+    } finally {
+      check.mockRestore();
+      stops.forEach((stop) => stop());
+    }
+  },
+);
+
+test('a shared computed keeps the cached value when its custom comparer accepts a write', () => {
+  const n = observable.box(0);
+  const value = computed(() => ({ n: n.get() }), {
+    equals: (a, b) => a.n % 2 === b.n % 2,
+  });
+  const seen: { n: number }[] = [];
+  const stops = [autorun(() => seen.push(value.get())), autorun(() => value.get())];
+  try {
+    n.set(2);
+    expect(value.get()).toBe(seen[0]);
+    expect(seen).toEqual([{ n: 0 }]);
+    n.set(3);
+    expect(seen).toEqual([{ n: 0 }, { n: 3 }]);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('a shared computed preserves subscription order when a reader disposes a sibling', () => {
+  const input = observable.box(0);
+  const parity = computed(() => input.get() % 2);
+  const log: string[] = [];
+  const stops = [
+    reaction(
+      () => parity.get(),
+      () => {
+        log.push('first');
+        stops[1]();
+      },
+    ),
+    reaction(
+      () => parity.get(),
+      () => log.push('second'),
+    ),
+    reaction(
+      () => parity.get(),
+      () => log.push('third'),
+    ),
+  ];
+  try {
+    input.set(1);
+    expect(log).toEqual(['first', 'third']);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('a write from an observation hook cannot move a later reader ahead of its sibling', () => {
+  const input = observable.box(0);
+  const extra = observable.box(0);
+  const resource = createAtom('resource', () => extra.set(1));
+  const shared = computed(() => {
+    const value = input.get();
+    if (value) resource.reportObserved();
+    return value;
+  });
+  const log: string[] = [];
+  onTestFinished(
+    autorun(() => {
+      if (shared.get()) {
+        log.push('first');
+        stopSecond();
+      }
+    }),
+  );
+  const stopSecond = autorun(() => {
+    const value = shared.get();
+    extra.get();
+    if (value) log.push('second');
+  });
+  onTestFinished(stopSecond);
+
+  input.set(1);
+  expect(extra.get()).toBe(1);
+  expect(log).toEqual(['first']);
+});
+
+test('an observation hook starts new reactions after the existing subscribers', () => {
+  const input = observable.box(0);
+  const log: string[] = [];
+  const resource = createAtom('resource', () => {
+    onTestFinished(autorun(() => log.push('new')));
+  });
+  const shared = computed(() => {
+    const value = input.get();
+    if (value) resource.reportObserved();
+    return value;
+  });
+  for (const name of ['first', 'second'])
+    onTestFinished(autorun(() => shared.get() && log.push(name)));
+
+  input.set(1);
+  expect(log).toEqual(['first', 'second', 'new']);
+  input.set(2);
+  expect(log.slice(3)).toEqual(['first', 'second']);
+});
+
+test('one reaction can deliver a shared value without tracking listener reads', () => {
+  const left = observable.box(0);
+  const right = observable.box(1);
+  const useLeft = observable.box(true);
+  const read = vi.fn(() => (useLeft.get() ? left : right).get());
+  const values = new Array<number>(1000);
+  const listeners = new Set(
+    Array.from({ length: values.length }, (_, id) => (value: number) => {
+      right.get();
+      values[id] = value;
+    }),
+  );
+  using stop = reaction(
+    read,
+    (value) => {
+      for (const listener of listeners) listener(value);
+    },
+    { fireImmediately: true },
+  );
+  expect(values).toEqual(Array(1000).fill(0));
+  right.set(2);
+  expect(read).toHaveBeenCalledOnce();
+  useLeft.set(false);
+  expect(values).toEqual(Array(1000).fill(2));
+  listeners.delete(listeners.values().next().value!);
+  runInAction(() => {
+    left.set(3);
+    right.set(4);
+    right.set(5);
+  });
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(values).toEqual([2, ...Array(999).fill(5)]);
+  stop();
+  right.set(6);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+test('reading a shared value mid-batch cannot swallow a published version', () => {
+  const n = observable.box(0);
+  const odd = computed(() => Boolean(n.get() % 2));
+  const first: boolean[] = [];
+  const second: boolean[] = [];
+  const one = autorun(() => first.push(odd.get()));
+  const two = autorun(() => second.push(odd.get()));
+  try {
+    runInAction(() => {
+      n.set(1);
+      expect(odd.get()).toBe(true);
+      n.set(2);
+      expect(odd.get()).toBe(false);
+    });
+    expect(first).toEqual([false, false]);
+    expect(second).toEqual(first);
+  } finally {
+    one();
+    two();
+  }
+});
+
+test('reading a new derived value mid-batch preserves the order of existing subscribers', () => {
+  const input = observable.box(0);
+  const shared = computed(() => input.get() % 3);
+  const label = computed(() => String(shared.get()));
+  const log: (number | string)[] = [];
+  const stops = [1, -1].map((sign) => autorun(() => log.push(sign * shared.get())));
+  try {
+    log.length = 0;
+    runInAction(() => {
+      input.set(1);
+      expect(label.get()).toBe('1');
+      stops.push(autorun(() => log.push(label.get())));
+      input.set(2);
+    });
+    expect(log).toEqual([2, -2, '2']);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('a branch first read during a shared update already sees the current source version', () => {
+  const input = observable.box(0);
+  const read = vi.fn(() => input.get() * 2);
+  const branch = computed(read);
+  const shared = computed(() => (input.get() ? branch.get() : 0));
+  const seen: number[] = [];
+  const stops = [autorun(() => seen.push(shared.get())), autorun(() => shared.get())];
+  try {
+    input.set(1);
+    expect(read).toHaveBeenCalledOnce();
+    input.set(2);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(seen).toEqual([0, 2, 4]);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('a direct write invalidates both sides of a diamond before checking a shared value', () => {
+  const n = observable.box(0);
+  const left = computed(() => n.get() + 1);
+  const right = computed(() => n.get() * 2);
+  const total = computed(() => left.get() + right.get());
+  const log: number[] = [];
+  const stops = [autorun(() => log.push(total.get())), autorun(() => left.get())];
+  try {
+    n.set(1);
+    expect(log).toEqual([1, 4]);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('a failing reader does not prevent a sibling from recovering on the next write', () => {
+  const n = observable.box(0);
+  const value = computed(() => {
+    if (n.get() === 1) throw Error('offline');
+    return n.get();
+  });
+  const seen: number[] = [];
+  const error = vi.fn();
+  const first = autorun(() => value.get(), {
+    onError: (cause) => {
+      throw cause;
+    },
+  });
+  const second = autorun(() => seen.push(value.get()), { onError: error });
+  try {
+    expect(() => n.set(1)).toThrow('offline');
+    expect(error).toHaveBeenCalledOnce();
+    n.set(2);
+    expect(seen).toEqual([0, 2]);
+  } finally {
+    first();
+    second();
+  }
+});
+
+test('a shared computed can acquire a derived reader and a second input', () => {
+  const n = observable.box(0);
+  const extra = observable.box(0);
+  const parity = computed(() => n.get() % 2);
+  const label = computed(() => String(parity.get()));
+  const values: number[] = [];
+  const labels: string[] = [];
+  const stops = [
+    autorun(() => parity.get()),
+    autorun(() => values.push(parity.get() && extra.get())),
+  ];
+  try {
+    n.set(1);
+    runInAction(() => {
+      n.set(3);
+      extra.set(2);
+    });
+    stops.push(autorun(() => labels.push(label.get())));
+    runInAction(() => {
+      n.set(4);
+      expect(label.get()).toBe('0');
+    });
+    extra.set(5);
+    expect(values).toEqual([0, 0, 2, 0]);
+    expect(labels).toEqual(['1', '0']);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('a shared computed stays lazy while every reader is waiting for its scheduler', () => {
+  const n = observable.box(0);
+  const read = vi.fn(() => n.get() % 2);
+  const parity = computed(read);
+  const queue: Array<() => void> = [];
+  const renders: number[] = [];
+  const stops = Array.from({ length: 2 }, () =>
+    autorun(() => renders.push(parity.get()), { scheduler: (run) => queue.push(run) }),
+  );
+  try {
+    queue.splice(0).forEach((run) => run());
+    n.set(1);
+    n.set(2);
+    n.set(3);
+    expect(queue).toHaveLength(2);
+    expect(read).toHaveBeenCalledTimes(2);
+    queue.splice(0).forEach((run) => run());
+    expect(renders).toEqual([0, 0, 1, 1]);
+    n.set(5);
+    expect(queue).toHaveLength(0);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('an indexed selection reevaluates only the previous and next row', () => {
+  const selected = observable.map([[0, true]]);
+  const checks: number[] = [];
+  const rows: boolean[] = [];
+  const stops = Array.from({ length: 1000 }, (_, id) => {
+    const active = computed(() => {
+      checks.push(id);
+      return selected.has(id);
+    });
+    return autorun(() => (rows[id] = active.get()));
+  });
+  try {
+    checks.length = 0;
+    selected.replace([[73, true]]);
+    expect(checks).toEqual([0, 73]);
+    expect(rows[0]).toBe(false);
+    expect(rows[73]).toBe(true);
+    selected.replace([[73, true]]);
+    expect(checks).toHaveLength(2);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
 
 test('computed filters equivalent values, detaches and reattaches on demand', () => {
   const start = vi.fn();

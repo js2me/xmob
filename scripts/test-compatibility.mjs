@@ -74,8 +74,9 @@ try {
       import assert from 'node:assert/strict';
       import { readFileSync } from 'node:fs';
       import * as core from '@xmob/core';
+      import * as di from '@xmob/core/di';
       import { signal } from '@xmob/core/internal';
-      import { observable } from '@xmob/core/mobx';
+      import * as mobx from '@xmob/core/mobx';
       import { infiniteQuery, query } from '@xmob/queries';
       import { Endpoint, HttpClient } from '@xmob/queries-api';
       import { generateApi } from '@xmob/queries-api/cli';
@@ -84,7 +85,22 @@ try {
       import { renderComponent } from '@xmob/solid/runtime';
       import { createComponent } from 'solid-js';
       import { renderToString } from 'solid-js/web';
-      assert.equal(observable, core.observable);
+      const manifest = JSON.parse(readFileSync('node_modules/@xmob/core/package.json', 'utf8'));
+      assert.deepEqual(Object.keys(manifest.exports).sort(), [
+        '.', './cli', './cli/api', './di', './internal', './mobx', './model', './modules',
+      ]);
+      const common = Object.keys(core).filter((key) => !(key in di));
+      assert.deepEqual(Object.keys(mobx), [
+        ...common, '$mobx', '_getGlobalState', '_isComputingDerivation',
+      ].sort());
+      for (const key of common) assert.equal(mobx[key], core[key], key);
+      const shared = mobx.observable.box(0);
+      const values = [];
+      const stop = mobx.autorun(() => values.push(shared.get()));
+      shared.set(1);
+      stop();
+      shared.set(2);
+      assert.deepEqual(values, [0, 1]);
       const count = signal(1);
       assert.equal(core.isBoxedObservable(count), true);
       const cached = core.computed(() => ({ count: count.get() }));

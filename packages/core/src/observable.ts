@@ -67,6 +67,7 @@ export const enhance = <T>(value: T, options?: Options): T => {
 const descriptors = /* @__PURE__ */ new Map<PropertyKey, PropertyDescriptor>();
 
 export const accessors = (key: PropertyKey) => ({
+  configurable: true,
   get(this: any) {
     return this[fieldsKey].get(key).get();
   },
@@ -85,10 +86,8 @@ export function install(
   fields.set(key, atom);
   let descriptor = descriptors.get(key);
   if (!descriptor) {
-    if (descriptors.size === 256) descriptors.clear();
-    descriptor = accessors(key);
-    descriptor.configurable = true;
-    descriptors.set(key, descriptor);
+    if (descriptors.size > 255) descriptors.clear();
+    descriptors.set(key, (descriptor = accessors(key)));
   }
   // defineProperty consumes the flags synchronously. Keep the public proxy
   // as receiver for accessors defined outside the library.
@@ -154,7 +153,7 @@ function createObservable<T extends object>(
 function createObservable<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
 function createObservable(value: any, args?: any, options?: CreateObservableOptions): any {
   if (typeof args?.kind === 'string') return observableDeep(value, args);
-  return typeof value === 'object' && value
+  return value && typeof value === 'object'
     ? convert(value, args, options, args)
     : box(value, args);
 }
@@ -192,7 +191,7 @@ export type Box<T> = Atom & IObservableValue<T>;
 export function createBox<T>(value: T, wrap?: typeof enhance, options?: Options): Box<T> {
   const atom = new Atom(AtomKind.Box) as Box<T>;
   value = wrap ? wrap(value, options) : value;
-  if (DEV) {
+  if (DEV ? process.env.NODE_ENV !== 'production' : false) {
     state.devtools?.callback?.(atom, value);
     state.devtools?.box?.(atom, () => value);
   }
@@ -205,7 +204,8 @@ export function createBox<T>(value: T, wrap?: typeof enhance, options?: Options)
       if (DEV ? process.env.NODE_ENV !== 'production' : false)
         state.devtools?.changing?.(atom, value);
       value = wrap ? wrap(next, options) : next;
-      if (DEV) state.devtools?.callback?.(atom, value);
+      if (DEV ? process.env.NODE_ENV !== 'production' : false)
+        state.devtools?.callback?.(atom, value);
       atom.reportChanged();
     }
   };

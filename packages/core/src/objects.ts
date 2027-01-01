@@ -8,6 +8,7 @@ import {
   hasOwn,
   defineProperty,
   getPrototypeOf,
+  getOwnPropertyDescriptor,
 } from './shared.js';
 import { wrapAction } from './action.js';
 import { createDerived } from './computed.js';
@@ -73,7 +74,7 @@ function apply(
       fields ||= administration(target);
       if (obj !== source ? key === 'constructor' || hasOwn(target, key) : key === fieldsKey)
         continue;
-      const desc = Reflect.getOwnPropertyDescriptor(obj, key)!;
+      const desc = getOwnPropertyDescriptor(obj, key)!;
       const ann =
         annotations && hasOwn(annotations, key) ? (annotations[key] ?? true) : !manual;
       if (!ann) {
@@ -124,7 +125,11 @@ function apply(
   }
   fields ||= administration(target);
   // Only register stores outside DI and nested conversions.
-  if (DEV && !state[GraphKey.Context] && (target === source || options?.name))
+  if (
+    (DEV ? process.env.NODE_ENV !== 'production' : false) &&
+    !state[GraphKey.Context] &&
+    (target === source || options?.name)
+  )
     state.devtools?.store(target, options?.name);
   return target;
 }

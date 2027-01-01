@@ -388,6 +388,66 @@ test('only development builds warn about writes outside actions', async () => {
   }
 });
 
+test('independent bundles share computed updates across standalone and batched writes', async () => {
+  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
+  const input = host.observable.box(0);
+  const parity = remote.computed(() => input.get() % 2);
+  const label = host.computed(() => String(parity.get()));
+  const log: (string | number)[] = [];
+  const stops = [host, remote].map((api) => api.autorun(() => log.push(parity.get())));
+  try {
+    input.set(2);
+    expect(log).toEqual([0, 0]);
+    input.set(1);
+    expect(log).toEqual([0, 0, 1, 1]);
+    stops.push(host.autorun(() => log.push(label.get())));
+    host.runInAction(() => {
+      input.set(2);
+      expect(label.get()).toBe('0');
+    });
+    expect(log).toEqual([0, 0, 1, 1, '1', 0, 0, '0']);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
+test('a remote observation hook preserves the order of host subscribers', async () => {
+  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
+  const input = host.observable.box(false);
+  const extra = remote.observable.box(0);
+  const log: string[] = [];
+  const stops: Array<() => void> = [];
+  const resource = remote.createAtom('resource', () => {
+    extra.set(1);
+    stops.push(remote.autorun(() => log.push('new')));
+  });
+  const shared = host.computed(() => {
+    const enabled = input.get();
+    if (enabled) resource.reportObserved();
+    return enabled;
+  });
+  try {
+    stops.push(
+      host.autorun(() => {
+        if (shared.get()) {
+          log.push('first');
+          stops[1]();
+        }
+      }),
+      host.autorun(() => {
+        const enabled = shared.get();
+        extra.get();
+        if (enabled) log.push('second');
+      }),
+      remote.autorun(() => shared.get() && log.push('last')),
+    );
+    input.set(true);
+    expect(log).toEqual(['first', 'last', 'new']);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
 test('a host action shares the remote computed cache and releases it at the outer boundary', async () => {
   const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
   const rows = host.observable.map({ avatar: 128 });

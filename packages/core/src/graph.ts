@@ -44,12 +44,16 @@ export const runInAction = <T>(fn: () => T): T =>
   });
 
 export const untracked = <T>(fn: () => T): T => withObserver(fn);
-function withObserver<T>(fn: () => T, observer?: Reaction, staticRender?: true) {
+function withObserver<T>(
+  fn: () => T,
+  observer?: Reaction,
+  capture?: true | Reaction['capture'],
+) {
   const previous = state[GraphKey.Active];
   // Preserve the enclosing speculative render across nested trackers and untracked reads.
   const staged = state[GraphKey.Capturing];
   state[GraphKey.Active] = observer;
-  state[GraphKey.Capturing] = staged || staticRender || observer?.capture;
+  state[GraphKey.Capturing] ||= capture;
   try {
     return fn();
   } finally {
@@ -60,24 +64,25 @@ function withObserver<T>(fn: () => T, observer?: Reaction, staticRender?: true) 
 
 // Only the outer transaction owns cleanup, including reads from other bundles.
 const pending: Atom[] = [];
-export function transaction<T>(fn: () => T, context?: unknown): T {
+export const transaction = <T>(fn: () => T, context?: unknown): T => {
   if (state[GraphKey.Batch]) return fn.call(context);
   state[GraphKey.Batch] = pending;
   try {
     return fn.call(context);
   } finally {
+    // A standalone check may have skipped notification altogether.
+    state[GraphKey.Checking] = undefined;
     finish();
   }
-}
+};
 
 /**
  * @internal Share computed results during one static render or model preparation.
  * No commit will replay these reads, so skip both subscriptions and snapshots.
  * [**documentation**](https://js2me.github.io/xmob/api/create-model.html#parameters)
  */
-export function renderStatic<T>(render: () => T): T {
-  return transaction(() => withObserver(render, undefined, true));
-}
+export const renderStatic = <T>(render: () => T): T =>
+  transaction(() => withObserver(render, undefined, true));
 
 export function equals<T>(a: T, b: T, compare?: IEqualsComparer<T>) {
   return compare ? untracked(() => compare(a, b)) : Object.is(a, b);
@@ -96,12 +101,23 @@ interface Link {
   [LinkKey.Seen]: number;
 }
 
+function refresh(atom: Atom, observe?: boolean) {
+  // Subscription hooks can change the value; check the version afterwards.
+  const start = !atom[AtomKey.Live] && observe;
+  if (start) {
+    atom[AtomKey.Observed]?.forEach(untracked);
+    atom[AtomKey.Live] = true;
+  }
+  atom[AtomKey.Refresh]?.(start);
+  return atom.version;
+}
+
 export class Reaction implements IReactionPublic {
   readonly sources: Link[] = [];
 
   // undefined until a direct write, true on invalidation, false while tracking.
   // A write during a read needs a version check after that read finishes.
-  [ReactionKey.Dirty]?: boolean;
+  declare [ReactionKey.Dirty]?: boolean;
   stale = false;
   disposed = false;
   [ReactionKey.Output]?: Atom;
@@ -109,16 +125,16 @@ export class Reaction implements IReactionPublic {
   declare capture?: Array<() => boolean>;
 
   declare readonly name: string;
-  #invalidate: Lambda;
   #onError?: (error: any, reaction: Reaction) => void;
+  #invalidate: Lambda;
   constructor(
     name: string,
     invalidate: Lambda,
     onError?: (error: any, reaction: Reaction) => void,
   ) {
     this.name = name;
-    this.#onError = onError;
     this.#invalidate = invalidate;
+    this.#onError = onError;
   }
 
   // Dirty computed values may still compare equal.
@@ -131,9 +147,25 @@ export class Reaction implements IReactionPublic {
     return false;
   }
 
+  // A current reaction will check the output during this write. A stale
+  // reader may be waiting for a scheduler, and a computed reader may have
+  // no subscribers. Use the cached reader to avoid scanning the whole set.
+  [ReactionKey.Unchanged](output: Atom) {
+    const reader = output[AtomKey.Cursor]?.[LinkKey.Target];
+    return (
+      reader &&
+      !reader.stale &&
+      !reader[ReactionKey.Output] &&
+      // An observation hook can write or start another reaction during refresh.
+      // Give the existing subscribers their place in the queue first.
+      output.version === refresh((state[GraphKey.Checking] = output))
+    );
+  }
+
   runReaction_() {
     if (this.disposed || !this.stale || !this.changed()) return;
-    if (DEV) state.devtools?.trace('reaction', this.name || 'Reaction', this);
+    if (DEV ? process.env.NODE_ENV !== 'production' : false)
+      state.devtools?.trace('reaction', this.name || 'Reaction', this);
     this.stale = true;
     this.#invalidate();
   }
@@ -142,9 +174,13 @@ export class Reaction implements IReactionPublic {
     if (this.disposed) return;
     if (!state[GraphKey.Batch]) return transaction(() => this.track(fn));
     this[ReactionKey.Dirty] = this.stale = false;
+    // Prime the first input once per run. Readers of the same source alternate
+    // on its cached link, while unrelated inputs retain their own caches.
+    const first = this.sources[0];
+    if (first) first[LinkKey.Source][AtomKey.Cursor] = first;
 
     try {
-      return withObserver(fn, this);
+      return withObserver(fn, this, this.capture);
     } catch (error) {
       if (!this.#onError) throw error;
       untracked(() => this.#onError!(error, this));
@@ -161,9 +197,8 @@ export class Reaction implements IReactionPublic {
     let count = 0;
     for (const link of edges) {
       const atom = link[LinkKey.Source];
-      const readers = atom[AtomKey.Readers]!;
       if (clear || link[LinkKey.Seen] < 0) {
-        if (readers.size > 1) readers.delete(this);
+        if (atom[AtomKey.Readers]!.size > 1) atom[AtomKey.Readers]!.delete(this);
         else {
           atom[AtomKey.Readers] = undefined;
           state[GraphKey.Batch]!.push(atom);
@@ -172,16 +207,16 @@ export class Reaction implements IReactionPublic {
       } else {
         // Nested readers commit first, even if the outer read started earlier.
         // Subscribers run in commit order and may dispose one another.
-        if (link[LinkKey.Version] < 0 && readers.size > 1) {
-          readers.delete(this);
-          readers.set(this, link);
+        if (link[LinkKey.Version] < 0 && atom[AtomKey.Readers]!.size > 1) {
+          atom[AtomKey.Readers]!.delete(this);
+          atom[AtomKey.Readers]!.set(this, link);
         }
         link[LinkKey.Version] = link[LinkKey.Seen];
         link[LinkKey.Seen] = -1;
         edges[count++] = link;
       }
     }
-    if (edges.length !== count) edges.length = count;
+    if (count < edges.length) edges.length = count;
   }
 
   detach() {
@@ -209,6 +244,8 @@ export const enum AtomKind {
 }
 
 export class Atom implements IAtom {
+  // Initialize the shared graph fields together. Only boxes and computed
+  // values need get and set, which their factories install in the same order.
   [AtomKey.Readers]?: Map<Reaction, Link>;
   [AtomKey.Cursor]?: Link;
   declare readonly [atomKind]: AtomKind;
@@ -216,13 +253,14 @@ export class Atom implements IAtom {
     this[atomKind] = kind;
   }
   version = 0;
-  get?: () => unknown;
-  set?: (next: any) => void;
+  declare get?: () => unknown;
+  declare set?: (next: any) => void;
   declare [AtomKey.Observed]?: Set<Lambda>;
   declare [AtomKey.Unobserved]?: Set<Lambda>;
   // Temporary links invalidate caches but do not start external resources.
   [AtomKey.Live]?: boolean;
   [AtomKey.Refresh]?: (observe?: boolean) => unknown;
+  // Reserve this slot so installing computed cleanup keeps the same shape as a box.
   [AtomKey.Release]?: Lambda;
 
   [AtomKey.Read](reader = state[GraphKey.Active]) {
@@ -251,10 +289,10 @@ export class Atom implements IAtom {
       let atom = fields.get(key);
       if (!atom) {
         fields.set(key, (atom = new Atom()));
-        atom[AtomKey.Release] = () => fields.get(key) === atom && fields.delete(key);
+        atom[AtomKey.Release] = () => atom === fields.get(key) && fields.delete(key);
       }
-      atom[AtomKey.Read](observer);
-      return !!atom[AtomKey.Live];
+      atom[AtomKey.Read]();
+      return true;
     }
     // Temporary computed links track versions without starting external subscriptions.
     refresh(
@@ -270,30 +308,41 @@ export class Atom implements IAtom {
         [LinkKey.Target]: observer,
         [LinkKey.Source]: this,
         [LinkKey.Version]: -1,
-        [LinkKey.Seen]: this.version,
+        [LinkKey.Seen]: 0,
       };
       readers.set(observer, link);
       observer.sources.push(link);
-    } else link[LinkKey.Seen] = this.version;
+    }
+    link[LinkKey.Seen] = this.version;
     this[AtomKey.Cursor] = link;
     return !!this[AtomKey.Live];
   }
 
-  [AtomKey.Notify]() {
-    this[AtomKey.Readers]?.forEach((link, r) => {
-      if (link[LinkKey.Version] < 0) return;
-      // A direct write stays dirty after indirect invalidation, even if computed inputs match.
-      if (!this[AtomKey.Refresh]) r[ReactionKey.Dirty] ??= true;
-      if (!r.stale) {
-        r.stale = true;
-        if (r[ReactionKey.Output]) r[ReactionKey.Output][AtomKey.Notify]();
-        else state[GraphKey.Queue].push(r);
+  [AtomKey.Notify](isolated?: boolean): void {
+    state[GraphKey.Checking] = undefined;
+    if (this[AtomKey.Readers]) {
+      for (const [r, link] of this[AtomKey.Readers]) {
+        if (link[LinkKey.Version] >= 0) {
+          // A published computed version is as decisive as a direct write.
+          // During tracking the last read still decides which version was seen.
+          if (link[LinkKey.Version] !== this.version) r[ReactionKey.Dirty] ??= true;
+          if (!r.stale) {
+            r.stale = true;
+            const output = r[ReactionKey.Output];
+            if (output) {
+              // Fall back to normal propagation for trackers from older bundles.
+              if (!(isolated && r[ReactionKey.Unchanged]?.(output))) output[AtomKey.Notify]();
+            } else state[GraphKey.Queue].push(r);
+          }
+        }
+        // An early refresh can attach new readers during live Map iteration.
+        if (isolated) return;
       }
-    });
+    }
   }
 
   reportChanged() {
-    if (DEV) {
+    if (DEV ? process.env.NODE_ENV !== 'production' : false) {
       state.devtools?.trace(
         'write',
         'Observable',
@@ -310,22 +359,17 @@ export class Atom implements IAtom {
     }
     this.version++;
     // Coalesce writes until another read checks the version, even within a batch.
+    // Check readers first. The production inspector uses a LastWrite read
+    // to detect repeated writes to observed sources.
     if (this[AtomKey.Readers] && state[GraphKey.LastWrite] !== this) {
-      state[GraphKey.LastWrite] = this;
-      transaction(this[AtomKey.Notify], this);
+      state[GraphKey.Checking]?.[AtomKey.Notify]();
+      // Capture the source here so coalesced writes skip the closure's context.
+      const source = (state[GraphKey.LastWrite] = this);
+      // Only a standalone write can refresh its sole direct reader early.
+      if (state[GraphKey.Batch]) source[AtomKey.Notify]();
+      else transaction(() => source[AtomKey.Notify](source[AtomKey.Readers]!.size === 1));
     }
   }
-}
-
-function refresh(atom: Atom, observe?: boolean) {
-  // Subscription hooks can change the value; check the version afterwards.
-  const start = !atom[AtomKey.Live] && observe;
-  if (start) {
-    atom[AtomKey.Observed]?.forEach(untracked);
-    atom[AtomKey.Live] = true;
-  }
-  atom[AtomKey.Refresh]?.(start);
-  return atom.version;
 }
 
 function finish(queue = state[GraphKey.Queue], rethrow?: Lambda) {
@@ -347,8 +391,8 @@ function finish(queue = state[GraphKey.Queue], rethrow?: Lambda) {
     if (queue.length) {
       rounds--;
       // Drain a snapshot; newly queued reactions run next round.
-      if (queue.length === 1) attempt(queue.pop()!);
-      else queue.splice(0).forEach(attempt);
+      if (queue.length > 1) queue.splice(0).forEach(attempt);
+      else attempt(queue.pop()!);
     } else {
       for (const atom of pending) {
         if (atom[AtomKey.Live] && !atom[AtomKey.Readers]) {
@@ -363,6 +407,6 @@ function finish(queue = state[GraphKey.Queue], rethrow?: Lambda) {
 
   // Clear the batch before propagating failures.
   state[GraphKey.Batch] = state[GraphKey.LastWrite] = undefined;
-  if (rounds < 0) fail(2);
-  rethrow?.();
+  if (rounds >= 0) rethrow?.();
+  else fail(2);
 }

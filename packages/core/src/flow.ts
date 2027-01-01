@@ -31,7 +31,8 @@ export function wrapFlow<Args extends any[], T>(
 ): (...args: Args) => CancellablePromise<T>;
 export function wrapFlow(fn: GeneratorFn): any {
   function execute(this: unknown) {
-    if (DEV) state.devtools?.trace('flow', fn, this, execute, undefined, { args: arguments });
+    if (DEV ? process.env.NODE_ENV !== 'production' : false)
+      state.devtools?.trace('flow', fn, this, execute, undefined, { args: arguments });
     const iterator = (fn as Function).apply(this, arguments) as Generator;
     let cancel!: () => void;
     return Object.assign(
@@ -67,7 +68,8 @@ export function wrapFlow(fn: GeneratorFn): any {
       { cancel },
     );
   }
-  if (DEV) state.devtools?.methods.set(execute, 'flow');
+  if (DEV ? process.env.NODE_ENV !== 'production' : false)
+    state.devtools?.methods.set(execute, 'flow');
   wrappers.set(execute, Wrapper.Flow);
   return execute;
 }

@@ -102,6 +102,8 @@ xmob は [MobX API の一部](api.md)を実装しています。まず MobX の�
 
 現在の `@xmob/core` は依存グラフのプロトコル第 5 版を使います。アプリと[別々にビルドしたモジュール](modules.md#independent-bundles)で状態やサービスを共有する場合は、各ビルドのコアを更新し、一緒にデプロイします。第 5 版のリアクションキューと注入コンテキストは、第 4 版以前のものから独立しています。コアが 1 コピーだけなら今の構成を維持できます。
 
+段階的な更新中は、どちらもプロトコル第 5 版を使っていても、コアのバージョンが異なると購読者の呼び出し順が変わることがあります。単独の書き込みで共有の `computed` を再計算し、監視開始時のフックが古いビルドでデータを変更したりリアクションを開始したりする場合です。両方のバージョンが揃うまでは、最初の書き込みを `transaction(() => source.set(value))` で囲んで再計算を遅らせてください。
+
 インスタンスを seal または freeze する前に `makeObservable` か `makeAutoObservable` を呼びます。xmob はメタデータ用に列挙されないシンボルプロパティを追加します。これは `Reflect.ownKeys` と `Object.getOwnPropertySymbols` で確認できます。列挙可能な文字列キーには `Object.keys`、監視対象の確認には[判定関数](api/is-observable.md)を使います。
 
 ### refBox と旧 Signals API を置き換える {#migrating-from-signals}

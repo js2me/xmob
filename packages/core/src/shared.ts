@@ -9,10 +9,10 @@ export const errorUrl = (code: number) =>
   'https://js2me.github.io/xmob/errors/' + code + '.html';
 
 // Stable error codes link to docs; omit token names from production.
-export function fail(
+export const fail: (
   code: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11,
   token?: Token<unknown>,
-): never {
+) => never = (code, token) => {
   if (DEV) {
     const messages = {
       1: 'xmob() needs Vite',
@@ -35,7 +35,7 @@ export function fail(
     );
   }
   throw Error('xmob ' + code + '\n' + errorUrl(code));
-}
+};
 
 // Inline compact protocol keys consistently in all bundles.
 export const enum GraphKey {
@@ -46,6 +46,7 @@ export const enum GraphKey {
   Batch = 't',
   Queue = 'q',
   LastWrite = 'w',
+  Checking = 'c',
 }
 export const enum AnnotationKey {
   Wrap = 'f',
@@ -77,6 +78,7 @@ export const enum LinkKey {
 export const enum ReactionKey {
   Dirty = 'd',
   Output = 'o',
+  Unchanged = 'p',
 }
 
 // Bundles share the graph; each root owns its services.
@@ -90,11 +92,13 @@ export interface Graph {
   enforceActions?: 'never' | 'always' | 'observed';
   [GraphKey.Queue]: Reaction[];
   [GraphKey.LastWrite]?: Atom;
+  [GraphKey.Checking]?: Atom;
 }
 
 export const hasOwn = Object.hasOwn;
 export const defineProperty = Object.defineProperty;
 export const getPrototypeOf = Object.getPrototypeOf;
+export const getOwnPropertyDescriptor = Reflect.getOwnPropertyDescriptor;
 export const isFunction = (value: unknown): value is Function => typeof value === 'function';
 export const $mobx = Symbol.for('@xmob/5/a');
 // Version the shared graph protocol.

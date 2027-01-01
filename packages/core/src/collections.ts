@@ -2,7 +2,15 @@ import { Atom, type KeyedAtom, runInAction, transaction } from './graph.js';
 import { isArray } from './compare.js';
 import { type Fields, fieldsKey, administration, changeKey, trackKeys } from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
-import { state, GraphKey, isFunction, AtomKey, hasOwn, getPrototypeOf } from './shared.js';
+import {
+  state,
+  GraphKey,
+  isFunction,
+  AtomKey,
+  hasOwn,
+  getPrototypeOf,
+  getOwnPropertyDescriptor as descriptor,
+} from './shared.js';
 
 export type IObservableMapInitialValues<K, V> = Iterable<readonly [K, V]> | Record<string, V>;
 export type IObservableSetInitialValues<T> = Iterable<T>;
@@ -232,7 +240,6 @@ const mutators = new Set([
 
 // Use native fast paths only for the saved array methods.
 const prototype = Array.prototype;
-const descriptor = Reflect.getOwnPropertyDescriptor;
 const species = descriptor(Array, Symbol.species)?.get;
 // A custom constructor or species can install getters during allocation.
 const nativeSpecies = (ctor: unknown) =>
@@ -270,8 +277,7 @@ export function array<T = any>(
   let nativePrototype =
     map === nativeMethods.get('map') &&
     isArray(initial) &&
-    (deep || (getPrototypeOf(initial) === prototype && defaultArray(initial))) &&
-    prototype;
+    (deep || (getPrototypeOf(initial) === prototype && defaultArray(initial)));
   const convert = (v: T) => enhance(v, options);
   // A proxy can supply a different constructor during native map. Observe that
   // lookup once. A separate proxy target avoids extra descriptor checks on
@@ -282,8 +288,8 @@ export function array<T = any>(
       ? new Proxy([], {
           has: (_, key) => key in initial,
           get(_, key) {
-            const value = Reflect.get(initial, key);
-            if (key === 'constructor') nativePrototype = nativeSpecies(value) && prototype;
+            const value = initial[key as keyof typeof initial];
+            if (key === 'constructor') nativePrototype = nativeSpecies(value);
             return value;
           },
         })
@@ -292,7 +298,8 @@ export function array<T = any>(
   ) as T[];
   // Array.prototype.length detects inherited indices.
   const direct = () =>
-    nativePrototype === getPrototypeOf(items) &&
+    nativePrototype &&
+    getPrototypeOf(items) === prototype &&
     !prototype.length &&
     Object.isExtensible(items);
 

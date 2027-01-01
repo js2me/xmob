@@ -102,6 +102,8 @@ xmob implémente [une partie de l’API MobX](api.md). Commencez par les paquets
 
 La version actuelle de `@xmob/core` utilise la version 5 du protocole du graphe de dépendances. Si l’application et les [modules compilés séparément](modules.md#independent-bundles) partagent un état ou des services, mettez le cœur à jour dans chaque compilation et déployez le tout ensemble. La version 5 a sa propre file de réactions et son propre contexte d’injection, indépendants de la version 4 et des versions antérieures. Avec une seule copie du cœur, vous pouvez garder votre configuration.
 
+Pendant un déploiement progressif, deux versions du cœur utilisant le protocole 5 peuvent appeler les abonnés dans un ordre différent. Cela peut arriver si une écriture isolée recalcule un `computed` partagé et qu’un rappel d’observation modifie des données ou lance une réaction dans l’ancienne version. En attendant que les deux modules utilisent la même version, placez l’écriture initiale dans `transaction(() => source.set(value))` pour différer le calcul.
+
 Appelez `makeObservable` ou `makeAutoObservable` avant de sceller ou de geler l’instance. xmob ajoute pour ses métadonnées une propriété non énumérable dont la clé est un symbole. `Reflect.ownKeys` et `Object.getOwnPropertySymbols` la voient. Utilisez `Object.keys` pour les clés textuelles énumérables et les [fonctions d’inspection](api/is-observable.md) pour identifier les champs observables.
 
 ### Remplacer refBox et l’ancienne API Signals {#migrating-from-signals}

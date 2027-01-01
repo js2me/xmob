@@ -35,7 +35,8 @@ export const wrapAction = (fn: Fn, auto?: boolean) => {
       });
     return batch(() => (fn as Function).apply(this, arguments));
   }
-  if (DEV) state.devtools?.methods.set(wrapped, 'action');
+  if (DEV ? process.env.NODE_ENV !== 'production' : false)
+    state.devtools?.methods.set(wrapped, 'action');
   wrappers.set(wrapped, Wrapper.Action);
   return wrapped;
 };
