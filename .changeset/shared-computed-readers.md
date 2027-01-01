@@ -2,4 +2,4 @@
 '@xmob/core': patch
 ---
 
-Skip subscriber traversal when an isolated write leaves a shared computed value unchanged. Batched writes keep their existing lazy evaluation and subscriber order.
+An isolated write can now skip subscriber traversal when a shared computed value stays equal. Batched writes keep their existing lazy evaluation and subscriber order.
