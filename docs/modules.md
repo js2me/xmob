@@ -98,7 +98,9 @@ To tie a connection to a route, connect the module in [`afterOpen`](routing.md#l
 
 `connect(id, load, providers?)` returns a `ModuleConnection` immediately. Calls with the same `id` reuse the pending or active connection. Disconnect before loading a new version.
 
-Each connection has a child injector. It registers the app’s providers from the third argument first, then the module’s exported `providers`.
+Each connection has a child injector. It registers the providers from the third argument of `connect` first, then the module’s `providers` once it loads. The module can replace the app’s provider for the same token only before its first use.
+
+If `connection.injector.get(Token)` resolves the app’s provider while the module loads, trying to replace it throws [xmob 9](errors/9.md). The module fails to start and `await connection.ready` throws.
 
 If `await connection.ready` returns `true`, the module is ready and you can call `connection.injector.get(Token)`.
 

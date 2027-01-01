@@ -28,7 +28,11 @@ Here `mount` prints `Opened` and returns a cleanup function. When you call `host
 
 ## ModuleLoader and Module
 
-Return a `Module` or a promise of one from `load(signal)`. xmob registers providers from `connect` first. The module’s own `providers` take precedence for matching tokens. xmob then calls `mount(context)` in the connection’s injector. Return a cleanup function from `mount`, directly or through a promise.
+Return a `Module` or a promise of one from `load(signal)`. xmob registers the providers from `connect` first, then the module’s `providers` once it loads.
+
+For the same token, the module can replace the provider from `connect` only before its first use. If `connection.injector.get(Token)` resolves that provider during loading, registering the module’s provider throws [xmob 9](/errors/9.md) and `await connection.ready` throws. Wait for `await connection.ready` to return `true` before requesting the service.
+
+Once registration succeeds, xmob calls `mount(context)` in the connection’s injector. Return a cleanup function from `mount`, directly or through a promise.
 
 In `ModuleContext`, use `injector` to look up services, `signal` to cancel async work and `onDestroy(fn)` to register cleanup.
 

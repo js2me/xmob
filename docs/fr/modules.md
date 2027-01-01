@@ -98,7 +98,11 @@ Pour lier la connexion à une route, connectez le module dans [`afterOpen`](rout
 
 `connect(id, load, providers?)` renvoie immédiatement une `ModuleConnection`. Vous pouvez la déconnecter avant la fin du chargement. Réutiliser le même identifiant renvoie la connexion en attente ou déjà active. Pour charger une nouvelle version, déconnectez d’abord l’ancienne.
 
-Chaque connexion a un injecteur enfant. Il enregistre d’abord les fournisseurs de l’application passés en troisième argument, puis les `providers` exportés par le module. Dès que `connection.ready` se résout avec `true`, récupérez un service public avec `connection.injector.get(Token)`.
+Chaque connexion a un injecteur enfant. Il enregistre d’abord les fournisseurs passés en troisième argument à `connect`, puis les `providers` du module une fois le chargement terminé. Pour un même jeton, le module peut remplacer le fournisseur de l’application uniquement avant sa première utilisation.
+
+Si `connection.injector.get(Token)` obtient la valeur du fournisseur de l’application pendant le chargement, son remplacement déclenche [l’erreur xmob 9](errors/9.md). Le module ne démarre pas et `await connection.ready` lève une exception.
+
+Attendez que `await connection.ready` renvoie `true` avant de récupérer le service avec `connection.injector.get(Token)`.
 
 Le chargeur reçoit un `AbortSignal`. Une déconnexion pendant `import()` déclenche ce signal, évite l’appel à `mount` et résout `ready` avec `false`. Le fichier peut quand même finir de se télécharger. Si le démarrage échoue, `ready` est rejetée, xmob libère les ressources enregistrées et l’identifiant redevient disponible.
 

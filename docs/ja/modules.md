@@ -98,7 +98,9 @@ export function mount({ onDestroy }: ModuleContext) {
 
 `connect(id, load, providers?)` はすぐに `ModuleConnection` を返します。読み込みの完了前でも切断できます。同じ `id` でもう一度接続すると、読み込み中または接続済みのオブジェクトが返ります。新しいバージョンを読み込むには先に古い接続を切ります。
 
-接続ごとに子インジェクターがあります。まず第 3 引数で渡したアプリ側のプロバイダーを登録し、次にモジュールがエクスポートした `providers` を登録します。`connection.ready` で接続結果を確認します。
+接続ごとに子インジェクターがあります。まず `connect` の第 3 引数で渡したプロバイダーを登録し、読み込みが終わるとモジュールの `providers` を登録します。同じトークンに対してモジュールがアプリ側のプロバイダーを置き換えられるのは、最初に値を取得するまでです。
+
+読み込み中に `connection.injector.get(Token)` でアプリ側のプロバイダーから値を取得すると、置き換え時に [xmob 9](errors/9.md) が発生します。モジュールは起動せず、`await connection.ready` が例外を投げます。
 
 - `await connection.ready` が `true` を返したら、`connection.injector.get(Token)` でサービスを取得できます。
 - `import()` の途中で切断すると、ローダーは `AbortSignal` でキャンセル通知を受け取ります。ファイルが読み込まれても `mount` は実行されず、`await connection.ready` は `false` を返します。

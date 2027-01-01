@@ -18,7 +18,9 @@ stop();
 
 ## What the callback reads and how to stop it {#callback-and-return-value}
 
-`view(context)` tracks synchronous reads, even in functions it calls. Reads inside an explicit [action](action.md), after `await` or in a timer don’t count. xmob ignores the return value of `view`.
+`view(context)` tracks synchronous reads, including reads in functions it calls. Reads inside an explicit [`action`](action.md), after `await` or in a timer don’t create subscriptions. xmob ignores the return value of `view`.
+
+When [`makeAutoObservable`](make-auto-observable.md#inference) infers a method, xmob tracks its reads if `autorun` calls it. For example, if `readCount()` returns `this.count`, then `autorun(() => store.readCount())` runs again when `store.count` changes.
 
 The `context` argument implements `IReactionContext` and provides two methods.
 

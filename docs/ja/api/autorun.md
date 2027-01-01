@@ -20,7 +20,9 @@ stop();
 
 ## コールバックが追跡する読み取りと停止方法 {#callback-and-return-value}
 
-`view(context)` は呼び出した関数内も含め、同期的な読み取りを追跡します。明示的な[`action`](action.md)の中、`await` の後、タイマー内の読み取りは対象外です。`view` の戻り値は使われません。
+`view(context)` は呼び出した関数内も含め、同期的な読み取りを追跡します。明示的に指定した [`action`](action.md) の中、`await` の後、タイマー内での読み取りは購読の対象外です。xmob は `view` の戻り値を使いません。
+
+[`makeAutoObservable`](make-auto-observable.md#inference) が自動判定したメソッドを `autorun` から呼ぶと、xmob はそのメソッドが読み取ったフィールドを追跡します。たとえば `readCount()` が `this.count` を返す場合、`store.count` が変わると `autorun(() => store.readCount())` が再実行されます。
 
 コールバックの引数 `context` は `IReactionContext` 型で、2 つのメソッドを持ちます。
 

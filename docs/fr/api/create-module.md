@@ -28,7 +28,11 @@ Dans cet exemple, `mount` affiche `Opened` et renvoie une fonction de nettoyage.
 
 ## ModuleLoader et Module {#moduleloader-and-module}
 
-La fonction `load(signal)` doit renvoyer un `Module` ou une promesse de ce module. xmob enregistre les `providers` du module après ceux passés à `connect`. En cas de conflit, le fournisseur du module l’emporte. xmob exécute ensuite `mount(context)` dans l’injecteur de la connexion. Vous pouvez renvoyer une fonction de nettoyage depuis `mount`, directement ou via une promesse.
+La fonction `load(signal)` renvoie un `Module` ou une promesse de ce module. xmob enregistre d’abord les fournisseurs passés à `connect`, puis les `providers` du module une fois le chargement terminé.
+
+Pour un même jeton, le module peut remplacer le fournisseur passé à `connect` uniquement avant sa première utilisation. Si `connection.injector.get(Token)` obtient sa valeur pendant le chargement, l’enregistrement du fournisseur du module déclenche [l’erreur xmob 9](/fr/errors/9.md) et `await connection.ready` lève une exception. Attendez que `await connection.ready` renvoie `true` avant de demander le service.
+
+Une fois les fournisseurs enregistrés, xmob exécute `mount(context)` dans l’injecteur de la connexion. Vous pouvez renvoyer une fonction de nettoyage depuis `mount`, directement ou via une promesse.
 
 Dans `ModuleContext`, utilisez `injector` pour rechercher des services, `signal` pour annuler le travail asynchrone et `onDestroy(fn)` pour enregistrer le nettoyage.
 

@@ -28,7 +28,11 @@ host.destroy();
 
 ## ModuleLoader と Module {#moduleloader-and-module}
 
-`load(signal)` から `Module` またはそれを返す Promise を返します。xmob は `connect` に渡したプロバイダーを先に登録し、モジュールに `providers` があればその後に登録します。続いて接続のインジェクターで `mount(context)` を実行します。`mount` からは後処理用の関数を直接、または Promise 経由で返します。
+`load(signal)` から `Module` またはそれを返す Promise を返します。xmob はまず `connect` に渡したプロバイダーを登録し、読み込みが終わるとモジュールの `providers` を登録します。
+
+同じトークンに対してモジュールが `connect` のプロバイダーを置き換えられるのは、最初に値を取得するまでです。読み込み中に `connection.injector.get(Token)` でその値を取得すると、モジュールのプロバイダーを登録する際に [xmob 9](/ja/errors/9.md) が発生し、`await connection.ready` が例外を投げます。`await connection.ready` が `true` を返してからサービスを取得してください。
+
+登録が成功すると、接続のインジェクターで `mount(context)` を実行します。`mount` からは後処理用の関数を直接、または Promise 経由で返します。
 
 `ModuleContext` ではサービスの検索に `injector`、非同期処理のキャンセルに `signal`、後処理の登録に `onDestroy(fn)` を使います。
 

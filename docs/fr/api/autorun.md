@@ -18,7 +18,9 @@ stop();
 
 ## Lectures suivies et arrêt du rappel {#callback-and-return-value}
 
-`view(context)` suit les lectures synchrones, y compris dans les fonctions appelées. Les lectures dans une [action](action.md) explicite, après `await` ou dans un minuteur sont exclues. xmob ignore la valeur renvoyée par `view`.
+`view(context)` suit les lectures synchrones, y compris dans les fonctions appelées. Les lectures dans une [`action`](action.md) explicite, après `await` ou dans un minuteur ne créent aucun abonnement. xmob ignore la valeur renvoyée par `view`.
+
+Quand [`makeAutoObservable`](make-auto-observable.md#inference) détecte automatiquement une méthode, xmob suit les champs que cette méthode lit lors d’un appel depuis `autorun`. Par exemple, si `readCount()` renvoie `this.count`, `autorun(() => store.readCount())` s’exécute de nouveau dès que `store.count` change.
 
 Le rappel reçoit un `IReactionContext` avec deux méthodes.
 
