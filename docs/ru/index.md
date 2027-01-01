@@ -15,7 +15,7 @@ hero:
       text: Примеры
       link: /ru/examples
     - theme: alt
-      text: Справочник API
+      text: API
       link: /ru/api
 
 features:

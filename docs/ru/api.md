@@ -1,9 +1,9 @@
 ---
-title: Справочник API
-description: Справочник по пакетам xmob с описанием параметров, возвращаемых значений и примерами на TypeScript.
+title: API
+description: API пакетов xmob. Параметры функций, возвращаемые значения и примеры на TypeScript.
 ---
 
-# Справочник API {#api-by-package}
+# API {#api-by-package}
 
 ## @xmob/core
 

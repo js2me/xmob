@@ -28,7 +28,7 @@ export const translations = {
     examples: 'Примеры',
     ai: 'Для ИИ',
     groups: {
-      api: 'Справочник API',
+      api: 'API',
       overview: 'Обзор',
       stores: 'Хранилища',
       collections: 'Коллекции',
