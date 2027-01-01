@@ -25,6 +25,8 @@ try {
 }
 ```
 
+The cursor is the index of the first item on a page. With `pageParam: 0` you get `Ada` and `Lin`. With `pageParam: 2` you get just `Sam`. The second page is short, so `getNextPageParam` returns `null`.
+
 ## Options
 
 Pass `InfiniteQueryOptions` or a function that reads observable inputs and returns options or `null`. Start with the [options for `query`](query.md#source-and-options) and give paginated data its own key. Put filters in the key. Pass the cursor separately as `pageParam`.
@@ -36,7 +38,7 @@ Pass `InfiniteQueryOptions` or a function that reads observable inputs and retur
 
 ## Load another page or refresh the list {#result}
 
-In `data` (`InfiniteData<TPage, TPageParam>`), `pageParams[i]` is the cursor for `pages[i]`. If `hasNextPage` is true, call `fetchNextPage()`. For the other direction, check `hasPreviousPage` and call `fetchPreviousPage()`. Both calls return a promise of the updated data.
+In `data` (`InfiniteData<TPage, TPageParam>`), `pageParams[i]` is the cursor for `pages[i]`. If `hasNextPage` is `true`, call `fetchNextPage()`. For the other direction, check `hasPreviousPage` and call `fetchPreviousPage()`. Both calls return a promise of the updated data.
 
 Check `isFetchingNextPage` and `isFetchingPreviousPage` for progress, and `isFetchNextPageError` and `isFetchPreviousPageError` for failures.
 

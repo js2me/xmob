@@ -1,6 +1,6 @@
 # configure
 
-`configure({ enforceActions? }): void` は開発中に[アクション](action.md)外の書き込みに警告する条件を指定します。同じランタイムの全ストアに適用されます。
+開発中に監視対象の値を直接変更すると、xmob が `Use action` という警告を表示するように設定できます。本番ビルドでは検査しません。
 
 ```ts
 import { configure, observable, runInAction } from '@xmob/core';
@@ -8,21 +8,32 @@ import { configure, observable, runInAction } from '@xmob/core';
 const count = observable.box(0);
 configure({ enforceActions: 'always' });
 try {
-  runInAction(() => count.set(1));
+  count.set(1);
   console.log(count.get()); // 1
+
+  runInAction(() => count.set(2));
+  console.log(count.get()); // 2
 } finally {
   configure({ enforceActions: 'never' });
 }
 ```
 
+`count.set(1)` の後、コンソールに `Use action` と表示され、`count.get()` は `1` を返します。[`runInAction`](run-in-action.md) でカウンターを `2` に変更すると、警告は出ません。
+
+`runInAction` を [`transaction`](transaction.md) に置き換えると、2 回目の変更でも警告が出ます。トランザクションはリアクションの実行を遅らせますが、xmob はカウンターの変更を毎回検査します。
+
 ## enforceActions
 
-| 値           | 警告が出る条件                                                 |
-| ------------ | -------------------------------------------------------------- |
-| `'never'`    | 警告なし。これが既定値です。                                   |
-| `'observed'` | アクション外で購読者のいる値を変更したとき。                   |
-| `'always'`   | 購読者の有無を問わずアクション外で監視可能な値を変更したとき。 |
+`configure(options): void` は省略可能なプロパティ `enforceActions` を持つオブジェクトを受け取ります。
 
-警告が出ても書き込みは実行されます。本番ビルドでは検査しません。`{}` を渡しても現在の設定が残るため、テスト後は元の値を明示的に設定します。
+| モード       | 値を直接変更したときの警告           |
+| ------------ | ------------------------------------ |
+| `'never'`    | 警告しません。これが既定値です。     |
+| `'observed'` | 購読者がいる場合だけ警告します。     |
+| `'always'`   | 購読者がいない場合も毎回警告します。 |
 
-繰り返し使う関数は [`action`](action.md) で囲み、一度だけの更新には [`runInAction`](run-in-action.md) を使います。[`transaction`](transaction.md) だけでは警告の対象になります。
+一度だけの変更には `runInAction` を使います。ボタンを押すたびにカウンターを増やすには [`action`](action.md) でハンドラーを作成します。
+
+同じ xmob インスタンスの全ストアで設定を共有します。`configure({})` を呼んでも設定はリセットされません。
+
+テストでモードを変更した場合は `finally` で元の値に戻します。例のように `'never'` を指定するのは、テスト前に警告が無効だった場合だけです。

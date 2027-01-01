@@ -1,6 +1,6 @@
 # toJS
 
-`toJS(value)` copie les données observables dans des objets et des collections JavaScript ordinaires.
+`toJS(value)` copie les données observables dans des objets et des collections JavaScript ordinaires. Ici, même après les modifications du panier, l’instantané contient encore l’article `Tea` et un seul identifiant.
 
 ```ts
 import { observable, toJS } from '@xmob/core';

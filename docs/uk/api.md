@@ -1,9 +1,9 @@
 ---
-title: Довідник API
+title: API
 description: Знайдіть функцію xmob за пакетом, перевірте її аргументи й тип результату та спробуйте приклад на TypeScript.
 ---
 
-# Довідник API {#api-by-package}
+# API {#api-by-package}
 
 ## @xmob/core
 
@@ -21,7 +21,7 @@ description: Знайдіть функцію xmob за пакетом, пере�
 
 - Викличте [`makeAutoObservable`](api/make-auto-observable.md) у конструкторі для автоматичного визначення спостережуваних полів, обчислюваних гетерів, дій і flow.
 - Щоб явно налаштувати окремі поля й методи, перелічіть їх у [`makeObservable`](api/make-observable.md). Нові поля можна додати пізніше через [`extendObservable`](api/extend-observable.md).
-- Для об’єкта зі змінними ключами використайте [`observable.object`](api/observable.md#observable-object). Щоб читати й записувати окреме значення через `get` і `set`, використайте [`observable.box`](api/observable-box.md).
+- Якщо ви додаєте й видаляєте ключі об’єкта, використовуйте [`observable.object`](api/observable.md#observable-object). Для окремого значення створіть [`observable.box`](api/observable-box.md). Метод `get()` повертає поточне значення, а `set(value)` задає нове.
 - Для кожного поля виберіть спосіб відстеження через [`observable.deep`](api/observable.md#observable-deep), [`observable.ref`](api/observable.md#observable-ref), [`observable.shallow`](api/observable.md#observable-shallow) чи [`observable.struct`](api/observable.md#observable-struct). Відповідні [назви декораторів](api/observable.md#excluded-fields-and-decorators) — `observableDeep`, `observableRef`, `observableShallow` та `observableStruct`.
 - Виберіть перевірку рівності з [`comparer`](api/comparer.md) або імпортуйте [`compareDefault`, `compareIdentity`, `compareShallow` чи `compareStructural`](api/comparer.md#functions) напряму. Для структурного порівняння результатів гетера використайте [`computed.struct` або `computedStruct`](api/computed.md#computed-struct).
 
@@ -37,18 +37,18 @@ description: Знайдіть функцію xmob за пакетом, пере�
 - [`flow`](api/flow.md) виконує кожен крок генератора як дію й дає змогу скасувати операцію. [`flowResult`](api/flow.md#flowresult) повідомляє TypeScript тип промісу. [`isFlowCancellationError`](api/flow.md#cancellation) перевіряє, чи це `FlowCancellationError`.
 - Щоб зберегти `this` під час передачі методу як обробника, використайте [`action.bound` чи `actionBound`](api/action.md#action-bound) та [`flow.bound` чи `flowBound`](api/flow.md#flow-bound).
 - Групуйте записи через [`transaction`](api/transaction.md) зі збереженням відстеження читань. Читання, які не мають входити в підписку, обгорніть в [`untracked`](api/untracked.md).
-- Через [`configure`](api/configure.md) увімкніть попередження про записи поза діями під час розробки.
+- [`configure`](api/configure.md) допомагає знайти код, який змінює спостережувані значення напряму. Під час розробки задайте `enforceActions: 'observed'` для перевірки полів із підписниками або `'always'` для перевірки всіх спостережуваних полів.
 
 ### Як перевірити, що відстежує xmob {#inspect-a-value}
 
-[`isObservable(value)`](api/is-observable.md) перевіряє саме значення. За примітивом не можна визначити, чи відстежується поле, з якого його прочитали. Для перевірки поля використовуйте [`isObservableProp(object, key)`](api/is-observable.md#properties).
+[`isObservable(value)`](api/is-observable.md) перевіряє саме значення. Наприклад, якщо `store.count` містить число, `isObservable(store.count)` поверне `false`. Щоб з’ясувати, чи відстежує xmob поле `count`, викличте [`isObservableProp(store, 'count')`](api/is-observable.md#properties).
 
-| Що перевірити                         | Функції                                                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Об’єкт, масив, Map або Set            | [`isObservableObject`, `isObservableArray`, `isObservableMap`, `isObservableSet`](api/is-observable.md#containers) |
-| Контейнер box чи обчислюване значення | [`isBoxedObservable`, `isComputed`](api/is-observable.md#containers)                                               |
-| Обчислюваний гетер                    | [`isComputedProp`](api/is-observable.md#properties)                                                                |
-| Обгорнута функція                     | [`isAction`, `isFlow`](api/is-observable.md#functions)                                                             |
+| Що перевірити                            | Функції                                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Об’єкт, масив, Map або Set               | [`isObservableObject`, `isObservableArray`, `isObservableMap`, `isObservableSet`](api/is-observable.md#containers) |
+| Контейнер `box` або обчислюване значення | [`isBoxedObservable`, `isComputed`](api/is-observable.md#containers)                                               |
+| Обчислюваний гетер                       | [`isComputedProp`](api/is-observable.md#properties)                                                                |
+| Обгорнута функція                        | [`isAction`, `isFlow`](api/is-observable.md#functions)                                                             |
 
 ### Відстеження зовнішнього джерела {#custom-tracking}
 
@@ -60,11 +60,13 @@ description: Знайдіть функцію xmob за пакетом, пере�
 
 [`component`](api/component.md) створює модель під час кожного монтування. [`observer`](api/observer.md) відстежує читання в React, а в Solid повертає початкову функцію. Якщо імпортуєте будь-яку з них із `@xmob/core`, додайте [`xmob()` до Vite](vite.md).
 
+Метод моделі [`onMount(signal)`](api/component.md#lifetime) запускається під час монтування компонента в браузері. Поверніть із нього функцію, яка під час демонтування зупинить таймер або закриє з’єднання.
+
 ### Впровадження залежностей {#dependency-injection}
 
-- [`inject(Class, ...args)`](api/inject.md#models) створює новий екземпляр під час кожного виклику. Для одного екземпляра на інжектор використовуйте `inject.scoped`, на кореневий інжектор — `inject.singleton`.
+- [`inject(Class, ...args)`](api/inject.md#models) створює новий екземпляр під час кожного виклику. Для одного екземпляра на поточний інжектор використовуйте `inject.scoped(Class)`, на кореневий інжектор — `inject.singleton(Class)`.
 - `inject.factory` зберігає поточний інжектор для подальших викликів. [`inject.lazy`](api/inject.md#lazy) також відкладає завантаження класу до першого виклику фабрики.
-- Реєструйте сервіси через [`createInjector` та `Injector`](api/create-injector.md). За допомогою [`inject.get(Injector)`](api/create-injector.md#lifetime) отримуйте сигнал скасування й реєструйте функції очищення.
+- Передайте список провайдерів у [`createInjector`](api/create-injector.md). У сервісі викличте [`inject.get(Injector)`](api/create-injector.md#lifetime), щоб отримати сигнал скасування `signal` або зареєструвати функцію очищення через `onDestroy`.
 - [`inject.get`](api/inject.md) повертає значення найближчого провайдера. Якщо провайдера немає, `inject.optional` поверне `null`. Для створення токена та реєстрації класу є [`inject.token` і `Injectable`](api/inject.md#injectiontoken-and-injectable).
 - Отримайте поточний інжектор або виконайте функцію з іншим через [`getCurrentInjector` та `runInInjectionContext`](api/inject.md#injection-context). Ті самі функції доступні з `@xmob/core/di`.
 
@@ -82,11 +84,11 @@ description: Знайдіть функцію xmob за пакетом, пере�
 
 ## @xmob/core/model
 
-Використовуйте [`createModel`](api/create-model.md) для тестування моделі або підключення до власного рендерера. Повернений `ModelScope` дає доступ до `model` і його `injector`. Викличте `update` для передачі нових пропсів і `destroy` для очищення.
+Щоб перевірити модель без JSX, викличте [`createModel`](api/create-model.md) у тесті або власному рендерері. Функція повертає об’єкт `ModelScope` з полями `model` та `injector`. Метод `update(props)` оновлює пропси, а `destroy()` у тесті імітує демонтування компонента.
 
 ## @xmob/core/modules
 
-[`createModule`](api/create-module.md) завантажує плагін за потреби й дає змогу пізніше його відключити. `ModuleLoader` надає `Module`, функція `mount` якого отримує `ModuleContext`. Збережіть `ModuleConnection`, який повертає `connect`, щоб відключити плагін.
+Використовуйте [`createModule`](api/create-module.md), щоб завантажувати модулі за потреби. Передайте в `connect` ідентифікатор модуля та функцію завантаження `ModuleLoader`. Після завантаження xmob викличе метод `mount` отриманого модуля `Module` і передасть йому `ModuleContext`. Щоб пізніше відключити модуль, збережіть об’єкт `ModuleConnection`, який повертає `connect`, і викличте його метод `disconnect()`.
 
 ## @xmob/queries
 
@@ -101,7 +103,7 @@ description: Знайдіть функцію xmob за пакетом, пере�
 
 ## @xmob/routing
 
-- Створіть роутер із типізованими шляхами, віртуальними маршрутами й групами через [`createRouter`](api/create-router.md). Отримуйте його за токеном `ROUTER`.
+- Створіть роутер через [`createRouter`](api/create-router.md) або отримайте його в моделі через `inject.get(ROUTER)`. Потім опишіть типізовані шляхи, віртуальні маршрути й групи.
 - Виберіть реалізацію історії або блокуйте переходи через [`createBrowserHistory`, `createHashHistory`, `createMemoryHistory` та `blockHistoryWhile`](routing.md#choose-and-block-a-history).
 - Читайте параметри URL через [`createQueryParams`](routing.md#work-with-query-parameters). Для валідації додайте [схеми Zod](routing.md#validate-query-parameters-with-zod).
 

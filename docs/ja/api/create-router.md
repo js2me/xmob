@@ -1,6 +1,6 @@
 # createRouter
 
-`@xmob/routing` の `createRouter(options?)` は `Router` を返します。ルートを登録し、`start()` の完了を待ってから開きます。[依存性の注入](create-injector.md)を使う場合は `inject.get(ROUTER)` でルートインジェクターごとに 1 つのルーターを取得できます。
+`@xmob/routing` の `createRouter(options?)` は `Router` を返します。ルートを登録し、`router.start()` の完了を待ってから開きます。[依存性の注入](create-injector.md)を使う場合は `inject.get(ROUTER)` でルートインジェクターごとに 1 つのルーターを取得できます。
 
 テストではメモリ内の履歴を使うとブラウザーの URL が変わりません。
 
@@ -21,14 +21,16 @@ try {
 }
 ```
 
+`user.open` の後、履歴の URL は `/users/42` に変わります。`user.params.id` には文字列 `'42'` が入ります。
+
 ## RouterOptions
 
-| オプション | 動作                                                                                                                                                                              |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `history`  | `window` があればブラウザーの履歴を、なければメモリ上の履歴を使います。自分で[履歴](/ja/routing.md#choose-and-block-a-history)を渡した場合は、その `destroy()` も自分で呼びます。 |
-| `baseUrl`  | ルートのパスに接頭辞を付けます。既定値は空文字列です。                                                                                                                            |
-| `signal`   | このシグナルで中止を通知するとルーターが破棄されます。                                                                                                                            |
-| `onError`  | バックグラウンドのエラーを処理します。既定では `console.error` を使います。                                                                                                       |
+| オプション | 動作                                                                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `history`  | `window` があればブラウザーの履歴を、なければメモリ上の履歴を使います。自分で[履歴](/ja/routing.md#choose-and-block-a-history)を渡した場合は、`history.destroy()` も自分で呼びます。 |
+| `baseUrl`  | ルートのパスに接頭辞を付けます。既定値は空文字列です。                                                                                                                               |
+| `signal`   | このシグナルで中止を通知するとルーターが破棄されます。                                                                                                                               |
+| `onError`  | バックグラウンドのエラーを処理します。既定では `console.error` を使います。                                                                                                          |
 
 ## ルートとグループを定義する {#routes}
 
@@ -38,8 +40,10 @@ try {
 
 ## 画面を遷移して結果を確認する {#navigation}
 
-コンポーネントやリアクションで `location`、`matches`、`isNotFound`、[`query`](/ja/routing.md#work-with-query-parameters) を読み取ります。`navigate({ url, ...options })` には `Navigation` オブジェクトを渡します。履歴内を移動するには `back()`、`forward()`、`go(delta)` を呼びます。
+`location` は現在のアドレス、`matches` は開いているルート、`query.data` は[クエリパラメーター](/ja/routing.md#work-with-query-parameters)を保持します。URL の処理後にパス付きのルートが 1 つも開いていなければ `isNotFound` が `true` になります。
 
-遷移の Promise が完了するのを待ちます。ルートが開けば `true`、遷移がブロック、キャンセル、または新しい遷移で置き換えられた場合は `false` が返ります。エラーが起きると Promise は拒否されます。[ルートガード](/ja/routing.md#guard-a-transition)で遷移を止めたり、別の場所にリダイレクトしたりできます。
+指定したアドレスに移動するには `router.navigate({ url, ...options })` に `Navigation` オブジェクトを渡します。履歴内を移動するには `back()`、`forward()`、`go(delta)` を呼びます。
 
-`destroy()` を呼ぶと、ルーターが自分で作成した履歴も閉じます。
+`await` で遷移の結果を受け取ります。ルートが開けば `true`、遷移がブロック、キャンセル、または新しい遷移で置き換えられた場合は `false` が返ります。エラーが起きると Promise は拒否されます。[ルートガード](/ja/routing.md#guard-a-transition)で遷移を止めたり、別の場所にリダイレクトしたりできます。
+
+`router.destroy()` はルートとルーター自身が作成した履歴を解放します。

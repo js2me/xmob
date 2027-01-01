@@ -16,7 +16,7 @@ files.pop(); // true
 stop();
 ```
 
-If the result stays the same, subscribers skip the update even when an input changes. [`makeAutoObservable`](stores.md#give-a-class-behavior) applies this behavior to class getters.
+Initially, `autorun` prints `false`. The first `files.pop()` leaves one file, so the result stays the same and the reaction skips the update. The second call empties the list and the reaction prints `true`. [`makeAutoObservable`](stores.md#give-a-class-behavior) applies the same behavior to class getters.
 
 ## When reads share a cached result {#when-the-cache-is-shared}
 
@@ -36,6 +36,8 @@ runInAction(() => {
   console.log(images.get() === first); // false
 });
 ```
+
+As long as `compact` stays the same, `images.get()` returns the same object. After `compact.set(true)`, the next read returns a new object, `{ size: 64 }`.
 
 This also works for `@computed` and getters set up by `makeAutoObservable`. One getter can read another twice and reuse its result during that calculation.
 
@@ -80,7 +82,7 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-`filter` always returns a new array. With `comparer.shallow`, subscribers skip the update if the elements and their order stay the same.
+Each call to `filter` creates a new array. Pass `comparer.shallow` as `equals` to compare elements in order. Adding an image to `files` leaves the list of `.ts` files unchanged, so `sources` keeps the array `['one.ts']` and its subscribers skip the update.
 
 | Comparer              | What counts as equal            |
 | --------------------- | ------------------------------- |
@@ -105,6 +107,6 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-The setter runs as an action. Keep the getter free of writes and use a [reaction](reactions.md) for work such as saving to disk.
+Calling `kib.set(2)` runs the setter as an action and sets `bytes` to `2048`. Keep the getter free of writes and use a [reaction](reactions.md) for work such as saving to disk.
 
 A getter that reads itself causes [xmob 3](errors/3.md). Calling `set` without a setter causes [xmob 4](errors/4.md).

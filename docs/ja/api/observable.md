@@ -1,6 +1,6 @@
 # observable
 
-`observable(value)` を使うとオブジェクトやコレクションの変更を追跡できます。プリミティブ値を渡すとボックスが返ります。
+`observable(value)` は監視可能なオブジェクトやコレクションを作成します。数値などのプリミティブ値を渡すと `box` が返ります。この例では商品の単価や数量が変わると `autorun` が合計金額を再計算します。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -17,7 +17,7 @@ stop();
 ## 戻り値 {#signatures-and-return-values}
 
 - `observable(record, annotations?, options?)` は入力と同じ TypeScript 型の新しい[監視可能なオブジェクト](#observable-object)を作ります。
-- `observable(array, options?)` は `IObservableArray<T>` を返します。読み取り専用配列には [`observable.array`](observable-array.md) を直接使います。
+- `observable(array, options?)` は `IObservableArray<T>` を返します。`readonly` の配列には [`observable.array`](observable-array.md) を直接使います。
 - `observable(map, options?)` は `ObservableMap<K, V>` を返します。オブジェクトや反復可能なペアから作る場合は [`observable.map`](observable-map.md) を使います。
 - `observable(set, options?)` は `ObservableSet<T>` を返します。任意のイテラブルから作るには [`observable.set`](observable-set.md) を使います。
 - `observable(primitive, options?)` は `IObservableValue<T>` を返します。`get()` で読み、`set(value)` で書き込みます。任意の値をこのようにラップするには [`observable.box`](observable-box.md) を使います。
@@ -26,9 +26,9 @@ stop();
 
 ## observable.object
 
-`observable.object(props, annotations?, options?)` は `observable({ ... })` と同じ動作です。どちらもオブジェクトを作り、監視可能なフィールド、[計算用ゲッター](computed.md)、[自動アクション](make-auto-observable.md#inference)、[flow](flow.md) を判定します。変更は返されたオブジェクトに加えます。元のオブジェクトへの書き込みは xmob が検知できません。
+`observable.object(props, annotations?, options?)` は `observable({ ... })` と同じ動作です。どちらもオブジェクトを作り、監視可能なフィールド、[計算用ゲッター](computed.md)、[自動アクション](make-auto-observable.md#inference)、[`flow`](flow.md) を判定します。変更は返されたオブジェクトに加えます。元のオブジェクトへの書き込みは xmob が検知できません。
 
-`order.discount` が存在する前に読むと、その追加を購読できます。キーの有無には `'discount' in order`、キー一覧の変更には `Object.keys(order)` を使います。キーがオブジェクトなら [`observable.map`](observable-map.md) を選びます。
+フィールド名が未定なら `const filters = observable<Record<string, string>>({})` で空のオブジェクトを作ります。[最初の代入前に `filters.owner` を読む](/ja/collections.md#dynamic-fields)リアクションは、フィールドの追加時に実行されます。`'owner' in filters` はキーの有無、`Object.keys(filters)` はキー一覧の変更を追跡します。キーがオブジェクトなら [`observable.map`](observable-map.md) を使います。
 
 ## フィールドごとに追跡方法を選ぶ {#annotations}
 
@@ -36,7 +36,9 @@ stop();
 
 ### observable.deep
 
-`observable` と `observable.deep` はフィールドの置き換えを追跡し、内部のオブジェクト、配列、Map、Set を再帰的に変換します。`order.customer.name` を読む関数はそのパスを購読し、`order.customer.email` の変更には反応せずに済みます。自動判定したデータフィールドでは再帰的な変換が既定です。
+`observable` と `observable.deep` はフィールドの置き換えを追跡し、内部のオブジェクト、配列、Map、Set を再帰的に変換します。自動判定したデータフィールドでは再帰的な変換が既定です。
+
+たとえば[ストア `review`](/ja/stores.md#start-with-a-plain-object) で `review.owner.name` だけを読むリアクションは、名前の変更や `owner` の置き換えで実行されます。`review.done` が変わっても実行されません。
 
 ### observable.ref
 
@@ -44,7 +46,7 @@ stop();
 
 ### observable.shallow
 
-xmob はコレクションの変更を追跡し、要素への元の参照を保持します。要素が通常のオブジェクトなら、そのフィールドを変更しても購読者には通知されません。
+xmob はコレクションの置き換えと要素の増減を追跡し、要素への元の参照を保持します。この例の `table.rows` は監視可能な配列です。リアクションは行の追加を検出できますが、`row.id` が変わっても実行されません。
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

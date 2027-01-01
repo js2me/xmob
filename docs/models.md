@@ -4,7 +4,7 @@ Keep local state in a component model. Multiple components can [read a shared st
 
 ## One instance per mount {#one-instance-per-mount}
 
-Define `component(Model, view)` once at module level. The model constructor determines which props the component accepts. The function that renders the JSX receives the model instance.
+Define `component(Model, view)` once at module level. The constructor of `Model` determines which props the component accepts. The `view` function receives the model and returns JSX.
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -30,7 +30,7 @@ export const Note = component(Editor, (editor) => (
 ));
 ```
 
-Each mounted `Note` gets its own `Editor`. Updating props preserves the instance and its fields.
+Each mounted `Note` gets its own `Editor`. Changing `title` updates the label and preserves `editor.draft`.
 
 - Read `editor.props.title` in JSX, a getter or an `autorun` callback to see later changes. A string copied in the constructor keeps its original value.
 - Props are shallow. xmob tracks replacing a prop. For changes inside a nested object to trigger an update, the object itself must be observable.
@@ -64,7 +64,7 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-Unmounting `Clear` leaves `Selection` intact. Resolve the model during render because event handlers run outside the injection context.
+Unmounting `Clear` leaves the [parent model and its state intact](di.md#release-services). Get `selection` during render because event handlers run outside the injection context.
 
 If a child needs its own state or subscriptions, define it with `component`. Its model can [resolve dependencies in field initializers](examples.md#file-review).
 
@@ -122,7 +122,7 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 A child can request the factory with `inject.get(ImagesFactory)` or reuse the parent’s result with `inject.get(Avatar).images`.
 
-Changing `props.id` leaves the [cached result](computed.md#when-the-cache-is-shared) of `images` valid. Only `props.compact` affects it. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) retains the result and its subscriptions between independent reads.
+Changing `props.id` leaves the [cached result](computed.md#when-the-cache-is-shared) of `images` valid. Changing `props.compact` creates a new `Images` instance. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) retains the result and its subscriptions between independent reads.
 
 React can evaluate a getter more than once during hydration. Keep resources that require cleanup out of the getter. Start requests [where you can cancel them](reactions.md#restart-work-when-inputs-change).
 
@@ -150,13 +150,13 @@ In [`component`](api/component.md#parameters-and-result), the explicit `injector
 
 <<< ../examples/models/app.tsx
 
-Two mounts of the same `App` share one `Session` and have separate `Cart` instances. Unmounting one copy releases its `Cart`. Call `destroy()` when the app closes to release the root and its `Session`.
+Two mounts of the same `App` share one `Session` and have separate `Cart` instances. Unmounting one copy releases its `Cart` automatically. Since `createApp` creates `root` itself, call the [`destroy` function it returns](api/create-injector.md#injector-methods) when the app closes to release the shared session.
 
 `createApp('/api')` and `createApp('/test')` have separate root injectors. Each has its own `API_URL` value and `Session`. For [SSR](ssr.md#per-request-state), create a new root for every request.
 
 ## When to start and stop subscriptions {#startup-and-cleanup}
 
-React and Solid can construct models while rendering. Keep the constructor safe to run more than once. Subscriptions set up there start when the component mounts in the browser. For other browser APIs, implement `onMount(signal)` and return a cleanup function.
+React and Solid can construct models while rendering. Keep the constructor safe to run more than once. Subscriptions set up there start when the component mounts in the browser. For other browser APIs, implement [`onMount(signal)`](api/component.md#lifetime) and return a cleanup function.
 
 Changing a prop keeps the model. If a resource depends on that prop, use [`autorun` with cleanup](reactions.md#restart-work-when-inputs-change) to restart just that work.
 

@@ -16,13 +16,15 @@ stop();
 
 ## 更新を引き起こす変更 {#methods-and-tracking}
 
-`ObservableSet` は `add`、`delete`、`clear` などの標準の `Set` メソッドを使えます。`replace(iterable)` は 1 つのアクションで内容を置き換え、同じ集合を返します。
+`ObservableSet` では `add`、`delete`、`clear` などの標準の `Set` メソッドを使えます。`'a'` をもう一度追加してもリアクションは実行されません。
 
-`has(value)`、`size`、反復処理はどれも Set 全体を追跡します。`selected.has('a')` を調べる関数は `'b'` を追加したときにも再実行されることがあります。キーごとに購読するなら [`observable.map`](observable-map.md) を使います。
+`replace(iterable)` は 1 回のアクションで集合を空にして要素を追加し直し、同じ集合を返します。この例では `autorun` が `b, c` を 1 回出力します。もう一度 `selected.replace(['b', 'c'])` を呼ぶと、要素が同じでも再び `b, c` と表示されます。
+
+`has(value)`、`size`、反復処理はどれも Set 全体を追跡します。`autorun` が `selected.has('a')` だけを調べていても、`'b'` を追加すると再実行されます。キーごとに購読するなら [`observable.map`](observable-map.md) を使います。
 
 ## 参照でオブジェクトを探す {#object-identity}
 
-既定では xmob がプレーンオブジェクトの監視可能なコピーを保存する場合があります。その場合 `rows.has(row)` では元のオブジェクトは見つかりません。ID を保存するか、`{ deep: false }` で元のオブジェクトを保持してください。
+既定では xmob がプレーンオブジェクトの監視可能なコピーを保存するため、元の参照を渡した `rows.has(row)` は `false` を返します。ID を保存するか、`{ deep: false }` で元のオブジェクトを保持します。
 
 ```ts
 import { observable } from '@xmob/core';

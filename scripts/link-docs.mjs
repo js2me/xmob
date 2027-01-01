@@ -8,21 +8,29 @@ const dist = 'docs/.vitepress/dist';
 
 // Changing language preserves the URL fragment. Compare the rendered headings
 // and old bookmarks, since VitePress generates some IDs from the heading text.
-function anchors(file) {
+function structure(file) {
   const html = readFileSync(join(dist, file), 'utf8');
   const content = html.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? '';
   const ids = content.matchAll(/<(?:h[1-6]|span|div)\b[^>]*\sid="([^"]+)"/g);
-  return new Set(Array.from(ids, (match) => match[1]));
+  return {
+    anchors: Array.from(ids, (match) => match[1]),
+    // Check the rendered rows and cells, including tables with escaped pipes in types.
+    tables: content.match(/<(?:table|tr|th|td)\b/g) ?? [],
+  };
 }
 
 for (const file of globSync(['*.html', 'api/*.html', 'errors/*.html', 'changelog/*.html'], {
   cwd: dist,
 })) {
   if (file === '404.html') continue;
-  const original = anchors(file);
+  const original = structure(file);
   for (const lang of Object.keys(translations)) {
     const translated = join(lang, file);
-    deepStrictEqual(anchors(translated), original, 'Mismatched section IDs in ' + translated);
+    deepStrictEqual(
+      structure(translated),
+      original,
+      'Mismatched sections or tables in ' + translated,
+    );
   }
 }
 

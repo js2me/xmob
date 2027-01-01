@@ -1,8 +1,8 @@
 # isObservable
 
-`isObservable(value: unknown): boolean` распознаёт наблюдаемые объекты, коллекции, `box`, вычисляемые значения и атомы.
+`isObservable(value: unknown): boolean` возвращает `true` для наблюдаемых объектов, коллекций, `box`, вычисляемых значений и атомов.
 
-По примитивному значению нельзя определить, наблюдаемо ли поле. Передайте в `isObservableProp` объект и ключ.
+Вызов `isObservable(order.price)` проверяет число `4`. Чтобы узнать, следит ли xmob за самим полем, передайте объект и ключ в `isObservableProp(order, 'price')`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -15,7 +15,7 @@ const order = observable({
 });
 
 console.log(isObservable(order)); // true
-console.log(isObservable(order.price)); // false, the number 4
+console.log(isObservable(order.price)); // false, проверяем число 4
 console.log(isObservableProp(order, 'price')); // true
 console.log(isObservableProp(order, 'cents')); // true
 console.log(isComputedProp(order, 'cents')); // true
@@ -26,11 +26,13 @@ console.log(isComputedProp(order, 'cents')); // true
 - `isObservableProp(target, key)` распознаёт наблюдаемые поля и вычисляемые геттеры.
 - `isComputedProp(target, key)` распознаёт только вычисляемые геттеры.
 
-Обе функции принимают объект и ключ типа `PropertyKey`. Они пропускают вызов геттера и возвращают `false`, если поля нет. Получить атом поля можно через [`getAtom(target, key)`](create-atom.md#getatom).
+Обе функции принимают объект и ключ типа `PropertyKey`. Они проверяют поле без вызова геттера и возвращают `false`, если поля нет. Чтобы получить атом поля, вызовите [`getAtom(target, key)`](create-atom.md#getatom).
+
+Для записей в [`ObservableMap`](observable-map.md) используйте `map.has(key)`. Результат `isObservableProp(map, key)` зависит от подписок на значение по этому ключу, поэтому по нему нельзя судить о наличии записи.
 
 ## Как определить тип объекта {#containers}
 
-Эти функции принимают `unknown`. Если проверка прошла, TypeScript уточнит тип значения.
+Каждая функция в таблице принимает аргумент типа `unknown`. Если функция возвращает `true`, TypeScript уточняет тип аргумента.
 
 | Функция              | Что распознаёт                                                           |
 | -------------------- | ------------------------------------------------------------------------ |
@@ -48,12 +50,12 @@ const count = observable.box(2);
 const doubled = computed(() => count.get() * 2);
 
 console.log(isBoxedObservable(count), isComputed(doubled)); // true true
-console.log(isComputed(doubled.get())); // false, the number 4
+console.log(isComputed(doubled.get())); // false, проверяем число 4
 ```
 
 ## Как проверить функцию {#functions}
 
-Передайте саму функцию в `isAction(fn)` или `isFlow(fn)`. Первая проверка распознаёт и явно объявленные [действия](action.md), и те, что xmob определил автоматически. Вторая проверяет, [обёрнута ли функция в `flow`](flow.md). Обе возвращают `boolean`.
+Функция `isAction(fn)` распознаёт явно объявленные [действия](action.md) и те, которые xmob определил автоматически. Функция `isFlow(fn)` проверяет, [обёрнута ли функция в `flow`](flow.md). Обе проверки принимают саму функцию и возвращают `boolean`.
 
 ```ts
 import { action, flow, isAction, isFlow } from '@xmob/core';

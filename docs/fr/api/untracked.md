@@ -18,6 +18,8 @@ stop();
 
 ## Où lire le champ {#tracking-boundaries}
 
-Accédez à la propriété dans le rappel. `untracked(() => file.name)` ignore la lecture de `name`. Avec `untracked(() => file).name`, le suivi a déjà repris quand vous lisez `name`.
+Dans `untracked(() => file.name)`, la fonction lit `name` pendant que le suivi est désactivé. La réaction `autorun` n’affiche donc le nouveau nom `todo.md` qu’au changement de `file.revision`.
+
+Dans `untracked(() => file).name`, la fonction renvoie l’objet. Quand vous lisez `.name`, le suivi a repris et `autorun` se relance aussi en cas de renommage.
 
 `untracked` agit uniquement sur les lectures. Pour regrouper aussi les écritures, utilisez [`runInAction`](run-in-action.md). Pour suivre une expression séparément de l’effet déclenché, utilisez [`reaction`](reaction.md).

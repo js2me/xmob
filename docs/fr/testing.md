@@ -6,6 +6,8 @@ Si vous pouvez reproduire le problème dans le navigateur, ouvrez [xmob dans Chr
 
 ## Tester la mise à jour des props et le nettoyage sans rendu {#test-a-model-without-a-renderer}
 
+Dans ce test, le modèle `Row` simule l’ouverture et la fermeture de fichiers. Après le changement des props, cherchez `close src/a.ts` puis `open b.ts` dans le journal. Le nouveau nom doit apparaître sans l’ancien préfixe `src/`.
+
 ```ts
 import { createModel } from '@xmob/core/model';
 import { autorun } from '@xmob/core';
@@ -38,13 +40,16 @@ test('updates the same model and stops the subscription on destroy', () => {
 });
 ```
 
-`update` remplace toutes les props en une seule opération et conserve l’objet de props. Vérifiez que les clés omises disparaissent avant la prochaine exécution de l’effet et que `destroy()` met fin au dernier abonnement.
+`row.update` modifie les champs du même objet `props` en une seule action. La clé `prefix` a déjà disparu au prochain passage d’`autorun`. Lorsque `row.destroy()` arrête l’abonnement, la fonction de nettoyage ajoute `close b.ts` au journal.
 
 Si le modèle a besoin de services, passez `providers` ou un `injector` parent en troisième argument de `createModel`.
 
 ## Vérifier qu’un rendu abandonné ne lance aucune opération {#test-preparation-and-activation}
 
-Avec `deferred: true`, testez le cas d’un rendu abandonné. Ni `onMount` ni sa fonction de nettoyage ne doivent s’exécuter pour un modèle abandonné. Pour un modèle monté, chacun doit s’exécuter une seule fois. Par défaut, `createModel` appelle `onMount` immédiatement.
+Par défaut, [`createModel`](api/create-model.md#parameters) appelle [`onMount`](api/component.md#lifetime) immédiatement. Utilisez `deferred: true` pour différer le démarrage jusqu’à `injector.activate()` et tester deux scénarios.
+
+- Si vous détruisez le modèle `discarded` avant son activation, xmob n’appelle ni `onMount` ni sa fonction de nettoyage.
+- Si vous activez le modèle `committed` avant de le détruire, xmob appelle `start` puis `stop` une seule fois chacun.
 
 ```ts
 import { createModel } from '@xmob/core/model';
@@ -81,17 +86,18 @@ Les [tests des exemples](../tests/vite-runtime.test.ts) compilent le même JSX e
 
 ## Si un test ou l’interface réagit de façon inattendue {#diagnose-common-failures}
 
-| Symptôme                                                                 | Points à vérifier                                                                                                                                                                                            |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`xmob() needs Vite`](errors/1.md)                                       | Vérifiez que le [plugin](vite.md) traite le fichier qui importe `component` ou `observer` dans l’application, les tests et la compilation serveur.                                                           |
-| L’interface ne se met pas à jour                                         | Lisez le champ dans le JSX. Une valeur primitive copiée à l’initialisation reste figée. Vérifiez que vous écrivez sur l’objet renvoyé par `observable`.                                                      |
-| Un composant React garde l’ancien texte                                  | Si la fonction renvoie directement une valeur primitive, activez le [suivi explicite](react.md#explicit-tracking).                                                                                           |
-| Un modèle utilise une ancienne prop                                      | Lisez `this.props.id` dans un getter ou dans `autorun`. Le constructeur n’a tourné qu’une fois. Un champ initialisé à partir de `id` garde donc sa première valeur.                                          |
-| Le serveur envoie une requête prévue pour le navigateur                  | Vérifiez les appels à `fetch` dans les initialiseurs de champs, les appels dont le résultat est stocké et les clients personnalisés. Lancez la requête dans [`onMount`](ssr.md#custom-startup-with-onmount). |
-| [`No context`](errors/8.md)                                              | Appelez `inject` à la construction ou dans `injector.run`, avant le premier `await`.                                                                                                                         |
-| [`No provider …`](errors/11.md)                                          | Enregistrez le fournisseur ici ou dans un parent. Vérifiez que les deux côtés utilisent le même objet jeton ou un [jeton partagé](modules.md#independent-bundles).                                           |
-| [`Already destroyed`](errors/7.md) ou `Injector destroyed`               | Annulez les rappels en attente. Vérifiez le signal d’annulation du propriétaire avant de lui demander un autre service.                                                                                      |
-| [`Circular computed`](errors/3.md) ou [`Circular reaction`](errors/2.md) | Suivez les lectures. Un getter finit-il par se lire lui-même ? Une réaction modifie-t-elle sans cesse l’une de ses entrées ?                                                                                 |
+| Symptôme                                                | Points à vérifier                                                                                                                                                                                   |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`xmob() needs Vite`](errors/1.md)                      | Vérifiez que le [plugin](vite.md) traite le fichier qui importe `component` ou `observer` dans l’application, les tests et la compilation serveur.                                                  |
+| L’interface ne se met pas à jour                        | Lisez le champ dans le JSX. Une valeur primitive copiée à l’initialisation reste figée. Vérifiez que vous écrivez sur l’objet renvoyé par `observable`.                                             |
+| Un composant React garde l’ancien texte                 | Si la fonction renvoie directement une valeur primitive, activez le [suivi explicite](react.md#explicit-tracking).                                                                                  |
+| Un modèle utilise une ancienne prop                     | Lisez `this.props.id` dans un getter ou dans `autorun`. Le constructeur n’a tourné qu’une fois. Un champ initialisé à partir de `id` garde donc sa première valeur.                                 |
+| Le serveur envoie une requête prévue pour le navigateur | Vérifiez les appels à `fetch` dans les initialiseurs de champs, les appels dont le résultat est stocké et les clients personnalisés. Lancez la requête dans [`onMount`](api/component.md#lifetime). |
+| [`No context`](errors/8.md)                             | Appelez `inject.get` dans le constructeur du modèle ou dans `injector.run` avant le premier `await`.                                                                                                |
+| [`No provider …`](errors/11.md)                         | Enregistrez le fournisseur ici ou dans un parent. Vérifiez que les deux côtés utilisent le même objet jeton ou un [jeton partagé](modules.md#independent-bundles).                                  |
+| [`Already destroyed`](errors/7.md)                      | Annulez les rappels en attente. Vérifiez que `injector.signal.aborted` vaut `false` avant de demander un autre service à l’injecteur.                                                               |
+| [`Circular computed`](errors/3.md)                      | Vérifiez si un getter se lit lui-même, directement ou via un autre getter.                                                                                                                          |
+| [`Circular reaction`](errors/2.md)                      | Vérifiez si une réaction modifie une de ses entrées ou si deux réactions se relancent mutuellement.                                                                                                 |
 
 ## Comprendre une erreur en production {#production-error-codes}
 
@@ -197,4 +203,4 @@ Le test de performance de `replace()` porte sur 100 éléments. Un test de compa
 
 ## Vérifier vos modifications en local {#check-the-repository}
 
-`pnpm check` compile les paquets, vérifie les types et le formatage, exécute les tests et contrôle les limites de taille gzip. `pnpm docs:build` vérifie les types des exemples et construit ce site avec les applications intégrées. Lancez `pnpm docs:serve` pour le prévisualiser sous `/xmob/`.
+`pnpm check` compile les paquets, vérifie les types et le formatage, exécute les tests et contrôle les limites de taille gzip. `pnpm docs:build` vérifie les types des exemples et construit ce site avec les applications intégrées. La commande compare aussi les pages, les sections, les liens et les exemples dans toutes les langues. Lancez `pnpm docs:serve` pour le prévisualiser sous `/xmob/fr/`.

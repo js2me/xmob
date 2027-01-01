@@ -25,6 +25,8 @@ try {
 }
 ```
 
+Тут курсор — індекс першого елемента сторінки. З `pageParam: 0` запит повертає `Ada` й `Lin`, а з `pageParam: 2` — `Sam`. На другій сторінці лише один елемент, тому `getNextPageParam` повертає `null`.
+
 ## Параметри {#options}
 
 Передайте `InfiniteQueryOptions` або функцію, яка читає спостережувані вхідні дані й повертає параметри чи `null`. Візьміть за основу [параметри `query`](query.md#source-and-options) і задайте окремий ключ для даних, розбитих на сторінки. Додайте фільтри до ключа, а курсор передайте окремо як `pageParam`.
@@ -36,7 +38,7 @@ try {
 
 ## Як завантажити ще одну сторінку чи оновити список {#result}
 
-В об’єкті `data` типу `InfiniteData<TPage, TPageParam>` значення `pageParams[i]` є курсором для `pages[i]`. Якщо `hasNextPage` істинне, викличте `fetchNextPage()`. Для руху в іншому напрямку перевірте `hasPreviousPage` і викличте `fetchPreviousPage()`. Обидва методи повертають проміс з оновленими даними.
+В об’єкті `data` типу `InfiniteData<TPage, TPageParam>` кожній сторінці `pages[i]` відповідає курсор `pageParams[i]`. Якщо `hasNextPage` дорівнює `true`, викличте `fetchNextPage()`. Для завантаження попередньої сторінки перевірте `hasPreviousPage` й викличте `fetchPreviousPage()`. Обидва методи повертають проміс з оновленими даними.
 
 Щоб перевірити, чи триває завантаження, читайте `isFetchingNextPage` і `isFetchingPreviousPage`. Для перевірки помилок є `isFetchNextPageError` і `isFetchPreviousPageError`.
 

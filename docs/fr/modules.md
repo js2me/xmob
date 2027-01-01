@@ -25,13 +25,13 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-L’[injecteur](di.md) du module gère l’[abonnement](reactions.md) créé dans `mount`. La déconnexion met fin à cet abonnement et conserve la valeur `reviewed` déclarée hors du module.
+L’appel à `log.disconnect()` ferme l’[injecteur](di.md) du module `review-log` et arrête l’[abonnement](reactions.md) créé dans `mount`. Après `reviewed.set(2)`, le compteur vaut `2`, mais le plugin n’affiche plus sa valeur.
 
 ## Charger un module à la demande {#load-a-feature-on-demand}
 
 Un `ModuleLoader` peut renvoyer un module ou une promesse. Avec `import()`, le chargement commence à l’appel de `connect`. Exportez `mount` et les éventuels `providers` locaux du module.
 
-Ouvrez l’onglet **Modules** des [exemples interactifs](examples.md), consultez le [code du module](examples.md#connect-a-module) ou lancez `pnpm dev:modules` en local.
+Essayez [les deux compteurs](examples.md#connect-a-module) pour voir ce qui change à la reconnexion du module. Pour lancer l’exemple en local, exécutez `pnpm dev:modules`.
 
 ### Connecter le module depuis l’application hôte {#connect-from-the-host}
 
@@ -70,7 +70,7 @@ export function shutdown() {
 
 ### Fournisseurs locaux du module {#mount-the-module}
 
-Une reconnexion crée une nouvelle instance de `Review` et réutilise celle de `Workspace` fournie par l’injecteur racine.
+`openReview()` charge le module `review`, qui enregistre le service `Review` et affiche `project-a` sur la page. L’appel à `closeReview()` retire l’élément et libère `Review`. À la connexion suivante, le module reçoit une nouvelle instance de `Review` et réutilise la même instance de `Workspace`.
 
 ```ts
 // review.ts
@@ -98,7 +98,11 @@ Pour lier la connexion à une route, connectez le module dans [`afterOpen`](rout
 
 `connect(id, load, providers?)` renvoie immédiatement une `ModuleConnection`. Vous pouvez la déconnecter avant la fin du chargement. Réutiliser le même identifiant renvoie la connexion en attente ou déjà active. Pour charger une nouvelle version, déconnectez d’abord l’ancienne.
 
-Chaque connexion a un injecteur enfant. Il enregistre d’abord les fournisseurs de l’application passés en troisième argument, puis les `providers` exportés par le module. Dès que `connection.ready` se résout avec `true`, récupérez un service public avec `connection.injector.get(Token)`.
+Chaque connexion a un injecteur enfant. Il enregistre d’abord les fournisseurs passés en troisième argument à `connect`, puis les `providers` du module une fois le chargement terminé. Pour un même jeton, le module peut remplacer le fournisseur de l’application uniquement avant sa première utilisation.
+
+Si `connection.injector.get(Token)` obtient la valeur du fournisseur de l’application pendant le chargement, son remplacement déclenche [l’erreur xmob 9](errors/9.md). Le module ne démarre pas et `await connection.ready` lève une exception.
+
+Attendez que `await connection.ready` renvoie `true` avant de récupérer le service avec `connection.injector.get(Token)`.
 
 Le chargeur reçoit un `AbortSignal`. Une déconnexion pendant `import()` déclenche ce signal, évite l’appel à `mount` et résout `ready` avec `false`. Le fichier peut quand même finir de se télécharger. Si le démarrage échoue, `ready` est rejetée, xmob libère les ressources enregistrées et l’identifiant redevient disponible.
 

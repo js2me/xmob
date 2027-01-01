@@ -18,6 +18,8 @@ await Promise.resolve(); // Saved
 view.dispose();
 ```
 
+Initially `render()` prints `Draft`. After `label.set('Saved')`, `invalidate` queues `render` as a microtask. By the time `await Promise.resolve()` finishes, the console shows `Saved`.
+
 ## Constructor
 
 - `name: string` identifies the reaction in diagnostics.
@@ -26,10 +28,10 @@ view.dispose();
 
 ## Methods
 
-| Method                  | Behavior                                                                                                                                       |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `track<T>(fn: () => T)` | Runs `fn` and replaces the previous dependencies with the ones it reads. Returns its result, or `undefined` after disposal or a handled error. |
-| `detach()`              | Drops the current subscriptions. The next `track` call can subscribe again.                                                                    |
-| `dispose()`             | Stops the reaction permanently. Later calls to `track` skip `fn`.                                                                              |
+| Method                  | Behavior                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `track<T>(fn: () => T)` | Runs `fn` and replaces the previous dependencies with the ones it reads. Returns its result, or `undefined` after disposal or an error handled by `onError`. |
+| `detach()`              | Drops the current subscriptions. The next `track` call can subscribe again.                                                                                  |
+| `dispose()`             | Stops the reaction permanently. Later calls to `track` skip `fn`.                                                                                            |
 
-You can also dispose of a `Reaction` with `Symbol.dispose`. To notify xmob when an external source changes, see [`createAtom`](create-atom.md).
+You can also stop the reaction with `view[Symbol.dispose]()`. To notify xmob when an external source changes, see [`createAtom`](create-atom.md).

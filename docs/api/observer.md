@@ -12,14 +12,14 @@ export const Inbox = observer(() => (
 ));
 ```
 
-All instances of `Inbox` share the module-level `unread` value. Use [`component`](component.md) for state local to each instance.
+Every `Inbox` shares the module’s `unread` value. Clicking one button changes every label from `Unread 2` to `Unread 0`. For independent counters, use [`component`](component.md).
 
 ## React
 
-The plugin uses `observer` from `@xmob/react`. The returned component is memoized and tracks observable reads during render. A change to `unread` schedules another render even if the props stay the same.
+In React, `observer` from `@xmob/react` wraps the component in `memo` and tracks observable reads during render. Changing `unread` renders `Inbox` again even if props stay the same.
 
 The plugin recognizes most JSX functions automatically. Use [`observer` explicitly](/react.md#explicit-tracking) when the function has no JSX for the plugin to recognize, as in `observer(() => String(unread.get()))`.
 
 ## Solid
 
-In Solid the plugin leaves the function unchanged. Read observable values in [reactive JSX expressions](/solid.md#keep-reads-inside-reactive-expressions) or functions they call. A primitive read once during setup keeps its initial value.
+In Solid, `observer` returns the original `view`. Read observable values in [reactive JSX expressions](/solid.md#keep-reads-inside-reactive-expressions) or functions they call. If you write `const count = unread.get()` during setup, `count` stays at `2` even after the click.

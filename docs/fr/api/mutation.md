@@ -24,6 +24,8 @@ try {
 }
 ```
 
+L’appel à `save.mutate('Docs')` lance `fn`. À la fin de l’enregistrement, `onSuccess` place les données avec leur nouveau titre dans le cache sous la clé `['item', 1]`.
+
 ## Lancer une écriture et traiter son résultat {#parameters}
 
 La fonction `fn(variables, context)` doit renvoyer des données ou une promesse. Le `MutationContext` fournit un [client de requêtes](create-query-client.md) et un `signal` d’annulation. Hors injection de dépendances, précisez vous-même `options.client`.

@@ -16,6 +16,8 @@ files.pop(); // true
 stop();
 ```
 
+`autorun` affiche d’abord `false`. Le premier appel à `files.pop()` laisse un fichier dans la liste. La valeur calculée reste identique et la réaction ne se relance pas. Le second appel retire le dernier fichier et la console affiche `true`.
+
 Si les entrées changent mais que le résultat reste identique, les abonnés ne reçoivent aucune notification. [`makeAutoObservable`](stores.md#give-a-class-behavior) applique ce comportement aux getters de classe.
 
 ## Quand plusieurs lectures partagent le résultat en cache {#when-the-cache-is-shared}
@@ -36,6 +38,8 @@ runInAction(() => {
   console.log(images.get() === first); // false
 });
 ```
+
+Tant que `compact` reste inchangé, `images.get()` renvoie le même objet. Après `compact.set(true)`, le prochain appel à `images.get()` renvoie un nouvel objet `{ size: 64 }`.
 
 Cela vaut aussi pour `@computed` et les getters configurés par `makeAutoObservable`. Un getter qui en lit un autre deux fois pendant son calcul peut en réutiliser le résultat.
 
@@ -80,7 +84,7 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-`filter` renvoie toujours un nouveau tableau. Avec `comparer.shallow`, les abonnés ignorent la mise à jour si les éléments et leur ordre restent identiques.
+`filter` renvoie toujours un nouveau tableau. Avec `comparer.shallow`, les abonnés ignorent la mise à jour si les éléments et leur ordre restent identiques. Ajouter une image à `files` ne relance donc pas la réaction abonnée à `sources`. La liste des fichiers `.ts` reste la même et xmob conserve le tableau `['one.ts']`.
 
 | Fonction de comparaison | Critère d’égalité                                         |
 | ----------------------- | --------------------------------------------------------- |
@@ -105,6 +109,6 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-Le setter s’exécute comme une action. Gardez le getter sans écriture et confiez les opérations comme l’enregistrement sur disque à une [réaction](reactions.md).
+Quand vous appelez `kib.set(2)`, xmob exécute le setter dans une action et attribue `2048` à `bytes`. Gardez le getter sans écriture et confiez les opérations comme l’enregistrement sur disque à une [réaction](reactions.md).
 
 Un getter qui se lit lui-même provoque [xmob 3](errors/3.md). Un appel à `set` sans setter provoque [xmob 4](errors/4.md).

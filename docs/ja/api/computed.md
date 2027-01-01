@@ -38,11 +38,12 @@ stop();
 
 - 最初の `get()` が `read` を呼びます。入力が変わると、更新をまとめている途中でも次の `get()` で新しい結果を取得できます。
 - 購読者がいる間は全員がキャッシュした結果を共有します。[アクション](action.md)や[トランザクション](transaction.md)の実行中もキャッシュは維持されます。
-- 一番外側の一括更新が終わった時点で購読者がいなければ、後で読み取ったときに再計算することがあります。`keepAlive` を使うと外部の購読も続くことがあるので注意してください。[サーバーでのレンダリング中やモデルの有効化を待つ間](/ja/computed.md#keep-a-result-between-independent-reads)は一時キャッシュを使います。
+- 一番外側の一括更新が終わった時点で購読者がいなければ、後で読み取ったときに再計算することがあります。
+- `keepAlive: true` を指定すると結果と外部データの購読を保持します。[サーバーでのレンダリング中やモデルの準備中](/ja/computed.md#keep-a-result-between-independent-reads)は一時キャッシュを使います。
 
 ## セッター経由で書き込む {#writable-values}
 
-セッターで元のデータを更新します。計算結果を別のフィールドに保存する必要はありません。
+セッターが時間を分に変換します。`hours.set(1.5)` を呼ぶと `minutes` が `90` に変わります。
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -82,5 +83,7 @@ cursor.x = 0.2; // another { x: 0 }, no output
 cursor.x = 0.8; // 1
 stop();
 ```
+
+ゲッター `pixel` は座標を四捨五入します。`x` が `0` から `0.2` に変わっても丸めた結果は変わりません。`x` が `0.8` になると丸めた値が `1` に変わるため、リアクションが再び実行されます。
 
 [標準デコレーター](/ja/stores.md#standard-decorators)では `@computed` や `@computed({ keepAlive: true })` と書けます。構造を比較するには、アノテーションの指定で `{ pixel: computed.struct }`、単独の計算では `{ equals: comparer.structural }` を使います。

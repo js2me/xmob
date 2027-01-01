@@ -13,9 +13,9 @@ export function FileCount() {
 }
 ```
 
-Solid exécute le corps du composant une fois par montage. Chaque instance de `FileCount` a son propre tableau. Seules les expressions JSX qui le lisent sont actualisées quand il change.
+Chaque instance de `FileCount` possède son propre tableau `files`. Au premier clic, le bouton ajoute `test.ts` et le compteur passe de 1 à 2. Solid actualise les expressions JSX qui lisent le tableau.
 
-Dans le corps du composant, `const total = files.length` conserve la valeur initiale. Lisez `files.length` dans le JSX directement ou via une fonction comme `const total = () => files.length`.
+Solid exécute le corps du composant une fois au montage. Si vous y écrivez `const total = files.length`, `total` garde sa valeur initiale. Lisez `files.length` directement dans le JSX ou déclarez `const total = () => files.length` et appelez `total()` dans le JSX.
 
 La fonction `obs` est obsolète. Elle reste disponible pour assurer la compatibilité avec `mobx-solid`. Avec `xmob()`, lisez les champs observables directement dans le JSX ou utilisez [`createMemo`](#combine-solid-signals-with-xmob) pour mettre un résultat en cache. Sans le plugin, appelez `enableObservableTracking()` depuis `@xmob/solid` avant de créer les calculs réactifs.
 
@@ -39,6 +39,8 @@ export function FileSearch() {
   );
 }
 ```
+
+Saisissez `model` dans le champ de recherche. La liste est vide. Cliquez sur **Add model** pour ajouter `model.ts`. Le calcul `matches` dépend du signal `query` et du tableau `files`. Il affiche donc le nouveau fichier sans que vous ayez à modifier le filtre.
 
 Faites les calculs qui lisent des signaux Solid dans un contexte réactif de Solid. Une réaction xmob seule ne s’abonne pas à ces signaux.
 
@@ -71,6 +73,6 @@ export function attachPage(container: HTMLElement, project: string) {
 }
 ```
 
-Appelez `renderPage` sur le serveur. Dans le navigateur, appelez `attachPage` sur le conteneur de ce HTML. Gardez la fonction renvoyée et appelez-la quand vous retirez la racine. Les [abonnements du modèle](ssr.md) démarrent après le montage du composant côté client.
+Appelez `renderPage(project)` sur le serveur. Dans le navigateur, passez à `attachPage(container, project)` le conteneur du HTML reçu et le même nom de projet. Les [abonnements du modèle](ssr.md) démarrent après le montage dans le navigateur. Gardez la fonction renvoyée par `attachPage` et appelez-la quand vous retirez la racine.
 
 [Exemple interactif](examples.md) · [Point d’entrée Solid](../examples/solid/main.tsx)

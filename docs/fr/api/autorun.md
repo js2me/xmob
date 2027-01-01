@@ -2,7 +2,7 @@
 
 `autorun(view, options?)` exécute `view` une fois puis surveille ce qu’elle a lu. Chaque exécution remplace la liste des dépendances.
 
-Une branche ignorée ne crée pas de dépendance. Modifier `user.name` ne relance la réaction que si elle a lu ce champ lors de sa dernière exécution.
+Au départ, `user.online` vaut `false`. La fonction affiche `Offline` sans lire `user.name`. Le changement de nom passe donc inaperçu. Quand l’utilisateur se connecte, la fonction lit son nom, affiche `Lin` et s’abonne aux changements de ce champ.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -18,7 +18,9 @@ stop();
 
 ## Lectures suivies et arrêt du rappel {#callback-and-return-value}
 
-`view(context)` suit les lectures synchrones, y compris dans les fonctions appelées. Les lectures dans une [action](action.md) explicite, après `await` ou dans un minuteur sont exclues. xmob ignore la valeur renvoyée par `view`.
+`view(context)` suit les lectures synchrones, y compris dans les fonctions appelées. Les lectures dans une [`action`](action.md) explicite, après `await` ou dans un minuteur ne créent aucun abonnement. xmob ignore la valeur renvoyée par `view`.
+
+Quand [`makeAutoObservable`](make-auto-observable.md#inference) détecte automatiquement une méthode, xmob suit les champs que cette méthode lit lors d’un appel depuis `autorun`. Par exemple, si `readCount()` renvoie `this.count`, `autorun(() => store.readCount())` s’exécute de nouveau dès que `store.count` change.
 
 Le rappel reçoit un `IReactionContext` avec deux méthodes.
 
@@ -27,7 +29,7 @@ Le rappel reçoit un `IReactionContext` avec deux méthodes.
 
 Pour vous désabonner plus tôt, appelez le `IReactionDisposer` renvoyé par `autorun`. Si votre environnement accepte `Symbol.dispose`, vous pouvez écrire `using stop = autorun(...)`. Par défaut, la destruction de l’[injecteur](create-injector.md) arrête ses abonnements.
 
-## Options
+## Options {#options}
 
 Par défaut, `autorun` s’exécute de façon synchrone à la fin du groupe de mises à jour en cours. Si l’activation du modèle est différée, le premier appel attend le montage. [`reaction`](reaction.md) accepte les mêmes `IAutorunOptions`.
 
@@ -56,6 +58,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-Conservez la valeur de chaque exécution. Au moment du nettoyage, `room.get()` peut déjà renvoyer la nouvelle valeur.
+Conservez le nom de chaque salle au moment de l’abonnement. Quand la salle passe de `'Lobby'` à `'Docs'`, le nettoyage affiche `Leave Lobby` avant que la réaction affiche `Join Docs`. Au moment du nettoyage, `room.get()` renvoie déjà le nouveau nom.
 
 Utilisez [`reaction`](reaction.md) pour comparer une valeur avant d’exécuter un effet et [`when`](when.md) pour arrêter dès que la condition est satisfaite.

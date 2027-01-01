@@ -1,6 +1,6 @@
 # observable.array
 
-`observable.array<T>(initial?, options?)` creates an `IObservableArray<T>`. You can pass a readonly array or start with an empty one. Use indices, iteration and standard array methods as usual.
+`observable.array<T>(initial?, options?)` creates an observable array of type `IObservableArray<T>`. Pass an array, including a `readonly` array, or start empty. Use standard array methods, indexing and iteration.
 
 ```ts
 import { observable } from '@xmob/core';
@@ -13,11 +13,11 @@ console.log(queue.clear()); // ['c']
 
 ## Remove one item or replace the list {#additional-methods}
 
-| Method                   | Result                                                                      |
-| ------------------------ | --------------------------------------------------------------------------- |
-| `remove(value): boolean` | Finds the first match with `indexOf`. Returns `true` if it removed an item. |
-| `replace(values): T[]`   | Keeps the array, swaps in the new items and returns the old ones.           |
-| `clear(): T[]`           | Removes and returns every item.                                             |
+| Method                   | Result                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `remove(value): boolean` | Finds the first match with `indexOf`. Returns `true` if it removed an item and `false` otherwise. |
+| `replace(values): T[]`   | Keeps the array, swaps in the new items and returns the old ones.                                 |
+| `clear(): T[]`           | Removes and returns every item.                                                                   |
 
 ## Which changes trigger a reader {#tracking}
 

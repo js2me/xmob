@@ -1,9 +1,9 @@
 ---
-title: Référence de l’API
+title: API
 description: Retrouvez une fonction xmob par paquet, consultez ses arguments et son type de retour et essayez un exemple TypeScript.
 ---
 
-# Référence de l’API {#api-by-package}
+# API {#api-by-package}
 
 ## @xmob/core
 
@@ -21,7 +21,7 @@ description: Retrouvez une fonction xmob par paquet, consultez ses arguments et 
 
 - Appelez [`makeAutoObservable`](api/make-auto-observable.md) dans le constructeur pour déduire les champs observables, les getters calculés, les actions et les flows.
 - Précisez chaque membre dans [`makeObservable`](api/make-observable.md) pour un contrôle explicite. Ajoutez ensuite des champs avec [`extendObservable`](api/extend-observable.md).
-- Utilisez [`observable.object`](api/observable.md#observable-object) pour un objet dont les clés peuvent changer. Avec [`observable.box`](api/observable-box.md), lisez et modifiez une valeur via `get` et `set`.
+- Utilisez [`observable.object`](api/observable.md#observable-object) pour un objet dont les clés peuvent changer. Avec [`observable.box`](api/observable-box.md), lisez et modifiez une valeur avec `get()` et `set(value)`.
 - Choisissez le suivi de chaque champ avec [`observable.deep`](api/observable.md#observable-deep), [`observable.ref`](api/observable.md#observable-ref), [`observable.shallow`](api/observable.md#observable-shallow) ou [`observable.struct`](api/observable.md#observable-struct). Les [décorateurs correspondants](api/observable.md#excluded-fields-and-decorators) s’appellent `observableDeep`, `observableRef`, `observableShallow` et `observableStruct`.
 - Choisissez un test d’égalité dans [`comparer`](api/comparer.md) ou importez directement [`compareDefault`, `compareIdentity`, `compareShallow` ou `compareStructural`](api/comparer.md#functions). Pour comparer la structure des résultats d’un getter, utilisez [`computed.struct` ou `computedStruct`](api/computed.md#computed-struct).
 
@@ -37,11 +37,11 @@ description: Retrouvez une fonction xmob par paquet, consultez ses arguments et 
 - Avec [`flow`](api/flow.md), exécutez chaque étape d’un générateur dans une action et annulez l’opération au besoin. [`flowResult`](api/flow.md#flowresult) indique le type de la promesse à TypeScript. [`isFlowCancellationError`](api/flow.md#cancellation) reconnaît une `FlowCancellationError`.
 - Pour conserver `this` quand vous passez une méthode en rappel, utilisez [`action.bound` ou `actionBound`](api/action.md#action-bound) et [`flow.bound` ou `flowBound`](api/flow.md#flow-bound).
 - Regroupez les écritures avec [`transaction`](api/transaction.md) pour continuer de suivre les lectures. Placez les lectures à exclure de l’abonnement dans [`untracked`](api/untracked.md).
-- Activez les avertissements d’écriture hors action en développement avec [`configure`](api/configure.md).
+- En développement, utilisez [`configure`](api/configure.md) avec `enforceActions: 'observed'` pour signaler les modifications hors action des champs qui ont des abonnés. Choisissez `'always'` pour vérifier tous les champs observables.
 
 ### Vérifier ce que xmob suit {#inspect-a-value}
 
-[`isObservable(value)`](api/is-observable.md) vérifie la valeur elle-même. Une primitive ne permet pas de savoir si le champ dont elle provient est observable. Pour vérifier le champ, utilisez [`isObservableProp(object, key)`](api/is-observable.md#properties).
+[`isObservable(value)`](api/is-observable.md) vérifie la valeur elle-même. Si `store.count` contient un nombre, `isObservable(store.count)` renvoie `false`. Pour vérifier si xmob suit le champ `count`, appelez [`isObservableProp(store, 'count')`](api/is-observable.md#properties).
 
 | Élément à vérifier         | Fonctions                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -60,11 +60,13 @@ description: Retrouvez une fonction xmob par paquet, consultez ses arguments et 
 
 [`component`](api/component.md) crée un modèle à chaque montage. [`observer`](api/observer.md) suit les lectures dans React et renvoie la fonction d’origine dans Solid. Si vous importez l’une de ces fonctions depuis `@xmob/core`, ajoutez [`xmob()` à Vite](vite.md).
 
+xmob appelle la méthode [`onMount(signal)`](api/component.md#lifetime) du modèle au montage dans le navigateur. Renvoyez une fonction pour arrêter un minuteur ou fermer une connexion au démontage.
+
 ### Injection de dépendances {#dependency-injection}
 
-- [`inject(Class, ...args)`](api/inject.md#models) crée une instance à chaque appel. Utilisez `inject.scoped` pour une instance par injecteur et `inject.singleton` pour une instance par injecteur racine.
+- [`inject(Class, ...args)`](api/inject.md#models) crée une instance à chaque appel. Utilisez `inject.scoped(Class)` pour une instance par injecteur et `inject.singleton(Class)` pour une instance par injecteur racine.
 - `inject.factory` conserve l’injecteur courant pour les appels ultérieurs. [`inject.lazy`](api/inject.md#lazy) reporte aussi le chargement de la classe au premier appel de la fabrique.
-- Enregistrez les services avec [`createInjector` et `Injector`](api/create-injector.md). Utilisez [`inject.get(Injector)`](api/create-injector.md#lifetime) pour obtenir un signal d’annulation et enregistrer des fonctions de nettoyage.
+- Passez les fournisseurs à [`createInjector`](api/create-injector.md). Dans le service, utilisez [`inject.get(Injector)`](api/create-injector.md#lifetime) pour obtenir le signal d’annulation `signal` ou enregistrer une fonction de nettoyage avec `onDestroy`.
 - [`inject.get`](api/inject.md) renvoie la valeur du fournisseur le plus proche. En l’absence de fournisseur, `inject.optional` renvoie `null`. Utilisez [`inject.token` et `Injectable`](api/inject.md#injectiontoken-and-injectable) pour définir un jeton ou enregistrer une classe.
 - Consultez l’injecteur courant ou exécutez une fonction avec un autre injecteur grâce à [`getCurrentInjector` et `runInInjectionContext`](api/inject.md#injection-context). Les mêmes fonctions sont disponibles depuis `@xmob/core/di`.
 
@@ -82,11 +84,11 @@ Importez ces types depuis `@xmob/core` avec `import type`. Chaque lien montre co
 
 ## @xmob/core/model
 
-Avec [`createModel`](api/create-model.md), testez un modèle ou reliez-le à votre moteur de rendu. Le `ModelScope` renvoyé fournit le `model` et son `injector`. Appelez `update` pour passer de nouvelles props et `destroy` pour libérer les ressources.
+Avec [`createModel`](api/create-model.md), exécutez un modèle sans JSX dans un test ou un moteur de rendu personnalisé. Le `ModelScope` renvoyé expose `model` et `injector`. Appelez `update(props)` pour passer de nouvelles props et `destroy()` pour simuler le démontage dans un test.
 
 ## @xmob/core/modules
 
-[`createModule`](api/create-module.md) permet de charger un plugin à la demande puis de le déconnecter. Un `ModuleLoader` fournit un `Module` dont la fonction `mount` reçoit un `ModuleContext`. Conservez la `ModuleConnection` renvoyée par `connect` pour déconnecter le plugin.
+[`createModule`](api/create-module.md) charge un module à la demande. Un `ModuleLoader` fournit un `Module` dont la fonction `mount` reçoit un `ModuleContext`. Conservez la `ModuleConnection` renvoyée par `connect` pour appeler `disconnect()` à la fermeture du module.
 
 ## @xmob/queries
 
@@ -101,7 +103,7 @@ Avec [`createModel`](api/create-model.md), testez un modèle ou reliez-le à vot
 
 ## @xmob/routing
 
-- Créez un routeur avec des chemins typés, des routes virtuelles et des groupes via [`createRouter`](api/create-router.md). Injectez-le avec `ROUTER`.
+- Créez un routeur avec des chemins typés, des routes virtuelles et des groupes via [`createRouter`](api/create-router.md). Récupérez-le avec `inject.get(ROUTER)`.
 - Choisissez un historique ou bloquez la navigation avec [`createBrowserHistory`, `createHashHistory`, `createMemoryHistory` et `blockHistoryWhile`](routing.md#choose-and-block-a-history).
 - Lisez les paramètres d’URL avec [`createQueryParams`](routing.md#work-with-query-parameters). Ajoutez des [schémas Zod](routing.md#validate-query-parameters-with-zod) pour les valider.
 

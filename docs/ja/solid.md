@@ -1,6 +1,6 @@
 # Solid
 
-Solid 1.9 では `@xmob/core`、`@xmob/solid`、`@xmob/vite-plugin` を[インストール](getting-started.md#solid)します。Vite の設定には `vite-plugin-solid` を残してください。xmob プラグインは JSX モジュールの実行前に追跡を設定します。
+Solid 1.9 では `@xmob/core`、`@xmob/solid`、`@xmob/vite-plugin` を[インストール](getting-started.md#solid)します。Vite の設定には `solid()` と一緒に `xmob()` を追加します。xmob プラグインは JSX モジュールの実行前に追跡を設定します。
 
 ## JSX での監視対象の値の読み取り {#keep-reads-inside-reactive-expressions}
 
@@ -13,7 +13,7 @@ export function FileCount() {
 }
 ```
 
-Solid はマウント時にコンポーネントの本体を一度だけ実行します。`FileCount` ごとに専用の配列が作られ、変更時には配列を読み取る JSX 式だけが更新されます。
+Solid はマウント時にコンポーネントの本体を一度だけ実行します。`FileCount` ごとに専用の配列 `files` が作られます。最初にボタンを押すと `test.ts` が追加され、カウンターが 1 から 2 に変わります。更新されるのは配列を読む JSX 式だけです。
 
 コンポーネント本体で `const total = files.length` と書くと、`total` には初期値が残ります。JSX で `files.length` を直接読むか、`const total = () => files.length` と定義して JSX で `total()` を呼びます。
 
@@ -40,7 +40,9 @@ export function FileSearch() {
 }
 ```
 
-Solid のシグナルを読む計算は Solid のリアクティブな処理の中で行います。xmob のリアクションだけではシグナルを購読できません。
+検索欄に `model` と入力すると一覧が空になります。**Add model** を押すと `model.ts` が表示されます。
+
+xmob のリアクションは Solid のシグナルを追跡しません。ここでは `createMemo` を使って、シグナル `query` と配列 `files` のどちらが変わっても `matches` を再計算します。
 
 ## モデルを保持するか作り直すか {#component-lifetime}
 
@@ -71,6 +73,6 @@ export function attachPage(container: HTMLElement, project: string) {
 }
 ```
 
-サーバーで `renderPage` を呼びます。ブラウザーでは HTML を含むコンテナーに対して `attachPage` を呼びます。戻り値の関数を保存し、ルートを削除するときに呼び出してください。[モデルの購読](ssr.md)はクライアントでコンポーネントをマウントした後に始まります。
+サーバーで `renderPage(project)` を呼びます。ブラウザーでは生成した HTML を含むコンテナーと同じプロジェクト名を `attachPage(container, project)` に渡します。[モデルの購読](ssr.md)はブラウザーでマウントした後に始まります。`attachPage` の戻り値の関数を保存し、ルートを削除するときに呼びます。
 
 [実例](examples.md) · [Solid のエントリーポイント](../examples/solid/main.tsx)

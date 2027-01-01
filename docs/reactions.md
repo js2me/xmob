@@ -23,7 +23,9 @@ review.count++; // count is no longer read
 stop();
 ```
 
-[`autorun`](api/autorun.md) runs immediately by default and tracks only the branch taken on the latest run. Use `untracked` for diagnostic fields that should never trigger an update.
+Initially, [`autorun`](api/autorun.md) prints `2 false`. In compact mode it reads `review.count`, so changing `review.title` has no effect. When `review.compact` becomes `false`, it switches from `review.count` to `review.title`.
+
+xmob collects dependencies afresh on each run. Reading `review.debug` inside `untracked` lets you see its latest value on the next run without subscribing to it.
 
 Only synchronous reads count. Reads after `await`, inside a timer or inside an explicit action won’t add dependencies. A subscription created in a batch starts when the batch ends.
 
@@ -44,7 +46,7 @@ review.file = 'test.ts';
 stop();
 ```
 
-Reading `review.user` only in the effect prevents changes to that field from triggering [`reaction`](api/reaction.md).
+The first run prints `undefined index.ts Ada` because there’s no `previous` value yet. Only the effect reads `review.user`, so switching users doesn’t trigger [`reaction`](api/reaction.md). Changing the file prints `index.ts test.ts Lin`.
 
 Only the first function collects dependencies. The second runs as an action. By default it waits for a change. With `fireImmediately: true` it also runs at startup with `undefined` for the previous value.
 
@@ -61,13 +63,13 @@ connected.set(true);
 await ready;
 ```
 
-A pending promise rejects with `WHEN_CANCELLED` if you call `ready.cancel()`, `WHEN_ABORTED` if its signal fires, or `WHEN_TIMEOUT` if the time runs out.
+After `connected.set(true)`, the condition holds and xmob stops watching. A pending promise rejects with `WHEN_CANCELLED` if you call `ready.cancel()`, `WHEN_ABORTED` if its signal fires, or `WHEN_TIMEOUT` if the time runs out.
 
-If you prefer a callback, [`when(predicate, effect)`](api/when.md) runs the effect once and returns a function that lets you stop waiting.
+With a callback, [`when(predicate, effect)`](api/when.md) returns a function that lets you stop waiting. Once the condition holds, xmob runs `effect` once.
 
 ## Cancelling a request when inputs change {#restart-work-when-inputs-change}
 
-Read `props.id` synchronously so `autorun` can track it. Cancel the request on a change or unmount. Check the signal before writing the result in case the request already finished.
+To load a new file when `id` changes, read `props.id` synchronously inside `autorun`. Calling `onCleanup(() => controller.abort())` cancels the last request when the file changes or the component unmounts.
 
 ```tsx
 import { autorun, component, makeAutoObservable } from '@xmob/core';
@@ -102,7 +104,9 @@ class Preview {
 export const FilePreview = component(Preview, (model) => <pre>{model.text}</pre>);
 ```
 
-You can register several cleanup functions per run. xmob calls them in reverse order and ignores any fields they read. A `reaction` effect receives `onCleanup` in its third argument.
+A response can arrive before cancellation. Check `signal.aborted` so an old response or error can’t overwrite `this.text`.
+
+You can register several cleanup functions per run. xmob calls them in reverse order and ignores any fields they read. A `reaction` effect receives `onCleanup` in its third argument. When `url` changes, close the old connection before opening the next one. Calling `stop()` closes the last connection.
 
 ```ts
 import { observable, reaction } from '@xmob/core';
@@ -128,7 +132,7 @@ stop();
 | `scheduler`                         | Choose when to call `run`, for example `(run) => queueMicrotask(run)`. Overrides `delay`. |
 | `onError`                           | Catch synchronous errors in the tracked code.                                             |
 
-Even with a scheduler, `reaction` reads its initial value synchronously as soon as the surrounding batch ends. `when` accepts `timeout`, `signal` and `onError` separately.
+Even with a scheduler, `reaction` reads its initial value synchronously as soon as the surrounding batch ends. `when` accepts `timeout`, `signal` and `onError` separately. For `when`, see the [timeout and cancellation options](api/when.md#options-and-cancellation).
 
 Inside an [injection context](di.md), the current injector stops all three kinds of subscriptions when it’s destroyed. A pending `when` promise rejects with `WHEN_ABORTED`. To pick the injector yourself, use `injector.run(() => autorun(...))`.
 

@@ -19,6 +19,8 @@ cart.count = 0; // tea false
 stop();
 ```
 
+Quand `cart.count` passe de `1` à `2`, la fonction renvoie un nouveau tableau avec les mêmes éléments `['tea', true]`. `comparer.shallow` considère ces tableaux comme égaux. L’effet se déclenche quand le stock est épuisé.
+
 ## Choisir une méthode de comparaison {#functions}
 
 Les quatre fonctions respectent la signature `IEqualsComparer<T> = (previous: T, next: T) => boolean`. Si la fonction renvoie `true`, xmob ignore la mise à jour. Vous pouvez écrire votre propre fonction. Les lectures effectuées pendant la comparaison [ne sont pas suivies](untracked.md).

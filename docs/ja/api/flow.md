@@ -1,8 +1,8 @@
 # flow
 
-`flow(generator)` は同期ジェネレーターを `CancellablePromise<T>` を返す関数に変換します。`yield` の後で再開するコードも含め、各ステップは別の[アクション](action.md)で実行されます。
+`flow(generator)` を使うと非同期処理の各ステップで状態を更新したり、処理を取り消したりできます。`flow` に同期ジェネレーター関数を渡すと、呼び出しごとに `cancel()` を持つ Promise（`CancellablePromise<T>`）を返す関数が得られます。
 
-同期的な後処理を `finally` に書くと、失敗時やキャンセル時にも実行されます。
+この例の `load` はタイトルの取得前に `page.busy` を設定します。成功時もエラー時もキャンセル時も、`finally` でフラグをリセットします。
 
 ```ts
 import { flow, observable } from '@xmob/core';
@@ -26,11 +26,15 @@ console.log(length, page.title, page.busy); // 4 Docs false
 
 ## yield と return の動作 {#parameters-and-result}
 
-ジェネレーターは呼び出し時の引数と `this` を受け取ります。`yield` に渡した Promise が解決されると、その値が式の結果になります。拒否されると `yield` の位置で例外が発生します。`return` で型 `T` の値を返すと外側の Promise がその値で解決されます。例外を処理しなかった場合、外側の Promise はその例外を理由に拒否されます。
+ジェネレーターは `load` に渡された引数と `this` を受け取ります。最初の `yield` までの処理と各 `yield` の後に再開する処理は別々の[アクション](action.md)として実行されます。
+
+Promise `source` が返した文字列 `'Docs'` が `yield source` の結果となり、`page.title` に代入されます。ジェネレーターはタイトルの長さを返すので、`await load(...)` の結果は `4` です。
+
+`source` が拒否されると `yield` の位置で例外が発生します。処理しなければ `load(...)` の Promise も同じエラーで拒否されます。
 
 ## 進行中の flow をキャンセルする {#cancellation}
 
-flow が返した Promise の `cancel()` を呼びます。xmob は現在待っている値に `cancel()` があればそれを呼び、`finally` の同期部分を実行して `FlowCancellationError` で Promise を拒否します。標準の `fetch` も止めるには [`AbortController`](/ja/actions.md#cancel-a-flow) を併用します。
+`load()` が返す Promise を保存し、完了する前に `cancel()` を呼びます。
 
 ```ts
 import { flow, isFlowCancellationError } from '@xmob/core';
@@ -50,13 +54,15 @@ try {
 }
 ```
 
+待機中の Promise に `cancel()` があれば、xmob はそれを呼びます。次に `finally` の同期部分を実行して `request` を `FlowCancellationError` で拒否します。例のハンドラーは `isFlowCancellationError` で判別し、`Cancelled` と出力します。標準の `fetch` も止めるには [`AbortController`](/ja/actions.md#cancel-a-flow) を併用します。
+
 ## flow.bound
 
 [`makeAutoObservable`](make-auto-observable.md) は同期ジェネレーターメソッドを自動認識します。コールバックとして渡すときに元の `this` を保つには、[アノテーションのマップ](make-observable.md#annotations)で `flow.bound` を指定するかメソッドに `@flowBound` を付けます。`@flow` では `this` は呼び方で決まります。
 
 ## flowResult
 
-xmob が flow に変換した後も TypeScript にはジェネレーターに見える場合があります。呼び出しを `flowResult(result)` で囲むと `CancellablePromise<T>` 型を得られます。実行時の `flowResult` は引数をそのまま返すため、メソッドはあらかじめ flow にしておく必要があります。
+この例では `makeAutoObservable` が `load` に `flow` を適用します。xmob は Promise を返しますが、TypeScript は `*load()` の宣言からジェネレーター型を推論します。`flowResult` で `CancellablePromise<T>` 型を指定できます。実行時の `flowResult` は引数をそのまま返します。
 
 ```ts
 import { flowResult, makeAutoObservable } from '@xmob/core';

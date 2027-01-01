@@ -1,6 +1,6 @@
 # makeObservable
 
-`makeObservable(target, annotations?, options?)` меняет только перечисленные поля и методы и возвращает тот же объект.
+`makeObservable(target, annotations?, options?)` применяет аннотации к указанным полям, геттерам и методам и возвращает тот же объект.
 
 ```ts
 import { action, computed, makeObservable, observable } from '@xmob/core';
@@ -31,9 +31,11 @@ timer.tick();
 console.log(timer.seconds, timer.minutes); // 1 0
 ```
 
+xmob отслеживает `seconds`, вычисляет `minutes` и привязывает действие `tick` к экземпляру `Timer`. Поле `label` без аннотации остаётся обычным.
+
 ## Как выбрать аннотацию {#annotations}
 
-В `annotations` передайте `AnnotationsMap<T, AdditionalKeys>`. Каждый ключ — имя уже существующего поля или метода. Значение типа `AnnotationMapEntry` задаёт способ его обработки.
+Передайте в `annotations` объект типа `AnnotationsMap<T, AdditionalKeys>`. Каждый ключ — имя существующего свойства, значение — аннотация типа `AnnotationMapEntry`.
 
 | Член объекта         | Аннотация                                                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -43,10 +45,10 @@ console.log(timer.seconds, timer.minutes); // 1 0
 | Метод-генератор      | [`flow` или `flow.bound`](flow.md#flow-bound)                                                                             |
 | Любое поле или метод | `true` для [автоматического выбора](make-auto-observable.md#inference), `false` для пропуска                              |
 
-Имена полей с модификатором TypeScript `private` укажите во втором параметре типа, например `makeObservable<this, 'count'>(this, { count: observable })`. Обратиться по имени к полю JavaScript с `#private` нельзя.
+Имена полей с модификатором TypeScript `private` укажите во втором параметре типа, например `makeObservable<this, 'count'>(this, { count: observable })`. Для приватного поля JavaScript `#count` этот способ не подходит.
 
 ## Параметры {#options}
 
-Третий аргумент [`CreateObservableOptions`](observable.md#options) задаёт общие настройки. Явная аннотация вроде `observable.ref` задаёт собственные правила для конкретного поля.
+Общие настройки передайте третьим аргументом типа [`CreateObservableOptions`](observable.md#options). Явная аннотация, например `observable.ref`, определяет, как xmob обрабатывает конкретное поле.
 
-Сначала инициализируйте поля. На момент вызова объект ещё должен допускать добавление свойств. Если xmob может сам определить большинство аннотаций, подойдёт [`makeAutoObservable`](make-auto-observable.md). Чтобы указать аннотации прямо у объявлений, используйте [стандартные декораторы](/ru/stores.md#standard-decorators).
+Вызывайте `makeObservable`, пока объект ещё можно расширять. Если для большинства полей подходят автоматические настройки, используйте [`makeAutoObservable`](make-auto-observable.md). Чтобы указать аннотации прямо у объявлений, используйте [стандартные декораторы](/ru/stores.md#standard-decorators).

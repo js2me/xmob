@@ -204,7 +204,7 @@ test.describe('visible panel lifetime', () => {
   }) => {
     const page = context.pages()[0];
     await page.goto(react);
-    await expect(page.locator('output')).toHaveText('5 remaining');
+    await expect(page.locator('output')).toHaveText('5 of 5 remaining');
     await blockExpiry(page);
     expect(await state(page)).toEqual(off);
     const tab = await openDevTools(page);
@@ -227,7 +227,7 @@ test('Activity drops a development filter when the page switches to a production
   page,
 }) => {
   await page.goto(react);
-  await expect(page.locator('output')).toHaveText('5 remaining');
+  await expect(page.locator('output')).toHaveText('5 of 5 remaining');
   const side = await openSidePanel(page);
   await side.click('[data-tab=Activity]');
   const filter = 'document.querySelector(".activity select")';
@@ -260,7 +260,7 @@ test.describe('abrupt DevTools teardown with the inspected clock paused', () => 
       if (mode === 'production') await production(page);
       else {
         await page.goto(react);
-        await expect(page.locator('output')).toHaveText('5 remaining');
+        await expect(page.locator('output')).toHaveText('5 of 5 remaining');
       }
       await freezePageTimers(page);
       const tab = await openDevTools(page);

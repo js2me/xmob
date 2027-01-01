@@ -18,7 +18,7 @@ console.log('Connected');
 - `when(predicate, options?)` renvoie une `CancellablePromise<void>`. Attendez que la condition soit remplie avec `await`. L’appel à `cancel()` rejette la promesse.
 - `when(predicate, effect, options?)` renvoie un `IReactionDisposer`. Appelez-le pour arrêter l’attente sans exécuter l’effet.
 
-`predicate: () => boolean` s’exécute au démarrage et s’abonne aux champs lus. Si le premier test réussit, l’attente est déjà terminée. Le rappel `effect: () => void` s’exécute une seule fois dans une [action](action.md).
+`predicate: () => boolean` s’exécute au démarrage et s’abonne aux champs lus. Si le premier test réussit, l’attente est déjà terminée. Le rappel `effect: () => void` s’exécute une seule fois dans une [action](action.md). Dès que `predicate` renvoie `true`, xmob se désabonne avant d’appeler `effect`.
 
 ```ts
 import { observable, when } from '@xmob/core';

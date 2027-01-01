@@ -1,9 +1,9 @@
 ---
-title: API reference
+title: API
 description: Look up an xmob function by package, check its arguments and return type, and try a TypeScript example.
 ---
 
-# API reference {#api-by-package}
+# API {#api-by-package}
 
 ## @xmob/core
 
@@ -21,7 +21,7 @@ description: Look up an xmob function by package, check its arguments and return
 
 - Call [`makeAutoObservable`](api/make-auto-observable.md) in the constructor to infer observable fields, computed getters, actions and flows.
 - List individual members in [`makeObservable`](api/make-observable.md) for explicit control. Add new fields later with [`extendObservable`](api/extend-observable.md).
-- Use [`observable.object`](api/observable.md#observable-object) for an object whose keys can change. Use [`observable.box`](api/observable-box.md) to read and write one value with `get` and `set`.
+- Use [`observable.object`](api/observable.md#observable-object) for an object whose keys can change. Use [`observable.box`](api/observable-box.md) to read and write one value with `get()` and `set(value)`.
 - Choose how to track each field with [`observable.deep`](api/observable.md#observable-deep), [`observable.ref`](api/observable.md#observable-ref), [`observable.shallow`](api/observable.md#observable-shallow) or [`observable.struct`](api/observable.md#observable-struct). Their [decorator names](api/observable.md#excluded-fields-and-decorators) are `observableDeep`, `observableRef`, `observableShallow` and `observableStruct`.
 - Pick an equality check from [`comparer`](api/comparer.md) or import [`compareDefault`, `compareIdentity`, `compareShallow` or `compareStructural`](api/comparer.md#functions) directly. To compare a getter’s results by structure, use [`computed.struct` or `computedStruct`](api/computed.md#computed-struct).
 
@@ -37,11 +37,11 @@ description: Look up an xmob function by package, check its arguments and return
 - Use [`flow`](api/flow.md) to run each step of a generator in an action and cancel the operation if needed. [`flowResult`](api/flow.md#flowresult) tells TypeScript about the promise. [`isFlowCancellationError`](api/flow.md#cancellation) checks for `FlowCancellationError`.
 - Keep `this` when passing a method as a callback with [`action.bound` or `actionBound`](api/action.md#action-bound) and [`flow.bound` or `flowBound`](api/flow.md#flow-bound).
 - Group writes with [`transaction`](api/transaction.md) to keep tracking reads. Wrap reads in [`untracked`](api/untracked.md) to leave them out of a subscription.
-- Turn on warnings for writes outside actions in development with [`configure`](api/configure.md).
+- In development, use [`configure`](api/configure.md) with `enforceActions: 'observed'` to warn about writes outside actions when the value has subscribers. Use `'always'` to check every write.
 
 ### Check what xmob tracks {#inspect-a-value}
 
-[`isObservable(value)`](api/is-observable.md) checks the value itself. A primitive carries no information about the field it came from. Check the field with [`isObservableProp(object, key)`](api/is-observable.md#properties).
+[`isObservable(value)`](api/is-observable.md) checks the value itself. If `store.count` holds a number, `isObservable(store.count)` returns `false`. To check whether xmob tracks the `count` field, call [`isObservableProp(store, 'count')`](api/is-observable.md#properties).
 
 | Check                     | Functions                                                                                                          |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -60,11 +60,13 @@ description: Look up an xmob function by package, check its arguments and return
 
 [`component`](api/component.md) creates a model for each mount. [`observer`](api/observer.md) tracks reads in React and returns the original function in Solid. When importing either from `@xmob/core`, add [`xmob()` to Vite](vite.md).
 
+The model’s [`onMount(signal)`](api/component.md#lifetime) method runs when the component mounts in the browser. Return a function to stop a timer or close a connection on unmount.
+
 ### Dependency injection
 
-- [`inject(Class, ...args)`](api/inject.md#models) creates a new instance on every call. Use `inject.scoped` for one instance per injector and `inject.singleton` for one per root.
+- [`inject(Class, ...args)`](api/inject.md#models) creates a new instance on each call. Use `inject.scoped(Class)` for one instance per injector and `inject.singleton(Class)` for one per root.
 - `inject.factory` captures the current injector for later calls. [`inject.lazy`](api/inject.md#lazy) also defers loading the class until the first call.
-- Register services with [`createInjector` and `Injector`](api/create-injector.md). Use [`inject.get(Injector)`](api/create-injector.md#lifetime) to get an abort signal and register cleanup callbacks.
+- Register services with [`createInjector`](api/create-injector.md). Use [`inject.get(Injector)`](api/create-injector.md#lifetime) to access the abort `signal` and register cleanup callbacks with `onDestroy`.
 - [`inject.get`](api/inject.md) resolves the nearest provider. If none is found, `inject.optional` returns `null`. Use [`inject.token` and `Injectable`](api/inject.md#injectiontoken-and-injectable) to define a token or register a class.
 - Read the current injector or run a function with another one using [`getCurrentInjector` and `runInInjectionContext`](api/inject.md#injection-context). The same exports are available from `@xmob/core/di`.
 
@@ -82,11 +84,11 @@ Import these types with `import type` from `@xmob/core`. Follow a link to see ho
 
 ## @xmob/core/model
 
-Use [`createModel`](api/create-model.md) to test a model or attach it to your own renderer. The returned `ModelScope` gives you the `model` and its `injector`. Call `update` to pass new props and `destroy` to clean up.
+Use [`createModel`](api/create-model.md) to test a model or attach it to your own renderer. The returned `ModelScope` gives you the `model` and its `injector`. Call `update(props)` to pass new props and `destroy()` to release a model you created directly.
 
 ## @xmob/core/modules
 
-[`createModule`](api/create-module.md) lets the app load a plugin when it’s needed and disconnect it later. A `ModuleLoader` supplies a `Module`. Its `mount` function receives a `ModuleContext`. Keep the `ModuleConnection` returned by `connect` to disconnect the plugin.
+[`createModule`](api/create-module.md) lets the app load a plugin on demand. A `ModuleLoader` supplies a `Module`. Its `mount` function receives a `ModuleContext`. Call `disconnect()` on the `ModuleConnection` returned by `connect` to unload the plugin.
 
 ## @xmob/queries
 
@@ -101,7 +103,7 @@ Use [`createModel`](api/create-model.md) to test a model or attach it to your ow
 
 ## @xmob/routing
 
-- Create a router with typed paths, virtual routes and groups using [`createRouter`](api/create-router.md). Inject it with `ROUTER`.
+- Create a router with [`createRouter`](api/create-router.md) or get it in a model with `inject.get(ROUTER)`. Define typed paths, virtual routes and groups.
 - Choose a history implementation or block navigation with [`createBrowserHistory`, `createHashHistory`, `createMemoryHistory` and `blockHistoryWhile`](routing.md#choose-and-block-a-history).
 - Read query parameters with [`createQueryParams`](routing.md#work-with-query-parameters). Add [Zod schemas](routing.md#validate-query-parameters-with-zod) if you need validation.
 

@@ -2,7 +2,7 @@
 
 `flow(generator)` transforme un générateur synchrone en une fonction qui renvoie une `CancellablePromise<T>`. Chaque étape s’exécute dans sa propre [action](action.md), y compris la reprise après `yield`.
 
-Placez le nettoyage synchrone dans `finally` pour qu’il s’exécute aussi en cas d’erreur ou d’annulation.
+Ici, `load` active `page.busy` avant de charger le titre. Le bloc `finally` réinitialise ce champ en cas de succès, d’échec ou d’annulation.
 
 ```ts
 import { flow, observable } from '@xmob/core';
@@ -23,6 +23,8 @@ const load = flow(function* (
 const length = await load(Promise.resolve('Docs'));
 console.log(length, page.title, page.busy); // 4 Docs false
 ```
+
+Quand la promesse `source` fournit la chaîne `'Docs'`, celle-ci devient le résultat de `yield source` et la nouvelle valeur de `page.title`. Le générateur renvoie la longueur du titre. Le résultat de `await load(...)` vaut donc `4`.
 
 ## Fonctionnement de yield et return {#parameters-and-result}
 
@@ -49,6 +51,8 @@ try {
   console.log('Cancelled');
 }
 ```
+
+La promesse `request` renvoyée par `load()` est rejetée. Le gestionnaire reconnaît l’annulation avec `isFlowCancellationError` et affiche `Cancelled`.
 
 ## flow.bound
 

@@ -2,7 +2,7 @@
 
 Pass a comparison function as `equals` to [`computed`](computed.md), [`reaction`](reaction.md) or [`observable.box`](observable-box.md) to decide which changes matter.
 
-Use `comparer.shallow` when each read returns a new array. A new reference alone won’t trigger the effect if the elements are unchanged.
+When `cart.count` goes from `1` to `2`, the function returns a new array with the same elements, `['tea', true]`. Since `comparer.shallow` considers the two arrays equal, the effect waits until the item sells out.
 
 ```ts
 import { comparer, observable, reaction } from '@xmob/core';
@@ -21,7 +21,7 @@ stop();
 
 ## Choose a comparison {#functions}
 
-All four functions implement `IEqualsComparer<T> = (previous: T, next: T) => boolean`. A `true` result skips the update. You can write your own comparison. Reads inside it are [untracked](untracked.md).
+All four functions implement `IEqualsComparer<T> = (previous: T, next: T) => boolean`. If they return `true`, `computed` and `observable.box` keep the old value and `reaction` skips the effect. You can write your own comparison. Reads inside it are [untracked](untracked.md).
 
 - `comparer.default` (`compareDefault`) uses `Object.is`. It treats `NaN` as equal to itself and distinguishes `0` from `-0`.
 - `comparer.identity` (`compareIdentity`) uses `===`. It treats two `NaN` values as different and the two zeros as equal.

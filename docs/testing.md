@@ -6,6 +6,8 @@ For a bug you can reproduce in the browser, open [xmob in Chrome DevTools](devto
 
 ## Testing prop updates and cleanup without a renderer {#test-a-model-without-a-renderer}
 
+The `Row` model simulates opening and closing files. After a prop change, expect `close src/a.ts` followed by `open b.ts`. The new filename should have no `src/` prefix.
+
 ```ts
 import { createModel } from '@xmob/core/model';
 import { autorun } from '@xmob/core';
@@ -38,13 +40,13 @@ test('updates the same model and stops the subscription on destroy', () => {
 });
 ```
 
-`update` replaces all props in one batch and preserves the props object. Check that omitted keys disappear before the next effect runs and that `destroy()` stops the last subscription.
+`row.update` changes the same `props` object in one action. By the next run of `autorun`, the `prefix` key is gone. Calling `row.destroy()` stops the subscription and the cleanup function logs `close b.ts`.
 
 If the model needs services, pass `providers` or a parent `injector` in the third argument to `createModel`.
 
 ## Check that a discarded render never starts work {#test-preparation-and-activation}
 
-Use `deferred: true` to test a render that might be discarded. Neither startup nor cleanup should run for a discarded view. A committed view should run both once. By default `createModel` calls `onMount` immediately.
+By default, [`createModel`](api/create-model.md#parameters) immediately calls [`onMount`](api/component.md#lifetime). Set `deferred: true` to wait for `injector.activate()`. Closing `discarded` before activation should run neither startup nor cleanup. Activating and then closing `committed` should log `start` and `stop` once each.
 
 ```ts
 import { createModel } from '@xmob/core/model';
@@ -81,17 +83,18 @@ The [example tests](../tests/vite-runtime.test.ts) compile the same JSX for Reac
 
 ## When a test or the UI behaves unexpectedly {#diagnose-common-failures}
 
-| Symptom                                                                  | What to check                                                                                                                                                     |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`xmob() needs Vite`](errors/1.md)                                       | Check that [the plugin](vite.md) processes the file that imports `component` or `observer` in the app, test runner and server build.                              |
-| The UI misses an update                                                  | Read the field in JSX. A primitive saved during setup won’t change. Make sure you write to the object that `observable` returned.                                 |
-| A React component keeps showing old text                                 | If the function returns a primitive directly, use [explicit tracking](react.md#explicit-tracking).                                                                |
-| A model uses a previous prop                                             | Read `this.props.id` in a getter or `autorun`. The constructor only ran once, so a field initialized from `id` still holds the first value.                       |
-| The server sends a browser request                                       | Look for `fetch` in a field initializer, a call whose result you assign or a custom client. Start the request in [`onMount`](ssr.md#custom-startup-with-onmount). |
-| [`No context`](errors/8.md)                                              | Call `inject` during construction or inside `injector.run`, before the first `await`.                                                                             |
-| [`No provider …`](errors/11.md)                                          | Register the provider here or in a parent scope. Check that both sides use the same token object or a [shared token](modules.md#independent-bundles).             |
-| [`Already destroyed`](errors/7.md) or `Injector destroyed`               | Cancel pending callbacks. Check the owner’s abort signal before asking it for another service.                                                                    |
-| [`Circular computed`](errors/3.md) or [`Circular reaction`](errors/2.md) | Trace the reads. Does a getter eventually read itself? Does a reaction keep changing one of its own inputs?                                                       |
+| Symptom                                  | What to check                                                                                                                                            |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`xmob() needs Vite`](errors/1.md)       | Check that [the plugin](vite.md) processes the file that imports `component` or `observer` in the app, test runner and server build.                     |
+| The UI misses an update                  | Read the field in JSX. A primitive saved during setup won’t change. Make sure you write to the object that `observable` returned.                        |
+| A React component keeps showing old text | If the function returns a primitive directly, use [explicit tracking](react.md#explicit-tracking).                                                       |
+| A model uses a previous prop             | Read `this.props.id` in a getter or `autorun`. The constructor only ran once, so a field initialized from `id` still holds the first value.              |
+| The server sends a browser request       | Look for `fetch` in a field initializer, a call whose result you assign or a custom client. Start the request in [`onMount`](api/component.md#lifetime). |
+| [`No context`](errors/8.md)              | Call `inject.get` during construction or inside `injector.run`, before the first `await`.                                                                |
+| [`No provider …`](errors/11.md)          | Register the provider here or in a parent scope. Check that both sides use the same token object or a [shared token](modules.md#independent-bundles).    |
+| [`Already destroyed`](errors/7.md)       | Cancel pending callbacks. Check that `injector.signal.aborted` is `false` before the next lookup.                                                        |
+| [`Circular computed`](errors/3.md)       | Check whether a getter reads itself directly or through another getter.                                                                                  |
+| [`Circular reaction`](errors/2.md)       | Check whether a reaction changes one of its own inputs or two reactions keep triggering each other.                                                      |
 
 ## Read a production error {#production-error-codes}
 
@@ -197,4 +200,4 @@ The array benchmark replaces 100 items. A separate compatibility test checks tha
 
 ## Check your changes locally {#check-the-repository}
 
-`pnpm check` builds the packages, checks types and formatting, runs the tests and checks gzip size limits. `pnpm docs:build` type-checks the examples and builds this site with the embedded apps. Run `pnpm docs:serve` to preview it at `/xmob/`.
+`pnpm check` builds the packages, checks types and formatting, runs the tests and checks gzip size limits. `pnpm docs:build` checks the example types and builds the site with the embedded apps. It also compares the pages, sections, links and examples across languages. Run `pnpm docs:serve` to preview it at `/xmob/`.

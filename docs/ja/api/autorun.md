@@ -16,16 +16,20 @@ user.name = 'Sam'; // Sam
 stop();
 ```
 
+`user.online` が `false` の間は `Offline` と表示され、名前は追跡されません。ユーザーがオンラインになると `Lin` を出力し、`user.name` の変更を購読します。
+
 ## コールバックが追跡する読み取りと停止方法 {#callback-and-return-value}
 
-`view(context)` は呼び出した関数内も含め、同期的な読み取りを追跡します。明示的な[アクション](action.md)の中、`await` の後、タイマー内の読み取りは対象外です。`view` の戻り値は使われません。
+`view(context)` は呼び出した関数内も含め、同期的な読み取りを追跡します。明示的に指定した [`action`](action.md) の中、`await` の後、タイマー内での読み取りは購読の対象外です。xmob は `view` の戻り値を使いません。
 
-コールバックは 2 つのメソッドを持つ `IReactionContext` を受け取ります。
+[`makeAutoObservable`](make-auto-observable.md#inference) が自動判定したメソッドを `autorun` から呼ぶと、xmob はそのメソッドが読み取ったフィールドを追跡します。たとえば `readCount()` が `this.count` を返す場合、`store.count` が変わると `autorun(() => store.readCount())` が再実行されます。
+
+コールバックの引数 `context` は `IReactionContext` 型で、2 つのメソッドを持ちます。
 
 - `onCleanup(fn)` は `view` の次の呼び出し前と購読解除時に `fn` を実行します。複数登録した場合は逆順に同期実行し、内部の読み取りを追跡しません。
 - `dispose()` を使えば `view` は初回から自分で停止できます。
 
-途中で購読を止めるには `autorun` が返す `IReactionDisposer` を呼び出します。`Symbol.dispose` に対応した環境なら `using stop = autorun(...)` と書けます。通常、[インジェクター](create-injector.md)を破棄すると購読も解除されます。
+この例の `stop` は購読を解除する `IReactionDisposer` 型の関数です。`Symbol.dispose` に対応した環境では `using stop = autorun(...)` と書くと、ブロックを抜けたときにリアクションが停止します。既定では[インジェクター](create-injector.md)を破棄すると購読も解除されます。
 
 ## オプション {#options}
 
@@ -35,7 +39,7 @@ stop();
 | ---------------- | --------------------------------------------------------------------------------------------- |
 | `name`           | 診断時に購読を識別する名前です。                                                              |
 | `delay`          | 実行までの待ち時間をミリ秒で指定します。既定は `0` です。                                     |
-| `scheduler(run)` | 任意のタイミングで `run` を呼びます。指定すると `delay` は無視されます。                      |
+| `scheduler(run)` | 任意のタイミングで `run` を呼びます。`scheduler` を指定すると `delay` は無視されます。        |
 | `signal`         | 中断すると購読が止まります。すでに中断済みなら初回も実行しません。                            |
 | `onError(error)` | 同期エラーを処理します。指定しなければ xmob は購読を止めてエラーを再送出します。              |
 | `manualCleanup`  | `true` ならインジェクター破棄時の購読解除は自分で行います。遅延有効化と `signal` は有効です。 |
@@ -56,6 +60,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-実行ごとにその時点の値を保存します。`onCleanup` の実行時には `room.get()` がすでに新しい値を返すことがあります。
+`onCleanup` の実行時には `room.get()` はすでに `'Docs'` を返します。前回の実行時に保存した `name` には `'Lobby'` が残っているので、`Join Docs` の前に `Leave Lobby` が出力されます。
 
 値を比較してからエフェクトを実行するなら [`reaction`](reaction.md)、条件が一度成立したら止めるなら [`when`](when.md) を使います。

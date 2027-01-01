@@ -1,6 +1,6 @@
 # observable.box
 
-`observable.box` holds a single value you read with `get()` and replace with `set()`.
+`observable.box` holds one observable value. Read it with `get()` and replace it with `set(value)`.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -17,7 +17,7 @@ stop();
 - `observable.box<T>(value, options?)` starts with `value` and returns `IObservableValue<T>`.
 - `observable.box<T>()` returns `IObservableValue<T | undefined>`. Until the first write, `get()` returns `undefined`.
 
-A call to `get()` inside a reaction subscribes it to the box. `set(next)` returns `void`. If the comparison says the two values are equal, the box keeps the old one.
+Calling `get()` in a reaction subscribes it to the box. The first `selection.set(42)` triggers the reaction. Setting the same value again skips it. The `set(next)` method returns `void`.
 
 ## Options
 
@@ -33,5 +33,7 @@ const profile = observable.box(original, { deep: false, equals: comparer.shallow
 profile.set({ name: 'Ada' });
 console.log(profile.get() === original); // true
 ```
+
+Both objects have the name `'Ada'`. Since `comparer.shallow` considers them equal, `profile.get()` returns the original object.
 
 [`observable(0)`](observable.md) also gives you a box. With `observable({ name: 'Ada' })` you can assign `name` directly. Use [`isBoxedObservable`](is-observable.md#containers) to check which form you have.

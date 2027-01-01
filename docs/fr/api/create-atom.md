@@ -23,6 +23,8 @@ size.reportChanged(); // 640
 stop(); // Stop
 ```
 
+L’affectation `width = 640` modifie une variable ordinaire. La console affiche `640` dès que vous appelez `size.reportChanged()`.
+
 ## IAtom
 
 Passez un nom sous forme de chaîne et, si besoin, deux fonctions de rappel de type `Lambda` (`() => void`). Ouvrez la connexion à la source dans `onObserved` au premier abonnement. Fermez-la dans `onUnobserved` au départ du dernier abonné.
@@ -35,6 +37,8 @@ Pour créer un atome sans fonction de rappel, utilisez `new Atom()`. Voyez comme
 ## getAtom
 
 `getAtom(target, key?)` renvoie un `IAtom` existant. Passez directement la boîte, la valeur calculée ou la collection observable. Pour un champ, passez l’objet et la clé du champ. Si le champ n’a pas d’atome, xmob déclenche l’erreur [xmob 5](/fr/errors/5.md). Vous pouvez le vérifier au préalable avec [`isObservableProp`](is-observable.md#properties).
+
+Pour une `ObservableMap`, suivez une clé avec `map.has(key)`.
 
 ## onBecomeObserved et onBecomeUnobserved {#onbecomeobserved-and-onbecomeunobserved}
 
@@ -52,3 +56,5 @@ stop(); // Stop
 offStart();
 offEnd();
 ```
+
+L’appel à `stop()` arrête l’abonnement. Utilisez `offStart()` et `offEnd()` pour retirer les deux rappels.

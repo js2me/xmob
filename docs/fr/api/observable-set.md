@@ -16,13 +16,13 @@ stop();
 
 ## Qu’est-ce qui déclenche une mise à jour ? {#methods-and-tracking}
 
-`ObservableSet` prend en charge les méthodes de `Set`, dont `add`, `delete` et `clear`. `replace(iterable)` remplace le contenu en une seule action et renvoie le même ensemble.
+`ObservableSet` prend en charge les méthodes de `Set`, dont `add`, `delete` et `clear`. `replace(iterable)` vide et remplit l’ensemble en une seule action, puis renvoie ce même ensemble. Ici, `autorun` affiche `b, c` une seule fois. Un nouvel appel à `selected.replace(['b', 'c'])` lui fait afficher de nouveau `b, c`, même si le contenu final reste identique.
 
 `has(value)`, `size` et l’itération suivent tout le Set. Une fonction qui teste `selected.has('a')` peut se relancer à l’ajout de `'b'`. Pour un abonnement par clé, utilisez [`observable.map`](observable-map.md).
 
 ## Retrouver un objet par référence {#object-identity}
 
-Par défaut, xmob peut stocker une copie observable d’un objet simple. Dans ce cas, `rows.has(row)` ne retrouvera pas l’original. Stockez des identifiants ou passez `{ deep: false }` pour garder les objets d’origine.
+Par défaut, xmob stocke une copie observable d’un objet simple. Avec la référence d’origine, `rows.has(row)` renvoie donc `false`. Stockez des identifiants ou passez `{ deep: false }` pour conserver les références d’origine.
 
 ```ts
 import { observable } from '@xmob/core';

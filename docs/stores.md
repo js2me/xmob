@@ -23,9 +23,11 @@ review.files.push('test.ts');
 stop();
 ```
 
+The initial run of `autorun` prints `Ada 0 1`. The next three lines are `Ada 1 1`, `Lin 1 1` and `Lin 1 2`. Calling `stop()` ends the subscription.
+
 Use the object that `observable` returns. Writing through a reference to the original object bypasses tracking. By default xmob also wraps nested plain objects, arrays, maps and sets.
 
-You can assign to `review.done` directly. For a number that lives on its own, create a [box](api/observable-box.md) with `const count = observable.box(0)`. Read it with `count.get()` and change it with `count.set(1)`.
+For a single value, use [`observable.box`](api/observable-box.md). After `const count = observable.box(0)`, `count.get()` returns `0`. Call `count.set(1)` to change it.
 
 A box normally wraps objects and collections too. If you only care when a new response arrives, `{ deep: false }` keeps the response object intact and tracks replacements.
 
@@ -40,7 +42,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## A store with methods and getters {#give-a-class-behavior}
 
-[`makeAutoObservable`](api/make-auto-observable.md) turns getters into computed values. This lets you derive data without keeping a second field in sync.
+[`makeAutoObservable`](api/make-auto-observable.md) turns getters into computed values. Here `remaining` returns the files still waiting for review, so you don’t have to keep a second list in sync.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -68,7 +70,7 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-Use `autoBind` when passing a method as a callback so it keeps `this`. An arrow function field also keeps `this`. See [how xmob infers annotations](api/make-auto-observable.md#inference) for methods, getters and generators.
+With `autoBind: true`, `mark('index.ts')` and `review.mark('index.ts')` both use `review` as `this`. An arrow function field also keeps `this`. See [how xmob infers annotations](api/make-auto-observable.md#inference) for methods, getters and generators.
 
 Initialize fields before calling `makeAutoObservable`. Call it before `Object.preventExtensions`, `Object.seal` or `Object.freeze` because xmob adds a non-enumerable symbol property. A nested instance of another class stays intact and can set up its own tracking.
 
@@ -101,6 +103,8 @@ class Queue {
   }
 }
 ```
+
+Here xmob tracks changes to `items` and replacement of `client`. The `empty` getter tells you whether the queue is empty. Using `action.bound` keeps `enqueue` bound to the instance.
 
 | Annotation                        | What xmob tracks                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------------------- |

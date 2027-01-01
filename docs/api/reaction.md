@@ -16,20 +16,22 @@ doc.id = 2; // 1 2 Published
 stop();
 ```
 
+The reaction tracks `doc.id`. Only the effect reads `doc.title`, so renaming the document doesn’t trigger it. When `doc.id` changes, the effect prints both IDs and the current title.
+
 ## What to read and where to run the effect {#parameters-and-return-value}
 
 - `expression(reader): T` reads dependencies synchronously and returns the value to compare. Call `reader.dispose()` on the `IReactionPublic` argument to stop tracking.
-- `effect(next, previous, context)` receives the new and previous values. Its own reads don’t create subscriptions. The `IReactionContext` argument gives you `dispose()` and [`onCleanup(fn)`](autorun.md#cleanup-example). Cleanup runs before the next effect and on disposal. If the values compare equal, the current effect stays active.
-- Call the returned `IReactionDisposer` to stop. By default, destroying the [injector](create-injector.md) that created the reaction also stops it.
+- `effect(next, previous, context)` receives the new and previous values. Its own reads don’t create subscriptions. The `context` argument of type `IReactionContext` gives you `dispose()` and [`onCleanup(fn)`](autorun.md#cleanup-example). Cleanup runs before the next effect and on disposal. If the values compare equal, the current effect stays active.
+- Call the returned `IReactionDisposer` (`stop()` in the example) to unsubscribe. By default the [injector](create-injector.md) stops the reaction when it closes.
 
 ## Options
 
 `IReactionOptions<T, Immediate>` includes [the options for `autorun`](autorun.md#options) (`name`, `signal`, `delay`, `scheduler`, `onError` and `manualCleanup`) plus two settings that control when the effect runs.
 
-- `fireImmediately` defaults to `false`. Set it to `true` to run the effect on the first read. On that call `previous` is `undefined`. Later calls receive the previous result.
+- `fireImmediately` defaults to `false`. Use `fireImmediately: true` to run the effect on the first read. On that call `previous` is `undefined`. Later calls receive the previous result.
 - `equals(previous, next)` uses `Object.is` by default. Return `true` to skip the effect. See [`comparer`](comparer.md) for built-in alternatives.
 
-Once the owner is active, the first read runs at the end of the current batch. `delay` and `scheduler` affect only later reads.
+By default, the initial read runs immediately once the owner is active. If a `runInAction` call starts a `transaction` that creates a reaction, the first read waits for the outer `runInAction` to finish. Only later reads use `delay` and `scheduler`.
 
 ## Track individual fields {#select-individual-fields}
 

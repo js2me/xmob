@@ -17,7 +17,7 @@ console.log(removed, paths.length);
 paths.clear();
 ```
 
-`remove` deletes the first matching item and tells you whether it found one. Both `replace` and `clear` return the items they removed.
+`remove` deletes the first matching item and returns `true`, or `false` if it found no match. Both `replace` and `clear` return the items they removed.
 
 xmob tracks the array as a whole. Reading `paths[0]` can make a reaction run again when another index changes. A call such as `splice` groups its writes so the reaction only sees the finished array.
 
@@ -39,19 +39,19 @@ selected.replace(['b', 'c']);
 stop();
 ```
 
-`map.get(id)` can subscribe to a key before it exists. Changes to other keys won’t trigger that subscription.
+The first run of `autorun` prints `undefined`. Adding key `'b'` doesn’t trigger it. When `'a'` appears, the reaction prints `2` and starts tracking `lines`. After `lines++` it prints `3`.
 
-| What the code reads                        | What triggers an update                      |
-| ------------------------------------------ | -------------------------------------------- |
-| `map.get(id)`                              | A value is added, changed or removed at `id` |
-| `map.has(id)`                              | The key appears or disappears                |
-| `map.size`, `map.keys()`                   | Keys change or move                          |
-| `map.values()`, `map.entries()`, iteration | An entry changes or moves                    |
-| `set.has(id)`, `set.size`, iteration       | Items enter or leave the set                 |
+| What the code reads                        | What triggers an update                                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `map.get(id)`                              | A value is added, changed or removed at `id`                                                        |
+| `map.has(id)`                              | The key appears or disappears                                                                       |
+| `map.size`, `map.keys()`                   | Keys change or move                                                                                 |
+| `map.values()`, `map.entries()`, iteration | An entry changes or moves                                                                           |
+| `set.has(id)`, `set.size`, iteration       | Items enter or leave the set, or [`replace`](api/observable-set.md#methods-and-tracking) refills it |
 
 Use `map.merge(entries)` to update just the supplied keys. Use `map.replace(entries)` when the input describes the whole map. It drops missing keys and adopts the new order.
 
-A set can wrap a plain object when you add it. If you later look it up by the original reference, you may not find it. Store IDs instead, or pass `{ deep: false }` to keep the original objects.
+By default, a set stores an observable copy of a plain object. Calling `set.has` with the original reference returns `false`. Store IDs or pass `{ deep: false }` to keep the original objects.
 
 ## Fields that appear later {#dynamic-fields}
 
@@ -82,6 +82,8 @@ selection.paths.add('index.ts');
 console.log(copy.paths.size); // 1
 console.log(JSON.stringify({ paths: [...copy.paths] }));
 ```
+
+Even after you add `'index.ts'` to `selection.paths`, the snapshot still contains only `'README.md'`.
 
 [`toJS`](api/to-js.md) unwraps boxes and computed values, copies observable arrays, maps and sets, and copies an observable object’s own enumerable string keys. It keeps map keys and non-observable objects by reference and preserves cycles between observable objects.
 

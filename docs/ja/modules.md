@@ -4,7 +4,7 @@
 
 ## ローカルプラグインの接続 {#connect-a-local-plugin}
 
-ローカルプラグインは UI や個別のビルドなしで動作します。
+プラグイン `review-log` は確認済みのファイル数をコンソールに出力します。UI や個別のビルドは不要です。
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,13 +25,13 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-`mount` で作成した[購読](reactions.md)はモジュールの[インジェクター](di.md)が管理します。切断すると購読は解除され、モジュール外で定義した `reviewed` の値は残ります。
+`log.disconnect()` はモジュールの[インジェクター](di.md)を破棄し、`mount` で作成した[購読](reactions.md)を解除します。`reviewed.set(2)` の後、カウンターは `2` になりますが、プラグインはもう値を出力しません。
 
 ## モジュールの遅延読み込み {#load-a-feature-on-demand}
 
 `ModuleLoader` はモジュールまたは Promise を返します。`import()` を使うと `connect` の呼び出し時に読み込みが始まります。モジュールから `mount` と、必要に応じてローカルの `providers` をエクスポートします。
 
-[実例](examples.md)の **モジュール** タブと[モジュールのコード](examples.md#connect-a-module)を確認できます。ローカルで試すには `pnpm dev:modules` を実行します。
+[2 つのカウンターの例](examples.md#connect-a-module)でモジュールの再接続を試せます。ローカルで実行するには `pnpm dev:modules` を使います。
 
 ### ホストアプリからの接続 {#connect-from-the-host}
 
@@ -70,7 +70,7 @@ export function shutdown() {
 
 ### モジュール内のプロバイダー {#mount-the-module}
 
-再接続時には新しい `Review` が作られ、ルートインジェクターの `Workspace` は再利用されます。
+`openReview()` はモジュール `review` を読み込み、モジュールはサービス `Review` を登録して `project-a` と表示します。`closeReview()` が要素を削除し、`Review` を解放します。再接続するとモジュールは新しい `Review` と以前の `Workspace` を取得します。
 
 ```ts
 // review.ts
@@ -96,11 +96,15 @@ export function mount({ onDestroy }: ModuleContext) {
 
 ## 接続の完了とキャンセル {#readiness-and-cancellation}
 
-`connect(id, load, providers?)` はすぐに `ModuleConnection` を返します。読み込みの完了前でも切断できます。同じ ID でもう一度接続すると、読み込み中または接続済みのオブジェクトが返ります。新しいバージョンを読み込むには先に古い接続を切ります。
+`connect(id, load, providers?)` はすぐに `ModuleConnection` を返します。読み込みの完了前でも切断できます。同じ `id` でもう一度接続すると、読み込み中または接続済みのオブジェクトが返ります。新しいバージョンを読み込むには先に古い接続を切ります。
 
-接続ごとに子インジェクターがあります。まず第 3 引数で渡したアプリ側のプロバイダーを登録し、次にモジュールがエクスポートした `providers` を登録します。`connection.ready` が `true` で解決されたら、`connection.injector.get(Token)` で公開サービスを取得できます。
+接続ごとに子インジェクターがあります。まず `connect` の第 3 引数で渡したプロバイダーを登録し、読み込みが終わるとモジュールの `providers` を登録します。同じトークンに対してモジュールがアプリ側のプロバイダーを置き換えられるのは、最初に値を取得するまでです。
 
-ローダーは `AbortSignal` を受け取ります。`import()` の途中で切断するとシグナルが中断を通知し、`mount` は実行されず、`ready` は `false` で解決されます。ファイル自体は最後までダウンロードされることがあります。起動に失敗すると `ready` は拒否され、xmob が登録済みのリソースを解放し、同じ ID で再試行できるようになります。
+読み込み中に `connection.injector.get(Token)` でアプリ側のプロバイダーから値を取得すると、置き換え時に [xmob 9](errors/9.md) が発生します。モジュールは起動せず、`await connection.ready` が例外を投げます。
+
+- `await connection.ready` が `true` を返したら、`connection.injector.get(Token)` でサービスを取得できます。
+- `import()` の途中で切断すると、ローダーは `AbortSignal` でキャンセル通知を受け取ります。ファイルが読み込まれても `mount` は実行されず、`await connection.ready` は `false` を返します。
+- 読み込みや起動に失敗すると xmob がリソースを解放し、`await connection.ready` は例外を投げます。その後は同じ `id` で再接続できます。
 
 `mount` が非同期なら各 `await` の後、UI を操作する前に `signal.aborted` を確認します。リソースを確保したらすぐに `onDestroy` で終了処理を登録します。`mount` から終了処理を直接、または Promise で返すこともできます。切断後に届いた場合はすぐに実行されます。
 

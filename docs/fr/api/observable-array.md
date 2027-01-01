@@ -13,11 +13,11 @@ console.log(queue.clear()); // ['c']
 
 ## Retirer un élément ou remplacer la liste {#additional-methods}
 
-| Méthode                  | Résultat                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| `remove(value): boolean` | Cherche la première occurrence avec `indexOf`. Renvoie `true` si un élément a été supprimé. |
-| `replace(values): T[]`   | Conserve le tableau, remplace son contenu et renvoie les anciens éléments.                  |
-| `clear(): T[]`           | Retire et renvoie tous les éléments.                                                        |
+| Méthode                  | Résultat                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `remove(value): boolean` | Supprime la première occurrence trouvée avec `indexOf` et renvoie `true`. Renvoie `false` si la valeur est absente. |
+| `replace(values): T[]`   | Conserve le tableau, remplace son contenu et renvoie les anciens éléments.                                          |
+| `clear(): T[]`           | Retire et renvoie tous les éléments.                                                                                |
 
 ## Quand la fonction de lecture se relance {#tracking}
 

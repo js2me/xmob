@@ -4,7 +4,7 @@
 
 ## Connecting a local plugin {#connect-a-local-plugin}
 
-A local plugin can run without a UI or a separate build.
+The `review-log` plugin prints the number of reviewed files in the console. It needs no UI or separate build.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -25,13 +25,13 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-The module’s [injector](di.md) owns the [subscription](reactions.md) created in `mount`. Disconnecting stops that subscription and leaves the external `reviewed` value intact.
+Calling `log.disconnect()` closes the module’s [injector](di.md) and stops the [subscription](reactions.md) created in `mount`. After `reviewed.set(2)`, the counter holds `2` and the plugin prints nothing.
 
 ## Loading a module on demand {#load-a-feature-on-demand}
 
 A `ModuleLoader` can return a module or a promise. Use `import()` to defer loading until `connect`. Export `mount` and any local `providers` from the module.
 
-Try the **Modules** tab in the [live examples](examples.md), read the [module source](examples.md#connect-a-module) or run `pnpm dev:modules` locally.
+Try [the two counters](examples.md#connect-a-module) to see what resets when a module reconnects, or run `pnpm dev:modules` locally.
 
 ### Connecting from the host application {#connect-from-the-host}
 
@@ -70,7 +70,7 @@ export function shutdown() {
 
 ### Module-local providers {#mount-the-module}
 
-Reconnecting creates a new `Review` and reuses the root `Workspace` instance.
+Calling `openReview()` loads the `review` module, registers its `Review` service and displays `project-a`. Calling `closeReview()` removes the element and releases the service. Reconnecting creates a new `Review` and reuses the root `Workspace` instance.
 
 ```ts
 // review.ts
@@ -96,11 +96,15 @@ To tie a connection to a route, connect the module in [`afterOpen`](routing.md#l
 
 ## Connection readiness and cancellation {#readiness-and-cancellation}
 
-`connect(id, load, providers?)` returns a `ModuleConnection` immediately. You can disconnect it before the loader finishes. Connecting the same ID twice gives you the pending or active connection. To load a new version, disconnect the old one first.
+`connect(id, load, providers?)` returns a `ModuleConnection` immediately. Calls with the same `id` reuse the pending or active connection. Disconnect before loading a new version.
 
-Each connection has a child injector. It registers the app’s providers from the third argument first, then the module’s exported `providers`. Once `connection.ready` resolves to `true` you can get a public service with `connection.injector.get(Token)`.
+Each connection has a child injector. It registers the providers from the third argument of `connect` first, then the module’s `providers` once it loads. The module can replace the app’s provider for the same token only before its first use.
 
-The loader receives an `AbortSignal`. Disconnecting during `import()` aborts the signal, skips `mount` and resolves `ready` to `false`. The file can still finish downloading. If startup fails, `ready` rejects, xmob releases registered resources and the ID becomes available for another attempt.
+If `connection.injector.get(Token)` resolves the app’s provider while the module loads, trying to replace it throws [xmob 9](errors/9.md). The module fails to start and `await connection.ready` throws.
+
+If `await connection.ready` returns `true`, the module is ready and you can call `connection.injector.get(Token)`.
+
+The loader receives an `AbortSignal`. Disconnecting during `import()` aborts the signal. Even if the file finishes downloading, xmob skips `mount` and `await connection.ready` returns `false`. If loading or startup fails, xmob releases registered resources and `await connection.ready` throws. You can retry with the same `id`.
 
 If `mount` is async, check `signal.aborted` after each `await` before touching the UI. Register cleanup with `onDestroy` as soon as you acquire a resource. You can also return a cleanup function from `mount`, directly or in a promise. If it arrives after disconnect, it runs straight away.
 

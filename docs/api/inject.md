@@ -1,6 +1,8 @@
 # inject
 
-The current injector owns [models created with `inject`](/di.md#owned-models). Destroying it releases those instances, their subscriptions and their queries.
+Each call to `inject(Product, { id })` creates a [separate product model](/di.md#owned-models). To share a cart across products, register `Cart` on the page model and read it with `inject.get(Cart)`.
+
+When the current injector closes, xmob releases models created with `inject`, stops their subscriptions and cancels their requests.
 
 ## Ways to call inject {#models}
 
@@ -20,11 +22,11 @@ The current injector owns [models created with `inject`](/di.md#owned-models). D
 
 ## Lazy loading a model {#lazy}
 
-The first factory call loads the module. Concurrent calls share the import. Each call creates a separate `ProductForm` instance.
+The `createForm` factory loads the module on first use. Two simultaneous calls share the import and create two `ProductForm` instances, each with its own `draft`.
 
 <<< ../../examples/models/product-page.ts
 
-With `return await`, `using` releases the instance when `form.open()` settles. Without `await`, cleanup would run as soon as the method returned the promise.
+The `using` declaration releases the form when `openForm` exits. With `return await form.open()`, it waits for the dialog to close. Without `await`, it would release the form as soon as it returned the promise.
 
 If the import fails, the next call retries it. Destroying the injector during the import rejects pending calls with `AbortError` and prevents construction.
 
@@ -74,7 +76,7 @@ class TodoListVM {
 }
 ```
 
-The first lookup with `inject.get(TodoStore)` constructs the store using the registered arguments. `inject.provide` returns `void`; repeated registrations preserve the first local provider, including a test override. As with `inject.scoped`, the current injector owns the service and releases it when destroyed.
+On the first call to `inject.get(TodoStore)`, the injector passes the original `props.listId` to the constructor. `inject.provide` returns `void` and preserves any existing local provider, including a test override. The injector releases the service when it closes.
 
 Pass [`injector` and `providers`](/models.md#component-options) in the options of `component` or `createModel` when configuring the composition root. The optional local providers are registered before the model’s fields and constructor run.
 
@@ -82,7 +84,7 @@ Models created with `inject`, `inject.factory` or `inject.lazy` keep the calling
 
 ## Find a provider {#lookup}
 
-A local provider takes precedence over an inherited one. Use `skipSelf` to start the lookup at the parent injector.
+Because `page` overrides `Locale`, `inject.get(Locale)` returns `'fr'`. With `skipSelf: true`, the search starts at the parent and returns `'en'`.
 
 ```ts
 import { createInjector, inject } from '@xmob/core';
@@ -132,7 +134,7 @@ export const View = component(Page, (page) => page.client.url, {
 });
 ```
 
-`inject.token('API_URL', { factory: () => '/api' })` supplies a default when no provider matches. TypeScript infers `string`. Each root injector calls the factory on first use and caches the result.
+Here `Page` passes `'/api'` to the client. `inject.token('API_URL', { factory: () => '/api' })` supplies a default when no provider matches. TypeScript infers `string`. Each root injector calls the factory on first use and caches the result.
 
 - `inject.token.shared<T>(id)` gives [independent bundles a common symbol](/modules.md#independent-bundles) for the same ID.
 - `@Injectable({ providedIn: 'root' })` creates one instance per root on first use. A closer provider can override it.
@@ -148,5 +150,5 @@ In a [nested JSX view](/models.md#inject-a-parent-model), look up dependencies d
 ## Class requirements {#class-requirements}
 
 - `inject(Class, ...args)` works without a base class. Keep instances extensible so xmob can add a non-enumerable `Symbol.dispose`. Each instance has its own [child injector and subscriptions](/di.md#owned-models).
-- `inject.scoped(Class, ...args)` infers the argument types from the constructor. For example, `inject.scoped(Product, { id })` registers one `Product` in the current injector. Arguments are used only when registering a new local provider; later calls return the same instance and a pre-registered provider takes precedence. Descendants can share that instance with `inject.get(Product)`.
+- TypeScript checks the arguments of `inject.scoped(Class, ...args)` and `inject.provide(Class, ...args)` against the constructor. The injector uses them only on first registration. Repeated calls to `inject.scoped(Product, { id })` in one injector return the same instance even if `id` changes. Descendants can access it with `inject.get(Product)`.
 - `inject.singleton(Class)` still requires a class with no required arguments. For [SSR](/ssr.md#per-request-state), use a separate root per request.

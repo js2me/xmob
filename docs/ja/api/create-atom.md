@@ -23,18 +23,22 @@ size.reportChanged(); // 640
 stop(); // Stop
 ```
 
+`width = 640` は通常の変数に代入するだけです。`size.reportChanged()` を呼ぶとコンソールに `640` と表示されます。
+
 ## IAtom
 
 名前を文字列で渡します。必要に応じて `Lambda` 型（`() => void`）のコールバックを 2 つ指定できます。最初の購読が始まったら `onObserved` で外部のデータソースに接続し、最後の購読が終わったら `onUnobserved` で接続を閉じます。
 
-- ゲッターで `reportObserved(): boolean` を呼びます。読み取りを記録し、追跡している処理がなければ `false` を返します。
+- `readWidth` で `reportObserved(): boolean` を呼びます。読み取りを記録し、追跡している処理がなければ `false` を返します。
 - 値を更新した後に `reportChanged(): void` を呼んで購読者に通知します。
 
 コールバックが不要なら `new Atom()` を使います。ブラウザーで `ResizeObserver` を使って[要素のサイズを追跡する例](/ja/atoms.md#connect-an-external-source)も参照してください。
 
 ## getAtom
 
-`getAtom(target, key?)` は既存の `IAtom` を返します。ボックス、計算値、監視可能なコレクションはそのまま渡します。フィールドの場合はオブジェクトとキーを渡します。フィールドにアトムがなければ [xmob 5](/ja/errors/5.md) が発生します。[`isObservableProp`](is-observable.md#properties) で事前に確認できます。
+`getAtom(target, key?)` は既存の `IAtom` を返します。`box`、計算値、監視可能なコレクションはそのまま渡します。フィールドの場合はオブジェクトとキーを渡します。アトムがなければ [xmob 5](/ja/errors/5.md) が発生します。
+
+`getAtom` の前に [`isObservableProp`](is-observable.md#properties) でフィールドを確認できます。`ObservableMap` の各キーのアトムは購読中だけ存在する場合があります。キーの存在確認には `map.has(key)` を使います。
 
 ## onBecomeObserved と onBecomeUnobserved {#onbecomeobserved-and-onbecomeunobserved}
 
@@ -52,3 +56,5 @@ stop(); // Stop
 offStart();
 offEnd();
 ```
+
+この例では `stop()` がリアクションを停止し、`offStart()` と `offEnd()` がハンドラーの登録を解除します。

@@ -1,6 +1,6 @@
 # createModel
 
-`@xmob/core/model` の `createModel(Model, initialProps, options?)` を使うと、テストでモデルを実行したり、独自のレンダラーと組み合わせたりできます。
+`@xmob/core/model` の `createModel(Model, initialProps, options?)` はテストや独自のレンダラー向けに JSX なしでモデルを作成し、`ModelScope` オブジェクトを返します。
 
 `deferred: true` を使うと、マウント前に props が変わった場合に購読者が受け取る値をテストできます。
 
@@ -21,11 +21,15 @@ scope.update({ title: 'Published' }); // Published
 scope.destroy();
 ```
 
+`activate()` の前に新しいタイトルを渡したので、最初の `autorun` は `Review` を出力します。次の更新後には `Published` と表示されます。
+
 ## 引数 {#parameters}
 
-[`component`](component.md#parameters-and-result) と同じモデルクラスと初期 props を順に渡します。`ModelOptions` の `injector` は親インジェクターを指定し、`providers` はフィールドの初期化とコンストラクターの実行より前にローカルの依存先を登録します。テストではこれらのオプションで依存先を差し替えられます。
+[`component`](component.md#parameters-and-result) と同じモデルクラスと初期 props を順に渡します。第 3 引数 `ModelOptions` で依存先と購読の開始時点を設定できます。
 
-既定ではモデルの作成時に購読を開始し、`onMount` を呼びます。`deferred: true` を指定してもコンストラクターはすぐに実行されます。購読と `onMount` を開始するには `scope.injector.activate()` を呼びます。有効化しなかった場合も、使い終わったら必ず `destroy()` を呼んでください。
+- `injector` で親インジェクターを指定します。
+- `providers` はフィールドの初期化とコンストラクターの実行より前にローカルの依存先を登録します。テストで依存先を差し替えるときに使います。
+- `deferred: true` を指定すると、購読の開始と [`onMount`](component.md#lifetime) の呼び出しを `scope.injector.activate()` まで遅らせます。既定ではすぐに開始します。コンストラクターは常にモデル作成時に実行されます。
 
 ## ModelScope
 
@@ -36,4 +40,4 @@ scope.destroy();
 | `update(props)` | 1 回のアクションですべての props を更新します。指定しなかったキーは削除されます。    |
 | `destroy()`     | 中止シグナルを送り、購読を止めてプロバイダーを解放します。繰り返し呼んでも安全です。 |
 
-有効化の前後でどのコールバックが実行されるかを確かめるには、[破棄されたレンダリングのテスト](/ja/testing.md#test-preparation-and-activation)を参照してください。
+[`component`](component.md) を使う場合は、アンマウント時に xmob がモデルのインジェクターを破棄します。上の例では直接モデルを作成したので、最後に `scope.destroy()` を呼びます。[レンダリングをキャンセルするテスト](/ja/testing.md#test-preparation-and-activation)でモデルを一度も有効化しなかった場合も同様です。

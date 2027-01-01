@@ -4,7 +4,7 @@ Conservez l’état local dans le modèle du composant. Plusieurs composants peu
 
 ## Une instance par montage {#one-instance-per-mount}
 
-Définissez `component(Model, view)` une seule fois au niveau du module. Le constructeur du modèle détermine les props acceptées par le composant. La fonction qui produit le JSX reçoit l’instance du modèle.
+Déclarez `component(Model, view)` une seule fois au niveau du module. Le constructeur de `Model` détermine les props acceptées par le composant. La fonction `view` reçoit l’instance du modèle et renvoie le JSX.
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -30,7 +30,7 @@ export const Note = component(Editor, (editor) => (
 ));
 ```
 
-Chaque `Note` monté a sa propre instance d’`Editor`. Une mise à jour des props conserve l’instance et les valeurs de ses champs.
+Chaque instance de `Note` a son propre `Editor`. Si le parent change la prop `title`, le composant affiche le nouveau titre et conserve le texte saisi dans `editor.draft`.
 
 - Pour voir les modifications ultérieures, lisez `editor.props.title` dans le JSX, un getter ou la fonction passée à `autorun`. Une chaîne copiée dans le constructeur garde sa valeur initiale.
 - xmob suit les props au premier niveau. Il détecte le remplacement d’une prop. Pour qu’une modification à l’intérieur d’un objet imbriqué déclenche une mise à jour, cet objet doit lui-même être observable.
@@ -64,13 +64,13 @@ export const Panel = component(Selection, (selection) => (
 ));
 ```
 
-Le démontage de `Clear` conserve l’instance de `Selection`. Récupérez le modèle pendant le rendu, car les gestionnaires d’événements s’exécutent hors du contexte d’injection.
+Récupérez `selection` pendant le rendu de `Clear`. Le gestionnaire de clic réutilise ce modèle, car l’injecteur courant n’est plus disponible au moment du clic. Si vous retirez `Clear` de la page, `Panel` conserve la liste des fichiers sélectionnés.
 
 Si un enfant a besoin de son propre état ou de ses propres abonnements, définissez-le avec `component`. Son modèle peut [résoudre ses dépendances à l’initialisation des champs](examples.md#file-review).
 
 ## Durée de vie d’une fabrique {#choose-a-factory-lifetime}
 
-Une même fabrique peut recevoir des arguments différents à chaque appel. Créez des instances distinctes pour isoler les caches ou la configuration.
+Une même fabrique peut créer des objets `Images` pour des avatars de plusieurs tailles. Créez une fabrique distincte si le composant a son propre cache ou ses propres réglages.
 
 ```ts
 // images.ts
@@ -122,7 +122,7 @@ export const Photo = component(Avatar, (avatar) => <img alt="Account" src={avata
 
 Un enfant peut récupérer la fabrique avec `inject.get(ImagesFactory)` ou réutiliser le résultat du parent avec `inject.get(Avatar).images`.
 
-Une modification de `props.id` n’invalide pas le [cache du getter](computed.md#when-the-cache-is-shared) `images`. Seule la prop `compact` intervient. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) conserve le résultat et les abonnements entre deux lectures indépendantes.
+Changer `props.id` laisse intact le [cache du getter](computed.md#when-the-cache-is-shared) `images`. Seule `props.compact` détermine la taille. [`keepAlive`](computed.md#keep-a-result-between-independent-reads) conserve le résultat et les abonnements entre deux lectures indépendantes.
 
 React peut évaluer un getter plusieurs fois lors de l’hydratation. Évitez d’y créer des objets à libérer explicitement. Lancez les requêtes [là où vous pouvez les annuler](reactions.md#restart-work-when-inputs-change).
 
@@ -150,13 +150,15 @@ Dans [`component`](api/component.md#parameters-and-result), l’option explicite
 
 <<< ../../examples/models/app.tsx
 
-Deux montages du même `App` ont chacun leur `Cart` et partagent une instance de `Session`. Démonter un `App` libère son `Cart`. Appelez `destroy()` à la fermeture de l’application pour libérer `root` et `Session`.
+Deux instances d’`App` créées à partir du même appel à `createApp` ont chacune leur panier `Cart` et partagent la même `Session`. Quand vous démontez l’une d’elles, xmob [libère automatiquement son panier](di.md#release-services). L’autre continue d’utiliser la session commune.
+
+L’injecteur partagé `root` appartient à l’application. À la fermeture de l’application, appelez la fonction `destroy` renvoyée par `createApp` pour [fermer `root`](api/create-injector.md#injector-methods) et libérer `Session`.
 
 `createApp('/api')` et `createApp('/test')` créent deux injecteurs racines indépendants. Chacun a sa propre valeur de `API_URL` et sa propre instance de `Session`. Pour le [SSR](ssr.md#per-request-state), créez une racine par requête.
 
 ## Quand démarrer et arrêter les abonnements {#startup-and-cleanup}
 
-React et Solid peuvent créer des modèles pendant le rendu. Prévoyez que le constructeur puisse s’exécuter plusieurs fois sans dommage. Les abonnements qu’il définit démarrent au montage du composant dans le navigateur. Pour les autres API du navigateur, implémentez `onMount(signal)` et renvoyez une fonction de nettoyage.
+React et Solid peuvent créer des modèles pendant le rendu. Le constructeur doit pouvoir s’exécuter plusieurs fois sans effet indésirable. Les abonnements démarrent au montage du composant dans le navigateur. Pour les autres API du navigateur, implémentez [`onMount(signal)`](api/component.md#lifetime) et renvoyez une fonction de nettoyage.
 
 Changer une prop conserve le modèle. Si une ressource en dépend, utilisez [`autorun` avec nettoyage](reactions.md#restart-work-when-inputs-change) pour relancer seulement l’opération concernée.
 

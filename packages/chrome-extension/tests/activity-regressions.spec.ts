@@ -231,7 +231,7 @@ test.describe('DevTools interactions in the same document', () => {
   }) => {
     const page = context.pages()[0];
     await page.goto(react);
-    await expect(page.locator('output')).toHaveText('5 remaining');
+    await expect(page.locator('output')).toHaveText('5 of 5 remaining');
     const tab = await openDevTools(page);
     await tab.action('pendingOnly', 'Edit');
     await tab.input('.editor input', 'true');

@@ -20,11 +20,11 @@
 
 ## モデルの遅延読み込み {#lazy}
 
-ファクトリーの初回呼び出しでモジュールを読み込みます。同時に呼び出しても読み込みは 1 回で、呼び出しごとに別の `ProductForm` インスタンスを返します。
+ファクトリー `createForm` は初回の呼び出しでモジュールを読み込みます。同時に 2 回呼んでもインポートは 1 回で、それぞれ別の下書き `draft` を持つ `ProductForm` が 2 つ作成されます。
 
 <<< ../../../examples/models/product-page.ts
 
-`return await` により、`form.open()` が完了した時点で `using` がインスタンスを解放します。`await` を省くと、プロミスを返した時点で解放されます。
+`using` によって `openForm` は終了時にフォームを解放します。`return await form.open()` と書くと、ダイアログが閉じるまで待ちます。`await` を省くと Promise を返した時点ですぐにフォームを解放します。
 
 インポートが失敗すると、次の呼び出しで再試行します。読み込み中にインジェクターを破棄すると、待機中の呼び出しは `AbortError` で失敗し、コンストラクターは実行されません。
 
@@ -74,7 +74,7 @@ class TodoListVM {
 }
 ```
 
-最初の `inject.get(TodoStore)` で、登録時の引数を使ってストアを作成します。`inject.provide` は `void` を返し、再登録してもテスト用の差し替えを含め最初のローカルプロバイダーが維持されます。`inject.scoped` と同様に、現在のインジェクターがサービスを管理し、破棄時に解放します。
+最初の `inject.get(TodoStore)` で、登録時の `props.listId` を使ってストアを作成します。`inject.provide` は `void` を返し、再登録してもテスト用の差し替えを含め最初のローカルプロバイダーが維持されます。`inject.scoped` と同様に、現在のインジェクターがサービスを管理し、破棄時に解放します。
 
 モデルのスコープを明示的に設定するには、`component` または `createModel` のオプションで [`injector` と `providers`](/ja/models.md#component-options) を渡します。ローカルプロバイダーはフィールドの初期化とコンストラクターの実行より前に登録されます。
 
@@ -97,6 +97,8 @@ page.run(() => {
 });
 root.destroy();
 ```
+
+`page` が `Locale` を上書きしているため、`inject.get(Locale)` は `'fr'` を返します。`skipSelf: true` を指定すると親から検索を開始し、`'en'` を取得できます。
 
 ## プロバイダーの検索範囲 {#parameters-and-return-value}
 
@@ -132,7 +134,7 @@ export const View = component(Page, (page) => page.client.url, {
 });
 ```
 
-`inject.token('API_URL', { factory: () => '/api' })` でプロバイダーがない場合の既定値を指定できます。TypeScript は型を `string` と推論します。各ルートインジェクターは初回の参照時にファクトリーを呼び出し、結果を保存します。
+この例の `Page` はクライアントに `'/api'` を渡します。`inject.token('API_URL', { factory: () => '/api' })` でプロバイダーがない場合の既定値を指定できます。TypeScript は型を `string` と推論します。各ルートインジェクターは初回の参照時にファクトリーを呼び、結果を保存します。
 
 - `inject.token.shared<T>(id)` は同じ ID に対して[独立したバンドル間で共通のシンボル](/ja/modules.md#independent-bundles)を返します。
 - `@Injectable({ providedIn: 'root' })` はルートごとに最初の使用時にインスタンスを 1 つ作ります。より近いプロバイダーで上書きできます。

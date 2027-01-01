@@ -38,7 +38,7 @@ For a standalone calculation, pass `IComputedValueOptions<T>` after `read`.
 
 - The first `get()` calls `read`. If an input changes, the next `get()` sees the new result, even in the middle of a batch.
 - Readers share a cached result while there are subscribers. The cache also lasts throughout an [action](action.md) or [transaction](transaction.md).
-- With no subscribers left at the end of the outer batch, later reads may calculate the result again. Use `keepAlive` with care because it can keep an external subscription open. [Server renders and models awaiting activation](/computed.md#keep-a-result-between-independent-reads) use a temporary cache.
+- With no subscribers left at the end of the outer batch, later reads may calculate the result again. Use `keepAlive: true` with care because it can keep an external subscription open. [Server renders and models awaiting activation](/computed.md#keep-a-result-between-independent-reads) use a temporary cache.
 
 ## Write through a setter {#writable-values}
 
@@ -55,6 +55,8 @@ const hours = computed(() => minutes.get() / 60, {
 hours.set(1.5);
 console.log(minutes.get(), hours.get()); // 90 1.5
 ```
+
+The setter converts hours to minutes. Calling `hours.set(1.5)` sets `minutes` to `90`.
 
 A getter that reads itself throws [xmob 3](/errors/3.md). Writing to a computed value without a setter throws [xmob 4](/errors/4.md).
 
@@ -82,5 +84,7 @@ cursor.x = 0.2; // another { x: 0 }, no output
 cursor.x = 0.8; // 1
 stop();
 ```
+
+The `pixel` getter rounds the coordinate. Moving `x` from `0` to `0.2` leaves the rounded value unchanged. At `0.8`, it rounds to `1` and the reaction runs again.
 
 The [standard decorator forms](/stores.md#standard-decorators) include `@computed` and `@computed({ keepAlive: true })`. For structural comparison in an annotation map, write `{ pixel: computed.struct }`. For a standalone calculation, pass `{ equals: comparer.structural }`.

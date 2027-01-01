@@ -33,9 +33,9 @@ During [migration](migration.md#mobx-imports), keep your React or Solid plugin. 
 
 The name has to match exactly. Enabling `mobx` leaves `mobx-view-model` and imports from subdirectories alone. The `mobx` alias exposes the store API and integration hooks. This keeps dependency injection out of dynamic namespace lookups. Import DI functions directly from `@xmob/core`.
 
-Vite redirects imports in development, production builds and workers. For SSR and Vitest the plugin follows declared dependencies, including peer and optional dependencies. It keeps packages that use MobX and their parents in Vite’s build and optimizes CommonJS entry points when needed. Share the config across builds and tests.
+Vite redirects imports in development, production builds and workers. For SSR and Vitest, the plugin follows dependencies declared in `package.json`, including `peerDependencies` and `optionalDependencies`. It keeps packages that use MobX and their parents in Vite’s build and optimizes CommonJS entry points when needed. Share the config across builds and tests.
 
-Check for a second copy of MobX if you run code directly in Node, mark a dependency as external or use a library with MobX bundled inside it. Vite can’t rewrite imports it never sees. TypeScript keeps reading the installed packages’ declarations until you [change the imports in your source](migration.md#finish-the-migration).
+Check for a second copy of MobX if you run code directly in Node, mark a dependency as `external` or use a library with MobX bundled inside it. Vite can’t rewrite imports it never sees. TypeScript keeps reading the installed packages’ declarations until you [change the imports in your source](migration.md#finish-the-migration).
 
 ## How JSX tracking works {#tracking-jsx}
 
@@ -49,7 +49,7 @@ The plugin analyzes one file at a time. A helper that takes an object and is cal
 
 If the Solid adapter needs polyfills, put side-effect imports such as `import './polyfills'` at the top of your JSX entry file, before imports that bind runtime values. The plugin loads the adapter after these setup imports. Type-only imports can appear among them.
 
-A static import of `component` or `observer` from `@xmob/core` binds to the renderer for that build. You can rename imports, import a namespace or re-export the functions. Type imports stay as they are. A React app and a separately built Solid app can share state on one page.
+A static import of `component` or `observer` from `@xmob/core` binds to the renderer for that build. You can rename imports, use a namespace import (`import * as`) or re-export the functions. Type imports stay as they are. A React app and a separately built Solid app can share state on one page.
 
 ### Calling inject from JSX {#injection-in-jsx-functions}
 
@@ -73,10 +73,12 @@ When a component model or its services are being prepared, the plugin can defer 
 | `api.fetch()` or a local function called `fetch`                   | At the usual point in your code                     |
 | A field initializer, helper method or nested callback              | At the usual point in your code                     |
 
-A surrounding `if` still runs in the constructor. If you call `new Store()` outside model or service preparation, the calls run as written. Browser globals stay untouched. For a custom client or a group of operations that need to share a handle, start them in [`onMount(signal)`](ssr.md#custom-startup-with-onmount) and return a cleanup function.
+A surrounding `if` still runs in the constructor. If you call `new Store()` outside model or service preparation, the calls run as written. Browser globals stay untouched. For a custom client or a group of operations that need to share a handle, start them in [`onMount(signal)`](api/component.md#lifetime) and return a cleanup function.
 
 ## Which files does the plugin process? {#files-and-bundling}
 
-The plugin transforms application JavaScript and TypeScript, including standard decorators. It skips `node_modules`, virtual modules, declaration files and requests for raw content, URLs or workers. Aliases work separately. If you publish a library that calls `component`, run the plugin when building that library’s source.
+In React and Solid mode, the plugin transforms application JavaScript and TypeScript, including standard decorators. In Vue mode it connects `@xmob/vue` to compiled `.vue` templates and processes static imports of `computed`, `watch` and `watchEffect` from `vue` only in the client build.
+
+The plugin skips `node_modules`, virtual modules, declaration files and imports with `?raw`, `?url`, `?worker` or `?sharedworker`. Aliases in `compat` work independently of those transforms. If your library calls `component`, run the plugin when building the library.
 
 Vite uses one copy of the core, the chosen adapter and the UI framework. In development it prepares the virtual runtime dependencies together. In production, ordinary JSX components that only read a store can leave model and DI code out of the bundle.

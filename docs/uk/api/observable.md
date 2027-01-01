@@ -1,6 +1,6 @@
 # observable
 
-`observable(value)` дає xmob змогу відстежувати зміни об’єкта чи колекції. Для примітива функція повертає box.
+`observable(value)` створює спостережуваний об’єкт або колекцію. Для примітива, наприклад числа, функція повертає `box`. У прикладі `autorun` перераховує суму в разі зміни ціни чи кількості товару.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -17,7 +17,7 @@ stop();
 ## Що повертає функція {#signatures-and-return-values}
 
 - `observable(record, annotations?, options?)` створює новий [спостережуваний об’єкт](#observable-object) із тим самим типом TypeScript, що й вхідний.
-- `observable(array, options?)` повертає `IObservableArray<T>`. Для масиву лише для читання викликайте [`observable.array`](observable-array.md) напряму.
+- `observable(array, options?)` повертає `IObservableArray<T>`. Якщо масив оголошено як `readonly`, передайте його в [`observable.array`](observable-array.md).
 - `observable(map, options?)` повертає `ObservableMap<K, V>`. Для створення з об’єкта чи ітерованої послідовності пар використайте [`observable.map`](observable-map.md).
 - `observable(set, options?)` повертає `ObservableSet<T>`. Для довільної ітерованої послідовності скористайтеся [`observable.set`](observable-set.md).
 - `observable(primitive, options?)` повертає `IObservableValue<T>`. Читайте через `get()`, записуйте через `set(value)`. Щоб так само обгорнути довільне значення, використайте [`observable.box`](observable-box.md).
@@ -26,9 +26,9 @@ stop();
 
 ## observable.object
 
-`observable.object(props, annotations?, options?)` працює як `observable({ ... })`. Обидва виклики створюють об’єкт й автоматично визначають спостережувані поля, [обчислювані гетери](computed.md), [автоматичні дії](make-auto-observable.md#inference) та [flow](flow.md). Змінюйте повернений об’єкт. Записи в початковий об’єкт оминають xmob.
+Виклики `observable.object(props, annotations?, options?)` і `observable({ ... })` створюють новий об’єкт. xmob автоматично розпізнає спостережувані поля, [обчислювані гетери](computed.md), [дії](make-auto-observable.md#inference) і [генератори `flow`](flow.md). Змінюйте поля отриманого об’єкта. Змін у початковому об’єкті xmob не відстежує.
 
-Якщо прочитати `order.discount` до появи поля, ви підпишетеся на його створення. Відстежуйте наявність ключа через `'discount' in order`, а зміни списку ключів через `Object.keys(order)`. Для ключів-об’єктів виберіть [`observable.map`](observable-map.md).
+Якщо ви заздалегідь не знаєте назв полів, створіть об’єкт через `const filters = observable<Record<string, string>>({})`. Реакція, яка читає [`filters.owner` до першого присвоєння](/uk/collections.md#dynamic-fields), спрацює під час додавання поля. Вираз `'owner' in filters` відстежує наявність поля, а `Object.keys(filters)` — список ключів. Якщо ключами слугують об’єкти, використовуйте [`observable.map`](observable-map.md).
 
 ## Як вибрати спосіб відстеження для кожного поля {#annotations}
 
@@ -36,7 +36,9 @@ stop();
 
 ### observable.deep
 
-`observable` і `observable.deep` відстежують заміну поля та рекурсивно перетворюють вкладені об’єкти, масиви, Map і Set. Функція, що читає `order.customer.name`, підписується на цей шлях і може ігнорувати зміни `order.customer.email`. Для автоматично визначених полів даних глибоке перетворення ввімкнене за замовчуванням.
+`observable` і `observable.deep` відстежують заміну поля та рекурсивно перетворюють вкладені об’єкти, масиви, Map і Set. Для автоматично визначених полів даних глибоке перетворення ввімкнене за замовчуванням.
+
+Наприклад, у [сховищі `review`](/uk/stores.md#start-with-a-plain-object) реакція може прочитати лише `review.owner.name`. Тоді вона спрацює в разі зміни імені чи заміни об’єкта `owner`. Зміна лічильника `review.done` її не запустить.
 
 ### observable.ref
 
@@ -44,7 +46,7 @@ stop();
 
 ### observable.shallow
 
-xmob відстежує склад колекції та зберігає початкові посилання на елементи. Зміна поля звичайного об’єкта всередині колекції не сповістить підписників.
+xmob відстежує заміну колекції та зміни її складу, зберігаючи початкові посилання на елементи. У прикладі `table.rows` — спостережуваний масив. Реакція може відстежити додавання рядка, але зміна `row.id` її не запустить.
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

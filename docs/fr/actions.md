@@ -20,6 +20,8 @@ runInAction(() => {
 stop();
 ```
 
+`autorun` affiche d’abord `0 0`. La fonction `finish` voit déjà la nouvelle valeur de `review.total` et affecte `4` à `review.done`. À la fin de `runInAction`, `autorun` affiche `4 4`. La console ne montre jamais la paire intermédiaire `0 4`.
+
 Chaque écriture est visible immédiatement dans l’action. Les réactions attendent la fin de l’action la plus externe. Une exception n’annule pas les écritures précédentes.
 
 Dans une action, plusieurs lectures d’une [valeur calculée](computed.md#when-the-cache-is-shared) peuvent réutiliser le même résultat. Si une entrée change, la lecture suivante en tient compte immédiatement.
@@ -32,7 +34,7 @@ Dans une action, plusieurs lectures d’une [valeur calculée](computed.md#when-
 | [`untracked(fn)`](api/untracked.md)                 | Lire une valeur une fois sans s’y abonner.                                                    |
 | [`action.bound`](api/action.md#action-bound)        | Passer une méthode comme gestionnaire d’événement en conservant `this`.                       |
 
-`makeAutoObservable` s’adapte au contexte d’appel. Depuis un gestionnaire de clic, la méthode s’exécute comme une action. Depuis un getter calculé, xmob suit les champs lus par la méthode pour le compte du getter.
+Quand une réaction appelle une fonction créée avec `action`, elle ne s’abonne pas aux champs lus par cette fonction. Pour les méthodes que [`makeAutoObservable`](api/make-auto-observable.md) détecte, le contexte compte. Depuis un gestionnaire de clic, la méthode s’exécute comme une action. Depuis un getter calculé, les champs lus par la méthode deviennent des dépendances du getter.
 
 ## Ce qui change après await {#update-after-an-await}
 
@@ -62,11 +64,13 @@ export async function loadFiles(load: () => Promise<string[]>) {
 }
 ```
 
-Une requête antérieure peut se terminer en dernier. [Annulez-la quand la prop change](reactions.md#restart-work-when-inputs-change) et vérifiez le signal avant d’écrire le résultat.
+Si le chargement aboutit, les abonnés voient en même temps la nouvelle liste et le statut `ready`. En cas d’échec, `loadFiles` passe au statut `error` et propage l’exception.
+
+Si plusieurs appels à `loadFiles` se chevauchent, une requête antérieure peut se terminer en dernier. [Annulez-la quand la prop change](reactions.md#restart-work-when-inputs-change) et vérifiez `signal.aborted` avant de modifier le modèle.
 
 ## Annuler une requête avec flow {#cancel-a-flow}
 
-Enveloppez un générateur synchrone dans [`flow`](api/flow.md) pour obtenir une fonction qui renvoie une promesse annulable. xmob exécute chaque étape dans une action, y compris le code qui reprend après `yield`.
+Pour pouvoir annuler un chargement, passez une fonction génératrice à [`flow`](api/flow.md). Ici, `load(url)` renvoie une promesse dotée d’une méthode `cancel()`. À chaque reprise du générateur après `yield`, xmob démarre une nouvelle action.
 
 ```ts
 import { flow, isFlowCancellationError, observable } from '@xmob/core';
@@ -93,12 +97,12 @@ export function start(url: string) {
 }
 ```
 
-Appelez la fonction renvoyée par `start` pour annuler le flow. xmob appelle `cancel()` sur la valeur fournie à `yield` si cette méthode existe, exécute le bloc `finally` synchrone du générateur et rejette la promesse avec `FlowCancellationError`. La promesse de `fetch` n’a pas de méthode `cancel()`. Le bloc `finally` appelle donc `controller.abort()` pour interrompre la requête HTTP.
+Conservez la fonction d’annulation renvoyée par `start(url)` avec `const cancel = start(url)`. Appelez `cancel()` pour arrêter le chargement. xmob appelle `cancel()` sur la valeur fournie à `yield` si elle possède cette méthode. La promesse de `fetch` ne la possède pas. Le bloc `finally` appelle donc `controller.abort()` pour interrompre la requête HTTP et remet `state.busy` à `false`. La promesse `request` du flow échoue avec `FlowCancellationError`. Le gestionnaire reconnaît l’annulation avec `isFlowCancellationError`.
 
-Pour une méthode de classe, `flow.bound` conserve `this`. Si TypeScript voit toujours le type de retour du générateur d’origine, `flowResult(model.load())` donne celui de la promesse annulable.
+Pour une méthode de classe, [`flow.bound`](api/flow.md#flow-bound) conserve `this`. Si TypeScript voit toujours le type du générateur d’origine, [`flowResult(model.load())`](api/flow.md#flowresult) donne celui de la promesse annulable.
 
 ## Repérer les écritures hors action {#check-action-boundaries}
 
-En développement, [`configure({ enforceActions: 'observed' })`](api/configure.md) signale les modifications hors action des champs qui ont des abonnés. Choisissez `'always'` pour inclure les champs sans abonnés. La valeur par défaut est `'never'`. L’écriture a lieu dans tous les modes. Les versions de production n’émettent aucun avertissement.
+En développement, [`configure({ enforceActions: 'observed' })`](api/configure.md) signale les modifications hors action des champs qui ont des abonnés. Choisissez `'always'` pour inclure les champs sans abonnés. La valeur par défaut est `'never'`. L’écriture a lieu dans tous les modes. Les versions de production n’émettent aucun avertissement. Le message `Use action` vous indique quelle modification examiner.
 
 Ce réglage vaut pour tout l’environnement d’exécution. Si un test le modifie, rétablissez ensuite la valeur précédente.
