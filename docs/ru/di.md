@@ -1,70 +1,52 @@
 # Внедрение зависимостей {#dependency-injection}
 
-Чтобы компоненты использовали один сервис, зарегистрируйте его у общего родителя. Например, у вкладок может быть общий сеанс `Session`, а у каждой вкладки своё рабочее пространство `Workspace`.
+Как дать кнопке «Добавить в корзину» доступ к корзине каталога, не передавая её через пропсы? Создайте корзину в модели каталога через [`inject.scoped(Cart)`](api/inject.md#model). Вложенный компонент `AddToCart` получит тот же экземпляр через [`inject.get(Cart)`](models.md#inject-a-parent-model).
 
-**Инжектор** ищет сервис по **токену**. Таким ключом может быть сам класс или результат `inject.token`. **Провайдер** задаёт готовое значение или способ его создания. Дочерний инжектор сначала проверяет свои провайдеры, затем обращается к родителю.
+```tsx
+import { component, inject, observable } from '@xmob/core';
 
-В примере `root` — инжектор приложения, а `tab` — [дочерний инжектор](api/create-injector.md#injector-methods) вкладки. Вкладка получает название проекта из своего инжектора и общий сеанс из корневого.
-
-```ts
-import { createInjector, inject } from '@xmob/core';
-
-const Workspace = inject.token<string>('workspace');
-
-class Session {
-  id = crypto.randomUUID();
+class Cart {
+  count = observable.box(0);
 }
 
-class Tab {
-  workspace = inject.get(Workspace);
-  session = inject.singleton(Session);
+class CatalogModel {
+  cart = inject.scoped(Cart);
 }
 
-const root = createInjector();
-const tab = root.createChild([Tab, { provide: Workspace, useValue: 'project-a' }]);
-const model = tab.get(Tab);
+function AddToCart() {
+  const cart = inject.get(Cart);
+  return (
+    <button onClick={() => cart.count.set(cart.count.get() + 1)}>Добавить в корзину</button>
+  );
+}
 
-console.log(model.workspace); // project-a
-tab.destroy();
-console.log(tab.signal.aborted); // true
-console.log(model.session === root.get(Session)); // true
-root.destroy();
+export const Catalog = component(CatalogModel, (model) => (
+  <section>
+    <AddToCart />
+    <output>В корзине: {model.cart.count.get()}</output>
+  </section>
+));
 ```
 
-## Когда вызывать injector.destroy() {#release-services}
+Добавьте на страницу два компонента `<Catalog />`. Дважды нажмите кнопку в первом каталоге. Его счётчик покажет **В корзине: 2**, а во втором останется **В корзине: 0**. У каждого каталога своя корзина.
 
-Метод [`destroy()`](api/create-injector.md#injector-methods) останавливает подписки инжектора и освобождает созданные им сервисы. В примере выше у приложения и вкладки разные инжекторы, поэтому мы закрываем их в разное время.
+## Как долго живёт сервис {#release-services}
 
-- Когда пользователь закрывает вкладку, вызовите `tab.destroy()`. Общий сеанс `Session` останется доступен другим вкладкам, потому что его создал `root`.
-- Когда приложение завершает работу, вызовите `root.destroy()`. xmob закроет инжекторы всех оставшихся вкладок и освободит `Session`. При [серверном рендеринге](ssr.md#per-request-state) у каждого запроса свой `root`.
+Корзина живёт столько же, сколько и каталог. Если вы используете [`component`](api/component.md), xmob сам создаёт инжектор модели при монтировании и закрывает его при размонтировании. Вызывать `destroy()` вручную не нужно.
 
-Если вы используете [`component`](api/component.md), xmob сам создаёт инжектор модели и закрывает его при размонтировании компонента. Для очистки ресурсов модели верните функцию из [`onMount`](api/component.md#lifetime).
+- Если убрать только кнопку `AddToCart`, счётчик по-прежнему покажет два товара.
+- Если размонтировать весь `Catalog`, xmob освободит его модель и корзину. При следующем монтировании счётчик снова покажет ноль.
+- Чтобы корзина сохранялась при переходе между страницами, [зарегистрируйте её у общего родителя](scopes.md#project-state), который остаётся на экране.
 
-Например, вкладка выводит в консоль имя выбранного файла. Чтобы подписка работала только до закрытия вкладки, создайте [`autorun`](api/autorun.md) внутри `tab.run(...)`.
-
-```ts
-import { autorun, createInjector, observable } from '@xmob/core';
-
-const root = createInjector();
-const tab = root.createChild();
-const file = observable.box('index.ts');
-
-tab.run(() => autorun(() => console.log(file.get()))); // index.ts
-file.set('app.ts'); // app.ts
-tab.destroy();
-file.set('test.ts'); // В консоли нет новой строки.
-root.destroy();
-```
-
-После `tab.destroy()` значение `file` изменится на `test.ts`, но `autorun` уже не запустится. Так же инжектор останавливает [`reaction` и `when`](reactions.md). Если вы указали [`manualCleanup: true`](api/autorun.md#options), вызовите функцию отписки самостоятельно.
-
-Повторный вызов `tab.destroy()` ничего не меняет. Попытка получить сервис через `tab.get(...)` после закрытия вызовет [ошибку xmob 7](errors/7.md). В [API инжектора](api/create-injector.md#lifetime) описано, как отменять запросы и освобождать ресурсы сервисов.
+По умолчанию xmob сам останавливает [`autorun`, `reaction` и `when`](reactions.md), созданные в модели. Если вы запускаете таймер в [`onMount`](api/component.md#lifetime), верните из этого метода функцию, которая остановит таймер. xmob вызовет её при размонтировании.
 
 ## Где зарегистрировать сервис {#register-providers}
 
-Чтобы у каждой [модели компонента](models.md#choose-a-factory-lifetime) был свой `Service`, вызовите `inject.scoped(Service)` при инициализации поля или в конструкторе. Он регистрирует и возвращает сервис из текущего инжектора, если в нём ещё нет провайдера. Вложенные модели получают тот же экземпляр через `inject.get(Service)`. Используйте `inject.provide(Service, ...args)` для ленивой регистрации, если сервис нужен только вложенным компонентам.
+**Инжектор** ищет сервис по ключу, который называют **токеном**. В примере с корзиной токеном служит класс `Cart`. **Провайдер** определяет, как создать сервис или какое готовое значение вернуть.
 
-Для явной настройки области передайте `injector` и `providers` в параметрах `component` или `createModel`. В `providers` можно задать те же записи, что и в `createInjector()`: они регистрируются до инициализации модели. Для подмены зависимостей в тесте используйте параметры [`createModel`](api/create-model.md#parameters).
+- Если сервис нужен родителю и его потомкам, вызовите `inject.scoped(Service)` в модели родителя. Так `CatalogModel` получает корзину.
+- Если сервис нужен только потомкам, вызовите [`inject.provide(Service, ...args)`](api/inject.md#model) в конструкторе родителя. Инжектор создаст сервис при первом обращении потомка.
+- Чтобы использовать уже созданный инжектор приложения или подменить сервис в тесте, передайте [`injector` или `providers`](models.md#component-options) в `component` или `createModel`. xmob зарегистрирует провайдеры до инициализации полей модели.
 
 | Регистрация                                                  | Кто создаёт и освобождает значение                                                                          |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -145,7 +127,7 @@ class Panel {
 
 ## Подмена провайдера в тесте {#override-a-service-in-a-test}
 
-Чтобы в тесте всегда получать одно и то же время, переопределите `Clock` в дочернем инжекторе. Менять `Date.now` для всего приложения не нужно.
+Чтобы в тесте всегда получать одно и то же время, переопределите `Clock` в дочернем инжекторе. В этом примере нет компонента, поэтому тест сам создаёт корневой инжектор через [`createInjector()`](api/create-injector.md).
 
 ```ts
 import { createInjector, inject } from '@xmob/core';
@@ -156,8 +138,9 @@ const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
 
 const timestamp = test.run(() => inject.get(Clock)());
 console.log(timestamp); // 42
-test.destroy();
 root.destroy();
 ```
+
+В конце теста достаточно вызвать [`root.destroy()`](api/create-injector.md#injector-methods). Вместе с корневым инжектором xmob закроет дочерний инжектор `test`.
 
 Два вызова `inject.token('clock')` создают разные ключи. Импортируйте один экземпляр токена или используйте [`inject.token.shared` для независимых сборок](modules.md#independent-bundles).

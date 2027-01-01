@@ -150,7 +150,9 @@ class ImagesFactory {
 
 <<< ../../examples/models/app.tsx
 
-У двух экземпляров `App` из одного вызова `createApp` разные корзины `Cart` и общий сеанс `Session`. При размонтировании одного `App` xmob освободит его корзину. При закрытии приложения вызовите функцию `destroy`, которую вернул `createApp`. Она вызовет [`root.destroy()`](di.md#release-services) и освободит `Session`.
+У двух экземпляров `App` из одного вызова `createApp` разные корзины `Cart` и общий сеанс `Session`. При размонтировании одного `App` xmob [автоматически освободит его корзину](di.md#release-services). Второй `App` продолжит пользоваться общим сеансом.
+
+Общий инжектор `root` принадлежит приложению. Когда приложение завершит работу, вызовите `destroy` из результата `createApp`, чтобы [закрыть `root`](api/create-injector.md#injector-methods) и освободить `Session`.
 
 Вызовы `createApp('/api')` и `createApp('/test')` создают два независимых корневых инжектора. У каждого своё значение `API_URL` и свой `Session`. При [SSR](ssr.md#per-request-state) создавайте отдельный корневой инжектор для каждого запроса.
 

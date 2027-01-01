@@ -1,6 +1,8 @@
 # component
 
-`component(Model, view, options?)` возвращает компонент React или Solid. При каждом монтировании xmob создаёт для него отдельную модель и [инжектор](create-injector.md). Подключите [`xmob()` в Vite](/ru/vite.md) и объявите компонент один раз на уровне модуля.
+`component(Model, view, options?)` возвращает компонент React или Solid. При каждом монтировании xmob создаёт для компонента отдельную модель и [инжектор](create-injector.md). При размонтировании xmob [автоматически останавливает подписки и освобождает локальные сервисы](/ru/di.md#release-services).
+
+Подключите [`xmob()` в Vite](/ru/vite.md) и объявите компонент один раз на уровне модуля.
 
 ```tsx
 import { component, observable } from '@xmob/core';

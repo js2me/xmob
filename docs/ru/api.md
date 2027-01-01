@@ -84,7 +84,7 @@ description: API пакетов xmob. Параметры функций, воз�
 
 ## @xmob/core/model
 
-Чтобы проверить модель без JSX, вызовите [`createModel`](api/create-model.md) в тесте или собственном рендерере. Функция возвращает объект `ModelScope` с полями `model` и `injector`. Передавайте новые пропсы через `update(props)`. В конце вызовите `destroy()`.
+Чтобы проверить модель без JSX, вызовите [`createModel`](api/create-model.md) в тесте или собственном рендерере. Функция возвращает объект `ModelScope` с полями `model` и `injector`. Метод `update(props)` обновляет пропсы, а `destroy()` в тесте имитирует размонтирование компонента.
 
 ## @xmob/core/modules
 
