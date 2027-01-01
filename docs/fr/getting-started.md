@@ -8,7 +8,7 @@ Pour un projet TypeScript sans framework d’interface, [`@xmob/core`](https://w
 npm install @xmob/core
 ```
 
-Le cœur complet, injection de dépendances comprise, fait [moins de 8 ko après compression gzip](testing.md#bundle-size). La taille des adaptateurs pour les frameworks est mesurée séparément.
+Une fois minifié et compressé avec gzip, `@xmob/core` pèse [moins de 8 ko](testing.md#bundle-size). Ce chiffre inclut l’injection de dépendances et exclut les adaptateurs pour les frameworks.
 
 ## Configurer React ou Solid avec Vite {#add-xmob-to-an-existing-app}
 

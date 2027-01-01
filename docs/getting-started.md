@@ -8,7 +8,7 @@ For [React](#react) or [Solid](#solid), jump to the Vite setup for your framewor
 npm install @xmob/core
 ```
 
-The full core, including dependency injection, is [under 8 KB gzipped](testing.md#bundle-size). Framework adapters are measured separately.
+The minified and gzipped `@xmob/core` bundle is [under 8 KB](testing.md#bundle-size). That includes dependency injection but excludes framework adapters.
 
 ## Set up React or Solid with Vite {#add-xmob-to-an-existing-app}
 

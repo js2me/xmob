@@ -8,7 +8,7 @@ xmob はコードがどのフィールドを読み取ったかを記録します
 npm install @xmob/core
 ```
 
-依存性注入を含むコア全体のサイズは [gzip 圧縮後で 8 KB 未満](testing.md#bundle-size)です。各フレームワーク用のアダプターは別に測定します。
+`@xmob/core` は依存性の注入に対応しています。最小化と gzip 圧縮後のバンドルサイズは [8 KB 未満](testing.md#bundle-size)です。各フレームワーク用のアダプターはこのサイズに含まれません。
 
 ## Vite で React または Solid を設定する {#add-xmob-to-an-existing-app}
 
