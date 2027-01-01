@@ -244,7 +244,8 @@ test('Trace Explorer captures bounded action arguments only when enabled in deve
   expect(details).toContain('Arguments');
   expect(details).toContain('SyntheticBaseEvent');
   expect(details).toContain('Call stack');
-  expect(await side.run("document.querySelector('.trace-stack button').disabled")).toBe(true);
+  expect(await side.exists('.trace-stack [aria-label^="Copy path"]')).toBe(true);
+  expect(await side.exists('.trace-stack [aria-label^="Open frame"]')).toBe(false);
 });
 
 test('pausing past expiry preserves Activity on manual refresh and resume', async ({

@@ -1130,3 +1130,15 @@ h1 {
     height: 29px;
   }
 }
+.trace-stack-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--brand);
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.trace-stack-frame.internal,
+.trace-stack-frame small {
+  color: var(--subtle);
+}

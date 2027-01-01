@@ -20,9 +20,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Fields } from './fields.js';
-import { inDevTools } from './connection.js';
+import { TraceStack } from './trace-stack.js';
 import type { ComponentInfo, DevEvent, Snapshot } from './protocol.js';
-import { findSourceResource } from './source-resources.js';
 import { buildTraces, isTrace, traceEvents, type Trace } from './traces.js';
 import { Empty, Filter, IconButton, time } from './ui.js';
 import { eventLimit, toggle, type Inspection } from './use-inspection.js';
@@ -407,114 +406,6 @@ function TraceEvent({
       )}
       {event.stack && <TraceStack stack={event.stack} />}
     </div>
-  );
-}
-
-type SourceFrame = { name: string; url: string; line: number; column: number };
-
-function sourceFrames(stack: string): SourceFrame[] {
-  return stack.split('\n').flatMap((line) => {
-    const chrome = line.match(/^\s*at (?:(.*?) \()?(.+):(\d+):(\d+)\)?$/);
-    const firefox = line.match(/^(.*?)@(.+):(\d+):(\d+)$/);
-    const match = chrome ?? firefox;
-    if (!match) return [];
-    return [
-      {
-        name: match[1] || '(anonymous)',
-        url: match[2],
-        line: Number(match[3]),
-        column: Number(match[4]),
-      },
-    ];
-  });
-}
-
-function TraceStack({ stack }: { stack: string }) {
-  const [sourceError, setSourceError] = useState('');
-  const frames = sourceFrames(stack);
-  if (!frames.length) return null;
-  const appFrames = frames.filter(
-    (frame) =>
-      !frame.url.includes('/packages/core/') &&
-      !frame.url.includes('/node_modules/') &&
-      !frame.url.startsWith('chrome-extension://'),
-  );
-  const callSite = appFrames[0];
-  const open = async (frame: SourceFrame) => {
-    setSourceError('');
-    try {
-      const resources = await chrome.devtools.inspectedWindow.getResources();
-      const resource = findSourceResource(frame.url, resources);
-      if (!resource) throw new Error('Frame URL is not available as a page resource.');
-      await new Promise<void>((resolve, reject) => {
-        resource.getContent((content) =>
-          content ? resolve() : reject(new Error('Chrome could not read this script source.')),
-        );
-      });
-      await new Promise<void>((resolve) =>
-        chrome.devtools.panels.openResource(
-          resource.url,
-          Math.max(0, frame.line - 1),
-          Math.max(0, frame.column - 1),
-          resolve,
-        ),
-      );
-    } catch (error) {
-      setSourceError(
-        error instanceof Error ? error.message : 'Unable to load this source frame.',
-      );
-    }
-  };
-  return (
-    <details className="trace-stack">
-      <summary>
-        Call stack · {frames.length} frames
-        {callSite
-          ? ` · ${callSite.name} at ${callSite.url}:${callSite.line}:${callSite.column}`
-          : ' · no application frame in this synchronous stack'}
-      </summary>
-      <div className="trace-stack-list">
-        {callSite ? (
-          <button
-            className="trace-open-callsite"
-            disabled={!inDevTools}
-            onClick={() => open(callSite)}
-          >
-            {inDevTools ? 'Open app call site in Sources' : 'Open app call site in DevTools'}{' '}
-            <ArrowUpRight size={12} />
-          </button>
-        ) : (
-          <small className="trace-no-callsite">
-            The synchronous stack has no application frame. Open an individual frame below or
-            trigger the action from application code.
-          </small>
-        )}
-        {frames.map((frame, index) => (
-          <div className="trace-stack-frame" key={index}>
-            <span>
-              <code>{frame.name}</code>
-              <small title={frame.url}>
-                {frame.url}:{frame.line}:{frame.column}
-              </small>
-            </span>
-            <button
-              aria-label={'Open frame ' + (index + 1) + ' in Sources'}
-              disabled={!inDevTools}
-              onClick={() => open(frame)}
-            >
-              {inDevTools ? 'Open in Sources' : 'Open in DevTools'} <ArrowUpRight size={12} />
-            </button>
-          </div>
-        ))}
-        {!inDevTools && (
-          <small className="trace-source-note">
-            Open the xmob panel inside Chrome DevTools to jump to Sources. The side panel cannot
-            switch DevTools panels.
-          </small>
-        )}
-        {sourceError && <small className="trace-source-note danger">{sourceError}</small>}
-      </div>
-    </details>
   );
 }
 

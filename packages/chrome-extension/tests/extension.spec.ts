@@ -81,11 +81,15 @@ test.describe('Chrome DevTools', () => {
     await panel.click('.trace-summary');
     await expect.poll(() => panel.exists('.trace-stack')).toBe(true);
     await panel.click('.trace-stack summary');
-    await expect.poll(() => panel.exists('.trace-stack-frame button')).toBe(true);
+    await expect
+      .poll(() => panel.exists('.trace-stack-frame [aria-label^="Open frame"]'))
+      .toBe(true);
     expect(
-      await panel.run("document.querySelector('.trace-stack-frame button').disabled"),
+      await panel.run(
+        `document.querySelector('.trace-stack-frame [aria-label^="Open frame"]').disabled`,
+      ),
     ).toBe(false);
-    await panel.click('.trace-stack-frame button');
+    await panel.click('.trace-stack-frame [aria-label^="Open frame"]');
     await expect.poll(() => panel.selected()).toBe('sources');
     expect(await panel.exists('.trace-source-note.danger')).toBe(false);
   });
