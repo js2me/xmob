@@ -124,6 +124,9 @@ test('Trace Explorer groups action events without changing the Activity stream',
 
   await side.click('[data-tab="Trace Explorer"]');
   expect(await side.run("document.querySelector('.trace-capture input').disabled")).toBe(true);
+  await expect
+    .poll(() => side.text('.trace-capture-note'))
+    .toContain('production graph tracing');
   await page.locator('button').click();
   await expect.poll(() => side.text('.trace-explorer')).toContain('2 writes · 1 reaction');
   await side.click('.trace-summary');
@@ -168,6 +171,8 @@ test('Trace Explorer captures bounded values only when enabled in development', 
   expect(details).toContain('Value change');
   expect(details).toContain('false');
   expect(details).toContain('true');
+  expect(details).toContain('Call stack');
+  expect(await side.run("document.querySelector('.trace-stack button').disabled")).toBe(true);
 });
 
 test('pausing past expiry preserves Activity on manual refresh and resume', async ({

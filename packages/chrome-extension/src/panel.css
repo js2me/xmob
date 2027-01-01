@@ -849,6 +849,48 @@ h1 {
   font: inherit;
   font-weight: 600;
 }
+.trace-stack {
+  flex: 0 0 100%;
+  border-top: 1px solid var(--rule);
+  padding: 5px 0;
+}
+.trace-stack summary {
+  color: var(--brand);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.trace-stack-list {
+  padding: 4px 0 0 8px;
+}
+.trace-stack-frame {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  border-top: 1px solid var(--rule);
+}
+.trace-stack-frame > span {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+.trace-stack-frame small {
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+.trace-stack-frame button {
+  flex: none;
+  color: var(--brand);
+  font-size: 10px;
+}
+.trace-open-callsite {
+  justify-content: flex-start;
+  margin: 0 0 5px;
+  color: var(--brand);
+  font-size: 11px;
+}
 .trace-event .source {
   color: var(--brand);
   font-size: 10px;

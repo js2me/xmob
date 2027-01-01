@@ -19,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Fields } from './fields.js';
+import { inDevTools } from './connection.js';
 import type { ComponentInfo, DevEvent, Snapshot } from './protocol.js';
 import { Empty, Filter, IconButton, time } from './ui.js';
 import { toggle, type Inspection } from './use-inspection.js';
@@ -411,6 +412,7 @@ function matchesTrace(trace: Trace, filter: string) {
       event.args,
       event.previous,
       event.next,
+      event.stack,
     ]
       .join(' ')
       .toLowerCase()
@@ -449,7 +451,84 @@ function TraceEvent({
           {event.previous ?? '—'} → {event.next ?? '—'}
         </pre>
       )}
+      {event.stack && <TraceStack stack={event.stack} />}
     </div>
+  );
+}
+
+type SourceFrame = { name: string; url: string; line: number; column: number };
+
+function sourceFrames(stack: string): SourceFrame[] {
+  return stack.split('\n').flatMap((line) => {
+    const chrome = line.match(/^\s*at (?:(.*?) \()?(.+):(\d+):(\d+)\)?$/);
+    const firefox = line.match(/^(.*?)@(.+):(\d+):(\d+)$/);
+    const match = chrome ?? firefox;
+    if (!match) return [];
+    return [
+      {
+        name: match[1] || '(anonymous)',
+        url: match[2],
+        line: Number(match[3]),
+        column: Number(match[4]),
+      },
+    ];
+  });
+}
+
+function TraceStack({ stack }: { stack: string }) {
+  const frames = sourceFrames(stack);
+  if (!frames.length) return null;
+  const appFrames = frames.filter(
+    (frame) =>
+      !frame.url.includes('/packages/core/') &&
+      !frame.url.includes('/node_modules/') &&
+      !frame.url.startsWith('chrome-extension://'),
+  );
+  const callSite = appFrames[0];
+  const open = (frame: SourceFrame) =>
+    chrome.devtools.panels.openResource(frame.url, Math.max(0, frame.line - 1));
+  return (
+    <details className="trace-stack">
+      <summary>
+        Call stack · {frames.length} frames
+        {callSite
+          ? ` · ${callSite.name} at ${callSite.url}:${callSite.line}:${callSite.column}`
+          : ' · no application frame in this synchronous stack'}
+      </summary>
+      <div className="trace-stack-list">
+        {callSite ? (
+          <button
+            className="trace-open-callsite"
+            disabled={!inDevTools}
+            onClick={() => open(callSite)}
+          >
+            Open app call site in Sources <ArrowUpRight size={12} />
+          </button>
+        ) : (
+          <small className="trace-no-callsite">
+            The synchronous stack has no application frame. Open an individual frame below or
+            trigger the action from application code.
+          </small>
+        )}
+        {frames.map((frame, index) => (
+          <div className="trace-stack-frame" key={index}>
+            <span>
+              <code>{frame.name}</code>
+              <small title={frame.url}>
+                {frame.url}:{frame.line}:{frame.column}
+              </small>
+            </span>
+            <button
+              aria-label={'Open frame ' + (index + 1) + ' in Sources'}
+              disabled={!inDevTools}
+              onClick={() => open(frame)}
+            >
+              Open in Sources <ArrowUpRight size={12} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -538,6 +617,7 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
       event.args,
       event.previous,
       event.next,
+      event.stack,
     ]
       .join(' ')
       .toLowerCase()
@@ -577,9 +657,16 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
           may not run.
         </small>
       )}
-      {!snapshot.captureValuesAvailable && (
+      {snapshot.connected && !snapshot.captureValuesAvailable && (
         <small className="trace-capture-note">
-          Value previews require a current development build and are off by default.
+          This app uses an older @xmob/core development runtime. Update and rebuild the app to
+          enable source stacks and value previews.
+        </small>
+      )}
+      {!snapshot.connected && (
+        <small className="trace-capture-note">
+          Source stacks and value previews need a current development build; production graph
+          tracing is metadata-only.
         </small>
       )}
       {snapshot.captureValuesAvailable && data.captureValues && (

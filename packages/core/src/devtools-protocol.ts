@@ -27,6 +27,7 @@ export interface DevEvent {
   args?: string;
   previous?: string;
   next?: string;
+  stack?: string;
 }
 
 export interface DevRegistry {

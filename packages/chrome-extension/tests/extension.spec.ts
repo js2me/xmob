@@ -70,6 +70,23 @@ test.describe('Chrome DevTools', () => {
     await expect.poll(() => panel.text('.framework')).toBe('React');
     expect(await panel.value('pendingOnly')).toBe('false');
   });
+
+  test('Trace Explorer opens recorded stack frames in Sources', async ({ context }) => {
+    const page = context.pages()[0];
+    await page.goto(react);
+    const panel = await openDevTools(page);
+    await expect.poll(() => panel.text('.framework')).toBe('React');
+    await page.getByRole('button', { name: 'Pending only' }).click();
+    await panel.click('[data-tab="Trace Explorer"]');
+    await panel.click('.trace-summary');
+    await expect.poll(() => panel.exists('.trace-stack')).toBe(true);
+    await panel.click('.trace-stack summary');
+    await expect.poll(() => panel.exists('.trace-stack-frame button')).toBe(true);
+    expect(
+      await panel.run("document.querySelector('.trace-stack-frame button').disabled"),
+    ).toBe(false);
+    await panel.click('.trace-stack-frame button');
+  });
 });
 
 test('side panel follows only granted documents, including a same-document navigation', async ({

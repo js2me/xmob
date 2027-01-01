@@ -10,6 +10,7 @@ interface Source {
 
 interface TraceValues {
   args?: ArrayLike<unknown>;
+  stack?: string;
 }
 
 interface ChangeValues {
@@ -202,6 +203,7 @@ export function createDevTools(state: Graph): DevTools {
     if (registry.captureValues && values) {
       if (values.args) event.args = snapshot(Array.from(values.args));
     }
+    if (values?.stack) event.stack = values.stack.slice(0, 4000);
     if (kind === 'write') {
       const change = changes.get(target as object);
       changes.delete(target as object);

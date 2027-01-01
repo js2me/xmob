@@ -27,7 +27,11 @@ export function bindMethod(wrap: (fn: any) => any) {
 
 export const wrapAction = (fn: Fn, auto?: boolean) => {
   function wrapped(this: unknown) {
-    if (DEV) state.devtools?.trace('action', fn, this, wrapped, undefined, { args: arguments });
+    if (DEV && state.devtools?.recordUntil)
+      state.devtools.trace('action', fn, this, wrapped, undefined, {
+        args: arguments,
+        stack: new Error().stack,
+      });
     const batch = auto && state[GraphKey.Active] ? transaction : runInAction;
     return batch(() => (fn as Function).apply(this, arguments));
   }
