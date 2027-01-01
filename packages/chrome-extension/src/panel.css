@@ -1378,3 +1378,71 @@ h1 {
     margin-left: auto;
   }
 }
+
+.observable-link {
+  color: var(--brand);
+  font:
+    500 12px/1.45 ui-monospace,
+    monospace;
+  gap: 3px;
+  text-align: left;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.observable-link:hover {
+  text-decoration: underline;
+}
+.observable-dialog {
+  width: min(480px, 96vw);
+  max-width: 96vw;
+  max-height: 92dvh;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+}
+.observable-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.observable-dialog::backdrop {
+  background: #12142366;
+}
+.observable-dialog .trace-heading {
+  flex-shrink: 0;
+}
+.observable-dialog .trace-heading small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.observable-toolbar,
+.observable-reader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.observable-toolbar {
+  justify-content: space-between;
+  margin: 8px 0;
+}
+.observable-toolbar h3 {
+  margin: 0;
+}
+.observable-reader {
+  padding: 3px 0;
+}
+.observable-reader small {
+  color: var(--subtle);
+}
+.observable-value {
+  display: block;
+  background: var(--soft);
+  padding: 6px 8px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+}

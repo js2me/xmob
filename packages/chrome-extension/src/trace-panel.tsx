@@ -20,6 +20,7 @@ import {
   type OperationTrace,
 } from './traces.js';
 import { TraceDetails, type Section } from './trace-details.js';
+import { ObservableDialog } from './observable-dialog.js';
 import { Timeline } from './views.js';
 import { Empty, Filter, IconButton, time } from './ui.js';
 
@@ -96,7 +97,7 @@ export function TracePanel({ data, snapshot, jump, tab, navigate }: Props) {
   const position = useRef<Position | null>(null);
   const detailsTop = useRef(0);
   const active = tab === 'Trace Explorer';
-  const browsing = active || tab === 'Activity';
+  const browsing = active || tab === 'Activity' || !!data.observable;
   const index = useMemo(() => {
     const events = new Map<number, DevEvent>();
     if (browsing) {
@@ -184,6 +185,17 @@ export function TracePanel({ data, snapshot, jump, tab, navigate }: Props) {
     select({ op, focus: event?.seq, section: 'Overview' });
     navigate('Trace Explorer');
   };
+  const dialog = data.observable && (
+    <ObservableDialog
+      data={data}
+      snapshot={snapshot}
+      path={data.observable}
+      index={index}
+      jump={jump}
+      open={open}
+    />
+  );
+  if (!active && tab !== 'Activity') return dialog || null;
   const close = () => {
     select(undefined);
     if (!list.current?.scrollTop) scrollToTop();
@@ -200,16 +212,19 @@ export function TracePanel({ data, snapshot, jump, tab, navigate }: Props) {
   const loose = index.unlinked.filter((event) => matchesEvent(event, filters.query));
   if (tab === 'Activity')
     return (
-      <Timeline
-        data={data}
-        snapshot={snapshot}
-        jump={jump}
-        index={index}
-        open={open}
-        unlinked={unlinked ? new Set(loose.map((e) => e.seq)) : undefined}
-        onAll={() => setUnlinked(false)}
-        back={() => navigate('Trace Explorer')}
-      />
+      <>
+        {dialog}
+        <Timeline
+          data={data}
+          snapshot={snapshot}
+          jump={jump}
+          index={index}
+          open={open}
+          unlinked={unlinked ? new Set(loose.map((e) => e.seq)) : undefined}
+          onAll={() => setUnlinked(false)}
+          back={() => navigate('Trace Explorer')}
+        />
+      </>
     );
   const models = new Map<string, string>();
   for (const op of index.operations)
@@ -229,6 +244,7 @@ export function TracePanel({ data, snapshot, jump, tab, navigate }: Props) {
   };
   return (
     <main className={'trace-explorer' + (selected ? ' inspecting' : '')}>
+      {dialog}
       <div className="tools trace-tools">
         <Filter
           shortcut
@@ -403,6 +419,7 @@ export function TracePanel({ data, snapshot, jump, tab, navigate }: Props) {
         {selected && selection ? (
           <TraceDetails
             key={selected.root.seq}
+            inspectWrite={data.inspectWrite}
             op={selected}
             index={index}
             pinned={pinned}

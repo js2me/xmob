@@ -19,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Fields } from './fields.js';
+import { observableRoot } from './protocol.js';
 import type { ComponentInfo, DevEvent, Snapshot } from './protocol.js';
 import {
   eventLabel,
@@ -251,9 +252,13 @@ export function Watches({ data, jump, snapshot }: Props) {
               disabled={
                 pin.model !== 0 && !snapshot.components.some((model) => model.id === pin.model)
               }
-              onClick={() => jump(pin.model)}
+              onClick={() =>
+                observableRoot(pin.id)
+                  ? data.setObservable(observableRoot(pin.id))
+                  : jump(pin.model)
+              }
             >
-              {pin.label}
+              {observableRoot(pin.id) ? 'Observable #' + pin.id.split('/')[3] : pin.label}
               {!!pin.model && ' #' + pin.model} <ArrowUpRight size={12} />
             </button>
             <IconButton
@@ -381,7 +386,20 @@ export function Timeline({
                   </button>
                 )}
                 {e.storeId && <small>{ownerLabel(e)}</small>}
-                <code>{e.reactionId ? e.label : eventLabel(e)}</code>
+                {e.kind === 'write' &&
+                e.observableId &&
+                (snapshot.recorderSession || snapshot.graphSession) ? (
+                  <button
+                    className="observable-link"
+                    title={'Inspect Observable #' + e.observableId}
+                    onClick={() => data.inspectWrite(e)}
+                  >
+                    <code>{eventLabel(e)}</code>
+                    <ArrowUpRight size={12} />
+                  </button>
+                ) : (
+                  <code>{e.reactionId ? e.label : eventLabel(e)}</code>
+                )}
                 {e.reactionId && <small>#{e.reactionId}</small>}
                 {e.phase && e.phase !== 'queued' && <small>{e.phase}</small>}
                 {index.owners.get(e.seq)?.map((op) => (

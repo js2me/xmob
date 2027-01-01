@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Connection, panelVisible } from './connection.js';
-import { pollInterval } from './protocol.js';
+import { pollInterval, observablePath } from './protocol.js';
 import type { DevEvent, Operation, Read, Result, Row, Snapshot } from './protocol.js';
 import { errorText } from './values.js';
 
@@ -37,6 +37,7 @@ export function useInspection(connection?: Connection) {
   const [paused, setPaused] = useState(false);
   const [captureValues, setCaptureValues] = useState(false);
   const [captureChanges, setCaptureChanges] = useState(false);
+  const [observable, setObservable] = useState<string>();
   const [traceEpoch, setTraceEpoch] = useState(0);
   const [events, setEvents] = useState<DevEvent[]>([]);
   const [pins, setPins] = useState<Pin[]>([]);
@@ -85,6 +86,7 @@ export function useInspection(connection?: Connection) {
           setSelected(undefined);
           setLimits({});
           setPins([]);
+          setObservable(undefined);
           setEvents([]);
           setTraceEpoch((v) => v + 1);
           options.current.pendingCall = undefined;
@@ -96,6 +98,8 @@ export function useInspection(connection?: Connection) {
               reply.recorderSession !== before.recorderSession ||
               reply.sequence < before.sequence)
           ) {
+            setObservable(undefined);
+            setPins((list) => list.filter((pin) => !pin.id.startsWith('0/observable/')));
             setEvents([]);
             setTraceEpoch((v) => v + 1);
           }
@@ -180,6 +184,7 @@ export function useInspection(connection?: Connection) {
       ...options.current,
       captureValues,
       captureChanges,
+      observable,
       expanded,
       selected,
       limits,
@@ -187,7 +192,17 @@ export function useInspection(connection?: Connection) {
       watches: JSON.parse(watches),
     };
     void refresh();
-  }, [captureChanges, captureValues, expanded, selected, limits, search, watches, refresh]);
+  }, [
+    observable,
+    captureChanges,
+    captureValues,
+    expanded,
+    selected,
+    limits,
+    search,
+    watches,
+    refresh,
+  ]);
   useEffect(
     () => () => {
       disposed.current = true;
@@ -261,6 +276,13 @@ export function useInspection(connection?: Connection) {
     setMessage,
     busy,
     events,
+    observable,
+    setObservable,
+    inspectWrite: (event: DevEvent) => {
+      const session = snapshot?.recorderSession ?? snapshot?.graphSession;
+      if (event.observableId && session)
+        setObservable(observablePath(session, event.observableId));
+    },
     traceEpoch,
     captureChanges,
     setCaptureChanges,

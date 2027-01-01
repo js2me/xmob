@@ -37,6 +37,8 @@ Search matches methods, models, fields, reaction names, computed paths, recorded
 
 **Unlinked** opens Activity filtered to events without a recorded operation. Common examples include initial subscriptions, standalone writes and events whose parent fell out of the buffer. **Show all** restores the chronological stream. Follow an operation link to return to its details. Older development runtimes may lack field previews or causal links. Rebuild the inspected app with the updated `@xmob/core` to enable them.
 
+Click a field name or **Observable #310** in **Writes**, **Changes** or **Activity**. The inspector lists retained writes for that exact observable. Select a call to return to the operation. In development, you can also see current readers and the owning model or store when known. Expand a live box to inspect its value or use **Add to Watches**. The current value can differ from the recorded value. Production, collected objects and expired references show history only.
+
 ## Read a value, edit a field or call a method {#inspect-values-and-methods}
 
 - Expand **State** to browse the model’s own and inherited fields, including `symbol` keys, nested objects, arrays, `Map` and `Set`. The panel loads large branches 100 rows at a time. For deeper nesting, open the object in the console.

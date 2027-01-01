@@ -59,6 +59,14 @@ for (const mode of ['development', 'production']) {
           ),
         )
         .toEqual(['action', 'reaction', 'reaction', 'write', 'write']);
+      if (mode === 'production') {
+        await side.click('.event .observable-link');
+        await expect
+          .poll(() => side.text('.observable-dialog'))
+          .toContain('Recorded writes · 1');
+        expect(await side.text('.observable-dialog')).toContain('Production tracing');
+        expect(await side.exists('.observable-value')).toBe(false);
+      }
     },
   );
 }
@@ -287,6 +295,16 @@ test('Trace Explorer compares two calls and returns to the same selection from A
   expect(await side.text('.trace-detail')).toContain('currentUser');
   expect(await side.text('.trace-diff .different')).toContain('id01');
   expect(await side.exists('.trace-value')).toBe(false);
+  await side.click('.trace-block .observable-link');
+  await expect
+    .poll(() => side.text('.observable-dialog .trace-heading'))
+    .toContain('UserStore #');
+  await side.click('.observable-dialog .observable-link[aria-expanded=false]');
+  await expect
+    .poll(() => side.text('.observable-dialog [data-name=id] .field-value'))
+    .toBe('1');
+  await expect.poll(() => side.text('.observable-dialog .trace-diff')).toContain('id01');
+  await side.click('[aria-label="Close observable"]');
   await side.click('[aria-label="Pin operation"]');
   await page.locator('button').click();
   await expect.poll(() => side.text('.trace-new')).toContain('+1 new');
@@ -315,4 +333,55 @@ test('Trace Explorer compares two calls and returns to the same selection from A
   await side.click('[aria-label="Clear events"]');
   await expect.poll(count).toBe(0);
   expect(await side.exists('.trace-baseline')).toBe(false);
+});
+
+test('an anonymous legacy write opens the live box, its readers, history and a watch', async ({
+  page,
+}) => {
+  await loadApp(
+    page,
+    boxes +
+      `
+    const registry=globalThis[Symbol.for('@xmob/5')].devtools;
+    const trace=registry.trace;
+    delete registry.traceLinks;
+    registry.trace=function(...args) {
+      trace.apply(this,args);
+      if (args[0]==='write') delete registry.events.at(-1).observableId;
+    };
+    autorun(()=>a.get(), {name:'other'});
+    let n=0;
+    button.onclick=action(function updateResult(){a.set(++n);b.set(n+100)});
+  `,
+  );
+  const side = await openSidePanel(page);
+  await side.click('[data-tab="Trace Explorer"]');
+  await page.locator('button').click();
+  await side.click('.trace-summary');
+  await side.click('.trace-block .observable-link');
+  await expect.poll(() => side.text('.observable-value')).toBe('1');
+  expect(
+    await side.run(
+      "document.querySelector('.observable-value').getBoundingClientRect().height > 0",
+    ),
+  ).toBe(true);
+  expect(await side.text('.observable-dialog')).toContain('first');
+  expect(await side.text('.observable-dialog')).toContain('other');
+  expect(await side.text('.observable-dialog')).not.toContain('second');
+  await side.click('.observable-toolbar button');
+  await page.locator('button').click();
+  await expect.poll(() => side.text('.observable-value')).toBe('2');
+  await expect.poll(() => side.text('.observable-dialog')).toContain('Recorded writes · 2');
+  await side.click('.observable-dialog .trace-block button');
+  await expect.poll(() => side.exists('.observable-dialog')).toBe(false);
+  await side.click('[data-tab="Watches"]');
+  await expect.poll(() => side.text('.watch-value code:last-child')).toBe('2');
+  await page.locator('button').click();
+  await expect.poll(() => side.text('.watch-value code:last-child')).toBe('3');
+  await side.click('.watch .source');
+  await expect.poll(() => side.text('.observable-value')).toBe('3');
+  await side.click('[aria-label="Close observable"]');
+  await side.click('[data-tab="Activity"]');
+  await side.click('.event .observable-link');
+  await expect.poll(() => side.text('.observable-value')).toBe('103');
 });

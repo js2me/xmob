@@ -98,6 +98,7 @@ export function watchGraph(graph: object) {
     label: string,
     tentative = false,
     parentSeq?: number,
+    observableId?: number,
   ) {
     if (!activity.recording) return;
     flush();
@@ -110,6 +111,7 @@ export function watchGraph(graph: object) {
       pending: queue.length,
       parentSeq,
     };
+    if (observableId) event.observableId = observableId;
     if (kind === 'reaction') event.phase = 'queued';
     if (tentative) repeat = event;
     else {
@@ -164,7 +166,14 @@ export function watchGraph(graph: object) {
           )
             return;
         }
-        record('write', 'Observable #' + id(last), tentative, writeOwners.get(last));
+        const observableId = id(last);
+        record(
+          'write',
+          'Observable #' + observableId,
+          tentative,
+          writeOwners.get(last),
+          observableId,
+        );
       }
     } catch {
       // Ignore reflection errors without interrupting writes.

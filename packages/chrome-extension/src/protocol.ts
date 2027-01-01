@@ -55,7 +55,26 @@ export interface Section {
   rows: Row[];
 }
 
+export function observablePath(session: string, id: number) {
+  return '0/observable/' + session + '/' + id;
+}
+
+// Watches may point at a nested property within an inspected box.
+export function observableRoot(path: string) {
+  return path.startsWith('0/observable/') ? path.split('/').slice(0, 4).join('/') : undefined;
+}
+
+export interface ObservableInfo {
+  id: string;
+  row?: Row;
+  name?: string;
+  modelId?: number;
+  readers?: string[];
+  version?: number;
+}
+
 export interface Read {
+  observable?: string;
   kind: 'read';
   paused?: boolean;
   captureValues?: boolean;
@@ -91,6 +110,7 @@ export interface Result {
 }
 
 export interface Snapshot {
+  observable?: ObservableInfo;
   document: string;
   graph: string;
   connected: boolean;

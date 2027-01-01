@@ -1,8 +1,8 @@
 /// <reference lib="es2023.collection" />
 import type { DevModel, DevRegistry } from '../../core/src/devtools-protocol.js';
 import type { GraphActivity } from './graph-activity.js';
-import { actionDepthGetter } from './trace-recorder.js';
-import { bridgeKey } from './protocol.js';
+import { actionDepthGetter, findObservable } from './trace-recorder.js';
+import { bridgeKey, observableRoot, type ObservableInfo } from './protocol.js';
 import type {
   ComponentInfo,
   Operation,
@@ -13,6 +13,8 @@ import type {
   Snapshot,
 } from './protocol.js';
 import {
+  atomKind,
+  metadata,
   copyValue,
   errorText,
   hasMember,
@@ -147,6 +149,30 @@ function componentInfo(entry: DevModel, registry: DevRegistry, term?: string): C
   };
 }
 
+// Older registries sometimes report only "Observable". Resolve by exact
+// metadata identity, without evaluating fields or guessing from event timing.
+function locate(atom: Atom, entries: Map<number, DevModel>, registry: DevRegistry) {
+  function field(target: object, prefix: string) {
+    const fields = metadata(target);
+    if (!(fields instanceof Map)) return;
+    for (const [key, value] of Map.prototype.entries.call(fields)) {
+      if (value === atom && (typeof key === 'string' || typeof key === 'symbol'))
+        return prefix + String(key);
+    }
+  }
+  for (const [modelId, entry] of entries) {
+    const prefix = entry.name + ' #' + modelId + '.';
+    const name = field(entry.model, prefix) ?? field(entry.props, prefix + 'props.');
+    if (name) return { name, modelId };
+  }
+  for (const [id, store] of registry.stores) {
+    const target = store.ref.deref();
+    if (!target) continue;
+    const name = field(target, (store.name || preview(target)) + ' #' + id + '.');
+    if (name) return { name };
+  }
+}
+
 interface Handle {
   member: Member;
   row: Row;
@@ -209,6 +235,8 @@ function takeCall(registry: DevRegistry | undefined, id: string) {
 export class Inspector {
   private last?: { key: string; graph: object; request: Read };
   private nextIdentity = 0;
+  private nextReader = 0;
+  private readonly readerIds = new WeakMap<object, number>();
   private readonly session = Math.random().toString(36).slice(2);
   private evaluated = new Map<string, { source: string; value?: unknown; error?: string }>();
   private readonly localKeys = new WeakMap<WeakKey, string>();
@@ -491,13 +519,72 @@ export class Inspector {
       }
     }
     describeLinks(atoms);
+    const recorderSession = registry && this.identity(registry, registry);
+    const observable: ObservableInfo | undefined = request.observable
+      ? { id: request.observable }
+      : undefined;
+    if (registry && recorderSession && (observable || watch.size)) {
+      const prefix = '0/observable/' + recorderSession;
+      const paths = new Set([request.observable, ...request.watches.map(observableRoot)]);
+      for (const id of paths) {
+        if (!id?.startsWith(prefix + '/')) continue;
+        const number = Number(id.slice(prefix.length + 1));
+        const atom = findObservable(registry, number);
+        if (!atom) continue;
+        try {
+          const active = observable?.id === id ? observable : undefined;
+          if (active) {
+            active.version = atom.version;
+            active.readers = [];
+            for (const reader of atom.h?.keys() ?? atom.observers ?? []) {
+              const derived = reader.o && atoms.get(reader.o);
+              if (!this.readerIds.has(reader)) this.readerIds.set(reader, ++this.nextReader);
+              active.readers.push(
+                derived?.path ||
+                  reader.name ||
+                  (reader.o ? 'Computed' : 'Reaction') +
+                    ' · reader ' +
+                    this.readerIds.get(reader),
+              );
+            }
+            Object.assign(active, locate(atom, entries, registry));
+          }
+          // Only boxes have a directly readable value. Collection signals
+          // are metadata, and evaluating a computed would run app code.
+          if (atomKind(atom) !== 2) continue;
+          const get = Object.getOwnPropertyDescriptor(atom, 'get')?.value;
+          if (typeof get !== 'function') continue;
+          const [row] = inspect(
+            prefix,
+            [
+              {
+                key: number,
+                name: 'Observable #' + number,
+                kind: 'observable',
+                value: get.call(atom),
+              },
+            ],
+            new Set(),
+            undefined,
+            false,
+            '',
+            atom,
+            !!active,
+          );
+          if (active && row?.id === id) active.row = row;
+        } catch {
+          // A revoked proxy or disposed field can disappear between polls.
+        }
+      }
+    }
     for (const id of this.evaluated.keys())
       if (!visibleGetters.has(id)) this.evaluated.delete(id);
     return {
       document: this.document,
       connected,
       graphSession: this.activity?.session,
-      recorderSession: registry && this.identity(registry, registry),
+      recorderSession,
+      observable,
       traceLinks: registry?.traceLinks === true,
       captureValuesAvailable: registry?.traceDetails === true,
       captureValuesActive: registry?.captureValues === true,

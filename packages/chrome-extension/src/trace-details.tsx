@@ -17,6 +17,7 @@ import { IconButton, time } from './ui.js';
 const sections = ['Overview', 'Changes', 'Stack', 'Compare'] as const;
 export type Section = (typeof sections)[number];
 type Props = {
+  inspectWrite: (write: DevEvent) => void;
   op: OperationTrace;
   pinned?: OperationTrace;
   index: TraceIndex;
@@ -57,7 +58,7 @@ function display(text: string) {
 
 // Match by path, not position, so adding a property does not highlight
 // every subsequent line. Incomplete/truncated previews remain readable.
-function Difference({
+export function Difference({
   left,
   right,
   labels = ['Before', 'After'],
@@ -244,6 +245,18 @@ export function TraceDetails(props: Props) {
   const { op, pinned, index, section, sectionChange, focus, scroll, snapshot, copy, jump } =
     props;
   const { root } = op;
+  const writeName = (write: DevEvent) =>
+    write.observableId && (snapshot.recorderSession || snapshot.graphSession) ? (
+      <button
+        className="observable-link"
+        onClick={() => props.inspectWrite(write)}
+        title={'Inspect Observable #' + write.observableId}
+      >
+        {qualified(write)} <ArrowUpRight size={12} />
+      </button>
+    ) : (
+      <strong>{qualified(write)}</strong>
+    );
   const container = useRef<HTMLDivElement>(null);
   const canCompare = !!pinned && pinned !== op;
   const model = op.events.find((e) => !!modelKey(e));
@@ -361,7 +374,7 @@ export function TraceDetails(props: Props) {
                 >
                   <div className="trace-line">
                     <span className="kind write">write</span>
-                    <strong>{qualified(write)}</strong>
+                    {writeName(write)}
                     <small>#{write.seq}</small>
                     {write.readers !== undefined && <small>{write.readers} readers</small>}
                   </div>
@@ -406,7 +419,7 @@ export function TraceDetails(props: Props) {
             {op.writes.map((write) => (
               <div key={write.seq} className="trace-block">
                 <div className="trace-line">
-                  <strong>{qualified(write)}</strong>
+                  {writeName(write)}
                   <small>#{write.seq}</small>
                   <time>{time(write.at)}</time>
                 </div>

@@ -4,6 +4,7 @@ import { createDevTools } from '../packages/core/src/devtools.js';
 import { watchGraph } from '../packages/chrome-extension/src/graph-activity.js';
 import {
   bridgeKey,
+  observablePath,
   lease,
   type Read,
   type Request,
@@ -389,4 +390,62 @@ test('registry replacement changes recorder identity even at the same sequence',
   const events = read('a', 0).events;
   expect(events[0].endSeq).toBe(events[0].seq);
   expect(events[1].parentSeq).toBeUndefined();
+});
+
+test('v4 boxes are read on demand per panel, and a replaced recorder cannot resolve an old watch', async () => {
+  const graph = { n: 0, q: [], r: undefined };
+  const target = { ...graph, devtools: createDevTools(graph) };
+  const { read } = await install(target);
+  const send = Reflect.get(globalThis, bridge) as (request: Request) => Snapshot;
+  const first = read('a');
+  read('b');
+  const get = vi.fn(() => 42);
+  const box = {
+    [Symbol.for('@xmob/4/a')]: 2,
+    get,
+    version: 3,
+    observers: new Set([{ name: 'Header' }]),
+  };
+  const store = { [Symbol.for('@xmob/4/m')]: new Map([['count', box]]) };
+  target.devtools.stores.set(2, { name: 'Counter', ref: new WeakRef(store) });
+  target.devtools.trace('write', 'Observable', box);
+  const write = read('a', 0).events[0];
+  expect(get).not.toHaveBeenCalled();
+  const path = observablePath(first.recorderSession!, write.observableId!);
+  const inspect = () => send({ token: 'a', task: { ...task, observable: path } });
+  expect(inspect().observable).toMatchObject({
+    name: 'Counter #2.count',
+    row: { value: '42' },
+    readers: ['Header'],
+  });
+  expect(read('b', 0).observable).toBeUndefined();
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(send({ token: 'a', task: { ...task, watches: [path] } }).pins).toMatchObject([
+    { id: path, value: '42' },
+  ]);
+  target.devtools = createDevTools(graph);
+  read('a');
+  target.devtools.trace('write', 'Observable', box);
+  expect(inspect().observable?.row).toBeUndefined();
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
+test('a collection signal lists readers without executing a get accessor', async () => {
+  const graph = { n: 0, q: [], r: undefined };
+  const registry = createDevTools(graph);
+  const { read } = await install({ ...graph, devtools: registry });
+  const first = read('a');
+  const get = vi.fn();
+  const atom = Object.defineProperty(
+    { [Symbol.for('@xmob/5/a')]: 1, version: 1, h: new Map([[{ name: 'List' }, {}]]) },
+    'get',
+    { get },
+  );
+  registry.trace('write', 'Observable', atom);
+  const path = observablePath(first.recorderSession!, read('a', 0).events[0].observableId!);
+  const send = Reflect.get(globalThis, bridge) as (request: Request) => Snapshot;
+  const info = send({ token: 'a', task: { ...task, observable: path } }).observable;
+  expect(info?.readers).toEqual(['List']);
+  expect(info?.row).toBeUndefined();
+  expect(get).not.toHaveBeenCalled();
 });

@@ -29,6 +29,8 @@ En développement avec une version à jour de `@xmob/core`, activez **Capture ar
 
 Dans **Overview**, sélectionnez une réaction et suivez les liens **From** vers les écritures, y compris celles qui passent par une valeur calculée. **notified** indique une notification et **effect** le début de l’effet. Aucun des deux ne confirme un rendu. **Unlinked** affiche les événements sans opération connue dans Activity. **Show all** retire le filtre.
 
+Cliquez sur un champ ou sur **Observable #310** dans **Writes**, **Changes** ou **Activity** pour retrouver les écritures conservées et leurs appels. En développement, consultez les abonnés actuels et le modèle ou store identifié. Dépliez la valeur actuelle ou choisissez **Add to Watches**. En production ou si la référence a expiré, seul l’historique reste disponible.
+
 ## Lire une valeur, modifier un champ ou appeler une méthode {#inspect-values-and-methods}
 
 - Dépliez **State** pour explorer les champs propres et hérités du modèle, y compris les clés de type symbole, les objets imbriqués, les tableaux, les Map et les Set. Le panneau charge les grandes branches par lots de 100 lignes. Pour aller plus en profondeur, ouvrez l’objet dans la console.
