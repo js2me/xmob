@@ -39,8 +39,10 @@ By default, `autorun` calls `view` immediately. Inside an action or transaction,
 | `delay`          | Wait this many milliseconds before each run, including the first. Defaults to `0`.                                        |
 | `scheduler(run)` | Call `run` when you’re ready. A custom `scheduler` overrides `delay`.                                                     |
 | `signal`         | An abort stops the subscription. An already aborted signal prevents the first run.                                        |
-| `onError(error)` | Handles synchronous errors. Without a handler, xmob stops the subscription and rethrows the error.                        |
+| `onError(error)` | Handles synchronous errors in `view` in place of the default log.                                                         |
 | `manualCleanup`  | Set to `true` to stop the subscription yourself when the injector goes away. Deferred activation and `signal` still work. |
+
+Without `onError`, xmob [logs a synchronous error in `view`](/errors/12.md) and keeps watching the values read before the exception. When one changes, `view` runs again, even if the first run failed. In production the log contains only the link to the error guide.
 
 ## Cleanup between runs {#cleanup-example}
 

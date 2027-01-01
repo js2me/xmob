@@ -395,9 +395,16 @@ test('a child committing first rolls back a failing parent startup and leaves it
   class Parent {
     constructor() {
       autorun(({ onCleanup: cleanup }) => cleanup(stopped));
-      autorun(() => {
-        throw new Error('activation');
-      });
+      autorun(
+        () => {
+          throw new Error('activation');
+        },
+        {
+          onError(error) {
+            throw error;
+          },
+        },
+      );
     }
   }
   class Child {

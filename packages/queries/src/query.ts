@@ -52,7 +52,13 @@ export class QueryView<T, E> implements Query<T, E> {
         }
         runInAction(() => this.bind(next));
       },
-      { manualCleanup: true },
+      {
+        manualCleanup: true,
+        // Invalid static options must still fail synchronously at construction.
+        onError(error) {
+          throw error;
+        },
+      },
     );
     constructing = false;
     const unregister = this.owner?.onDestroy(() => this.destroy());

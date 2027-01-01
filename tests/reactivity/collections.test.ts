@@ -1,4 +1,4 @@
-import { computed, isObservable, observable, runInAction } from '@xmob/core';
+import { autorun, computed, getAtom, isObservable, observable, runInAction } from '@xmob/core';
 import { expect, test, vi } from 'vitest';
 import { record } from './record';
 
@@ -286,4 +286,45 @@ test('one edit in a table invalidates only its row, even across a full reorder',
   expect(reads).toEqual([33]);
   expect(rows[33].values).toEqual([66, -2]);
   expect([...table.keys()][0]).toBe(99);
+});
+
+test.each([false, true])(
+  'deleting an entry on first read keeps membership (explicit atom %s)',
+  (explicit) => {
+    const rows = observable.map({ x: 1 });
+    const seen: Array<number | undefined> = [];
+    const stop = autorun(() => {
+      seen.push(rows.get('x'));
+      if (seen.length === 1) {
+        if (explicit) getAtom(rows, 'x');
+        rows.delete('x');
+      }
+    });
+    try {
+      rows.set('x', 2);
+      rows.set('x', 3);
+      expect(seen).toEqual([1, 2, 3]);
+    } finally {
+      stop();
+    }
+  },
+);
+
+test('a missing key inserted on first read tracks membership until read again', () => {
+  const rows = observable.map<string, number>();
+  const seen: Array<number | undefined> = [];
+  const stop = autorun(() => {
+    seen.push(rows.get('x'));
+    if (seen.length === 1) rows.set('x', 1);
+  });
+  try {
+    rows.set('x', 2);
+    expect(seen).toEqual([undefined]);
+    rows.delete('x');
+    rows.set('x', 3);
+    rows.set('x', 4);
+    expect(seen).toEqual([undefined, undefined, 3, 4]);
+  } finally {
+    stop();
+  }
 });

@@ -37,7 +37,7 @@ async function production(page: Page) {
 
 function state(page: Page) {
   return page.evaluate((key) => {
-    const graph = Reflect.get(globalThis, Symbol.for('@xmob/4'));
+    const graph = Reflect.get(globalThis, Symbol.for('@xmob/5'));
     return {
       bridge: Object.hasOwn(globalThis, Symbol.for(key)),
       depth: !!Object.getOwnPropertyDescriptor(graph, 'n')?.get,
@@ -239,12 +239,12 @@ test('Activity drops a development filter when the page switches to a production
   await expect.poll(() => side.run(filter + '.value')).toBe('mount');
 
   // Swap the graph without navigating. The existing Timeline stays mounted.
-  await page.evaluate(() => Reflect.set(globalThis, Symbol.for('@xmob/4'), { n: 0, q: [] }));
+  await page.evaluate(() => Reflect.set(globalThis, Symbol.for('@xmob/5'), { n: 0, q: [] }));
   await expect.poll(() => state(page)).toEqual(live);
   await expect.poll(() => side.exists('.graph-note')).toBe(true);
   await expect.poll(() => side.run(filter + '.value')).toBe('all');
   await page.evaluate(() => {
-    const graph = Reflect.get(globalThis, Symbol.for('@xmob/4'));
+    const graph = Reflect.get(globalThis, Symbol.for('@xmob/5'));
     graph.n++;
     graph.n--;
   });
@@ -272,7 +272,7 @@ test.describe('abrupt DevTools teardown with the inspected clock paused', () => 
       await closeDevTools(page);
       if (mode === 'development') {
         const sequence = () =>
-          page.evaluate(() => Reflect.get(globalThis, Symbol.for('@xmob/4')).devtools.sequence);
+          page.evaluate(() => Reflect.get(globalThis, Symbol.for('@xmob/5')).devtools.sequence);
         const before = await sequence();
         await page.locator('button').click();
         await expect(page.locator('button')).toHaveAttribute('aria-pressed', 'true');

@@ -1,4 +1,4 @@
-import { computed, observable, onBecomeUnobserved, runInAction } from '@xmob/core';
+import { Reaction, computed, observable, onBecomeUnobserved, runInAction } from '@xmob/core';
 import { expect, test, vi } from 'vitest';
 import { record } from './record';
 
@@ -224,3 +224,28 @@ test('a replaced row is not evaluated after it has left a computed list', () => 
   ]);
   expect(reads).toEqual(['a', 'b', 'b', 'c']);
 });
+
+test.each([true, false])(
+  'nested readers are notified in commit order (outer re-reads %s)',
+  (again) => {
+    const box = observable.box(0);
+    const seen: string[] = [];
+    const inner = new Reaction('inner', () => seen.push('inner'));
+    const outer = new Reaction('outer', () => {
+      seen.push('outer');
+      inner.dispose();
+    });
+    try {
+      outer.track(() => {
+        box.get();
+        inner.track(() => box.get());
+        if (again) box.get();
+      });
+      box.set(1);
+      expect(seen).toEqual(['inner', 'outer']);
+    } finally {
+      inner.dispose();
+      outer.dispose();
+    }
+  },
+);

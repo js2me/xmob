@@ -84,10 +84,10 @@ export function createModel<P extends object, M extends object>(
   renderer?: Renderer,
 ): ModelScope<P, M> {
   const injector = new Injector(undefined, options.injector, options.deferred);
-  const props: P = createRecord(Object.prototype);
+  const props: P = createRecord({});
   // Keep lazy children unevaluated until entering the model scope.
-  const children = Object.getOwnPropertyDescriptor(initial, 'children');
-  if (children?.get) defineProperty(props, 'children', { get: children.get });
+  const children = Object.getOwnPropertyDescriptor(initial, 'children')?.get;
+  if (children) defineProperty(props, 'children', { get: children });
 
   function update(next: P) {
     if (injector.destroyed) return;
@@ -96,8 +96,7 @@ export function createModel<P extends object, M extends object>(
         if (!hasOwn(next, key)) Reflect.deleteProperty(props, key);
       }
       for (const key of Object.keys(next)) {
-        if (key !== 'children' || !children?.get)
-          Reflect.set(props, key, Reflect.get(next, key));
+        if (key !== 'children' || !children) Reflect.set(props, key, next[key as keyof P]);
       }
     });
   }

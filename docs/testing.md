@@ -102,7 +102,9 @@ If a log says [`xmob 3`](errors/3.md), a computed getter tried to read itself. F
 
 Development builds print the full message with the same URL. Production builds print just `xmob` and the number above the URL and skip [`enforceActions` warnings](actions.md#check-action-boundaries). Vite and other browser bundlers select the mode through `process.env.NODE_ENV`. A direct import in a browser without a global `process` uses production mode.
 
-Both builds preserve errors from your code and the messages `WHEN_ABORTED`, `WHEN_CANCELLED`, `WHEN_TIMEOUT` and `FLOW_CANCELLED`.
+For [an uncaught exception in `autorun`](errors/12.md), production logs only the URL. In development, the console shows the subscription name and the original exception. Pass `onError` to receive that exception in either build.
+
+Both builds preserve the messages `WHEN_ABORTED`, `WHEN_CANCELLED`, `WHEN_TIMEOUT` and `FLOW_CANCELLED`.
 
 ## Compare updates in xmob and MobX {#compare-reactivity-with-mobx}
 
@@ -114,6 +116,23 @@ An `autorun` can print the correct total even if the getter ran twice. The [reac
 The same command compares values, getter calls and `autorun` histories across 100 [generated dependency graphs](../scripts/mobx/graphs.mjs). Half the graphs use only boxes. The rest also read object fields, array indices, map keys and set membership. To try more graphs, run `node scripts/mobx/graphs.mjs 5000` after the build. Use `pnpm compare:mobx` for a separate [report of known differences](../scripts/mobx/differences.mjs). Its probes show where the runtimes still disagree.
 
 CI runs `pnpm check` and `pnpm test:mobx`. Put tests that rely on xmob-only features outside `tests/reactivity`.
+
+### Known differences {#known-differences}
+
+These are the results of the ten examples in `pnpm compare:mobx` for MobX 6.16.1 and 7.1.11. Counts and sequences refer to those examples.
+
+| Behavior                                                                             | xmob                       | MobX 6 / 7                 |
+| ------------------------------------------------------------------------------------ | -------------------------- | -------------------------- |
+| Incoming value passed to `equals` on a deep box write                                | Original object            | Observable copy            |
+| Getter calls when a branch reorders computed dependencies                            | 2                          | 1                          |
+| Calls when a computed setter invokes itself once                                     | 2                          | 1                          |
+| Structural comparison of maps with separate, equal object keys                       | `false`                    | `true`                     |
+| Stable references to `push` and `shift` on the same array                            | `false`                    | `true`                     |
+| States seen by `autorun` during `[1, 2].fill(3)`                                     | `[1, 2] → [3, 3]`          | `[1, 2] → [3, 2] → [3, 3]` |
+| `sort()` and `reverse()` inside an observed computed getter                          | Allowed                    | Throw                      |
+| Runs including the initial read after `splice` and `sort` leave the values unchanged | 1                          | 3                          |
+| `Number(box)` and `String(total)` for a box holding `2` and a computed triple        | `NaN`, `"[object Object]"` | `2`, `"6"`                 |
+| `toJS` copies enumerable symbol keys                                                 | `false`                    | `true`                     |
 
 ## Measure the cost of an update {#compare-runtime-performance}
 
@@ -136,6 +155,8 @@ The benchmarks also cover direct `computed` reads with and without `keepAlive`, 
 
 Each reaction records which sources it reads and their versions. Repeated reads of the same source share one subscription, even when other reads occur in between. Reading the same sources in reverse order reuses the subscriptions. Summing a list still visits every item.
 
+For a reaction with `d` previous dependencies and `r` reads in the current run, updating its subscriptions takes `O(d + r)` time on average. Each read marks a link. At the end of the run xmob removes unused links in a single pass. This estimate excludes the work of getters and callbacks.
+
 The 45 cases include 38 core operations and seven application workloads. In the selection test, 1,000 rows each have a computed flag. Only the old and new selections should trigger their subscribers. The scrolling test moves a 20-row window by one row and sums the visible IDs. It does no layout or rendering.
 
 The timer covers the operation named in each row. For example, starting and stopping an `autorun` includes both its first read of ten boxes and disposal. The runner prepares the inputs before timing and checks the result and subscriber counts after each batch. In the `reaction` test, the expression runs on every write and the effect runs on every tenth write.
@@ -144,59 +165,67 @@ Compare results from the same run on an idle machine. Repeat the run if the numb
 
 ### Results from one run {#example-results}
 
-We ran the local xmob build (graph protocol 4), MobX 6.16.1 and MobX 7.1.11 on Linux with an Intel Core i9-10900. Node.js 24.15.0 and headless Chrome 158.0.8127.107 both use V8. Each cell gives the median time in nanoseconds for one operation, including synchronous reactions. Other processes were using the CPU during these runs. Small differences can be due to background load.
+We ran the local xmob build (graph protocol 5), MobX 6.16.1 and MobX 7.1.11 on Linux with an Intel Core i9-10900. Node.js 24.15.0 and headless Chrome 158.0.8127.107 both use V8. Each cell gives the median time in nanoseconds for one operation, including synchronous reactions. Other processes were using the CPU during these runs. Small differences can be due to background load.
 
 | Operation                                               | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
 | ------------------------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
-| Create a store and read one field                       |     1,746 |       1,881 |       2,170 |       1,288 |         1,403 |         1,333 |
-| Increment without subscribers                           |       174 |         277 |         261 |         139 |           233 |           168 |
-| Increment with one `autorun`                            |       425 |         615 |         525 |         311 |           452 |           369 |
-| Increment with `computed` and `autorun`                 |       666 |       1,012 |         832 |         501 |           689 |           598 |
-| Increment with 100 subscribers                          |    16,833 |      27,095 |      18,498 |      14,118 |        20,534 |        15,181 |
-| Batch 20 box writes                                     |       310 |       1,050 |         487 |         297 |           884 |           345 |
-| Update one of 100 map keys                              |       299 |         561 |         384 |         305 |           429 |           350 |
-| Recompute the sum of 100 items                          |     1,071 |       2,262 |       1,994 |         841 |         1,736 |         1,625 |
-| Update a `Set` and filter 100 strings                   |     1,952 |       2,478 |       2,263 |       1,565 |         1,748 |         1,711 |
-| Map 100 items                                           |     1,264 |       2,174 |       1,877 |       1,119 |         1,723 |         1,580 |
-| Filter 100 items                                        |     1,846 |       2,867 |       2,485 |       1,494 |         2,335 |         2,216 |
-| Use `find` to match item 100                            |     1,577 |       2,725 |       2,164 |       1,333 |         2,058 |         1,918 |
-| Run `forEach` on 100 items                              |     1,632 |       2,647 |       2,262 |       1,401 |         2,153 |         2,112 |
-| Update one field and sum `price` across 100 objects     |     9,227 |      12,340 |      12,275 |       6,948 |         9,495 |        10,280 |
-| Read 100 boxes in one `autorun`                         |     1,982 |       3,301 |       3,327 |       1,820 |         2,852 |         3,176 |
-| Read 1,000 boxes in one `autorun`                       |    17,988 |      29,177 |      30,582 |      17,759 |        25,903 |        28,210 |
-| Read `computed` without subscribers                     |        26 |          91 |          67 |          16 |            73 |            64 |
-| Read the sum of 100 boxes without subscribers           |       531 |       3,146 |       2,440 |         470 |         3,371 |         2,343 |
-| Read `computed` with `keepAlive`                        |         6 |          14 |           8 |           7 |            13 |             9 |
-| Reverse the order of 100 box reads                      |     2,040 |       3,509 |       3,490 |       2,057 |         2,982 |         3,302 |
-| Read the same box after each of 100 reads               |     2,832 |       4,217 |       4,385 |       2,816 |         3,665 |         3,850 |
-| Replace 100 array items                                 |     1,078 |       3,925 |       2,143 |         863 |         3,563 |         1,918 |
-| Run `push` and `shift` on 100 items                     |       944 |       1,860 |       1,109 |         797 |         1,389 |           862 |
-| Change an item and run `findLastIndex` on 100 items     |     2,144 |       2,575 |       2,186 |       1,907 |         2,339 |         1,899 |
-| Change an item and run `findIndex` on 100 items         |     1,625 |       2,598 |       2,219 |       1,406 |         2,414 |         1,976 |
-| Change an item and run `findLast` on 100 items          |     2,121 |       2,828 |       2,248 |       1,936 |         2,119 |         1,935 |
-| Change an item and run `some` on 100 items              |     1,558 |       2,809 |       2,260 |       1,371 |         2,141 |         1,932 |
-| Change an item and run `every` on 100 items             |     1,613 |       2,627 |       2,167 |       1,443 |         2,165 |         2,072 |
-| Change one value and sum 100 entries via `Map.values()` |       778 |      10,895 |      10,632 |         774 |         9,194 |         9,227 |
-| Structurally compare two equal 100-entry maps           |     3,552 |      25,144 |      22,842 |       3,886 |        21,977 |        20,544 |
-| Update a chain of 20 `computed` values                  |     3,625 |       6,402 |       4,789 |       3,680 |         5,349 |         4,451 |
-| Update 32 `computed` branches and sum their values      |     7,496 |      10,147 |       7,399 |       7,531 |         8,162 |         6,750 |
-| Switch between two groups of 100 boxes                  |    33,219 |      14,094 |      15,134 |      28,764 |        13,685 |        13,757 |
-| Run a `reaction` effect on every tenth write            |       214 |         440 |         317 |         195 |           361 |           275 |
-| Start and stop an `autorun` that reads 10 boxes         |     4,308 |       1,863 |       1,890 |       3,050 |         1,600 |         1,641 |
-| Add or delete one observed `Map` key                    |       640 |       1,199 |         936 |         521 |           991 |           752 |
-| Create a deep observable array of 100 objects           |   227,228 |     337,039 |     194,176 |     168,267 |       222,007 |       133,676 |
-| Create a shallow observable array of 100 objects        |     1,237 |       2,712 |       2,127 |       1,206 |         2,332 |         1,996 |
-| Recalculate the total and discount for 100 cart items   |    17,806 |      26,438 |      24,434 |      15,304 |        19,498 |        18,660 |
-| Change the search term and filter 1,000 products        |   124,749 |     149,915 |     152,524 |     104,616 |       132,371 |       129,506 |
-| Change the selected row among 1,000 rows                |   223,034 |     335,436 |     234,954 |     172,564 |       244,188 |       209,278 |
-| Shift a 20-row window over 1,000 rows                   |     8,363 |       3,901 |       3,342 |       6,521 |         2,959 |         2,691 |
-| Edit one field and validate a 20-field form             |     6,147 |       6,077 |       4,352 |       5,421 |         4,761 |         3,834 |
-| Update 20 of 1,000 quotes in one action                 |     6,558 |      12,181 |       6,798 |       5,377 |         9,027 |         6,311 |
-| Take a `toJS` snapshot of 100 nested records            |   757,956 |     276,294 |     266,473 |     468,336 |       205,684 |       223,820 |
+| Create a store and read one field                       |     1,653 |       1,963 |       1,735 |       1,065 |         1,332 |         1,234 |
+| Increment without subscribers                           |       180 |         281 |         215 |         121 |           217 |           152 |
+| Increment with one `autorun`                            |       298 |         584 |         444 |         217 |           414 |           337 |
+| Increment with `computed` and `autorun`                 |       490 |       1,000 |         709 |         361 |           665 |           540 |
+| Increment with 100 subscribers                          |    13,583 |      27,440 |      18,095 |       9,749 |        19,401 |        14,377 |
+| Batch 20 box writes                                     |       223 |         952 |         471 |         178 |           862 |           311 |
+| Update one of 100 map keys                              |       244 |         505 |         382 |         209 |           419 |           323 |
+| Recompute the sum of 100 items                          |     1,002 |       2,163 |       1,870 |         731 |         1,606 |         1,528 |
+| Update a `Set` and filter 100 strings                   |     1,873 |       2,469 |       2,127 |       1,378 |         1,630 |         1,613 |
+| Map 100 items                                           |     1,167 |       2,112 |       1,738 |       1,034 |         1,586 |         1,498 |
+| Filter 100 items                                        |     1,757 |       2,801 |       2,429 |       1,350 |         2,243 |         2,071 |
+| Use `find` to match item 100                            |     1,541 |       2,445 |       2,114 |       1,142 |         1,924 |         1,844 |
+| Run `forEach` on 100 items                              |     1,539 |       2,528 |       2,207 |       1,275 |         2,054 |         1,943 |
+| Update one field and sum `price` across 100 objects     |     6,678 |      11,464 |      12,003 |       5,712 |         8,939 |         9,137 |
+| Read 100 boxes in one `autorun`                         |     1,080 |       3,073 |       3,127 |       1,008 |         2,810 |         3,000 |
+| Read 1,000 boxes in one `autorun`                       |    12,481 |      27,075 |      28,509 |      10,421 |        24,487 |        27,060 |
+| Read `computed` without subscribers                     |        23 |          82 |          60 |          16 |            70 |            59 |
+| Read the sum of 100 boxes without subscribers           |       389 |       2,849 |       2,269 |         331 |         3,108 |         2,158 |
+| Read `computed` with `keepAlive`                        |         6 |          14 |           8 |           6 |            12 |             9 |
+| Reverse the order of 100 box reads                      |     1,254 |       3,264 |       3,249 |       1,148 |         2,827 |         3,047 |
+| Read the same box after each of 100 reads               |     1,667 |       3,945 |       4,167 |       1,671 |         3,454 |         3,513 |
+| Replace 100 array items                                 |     1,463 |       3,845 |       2,118 |         762 |         3,325 |         1,778 |
+| Run `push` and `shift` on 100 items                     |       834 |       1,762 |       1,074 |         596 |         1,217 |           813 |
+| Change an item and run `findLastIndex` on 100 items     |     1,687 |       2,587 |       2,157 |       1,286 |         1,974 |         1,788 |
+| Change an item and run `findIndex` on 100 items         |     1,513 |       2,619 |       2,118 |       1,148 |         1,975 |         1,845 |
+| Change an item and run `findLast` on 100 items          |     1,666 |       2,617 |       2,159 |       1,319 |         1,951 |         1,857 |
+| Change an item and run `some` on 100 items              |     1,468 |       2,536 |       2,110 |       1,150 |         1,953 |         1,789 |
+| Change an item and run `every` on 100 items             |     1,544 |       2,532 |       2,145 |       1,207 |         1,963 |         1,943 |
+| Change one value and sum 100 entries via `Map.values()` |       648 |      10,182 |      10,177 |         538 |         8,389 |         8,493 |
+| Structurally compare two equal 100-entry maps           |     3,527 |      21,451 |      22,062 |       3,473 |        19,850 |        19,505 |
+| Update a chain of 20 `computed` values                  |     2,875 |       6,587 |       4,545 |       2,474 |         4,800 |         4,098 |
+| Update 32 `computed` branches and sum their values      |     5,042 |       9,552 |       7,265 |       4,347 |         7,478 |         6,412 |
+| Switch between two groups of 100 boxes                  |     9,372 |      13,780 |      14,263 |       7,948 |        12,114 |        12,878 |
+| Run a `reaction` effect on every tenth write            |       121 |         408 |         306 |         106 |           328 |           254 |
+| Start and stop an `autorun` that reads 10 boxes         |     1,180 |       1,781 |       1,791 |       1,096 |         1,528 |         1,563 |
+| Add or delete one observed `Map` key                    |       614 |       1,124 |         958 |         482 |           823 |           724 |
+| Create a deep observable array of 100 objects           |   147,983 |     251,258 |     196,744 |      97,790 |       194,399 |       129,029 |
+| Create a shallow observable array of 100 objects        |     1,354 |       2,340 |       2,122 |       1,241 |         2,050 |         1,875 |
+| Recalculate the total and discount for 100 cart items   |    13,192 |      23,817 |      23,435 |      11,448 |        17,536 |        17,673 |
+| Change the search term and filter 1,000 products        |   115,611 |     141,340 |     147,128 |      83,908 |       119,675 |       122,328 |
+| Change the selected row among 1,000 rows                |   173,214 |     281,516 |     236,077 |     124,630 |       230,107 |       199,500 |
+| Shift a 20-row window over 1,000 rows                   |     2,007 |       3,602 |       3,249 |       1,593 |         2,622 |         2,550 |
+| Edit one field and validate a 20-field form             |     2,705 |       5,757 |       4,107 |       2,313 |         4,017 |         3,490 |
+| Update 20 of 1,000 quotes in one action                 |     5,573 |       9,862 |       6,630 |       4,702 |         8,173 |         5,801 |
+| Take a `toJS` snapshot of 100 nested records            |   201,762 |     236,149 |     247,283 |     140,345 |       187,034 |       199,038 |
 
-In this run, xmob recorded a lower median time than MobX 7.1.11 in 38 of 45 cases in Node.js and 36 of 45 in Chrome.
+In this run, xmob had a lower median time than both MobX 6.16.1 and MobX 7.1.11 in all 45 cases in Node.js and all 45 in Chrome.
+
+A second run on the same build confirmed all 45 results in both environments. For each case, divide the faster MobX time by the xmob time. The geometric mean of those ratios was 1.73× in Node.js and 1.81× in Chrome for the table above, then 1.78× and 1.82× in the second run.
 
 The array benchmark replaces 100 items. A separate compatibility test checks that `replace()` accepts 150,000 items and returns the previous values.
+
+## Measure the core bundle {#bundle-size}
+
+All 65 exports of `@xmob/core`, including dependency injection, take **7,994 bytes** after gzip compression. The limit is **8 KB (8,000 bytes)**. This measurement excludes framework adapters.
+
+Run `pnpm build` and then `pnpm size` from the repository root. The [size check](../scripts/size.mjs) bundles and minifies the code as ES2022 ESM with esbuild, then compresses it with gzip at level 9.
 
 ## Check your changes locally {#check-the-repository}
 

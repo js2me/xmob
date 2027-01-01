@@ -444,18 +444,21 @@ test('a late method result cannot overwrite a newer call on the same panel', asy
   }
 });
 
-test('graph-only pages are read-only and show readable labels for compact keys', () => {
-  const panel = new Inspector('test');
-  const snapshot = panel.read(
-    '@xmob/4',
-    { n: 1, q: [{}] },
-    { kind: 'read', limits: {}, expanded: [], watches: [] },
-  );
-  expect(snapshot.connected).toBe(false);
-  expect(field(snapshot.runtime, 'pendingReactions').value).toBe('Array(1)');
-  expect(field(snapshot.runtime, 'actions').value).toBe('1');
-  expect(panel.execute({ kind: 'set', id: '0/runtime/n', input: '2' }).error).toBe(true);
-});
+test.each(['@xmob/4', '@xmob/5'])(
+  'graph-only pages show read-only runtime labels for %s',
+  (protocol) => {
+    const panel = new Inspector('test');
+    const snapshot = panel.read(
+      protocol,
+      { n: 1, q: [{}] },
+      { kind: 'read', limits: {}, expanded: [], watches: [] },
+    );
+    expect(snapshot.connected).toBe(false);
+    expect(field(snapshot.runtime, 'pendingReactions').value).toBe('Array(1)');
+    expect(field(snapshot.runtime, 'actions').value).toBe('1');
+    expect(panel.execute({ kind: 'set', id: '0/runtime/n', input: '2' }).error).toBe(true);
+  },
+);
 
 test('replacing the edited object invalidates an open editor even when its text is identical', () => {
   const scope = createModel(

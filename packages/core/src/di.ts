@@ -141,13 +141,6 @@ export class Injector implements Disposable {
     }
   }
 
-  /** @internal Register a fallback without resolving it.
-   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#model)
-   */
-  [ScopeKey.Register]<T>(token: Token<T>, register: Type<T>) {
-    (this.get as Lookup)(token, {}, null, register);
-  }
-
   get<T>(token: Token<T>, options?: InjectOptions & { optional?: false }): T;
   get<T>(token: Token<T>, options?: InjectOptions): T | null;
   get<T>(

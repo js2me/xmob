@@ -39,8 +39,10 @@ Par défaut, `autorun` s’exécute de façon synchrone à la fin du groupe de m
 | `delay`          | Délai en millisecondes avant l’exécution. Par défaut, `0`.                                                            |
 | `scheduler(run)` | Appelez `run` au moment voulu. Cette option fait ignorer `delay`.                                                     |
 | `signal`         | L’annulation arrête l’abonnement. Un signal déjà annulé empêche la première exécution.                                |
-| `onError(error)` | Traite les erreurs synchrones. Sans gestionnaire, xmob arrête l’abonnement et relance l’exception.                    |
+| `onError(error)` | Traite les erreurs synchrones de `view` à la place de la journalisation par défaut.                                   |
 | `manualCleanup`  | Avec `true`, vous gérez l’arrêt à la destruction de l’injecteur. L’activation différée et `signal` restent effectifs. |
+
+Sans `onError`, xmob [signale une erreur synchrone dans `view`](/fr/errors/12.md) et continue de suivre les valeurs lues avant l’exception. Dès que l’une d’elles change, `view` s’exécute à nouveau, même si la première exécution a échoué. En production, la console affiche uniquement le lien vers la fiche d’erreur.
 
 ## Nettoyage avant la prochaine exécution {#cleanup-example}
 

@@ -34,6 +34,8 @@ stop();
 
 通常、xmob は購読の作成時に `expression` をすぐに呼びます。アクションやトランザクションの中では、一番外側のブロックが終わるまで初回の呼び出しを遅らせます。たとえば `runInAction` から呼んだ `transaction` の中で購読を作成すると、`runInAction` の終了時に `expression` が実行されます。`delay` と `scheduler` が影響するのは 2 回目以降です。
 
+`onError` を指定しない場合、`expression` または `effect` で同期例外が発生すると、この `reaction` は停止し、例外が呼び出し元に伝わります。
+
 ## 個別フィールドの追跡 {#select-individual-fields}
 
 `() => state.user` はオブジェクトの置き換えを追跡します。各フィールドの変更も追跡するには、式の中でそのフィールドを読みます。配列で返す場合は `comparer.shallow` で要素を比較します。

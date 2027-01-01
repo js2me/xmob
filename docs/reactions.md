@@ -140,4 +140,6 @@ Subscriptions created in a component model or one of its services wait until mou
 
 With no injector, call the returned stop function or pass an `AbortSignal`. You can take over cleanup inside an injector with `manualCleanup: true`. The signal and the wait for mount still apply.
 
-An unhandled error stops that subscription. Other reactions in the queue still run. If a reaction keeps changing a field it reads, you can hit [xmob 2](errors/2.md). Check whether a getter could calculate the value directly.
+Without `onError`, [`autorun` logs a synchronous exception in its callback](errors/12.md) and keeps watching the values read before it failed. An unhandled exception in `reaction` stops that subscription and propagates to the caller. Other reactions in the queue still run.
+
+If a reaction keeps changing a field it reads, you can hit [xmob 2](errors/2.md). Check whether a getter could calculate the value directly.

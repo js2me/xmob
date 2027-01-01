@@ -1,5 +1,5 @@
 import { isArray } from './compare.js';
-import { isObservable, lookup } from './metadata.js';
+import { FieldKey, lookup } from './metadata.js';
 import type { IComputedValue } from './computed.js';
 import { Atom, isAtom, runInAction } from './graph.js';
 import { AtomKey, GraphKey, state, defineProperty } from './shared.js';
@@ -7,7 +7,7 @@ import { AtomKey, GraphKey, state, defineProperty } from './shared.js';
 // Only non-proxied observable objects need explicit enumeration tracking.
 function observeKeys<T>(target: T): T {
   const fields = state[GraphKey.Active] && lookup(target);
-  if (fields && !fields.proxy) (fields.root ??= new Atom())[AtomKey.Read]();
+  if (fields && !fields[FieldKey.Target]) (fields.root ??= new Atom())[AtomKey.Read]();
   return target;
 }
 
@@ -69,30 +69,40 @@ export function toJS<T>(value: T): T;
 export function toJS<T>(value: T): T {
   const seen = new Map();
   const copy = (item: any): any => {
-    if (!isObservable(item)) return item;
-    if (isAtom(item) && item.get) return copy(item.get());
+    const fields = lookup(item);
+    const source = fields && fields[FieldKey.View] === item ? fields[FieldKey.Target] : item;
+    if (isAtom(source)) {
+      if (item.get) return copy(item.get());
+    } else if (!fields) return item;
     if (seen.get(item)) return seen.get(item);
     const result: any =
-      item instanceof Set
+      source instanceof Set
         ? new Set()
-        : item instanceof Map
+        : source instanceof Map
           ? new Map()
-          : isArray(item)
+          : isArray(source)
             ? Array(item.length)
             : {};
     seen.set(item, result);
-    for (const [k, v] of isArray(item) ? Object.entries(item) : entries(item)) {
-      if (item instanceof Set) result.add(copy(v));
-      else if (item instanceof Map) result.set(k, copy(v));
-      else {
-        // Avoid invoking inherited setters such as __proto__.
-        defineProperty(result, k as PropertyKey, {
-          value: copy(v),
+    // Snapshot sibling values before descending. A prototype trap can replace a
+    // descriptor during instanceof, so check the proxy again after those calls.
+    const pairs: [any, unknown][] =
+      isArray(item) || (!state[GraphKey.Active] && fields?.[FieldKey.View] === item)
+        ? Object.entries(source)
+        : entries(item);
+    for (const [key, v] of pairs) {
+      const value = copy(v);
+      if (result instanceof Set) result.add(value);
+      else if (result instanceof Map) result.set(key, value);
+      else if (!(key in result)) result[key] = value;
+      else
+        // Bypass inherited setters, including __proto__.
+        defineProperty(result, key, {
+          value,
           writable: true,
           configurable: true,
           enumerable: true,
         });
-      }
     }
     return result;
   };

@@ -55,7 +55,7 @@ export const preferences = new Preferences();
 
 Le registre de développement utilise des références faibles et retire le modèle dès la destruction de sa portée.
 
-En production, **Runtime and Activity available** indique que l’extension peut observer le graphe `@xmob/4` sans recompiler l’application. **Activity** affiche le début des actions, les écritures sur les valeurs ayant des abonnés et la mise en file des réactions. Une réaction en attente peut ne pas s’exécuter. Les numéros des observables sont propres à la session. Les noms de champs et de méthodes, les événements flow et le cycle de vie des composants nécessitent une version de développement. **Runtime only** indique que le graphe est accessible en lecture sans enregistrement des événements.
+En production, **Runtime and Activity available** indique que l’extension peut observer le graphe `@xmob/5` ou `@xmob/4` sans recompiler l’application. **Activity** affiche le début des actions, les écritures sur les valeurs ayant des abonnés et la mise en file des réactions. Une réaction en attente peut ne pas s’exécuter. Les numéros des observables sont propres à la session. Les noms de champs et de méthodes, les événements flow et le cycle de vie des composants nécessitent une version de développement. **Runtime only** indique que le graphe est accessible en lecture sans enregistrement des événements.
 
 ## Accès aux onglets et données enregistrées {#access-and-retention}
 

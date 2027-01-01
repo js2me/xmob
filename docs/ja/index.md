@@ -3,7 +3,7 @@ layout: home
 hero:
   name: xmob
   text: リアクティブな状態管理
-  tagline: TypeScript でモデルを定義します。フィールドの値が変わると、xmob はその値を使っている箇所だけを画面上で更新します。
+  tagline: TypeScript でモデルを定義します。フィールドの値が変わると、xmob はその値を使っている箇所だけを画面上で更新します。コア全体のサイズは gzip 圧縮後で 8 KB 未満です。
   image:
     src: /logo.png
     alt: xmob

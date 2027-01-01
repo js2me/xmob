@@ -8,6 +8,8 @@ xmob はコードがどのフィールドを読み取ったかを記録します
 npm install @xmob/core
 ```
 
+依存性注入を含むコア全体のサイズは [gzip 圧縮後で 8 KB 未満](testing.md#bundle-size)です。各フレームワーク用のアダプターは別に測定します。
+
 ## Vite で React または Solid を設定する {#add-xmob-to-an-existing-app}
 
 フレームワークに合ったパッケージをインストールします。`vite.config.ts` で React または Solid のプラグインの前に `xmob()` を追加してください。xmob は後続のプラグインを見て、読み込むアダプターを決めます。

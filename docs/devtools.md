@@ -55,7 +55,7 @@ export const preferences = new Preferences();
 
 The development registry uses weak references and removes a model as soon as its scope is destroyed.
 
-In production, **Runtime and Activity available** means the extension can observe the `@xmob/4` graph without a rebuild. **Activity** shows action entries, writes to values with subscribers and queued reactions. A queued reaction can skip execution. Observable numbers last for one recording session. Field and method names, flows and component lifetimes require a development build. **Runtime only** means the extension can read the graph but cannot record events.
+In production, **Runtime and Activity available** means the extension can observe the `@xmob/5` or `@xmob/4` graph without a rebuild. **Activity** shows action entries, writes to values with subscribers and queued reactions. A queued reaction can skip execution. Observable numbers last for one recording session. Field and method names, flows and component lifetimes require a development build. **Runtime only** means the extension can read the graph but cannot record events.
 
 ## Tab access and saved data {#access-and-retention}
 

@@ -3,7 +3,7 @@ layout: home
 hero:
   name: xmob
   text: Gestion réactive de l’état
-  tagline: Décrivez votre modèle en TypeScript. Quand un champ change, xmob met à jour les parties de l’interface qui en dépendent.
+  tagline: Décrivez votre modèle en TypeScript. Quand un champ change, xmob met à jour les parties de l’interface qui en dépendent. Le cœur complet fait moins de 8 ko après compression gzip.
   image:
     src: /logo.png
     alt: xmob

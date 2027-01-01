@@ -16,8 +16,8 @@ interface Tracking {
   reactions: Set<Reaction>;
 }
 
-// Reuse Solid's permanent external source per runtime across HMR and bundled adapters.
-const key = Symbol.for('@xmob/solid/v1');
+// The external source closes over a graph. Only reuse it within the same protocol.
+const key = Symbol.for('@xmob/5/solid');
 const bridges: WeakMap<typeof enableExternalSource, Tracking> = ((globalThis as any)[key] ??=
   new WeakMap());
 
@@ -63,7 +63,7 @@ export function enableObservableTracking(): void {
         try {
           return current.track(() => fn(previous));
         } finally {
-          if (current.sources.size && !current.disposed) bridge.reactions.add(current);
+          if (current.sources.length && !current.disposed) bridge.reactions.add(current);
           else bridge.reactions.delete(current);
         }
       },

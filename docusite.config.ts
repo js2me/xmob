@@ -129,7 +129,7 @@ function sidebar(prefix: string, labels: typeof groups) {
         collapsed: true,
         items: [
           page('errors/', labels.allErrors),
-          ...Array.from({ length: 11 }, (_, i) => page('errors/' + (i + 1))),
+          ...Array.from({ length: 12 }, (_, i) => page('errors/' + (i + 1))),
         ],
       },
     ],
