@@ -31,7 +31,7 @@ modules.destroy();
 
 `ModuleLoader` はモジュールまたは Promise を返します。`import()` を使うと `connect` の呼び出し時に読み込みが始まります。モジュールから `mount` と、必要に応じてローカルの `providers` をエクスポートします。
 
-[実例](examples.md)の **モジュール** タブと[モジュールのコード](examples.md#connect-a-module)を確認できます。ローカルで試すには `pnpm dev:modules` を実行します。
+[2 つのカウンターの例](examples.md#connect-a-module)でモジュールの再接続を試せます。ローカルで実行するには `pnpm dev:modules` を使います。
 
 ### ホストアプリからの接続 {#connect-from-the-host}
 

@@ -31,7 +31,7 @@ The module’s [injector](di.md) owns the [subscription](reactions.md) created i
 
 A `ModuleLoader` can return a module or a promise. Use `import()` to defer loading until `connect`. Export `mount` and any local `providers` from the module.
 
-Try the **Modules** tab in the [live examples](examples.md), read the [module source](examples.md#connect-a-module) or run `pnpm dev:modules` locally.
+Try [the two counters](examples.md#connect-a-module) to see what resets when a module reconnects, or run `pnpm dev:modules` locally.
 
 ### Connecting from the host application {#connect-from-the-host}
 

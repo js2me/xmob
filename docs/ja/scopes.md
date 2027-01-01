@@ -18,7 +18,7 @@
 import Examples from '../components/Examples.vue'
 </script>
 
-<Examples review-only />
+<Examples />
 
 ::: details `FileList` の JSX
 

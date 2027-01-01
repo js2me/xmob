@@ -1,19 +1,21 @@
 # Live examples
 
-Check two files. The counter should read **3 remaining**. Click **Pending only** and you’ll see just those three files. Try the same steps in Solid. Switching tabs or clicking **Reset** clears the checkboxes.
-
 <script setup>
 import Examples from './components/Examples.vue'
 import ReactTables from './components/ReactTables.vue'
 </script>
 
+## Why do checkmarks survive filtering? {#file-review}
+
+Check `src/router.ts` and select **Pending only**. The row disappears, but the model still lists the file. Turn the filter off to see the checkmark again.
+
 <Examples />
 
-## Shared JSX for React and Solid {#file-review}
-
-React and Solid both use this [JSX](../examples/file-list.tsx) and these [models](../examples/review.ts). Only the entry point changes.
-
 Each `Row` gets [the same `ReviewedFiles` instance](scopes.md#dependency-injection) from its parent `Review`. Filtering can unmount `Row` without resetting the service.
+
+React and Solid both use this [JSX](../examples/file-list.tsx) and these [models](../examples/review.ts). Only the entry point changes. Switching between React and Solid or clicking **Reset** starts a fresh list.
+
+:::: details Source for React and Solid
 
 ::: code-group
 
@@ -31,27 +33,39 @@ Each `Row` gets [the same `ReviewedFiles` instance](scopes.md#dependency-injecti
 
 Run `pnpm dev:react` or `pnpm dev:solid` to try this locally. See [component models](models.md) for prop updates and access to parent models.
 
+::::
+
 <div id="connect-a-microfrontend"></div>
 
-## Module state after reconnection {#connect-a-module}
+## Which counter resets when the module reconnects? {#connect-a-module}
 
-On the **Modules** tab, click **Review next file** once. Check **Connect progress panel**.
+The app counts every click on **+1**. The module counts only clicks since it connected.
 
-Click **Review next file** twice more, then disconnect and reconnect the module. The shared value stays at 3. The new `Progress` instance starts at 0.
+Click **+1**, **Connect module**, then **+1** again. The app shows `2` and the module shows `1`. Disconnect and reconnect the module.
+
+<Examples modules />
+
+The app still shows `2`. Each connection creates a new `Progress` instance. It subtracts the count at connection time (`startedAt`) from the current count, so the module starts at `0`.
+
+:::: details Host and module source
 
 ::: code-group
 
 <<< ../examples/modules/main.ts [Host]
 
-<<< ../examples/modules/progress.ts [Panel]
+<<< ../examples/modules/progress.ts [Module]
 
 <<< ../examples/modules/contracts.ts [Tokens]
+
+<<< ../examples/modules/index.html [Markup]
 
 <<< ../examples/locale.ts [Language]
 
 :::
 
 Run `pnpm dev:modules` to try the [host](../examples/modules/main.ts) and [module](../examples/modules/progress.ts) locally. See [loading and unloading modules](modules.md) for cancellation and cleanup.
+
+::::
 
 ## React with 10,000 rows — MobX 7 vs xmob {#react-table}
 

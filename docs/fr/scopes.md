@@ -18,7 +18,7 @@ Cochez `src/router.ts` et cliquez sur **À vérifier uniquement**. La ligne disp
 import Examples from '../components/Examples.vue'
 </script>
 
-<Examples review-only />
+<Examples />
 
 ::: details JSX de `FileList`
 

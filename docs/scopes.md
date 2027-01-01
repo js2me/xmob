@@ -18,7 +18,7 @@ Check `src/router.ts` and click **Pending only**. The row disappears. Turn the f
 import Examples from './components/Examples.vue'
 </script>
 
-<Examples review-only />
+<Examples />
 
 ::: details JSX for `FileList`
 

@@ -1,40 +1,56 @@
 import { autorun, createInjector, observable } from '@xmob/core';
 import { createModule } from '@xmob/core/modules';
 import { ui } from '../locale';
-import { Reviewed, Target } from './contracts';
+import { Clicks, Target } from './contracts';
 import '../style.css';
 
 const count = observable.box(0);
-const root = createInjector([{ provide: Reviewed, useValue: count.get }]);
+const root = createInjector([{ provide: Clicks, useValue: count.get }]);
 const { connect, disconnect } = createModule(root);
 const total = document.querySelector('output')!;
-const toggle = document.querySelector('input')!;
 const panel = document.querySelector('section')!;
-const advance = document.querySelector('button')!;
+const advance = document.querySelector<HTMLButtonElement>('#advance')!;
+const toggle = document.querySelector<HTMLButtonElement>('#toggle')!;
+const status = document.querySelector('#status')!;
 
-document.querySelector('small')!.textContent = 'xmob / ' + ui.modules;
-document.querySelector('h1')!.textContent = ui.session;
-advance.textContent = ui.next;
-document.querySelector('label span')!.textContent = ui.connect;
+document.title = 'xmob · ' + ui.counters;
+document.querySelector('h1')!.textContent = ui.counters;
+document.querySelector('#app-label')!.textContent = ui.app;
+document.querySelector('#module-label')!.textContent = ui.module;
+document.querySelector('#total')!.textContent = ui.total;
+toggle.textContent = ui.connect;
+status.textContent = ui.offline;
 
 root.run(() =>
   autorun(() => {
-    total.textContent = ui.reviewed + count.get();
+    total.value = String(count.get());
   }),
 );
 advance.onclick = () => count.set(count.get() + 1);
 
-toggle.onchange = async () => {
-  if (!toggle.checked) return disconnect('progress');
-  panel.textContent = '';
-  const connection = connect('progress', () => import('./progress'), [
-    { provide: Target, useValue: panel },
-  ]);
+let connected = false;
+toggle.onclick = async () => {
+  if (connected) {
+    disconnect('progress');
+    connected = false;
+    toggle.textContent = ui.connect;
+    status.textContent = ui.offline;
+    return;
+  }
+
+  toggle.disabled = advance.disabled = true;
+  status.textContent = ui.loading;
   try {
-    await connection.ready;
+    const connection = connect('progress', () => import('./progress'), [
+      { provide: Target, useValue: panel },
+    ]);
+    connected = await connection.ready;
+    toggle.textContent = connected ? ui.disconnect : ui.connect;
+    status.textContent = connected ? ui.since : ui.offline;
   } catch (error) {
-    toggle.checked = false;
-    panel.textContent = String(error);
+    status.textContent = String(error);
+  } finally {
+    toggle.disabled = advance.disabled = false;
   }
 };
 

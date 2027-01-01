@@ -31,7 +31,7 @@ L’[injecteur](di.md) du module gère l’[abonnement](reactions.md) créé dan
 
 Un `ModuleLoader` peut renvoyer un module ou une promesse. Avec `import()`, le chargement commence à l’appel de `connect`. Exportez `mount` et les éventuels `providers` locaux du module.
 
-Ouvrez l’onglet **Modules** des [exemples interactifs](examples.md), consultez le [code du module](examples.md#connect-a-module) ou lancez `pnpm dev:modules` en local.
+Essayez [les deux compteurs](examples.md#connect-a-module) pour voir ce qui change à la reconnexion du module. Pour lancer l’exemple en local, exécutez `pnpm dev:modules`.
 
 ### Connecter le module depuis l’application hôte {#connect-from-the-host}
 

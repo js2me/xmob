@@ -22,7 +22,8 @@ export const translations = {
   ru: {
     label: 'Русский',
     locale: 'ru_RU',
-    description: 'Управление состоянием в TypeScript, React и Solid с помощью xmob.',
+    description:
+      'xmob — библиотека для реактивного управления состоянием в приложениях на TypeScript.',
     guide: 'Руководство',
     examples: 'Примеры',
     ai: 'Для ИИ',

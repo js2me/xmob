@@ -1,19 +1,21 @@
 # 動かして試す {#live-examples}
 
-ファイルを 2 件チェックすると、カウンターに **残り 3 件** と表示されます。**未確認のみ** を押すと、その 3 件だけが残ります。Solid タブでも試してみてください。タブを切り替えるか **リセット** を押すと、チェックがすべて外れます。
-
 <script setup>
 import Examples from '../components/Examples.vue'
 import ReactTables from '../components/ReactTables.vue'
 </script>
 
+## 絞り込んでもチェックが残るのはなぜか {#file-review}
+
+`src/router.ts` にチェックを入れ、**未確認のみ** を押します。行が非表示になってもモデルにはファイル名が残ります。絞り込みを解除するとチェックが付いた行が戻ります。
+
 <Examples />
 
-## React と Solid で共有する JSX {#file-review}
-
-React 版と Solid 版で [JSX](../examples/file-list.tsx) と[モデル](../examples/review.ts)を共有しています。異なるのはエントリーポイントだけです。
-
 各 `Row` は親の `Review` から[共通の `ReviewedFiles` インスタンス](scopes.md#dependency-injection)を取得します。絞り込みで `Row` がアンマウントされてもサービスの状態は残ります。
+
+React 版と Solid 版で [JSX](../examples/file-list.tsx) と[モデル](../examples/review.ts)を共有しています。異なるのはエントリーポイントだけです。 タブを切り替えるか **リセット** を押すとリストが再作成されます。
+
+:::: details React と Solid のソースコード
 
 ::: code-group
 
@@ -31,27 +33,39 @@ React 版と Solid 版で [JSX](../examples/file-list.tsx) と[モデル](../exa
 
 ローカルでは `pnpm dev:react` または `pnpm dev:solid` を実行します。props の更新と親モデルへのアクセスは[コンポーネントのモデル](models.md)を参照してください。
 
+::::
+
 <div id="connect-a-microfrontend"></div>
 
-## 再接続後のモジュールの状態 {#connect-a-module}
+## モジュールを再接続するとどちらのカウンターがリセットされるか {#connect-a-module}
 
-**モジュール** タブで **次のファイルを確認** を 1 回押し、**進捗パネルを接続** にチェックを入れます。
+アプリは **+1** を押した回数をすべて数えます。モジュールは接続後の回数だけを数えます。
 
-**次のファイルを確認** をさらに 2 回押してモジュールを切断し、再接続します。共有値は 3 のままです。新しい `Progress` インスタンスは 0 から始まります。
+**+1**、**モジュールを接続**、**+1** の順に押します。アプリは `2`、モジュールは `1` になります。モジュールを切断して再接続します。
+
+<Examples modules />
+
+アプリの値は `2` のままです。接続するたびに新しい `Progress` インスタンスがアプリの値を `startedAt` に記録します。モジュールは現在の値から `startedAt` を引くため、接続直後は `0` になります。
+
+:::: details アプリとモジュールのソースコード
 
 ::: code-group
 
 <<< ../../examples/modules/main.ts [アプリ]
 
-<<< ../../examples/modules/progress.ts [パネル]
+<<< ../../examples/modules/progress.ts [モジュール]
 
 <<< ../../examples/modules/contracts.ts [トークン]
+
+<<< ../../examples/modules/index.html [HTML]
 
 <<< ../../examples/locale.ts [言語]
 
 :::
 
 `pnpm dev:modules` で[アプリ](../examples/modules/main.ts)と[モジュール](../examples/modules/progress.ts)をローカルで実行できます。キャンセルと後処理は[モジュールのガイド](modules.md)を参照してください。
+
+::::
 
 ## React で 10,000 行を編集 — MobX 7 と xmob {#react-table}
 

@@ -20,6 +20,10 @@ export class Review {
     this.pendingOnly = !this.pendingOnly;
   };
 
+  get marked() {
+    return [...this.reviewed.paths];
+  }
+
   get pending() {
     return this.props.files.filter((file) => !this.reviewed.paths.has(file));
   }
