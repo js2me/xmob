@@ -93,7 +93,7 @@ function Editor({ row, data, cancel }: { row: Row; data: Inspection; cancel: () 
   );
 }
 
-function Field({ row, data, depth }: { row: Row; data: Inspection; depth: number }) {
+export function Field({ row, data, depth }: { row: Row; data: Inspection; depth: number }) {
   const [editing, setEditing] = useState(false);
   const [links, setLinks] = useState(false);
   const line = useRef<HTMLDivElement>(null);

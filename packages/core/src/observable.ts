@@ -192,13 +192,18 @@ export type Box<T> = Atom & IObservableValue<T>;
 export function createBox<T>(value: T, wrap?: typeof enhance, options?: Options): Box<T> {
   const atom = new Atom(AtomKind.Box) as Box<T>;
   value = wrap ? wrap(value, options) : value;
-  if (DEV) state.devtools?.callback?.(atom, value);
+  if (DEV) {
+    state.devtools?.callback?.(atom, value);
+    state.devtools?.box?.(atom, () => value);
+  }
   atom.get = () => {
     atom[AtomKey.Read]();
     return value;
   };
   atom.set = (next) => {
     if (!equals(value, next, options?.equals)) {
+      if (DEV ? process.env.NODE_ENV !== 'production' : false)
+        state.devtools?.changing?.(atom, value);
       value = wrap ? wrap(next, options) : next;
       if (DEV) state.devtools?.callback?.(atom, value);
       atom.reportChanged();

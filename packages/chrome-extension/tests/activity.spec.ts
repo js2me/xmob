@@ -111,6 +111,144 @@ test('closing the side panel releases production hooks without waiting for expir
   await expect(page.locator('button')).toHaveText('4');
 });
 
+test('Trace Explorer groups action events without changing the Activity stream', async ({
+  page,
+}) => {
+  await production(page);
+  const side = await openSidePanel(page);
+  await expect.poll(() => side.exists('[data-tab=Activity]')).toBe(true);
+  const tabs = (await side.run(
+    "Array.from(document.querySelectorAll('nav button'), button => button.dataset.tab)",
+  )) as string[];
+  expect(tabs.indexOf('Trace Explorer')).toBe(tabs.indexOf('Activity') - 1);
+
+  await side.click('[data-tab="Trace Explorer"]');
+  expect(await side.run("document.querySelector('.trace-capture input').disabled")).toBe(true);
+  await expect
+    .poll(() => side.text('.trace-capture-note'))
+    .toContain('production graph tracing');
+  await page.locator('button').click();
+  await expect.poll(() => side.text('.trace-explorer')).toContain('2 writes · 1 reaction');
+  expect(
+    await side.run("document.querySelector('.trace-summary').getBoundingClientRect().height"),
+  ).toBeLessThanOrEqual(36);
+  await side.click('.trace-summary');
+  await expect.poll(() => side.text('.trace-detail')).toContain('Observable #');
+
+  await side.click('[data-tab=Activity]');
+  await expect.poll(() => side.text('.activity')).toContain('Queued Counter');
+});
+
+test('Trace Explorer keeps the open operation in place as new actions arrive', async ({
+  page,
+}) => {
+  await production(page);
+  const side = await openSidePanel(page);
+  await side.click('[data-tab="Trace Explorer"]');
+  const click = (count: number) =>
+    page.evaluate((n) => {
+      const button = document.querySelector('button')!;
+      for (let i = 0; i < n; i++) button.click();
+    }, count);
+  await click(35);
+  const count = () => side.run("document.querySelectorAll('.trace-summary').length");
+  await expect.poll(count).toBe(35);
+  await click(5);
+  await expect.poll(count).toBe(40);
+  expect(await side.run("document.querySelector('.trace-list').scrollTop")).toBe(0);
+  await side.click('.trace-summary');
+  await expect.poll(() => side.exists('.trace-detail')).toBe(true);
+  const top = () =>
+    side.run("document.querySelector('.trace-detail')?.getBoundingClientRect().top");
+  const initial = await top();
+  await click(5);
+  await expect.poll(count).toBe(45);
+  expect(await top()).toBe(initial);
+  expect(await side.run("document.querySelector('.trace-list').scrollTop")).toBeGreaterThan(0);
+  await side.run("document.querySelector('.trace-list').scrollTop += 50");
+  const scrolled = await top();
+  await click(40);
+  await expect.poll(count).toBe(75);
+  expect(await top()).toBe(scrolled);
+  await click(40);
+  await expect.poll(count).toBe(76);
+  expect(await top()).toBe(scrolled);
+  await side.click('[aria-label="Clear events"]');
+  await expect.poll(count).toBe(0);
+  await click(1);
+  await expect.poll(count).toBe(1);
+  await page.reload();
+  await expect.poll(count).toBe(0);
+  await expect.poll(() => side.exists('.trace-explorer')).toBe(true);
+});
+
+test('Trace Explorer captures best-effort call stacks from older development registries', async ({
+  page,
+}) => {
+  await page.goto(react);
+  await expect(page.getByRole('button', { name: 'Pending only' })).toBeVisible();
+  await page.evaluate(() => {
+    const graph = Reflect.get(globalThis, Symbol.for('@xmob/5'));
+    const registry = graph.devtools;
+    delete registry.traceDetails;
+    delete registry.traceLinks;
+    const original = registry.trace;
+    registry.trace = function (...args: unknown[]) {
+      const result = original.apply(this, args as Parameters<typeof original>);
+      if (args[0] === 'action') delete registry.events.at(-1)?.stack;
+      return result;
+    };
+  });
+  const side = await openSidePanel(page);
+  await expect.poll(() => side.text('.framework')).toBe('React');
+  await page.getByRole('button', { name: 'Pending only' }).click();
+  await side.click('[data-tab="Trace Explorer"]');
+  await expect.poll(() => side.exists('.trace-summary')).toBe(true);
+  await side.click('.trace-summary');
+  await expect.poll(() => side.exists('.trace-stack')).toBe(true);
+  await expect.poll(() => side.exists('.trace-help')).toBe(true);
+  await side.click('.trace-help summary');
+  await expect.poll(() => side.text('.trace-help-popover')).toContain('newer @xmob/core');
+  expect(await side.run("document.querySelector('.trace-capture input').disabled")).toBe(true);
+});
+
+test('Trace Explorer captures bounded action arguments only when enabled in development', async ({
+  context,
+}) => {
+  const page = context.pages()[0];
+  await page.goto(react);
+  const side = await openSidePanel(page);
+  await expect.poll(() => side.text('.framework')).toBe('React');
+  await side.click('[data-tab="Trace Explorer"]');
+  expect(await side.run("document.querySelector('.trace-capture input').checked")).toBe(false);
+
+  await page.getByRole('button', { name: 'Pending only' }).click();
+  await expect.poll(() => side.text('.trace-explorer')).toContain('toggleFilter');
+  await side.click('.trace-summary');
+  expect(await side.exists('.trace-value')).toBe(false);
+  await side.click('.trace-summary');
+  await side.click('[aria-label="Clear events"]');
+
+  await side.click('.trace-capture input');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const graph = Reflect.get(globalThis, Symbol.for('@xmob/5'));
+        return graph?.devtools?.captureValues;
+      }),
+    )
+    .toBe(true);
+  await page.getByRole('button', { name: 'Pending only' }).click();
+  await expect.poll(() => side.text('.trace-explorer')).toContain('toggleFilter');
+  await side.click('.trace-summary');
+  const details = await side.text('.trace-detail');
+  expect(details).toContain('Arguments');
+  expect(details).toContain('SyntheticBaseEvent');
+  expect(details).toContain('Call stack');
+  expect(await side.exists('.trace-stack [aria-label^="Copy path"]')).toBe(true);
+  expect(await side.exists('.trace-stack [aria-label^="Open frame"]')).toBe(false);
+});
+
 test('pausing past expiry preserves Activity on manual refresh and resume', async ({
   page,
 }) => {
@@ -210,12 +348,14 @@ test.describe('visible panel lifetime', () => {
     const tab = await openDevTools(page);
     await tab.click('[data-model=Row]');
     await tab.action('file', 'Watch');
-    expect(await state(page)).toEqual({ ...off, bridge: true, development: true });
+    expect(await state(page)).toEqual({ ...off, bridge: true, depth: true, development: true });
     await tab.select(false);
     await expect.poll(() => state(page)).toEqual(off);
     await page.locator('button').click();
     await tab.select(true);
-    await expect.poll(() => state(page)).toEqual({ ...off, bridge: true, development: true });
+    await expect
+      .poll(() => state(page))
+      .toEqual({ ...off, bridge: true, depth: true, development: true });
     await expect.poll(() => tab.text('h1')).toBe('Row');
     expect(await tab.text('[data-tab=Watches]')).toBe('Watches1');
     await tab.click('[data-tab=Activity]');
@@ -266,7 +406,7 @@ test.describe('abrupt DevTools teardown with the inspected clock paused', () => 
       const tab = await openDevTools(page);
       await tab.click('[data-tab=Activity]');
       const attached =
-        mode === 'production' ? live : { ...off, bridge: true, development: true };
+        mode === 'production' ? live : { ...off, bridge: true, depth: true, development: true };
       await expect.poll(() => state(page)).toEqual(attached);
 
       await closeDevTools(page);

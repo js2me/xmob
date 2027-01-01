@@ -150,7 +150,15 @@ export const autorun = (view: (r: IReactionContext) => unknown, options?: IAutor
     const readView = () => view(handle);
     return () => {
       clean();
-      tracker.track(readView);
+      // Cleanup may dispose the tracker. A view disposing itself still ran.
+      if (DEV ? process.env.NODE_ENV !== 'production' : false) if (tracker.disposed) return;
+      (DEV ? process.env.NODE_ENV !== 'production' : false) &&
+      (options?.scheduler || options?.delay) &&
+      state.devtools?.trackScheduled
+        ? state.devtools.trackScheduled(tracker, readView)
+        : tracker.track(readView);
+      if (DEV ? process.env.NODE_ENV !== 'production' : false)
+        state.devtools?.effect?.(tracker);
     };
   }, options);
 
@@ -169,7 +177,13 @@ export const reaction = <T, Immediate extends boolean = false>(
     (tracker, handle, clean) => {
       const readValue = () => expression(handle);
       return () => {
-        const next = tracker.track(readValue) as T;
+        const next = (
+          (DEV ? process.env.NODE_ENV !== 'production' : false) &&
+          (options?.scheduler || options?.delay) &&
+          state.devtools?.trackScheduled
+            ? state.devtools.trackScheduled(tracker, readValue)
+            : tracker.track(readValue)
+        ) as T;
         if (tracker.disposed) return;
         const old = value;
         const fire = first ? options.fireImmediately : !equals(old, next, options.equals);
@@ -178,7 +192,11 @@ export const reaction = <T, Immediate extends boolean = false>(
         if (fire)
           runInAction(() => {
             clean();
-            if (!tracker.disposed) effect(next, old, handle);
+            if (!tracker.disposed) {
+              if (DEV ? process.env.NODE_ENV !== 'production' : false)
+                state.devtools?.effect?.(tracker);
+              effect(next, old, handle);
+            }
           });
       };
     },
@@ -215,6 +233,8 @@ export function when(
       (tracker, handle) => () => {
         if (tracker.track(predicate) && !tracker.disposed) {
           handle.dispose();
+          if (DEV ? process.env.NODE_ENV !== 'production' : false)
+            state.devtools?.effect?.(tracker);
           runInAction(callback);
         }
       },

@@ -1,5 +1,5 @@
 import { accessors } from './observable.js';
-import { isFunction, AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
+import { DEV, isFunction, AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
 import {
   Atom,
   AtomKind,
@@ -72,9 +72,15 @@ export function createDerived<T>(
     }
 
     if (ready == null || ((tracker.stale || observe) && tracker.changed(observe))) {
+      if (DEV ? process.env.NODE_ENV !== 'production' : false)
+        state.devtools?.derive?.(tracker, atom);
       try {
         const next = tracker.track(evaluate) as T;
-        if (ready && equals(value as T, next, options.equals)) return value;
+        if (ready && equals(value as T, next, options.equals)) {
+          if (DEV ? process.env.NODE_ENV !== 'production' : false)
+            state.devtools?.discard?.(atom);
+          return value;
+        }
         ready = true;
         value = next;
       } catch (cause) {
@@ -82,6 +88,7 @@ export function createDerived<T>(
         value = cause as T;
       }
       atom.version++;
+      if (DEV ? process.env.NODE_ENV !== 'production' : false) state.devtools?.publish?.(atom);
     }
     // Force a retry on commit even when a thrown and returned value are both undefined.
     return ready ? value : {};

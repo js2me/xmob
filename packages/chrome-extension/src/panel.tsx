@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Cpu,
   ExternalLink,
+  GitFork,
   LoaderCircle,
   Pause,
   Pin,
@@ -20,7 +21,8 @@ import {
 import { Connection, inDevTools, observeTarget, origins } from './connection.js';
 import { Empty, IconButton } from './ui.js';
 import { useInspection } from './use-inspection.js';
-import { Components, Runtime, Timeline, Watches } from './views.js';
+import { TracePanel } from './trace-panel.js';
+import { Components, Runtime, Watches } from './views.js';
 import './panel.css';
 
 const version = chrome.runtime.getManifest().version;
@@ -28,7 +30,8 @@ const tabs = {
   Components: [Boxes, Components],
   Runtime: [Cpu, Runtime],
   Watches: [Pin, Watches],
-  Activity: [Activity, Timeline],
+  'Trace Explorer': [GitFork, null],
+  Activity: [Activity, null],
 } as const;
 
 type Tab = keyof typeof tabs;
@@ -145,17 +148,20 @@ function Settings() {
 }
 
 function Workspace({
+  tab,
+  setTab,
   connection,
   reason,
   retry,
 }: {
+  tab: Tab;
+  setTab: (tab: Tab) => void;
   connection?: Connection;
   reason?: string;
   retry: () => void;
 }) {
   const data = useInspection(connection);
   const { snapshot, message, error, paused } = data;
-  const [tab, setTab] = useState<Tab>('Components');
   const View = tabs[tab][1];
   const jump = (id: number) => {
     if (id) data.setSelected(id);
@@ -207,7 +213,15 @@ function Workspace({
               );
             })}
           </nav>
-          <View data={data} snapshot={snapshot} jump={jump} />
+          {View && <View data={data} snapshot={snapshot} jump={jump} />}
+          <TracePanel
+            key={data.traceEpoch}
+            data={data}
+            snapshot={snapshot}
+            jump={jump}
+            tab={tab}
+            navigate={setTab}
+          />
         </>
       ) : reason ? (
         <Empty icon={ShieldCheck} title="Site access needed">
@@ -241,6 +255,7 @@ function Workspace({
 }
 
 function App() {
+  const [tab, setTab] = useState<Tab>('Components');
   const [target, setTarget] = useState<{ connection?: Connection; reason?: string }>({});
   const [revision, setRevision] = useState(0);
   useEffect(
@@ -253,6 +268,8 @@ function App() {
   return (
     <Workspace
       key={target.connection?.token}
+      tab={tab}
+      setTab={setTab}
       {...target}
       retry={() => setRevision((v) => v + 1)}
     />

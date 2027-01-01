@@ -70,6 +70,29 @@ test.describe('Chrome DevTools', () => {
     await expect.poll(() => panel.text('.framework')).toBe('React');
     expect(await panel.value('pendingOnly')).toBe('false');
   });
+
+  test('Trace Explorer opens recorded stack frames in Sources', async ({ context }) => {
+    const page = context.pages()[0];
+    await page.goto(react);
+    const panel = await openDevTools(page);
+    await expect.poll(() => panel.text('.framework')).toBe('React');
+    await page.getByRole('button', { name: 'Pending only' }).click();
+    await panel.click('[data-tab="Trace Explorer"]');
+    await panel.click('.trace-summary');
+    await expect.poll(() => panel.exists('.trace-stack')).toBe(true);
+    await panel.click('.trace-stack summary');
+    await expect
+      .poll(() => panel.exists('.trace-stack-frame [aria-label^="Open frame"]'))
+      .toBe(true);
+    expect(
+      await panel.run(
+        `document.querySelector('.trace-stack-frame [aria-label^="Open frame"]').disabled`,
+      ),
+    ).toBe(false);
+    await panel.click('.trace-stack-frame [aria-label^="Open frame"]');
+    await expect.poll(() => panel.selected()).toBe('sources');
+    expect(await panel.exists('.trace-source-note.danger')).toBe(false);
+  });
 });
 
 test('side panel follows only granted documents, including a same-document navigation', async ({
@@ -145,6 +168,8 @@ test('no-runtime pages receive no inspector, then recover without reloading', as
   await expect.poll(() => side.value('pendingReactions')).toBe('Array(0)');
   expect(await side.exists('[aria-label=Edit]')).toBe(false);
   await page.goto(react);
+  await expect.poll(() => side.text('.framework')).toBe('Development');
+  await side.click('[data-tab=Components]');
   await expect.poll(() => side.text('.framework')).toBe('React');
 });
 
@@ -180,5 +205,41 @@ test.describe('two independent inspector surfaces', () => {
     expect(await tab.exists('.editor')).toBe(false);
     expect(await tab.text('[data-tab=Watches]')).toBe('Watches');
     expect(await page.evaluate(() => Object.hasOwn(globalThis, '$xmob1'))).toBe(false);
+  });
+});
+
+test.describe('private change previews', () => {
+  test.use({ devtools: true });
+  test('only the panel requesting snapshots can compare field values', async ({ context }) => {
+    const page = context.pages()[0];
+    await page.goto(react);
+    const tab = await openDevTools(page);
+    const side = await openSidePanel(page);
+    for (const client of [tab, side]) await client.click('[data-tab="Trace Explorer"]');
+    await side.click('.trace-capture:nth-of-type(2) input');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => Reflect.get(globalThis, Symbol.for('@xmob/5')).devtools.captureChanges,
+        ),
+      )
+      .toBe(true);
+    await page.getByRole('button', { name: 'Pending only' }).click();
+    for (const client of [tab, side]) {
+      await client.click('.trace-summary');
+      await expect.poll(() => client.text('.trace-detail')).toContain('pendingOnly');
+      await client.click('.trace-sections button:nth-child(2)');
+    }
+    await expect.poll(() => side.text('.trace-diff')).toContain('falsetrue');
+    expect(await tab.exists('.trace-diff')).toBe(false);
+    expect(await tab.text('.trace-content')).toContain('No snapshot');
+    await side.close();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => Reflect.get(globalThis, Symbol.for('@xmob/5')).devtools.captureChanges,
+        ),
+      )
+      .toBe(false);
   });
 });

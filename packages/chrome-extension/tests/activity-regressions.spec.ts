@@ -59,6 +59,14 @@ for (const mode of ['development', 'production']) {
           ),
         )
         .toEqual(['action', 'reaction', 'reaction', 'write', 'write']);
+      if (mode === 'production') {
+        await side.click('.event .observable-link');
+        await expect
+          .poll(() => side.text('.observable-dialog'))
+          .toContain('Recorded writes · 1');
+        expect(await side.text('.observable-dialog')).toContain('Production tracing');
+        expect(await side.exists('.observable-value')).toBe(false);
+      }
     },
   );
 }
@@ -246,4 +254,173 @@ test.describe('DevTools interactions in the same document', () => {
     await tab.click('.editor .primary');
     await expect(page.locator('button')).toHaveAttribute('aria-pressed', 'true');
   });
+});
+
+test('Trace Explorer compares two calls and returns to the same selection from Activity', async ({
+  page,
+}) => {
+  await loadApp(
+    page,
+    `
+   import { makeAutoObservable, autorun, observable } from '@xmob/core';
+   class UserStore {
+     payload = {id: 0};
+     constructor(){makeAutoObservable(this)}
+     get currentUser(){return this.payload.id}
+     setPayload(id){this.payload={id}}
+   }
+   const store=new UserStore();
+   const loose=observable.box(0);
+   autorun(()=>store.currentUser,{name:'UserProfile'});
+   let id=0;
+   document.querySelector('button').onclick=()=>{store.setPayload(++id);loose.set(id)};
+ `,
+  );
+  const side = await openSidePanel(page);
+  await side.click('[data-tab="Trace Explorer"]');
+  const count = () => side.run("document.querySelectorAll('.trace-summary').length");
+  await side.click('.trace-capture:nth-of-type(2) input');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => Reflect.get(globalThis, Symbol.for('@xmob/5')).devtools.captureChanges,
+      ),
+    )
+    .toBe(true);
+  await page.locator('button').click();
+  await expect.poll(count).toBe(1);
+  await side.click('.trace-summary');
+  await expect.poll(() => side.text('.trace-detail')).toContain('UserStore.payload');
+  expect(await side.text('.trace-detail')).toContain('UserProfile');
+  expect(await side.text('.trace-detail')).toContain('currentUser');
+  expect(await side.text('.trace-diff .different')).toContain('id01');
+  expect(await side.exists('.trace-value')).toBe(false);
+  await side.click('.trace-block .observable-link');
+  await expect
+    .poll(() => side.text('.observable-dialog .trace-heading'))
+    .toContain('UserStore #');
+  await side.click('.observable-dialog .observable-link[aria-expanded=false]');
+  await expect
+    .poll(() => side.text('.observable-dialog [data-name=id] .field-value'))
+    .toBe('1');
+  await expect.poll(() => side.text('.observable-dialog .trace-diff')).toContain('id01');
+  await side.click('[aria-label="Close observable"]');
+  await side.click('[aria-label="Pin operation"]');
+  await page.locator('button').click();
+  await expect.poll(() => side.text('.trace-new')).toContain('+1 new');
+  await side.click('[aria-label="Back to operations"]');
+  await side.click('.trace-summary');
+  await side.click('.trace-sections button:last-child');
+  await expect.poll(() => side.text('.trace-compare')).toContain('Pinned');
+  expect(await side.text('.trace-content')).toContain('after.id12');
+  await side.click('.trace-intro .trace-link');
+  await expect.poll(() => side.text('.activity-scope')).toContain('Unlinked');
+  expect(await side.run("document.querySelectorAll('.event').length")).toBe(2);
+  expect(await side.text('.activity')).not.toContain('setPayload');
+  await side.click('.activity-scope button:first-child');
+  await expect.poll(() => side.exists('.trace-compare')).toBe(true);
+  await side.click('[aria-label="Back to operations"]');
+  await side.input('[aria-label="Search traces"]', 'UserProfile');
+  await expect.poll(count).toBe(2);
+  await side.input('[aria-label="Search traces"]', '"id":2');
+  await expect.poll(count).toBe(1);
+  await side.click('[data-tab="Activity"]');
+  await side.click('.event:has(.kind.reaction) .source[title^="Open "]');
+  await expect.poll(() => side.text('.trace-detail')).toContain('UserProfile');
+  expect(await side.run("document.activeElement?.classList.contains('trace-block')")).toBe(
+    true,
+  );
+  await side.click('[aria-label="Clear events"]');
+  await expect.poll(count).toBe(0);
+  expect(await side.exists('.trace-baseline')).toBe(false);
+});
+
+test('an anonymous legacy write opens the live box, its readers, history and a watch', async ({
+  page,
+}) => {
+  await loadApp(
+    page,
+    boxes +
+      `
+    const registry=globalThis[Symbol.for('@xmob/5')].devtools;
+    const trace=registry.trace;
+    delete registry.traceLinks;
+    registry.trace=function(...args) {
+      trace.apply(this,args);
+      if (args[0]==='write') delete registry.events.at(-1).observableId;
+    };
+    autorun(()=>a.get(), {name:'other'});
+    let n=0;
+    button.onclick=action(function updateResult(){a.set(++n);b.set(n+100)});
+  `,
+  );
+  const side = await openSidePanel(page);
+  await side.click('[data-tab="Trace Explorer"]');
+  await page.locator('button').click();
+  await side.click('.trace-summary');
+  await side.click('.trace-block .observable-link');
+  await expect.poll(() => side.text('.observable-value')).toBe('1');
+  expect(
+    await side.run(
+      "document.querySelector('.observable-value').getBoundingClientRect().height > 0",
+    ),
+  ).toBe(true);
+  expect(await side.text('.observable-dialog')).toContain('first');
+  expect(await side.text('.observable-dialog')).toContain('other');
+  expect(await side.text('.observable-dialog')).not.toContain('second');
+  await side.click('.observable-toolbar button');
+  await page.locator('button').click();
+  await expect.poll(() => side.text('.observable-value')).toBe('2');
+  await expect.poll(() => side.text('.observable-dialog')).toContain('Recorded writes · 2');
+  await side.click('.observable-dialog .trace-block button');
+  await expect.poll(() => side.exists('.observable-dialog')).toBe(false);
+  await side.click('[data-tab="Watches"]');
+  await expect.poll(() => side.text('.watch-value code:last-child')).toBe('2');
+  await page.locator('button').click();
+  await expect.poll(() => side.text('.watch-value code:last-child')).toBe('3');
+  await side.click('.watch .source');
+  await expect.poll(() => side.text('.observable-value')).toBe('3');
+  await side.click('[aria-label="Close observable"]');
+  await side.click('[data-tab="Activity"]');
+  await side.click('.event .observable-link');
+  await expect.poll(() => side.text('.observable-value')).toBe('103');
+});
+
+test('selected and pinned traces retain delayed effects after the live buffer rolls over', async ({
+  page,
+}) => {
+  await loadApp(
+    page,
+    `
+    import {action,observable,reaction} from '@xmob/core';
+    const source = observable.box(0), noise = observable.box(0);
+    let step=0, run;
+    reaction(()=>source.get(),()=>{}, {name:'delayed',scheduler:fn=>run=fn});
+    const write=action(function update(){source.set(1)});
+    document.querySelector('button').onclick=()=>{
+      step++;
+      if(step===1) write();
+      else if(step===2) run();
+      else for(let i=0;i<180;i++) noise.set(step*200+i);
+    };
+  `,
+  );
+  const side = await openSidePanel(page);
+  const click = () => page.locator('button').click();
+  await side.click('[data-tab="Trace Explorer"]');
+  await click();
+  await side.click('.trace-summary');
+  const phase = () => side.text('.trace-detail .kind.reaction');
+  await expect.poll(phase).toBe('notified');
+  await side.click('[aria-label="Pin operation"]');
+  await click();
+  await expect.poll(phase).toBe('effect');
+  await click();
+  await expect.poll(() => side.text('.trace-intro')).toContain('180 unlinked');
+  await click();
+  await expect.poll(() => side.text('.trace-intro')).toContain('300 unlinked');
+  expect(await phase()).toBe('effect');
+  await side.click('[aria-label="Back to operations"]');
+  await side.click('[title="Open pinned operation"]');
+  await expect.poll(phase).toBe('effect');
 });

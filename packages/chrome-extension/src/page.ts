@@ -1,6 +1,7 @@
 import { bridgeKey, lease, type Request, type Reply } from './protocol.js';
 import { findGraph, getRegistry, Inspector } from './inspector.js';
 import { watchGraph, type GraphActivity } from './graph-activity.js';
+import { watchTrace } from './trace-recorder.js';
 import { errorText } from './values.js';
 
 // Page recorder uses no extension APIs, listeners or network.
@@ -8,11 +9,18 @@ import { errorText } from './values.js';
 const key = Symbol.for(bridgeKey);
 if (!Object.hasOwn(globalThis, key)) {
   const documentId = String(performance.timeOrigin);
-  type Client = { inspector: Inspector; cancel?: () => void; recording: boolean };
+  type Client = {
+    inspector: Inspector;
+    cancel?: () => void;
+    recording: boolean;
+    captureValues: boolean;
+    changesAfter?: number;
+  };
   const clients = new Map<string, Client>();
   let graph: object | undefined;
   let registry: ReturnType<typeof getRegistry>;
   let activity: GraphActivity | undefined;
+  let stopTrace: (() => void) | undefined;
   // A panel can close before its first read.
   const cancelIdle = expire(uninstall);
 
@@ -42,9 +50,14 @@ if (!Object.hasOwn(globalThis, key)) {
     clients.clear();
     activity?.dispose();
     activity = undefined;
+    stopTrace?.();
+    stopTrace = undefined;
     if (registry) {
       registry.recordUntil = 0;
+      registry.captureValues = false;
+      if (registry.traceLinks) registry.captureChanges = false;
       registry.events.length = 0;
+      registry.resetRecording?.();
     }
     registry = undefined;
     graph = undefined;
@@ -73,13 +86,28 @@ if (!Object.hasOwn(globalThis, key)) {
   function updateRecording() {
     const recording = Array.from(clients.values()).some((client) => client.recording);
     if (registry) registry.recordUntil = recording ? Infinity : 0;
+    if (registry)
+      registry.captureValues = Array.from(clients.values()).some(
+        (client) => client.recording && client.captureValues,
+      );
+    if (registry?.traceLinks)
+      registry.captureChanges = Array.from(clients.values()).some(
+        (client) => client.recording && client.changesAfter !== undefined,
+      );
     if (activity) activity.recording = recording;
   }
 
-  function renew(token: string, client: Client, recording: boolean) {
+  function renew(
+    token: string,
+    client: Client,
+    recording: boolean,
+    captureValues = client.captureValues,
+  ) {
     client.cancel?.();
     client.cancel = expire(() => release(token, true));
     client.recording = recording;
+    if (!recording) client.changesAfter = undefined;
+    client.captureValues = captureValues;
     updateRecording();
   }
 
@@ -124,16 +152,34 @@ if (!Object.hasOwn(globalThis, key)) {
         registry = next;
         if ((current.key === '@xmob/5' || current.key === '@xmob/4') && !('devtools' in graph))
           activity = watchGraph(graph);
+        else if (registry) stopTrace = watchTrace(registry, graph, current.key);
       }
       if (!client) {
-        client = { inspector: new Inspector(documentId, activity), recording: false };
+        client = {
+          inspector: new Inspector(documentId, activity),
+          recording: false,
+          captureValues: false,
+        };
         clients.set(token, client);
         // Resume from the live edge, not another panel's history.
         task = { ...task, after: undefined };
       }
       cancelIdle();
-      renew(token, client, !task.paused);
-      return client.inspector.read(current.key, graph, task);
+      // Shared recorder, independent opt-in periods. Never replay a preview
+      // captured for another client before this one enabled changes.
+      if (task.captureChanges && registry?.traceLinks && !task.paused)
+        client.changesAfter ??= registry.sequence;
+      else client.changesAfter = undefined;
+      renew(token, client, !task.paused, task.captureValues);
+      const snapshot = client.inspector.read(current.key, graph, task);
+      const since = client.changesAfter ?? Infinity;
+      snapshot.events = snapshot.events.map((event) => {
+        if (!event.change || event.seq > since) return event;
+        const copy = { ...event };
+        delete copy.change;
+        return copy;
+      });
+      return snapshot;
     } catch (error) {
       release(token);
       return { error: true, message: errorText(error) };

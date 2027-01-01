@@ -28,6 +28,8 @@ The build also writes `artifacts/xmob-chrome-extension-<version>.zip` in this pa
 
 Select **Review**. Hover or focus `pendingOnly`, pin it and click **Pending only** in the app. **Watches** keeps recent values, **Activity** links changes to live models and **Runtime** lists the shared graph, stores and root services. Use **Show reactive links** on an observable to see its readers.
 
+In **Trace Explorer**, enable **Capture changes** in a current development build, toggle **Pending only** twice, then pin one `toggleFilter` call and compare it with the other. Follow a linked reaction back to its writes or open **Unlinked** to inspect other events in Activity.
+
 See the [guide](../../docs/devtools.md) for editing, invoking methods, supported models and privacy. Edits and calls affect the live application.
 
 [Privacy policy](PRIVACY.md)

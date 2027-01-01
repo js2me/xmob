@@ -19,7 +19,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Fields } from './fields.js';
+import { observableRoot } from './protocol.js';
 import type { ComponentInfo, DevEvent, Snapshot } from './protocol.js';
+import {
+  eventLabel,
+  matchesEvent,
+  ownerLabel,
+  type TraceIndex,
+  type OperationTrace,
+} from './traces.js';
 import { Empty, Filter, IconButton, time } from './ui.js';
 import { toggle, type Inspection } from './use-inspection.js';
 
@@ -244,9 +252,13 @@ export function Watches({ data, jump, snapshot }: Props) {
               disabled={
                 pin.model !== 0 && !snapshot.components.some((model) => model.id === pin.model)
               }
-              onClick={() => jump(pin.model)}
+              onClick={() =>
+                observableRoot(pin.id)
+                  ? data.setObservable(observableRoot(pin.id))
+                  : jump(pin.model)
+              }
             >
-              {pin.label}
+              {observableRoot(pin.id) ? 'Observable #' + pin.id.split('/')[3] : pin.label}
               {!!pin.model && ' #' + pin.model} <ArrowUpRight size={12} />
             </button>
             <IconButton
@@ -278,7 +290,22 @@ export function Watches({ data, jump, snapshot }: Props) {
   );
 }
 
-export function Timeline({ data, snapshot, jump }: Props) {
+export function Timeline({
+  data,
+  snapshot,
+  jump,
+  index,
+  open,
+  unlinked,
+  onAll,
+  back,
+}: Props & {
+  index: TraceIndex;
+  open: (op: OperationTrace, event: DevEvent) => void;
+  unlinked?: Set<number>;
+  onAll: () => void;
+  back: () => void;
+}) {
   const [filter, setFilter] = useState('');
   const [selectedKind, setKind] = useState('all');
   const [own, setOwn] = useState(false);
@@ -289,17 +316,22 @@ export function Timeline({ data, snapshot, jump }: Props) {
   const kind = kinds.includes(selectedKind) ? selectedKind : 'all';
   const visible = events.filter(
     (e) =>
+      (!unlinked || unlinked.has(e.seq)) &&
       (kind === 'all' || e.kind === kind) &&
       (!own || e.modelId === snapshot.selected) &&
-      [e.label, e.kind, e.modelName, e.modelId]
-        .join(' ')
-        .toLowerCase()
-        .includes(filter.toLowerCase()),
+      matchesEvent(e, filter),
   );
   const current = snapshot.components.find((c) => c.id === snapshot.selected);
   const canOpen = (event: DevEvent) => snapshot.components.some((c) => c.id === event.modelId);
   return (
     <main className="activity">
+      {unlinked && (
+        <div className="activity-scope">
+          <button onClick={back}>← Traces</button>
+          <strong>Unlinked events</strong>
+          <button onClick={onAll}>Show all</button>
+        </div>
+      )}
       <div className="tools">
         <Filter shortcut placeholder="Filter events" value={filter} change={setFilter} />
         <select value={kind} aria-label="Event type" onChange={(e) => setKind(e.target.value)}>
@@ -339,7 +371,7 @@ export function Timeline({ data, snapshot, jump }: Props) {
       ) : (
         <div className="scroll">
           {visible.reverse().map((e) => (
-            <div className="event" key={e.seq}>
+            <div className="event" key={e.seq} id={'activity-' + e.seq} tabIndex={-1}>
               <time>{time(e.at)}</time>
               <span className={'kind ' + e.kind}>{e.kind}</span>
               <div className="event-name">
@@ -353,7 +385,55 @@ export function Timeline({ data, snapshot, jump }: Props) {
                     {canOpen(e) && <ArrowUpRight size={12} />}
                   </button>
                 )}
-                <code>{e.label}</code>
+                {e.storeId && <small>{ownerLabel(e)}</small>}
+                {e.kind === 'write' &&
+                e.observableId &&
+                (snapshot.recorderSession || snapshot.graphSession) ? (
+                  <button
+                    className="observable-link"
+                    title={'Inspect Observable #' + e.observableId}
+                    onClick={() => data.inspectWrite(e)}
+                  >
+                    <code>{eventLabel(e)}</code>
+                    <ArrowUpRight size={12} />
+                  </button>
+                ) : (
+                  <code>{e.reactionId ? e.label : eventLabel(e)}</code>
+                )}
+                {e.reactionId && <small>#{e.reactionId}</small>}
+                {e.phase && e.phase !== 'queued' && <small>{e.phase}</small>}
+                {index.owners.get(e.seq)?.map((op) => (
+                  <button
+                    key={op.root.seq}
+                    className="source"
+                    title={'Open ' + op.root.label + ' #' + op.root.seq + ' in Trace Explorer'}
+                    onClick={() => open(op, e)}
+                  >
+                    {op.root.label} #{op.root.seq} <ArrowUpRight size={11} />
+                  </button>
+                ))}
+                {!index.owners.has(e.seq) &&
+                  e.causes?.map((c, i) => {
+                    const write = index.bySeq.get(c.write);
+                    if (!write) return null;
+                    return (
+                      <button
+                        className="source"
+                        key={i}
+                        onClick={() => {
+                          setKind('all');
+                          setFilter('');
+                          setOwn(false);
+                          onAll();
+                          requestAnimationFrame(() =>
+                            document.getElementById('activity-' + c.write)?.focus(),
+                          );
+                        }}
+                      >
+                        From {eventLabel(write)} #{c.write}
+                      </button>
+                    );
+                  })}
               </div>
               <small title={'Action depth ' + e.depth + ' · Pending reactions ' + e.pending}>
                 {e.readers !== undefined ? e.readers + ' readers' : 'depth ' + e.depth}

@@ -11,7 +11,7 @@ export default defineConfig({
       app +
       ' --host 127.0.0.1 --port ' +
       (4395 + i) +
-      ' --strictPort',
+      ' --strictPort --force',
     url: 'http://127.0.0.1:' + (4395 + i),
   })),
 });

@@ -68,6 +68,12 @@ export const enum AtomKey {
   Refresh = 'r',
   Release = 'f',
 }
+export const enum LinkKey {
+  Source = 's',
+  Target = 't',
+  Version = 'v',
+  Seen = 'u',
+}
 export const enum ReactionKey {
   Dirty = 'd',
   Output = 'o',

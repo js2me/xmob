@@ -67,10 +67,10 @@ function data(target: object, key: PropertyKey) {
   return Object.getOwnPropertyDescriptor(target, key)?.value;
 }
 
-function atomKind(target: object) {
+export function atomKind(target: object) {
   return data(target, atomKey) ?? data(target, oldAtomKey);
 }
-function metadata(target: object) {
+export function metadata(target: object) {
   return data(target, fieldsKey) ?? data(target, oldFieldsKey);
 }
 

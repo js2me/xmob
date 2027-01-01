@@ -7,6 +7,7 @@ import {
   DEV,
   fail,
   GraphKey,
+  LinkKey,
   ReactionKey,
   state,
   hasOwn,
@@ -88,12 +89,6 @@ export const isAtom = (value: unknown): value is Atom & { get?: () => unknown } 
 
 // An atom indexes its readers by reaction. Each reaction keeps a dense list of
 // the same edges, so reordering dependencies never creates a second subscription.
-const enum LinkKey {
-  Source = 's',
-  Target = 't',
-  Version = 'v',
-  Seen = 'u',
-}
 interface Link {
   [LinkKey.Source]: Atom;
   [LinkKey.Target]: Reaction;
@@ -138,7 +133,7 @@ export class Reaction implements IReactionPublic {
 
   runReaction_() {
     if (this.disposed || !this.stale || !this.changed()) return;
-    if (DEV) state.devtools?.trace('reaction', this.name || 'Reaction');
+    if (DEV) state.devtools?.trace('reaction', this.name || 'Reaction', this);
     this.stale = true;
     this.#invalidate();
   }

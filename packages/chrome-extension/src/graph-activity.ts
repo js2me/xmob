@@ -23,6 +23,7 @@ export function watchGraph(graph: object) {
   const ids = new WeakMap<object, number>();
   let nextId = 0;
   let depth: number = actions.value;
+  const actionStack: DevEvent[] = [];
   let last = write?.value;
   let version: number | undefined;
   let repeat: DevEvent | undefined;
@@ -50,6 +51,7 @@ export function watchGraph(graph: object) {
     dispose() {
       activity.recording = false;
       repeat = undefined;
+      actionStack.length = 0;
       events.length = 0;
       if (descriptor(queue, 'push')?.value === push) Reflect.deleteProperty(queue, 'push');
       const n = descriptor(graph, 'n');
@@ -90,19 +92,31 @@ export function watchGraph(graph: object) {
     repeat = undefined;
   }
 
-  function record(kind: DevEvent['kind'], label: string, tentative = false) {
+  function record(
+    kind: DevEvent['kind'],
+    label: string,
+    tentative = false,
+    parentSeq?: number,
+    observableId?: number,
+  ) {
     if (!activity.recording) return;
     flush();
-    const event = {
+    const event: DevEvent = {
       seq: sequence + 1,
       at: Date.now(),
       kind,
       label,
       depth,
       pending: queue.length,
+      parentSeq,
     };
+    if (observableId) event.observableId = observableId;
+    if (kind === 'reaction') event.phase = 'queued';
     if (tentative) repeat = event;
-    else append(event);
+    else {
+      append(event);
+      if (event.seq === sequence) return event;
+    }
   }
 
   function getDepth() {
@@ -111,7 +125,18 @@ export function watchGraph(graph: object) {
 
   function setDepth(next: number) {
     try {
-      if (typeof next === 'number' && next > depth) record('action', 'runInAction');
+      if (typeof next === 'number' && next > depth) {
+        const event = record('action', 'runInAction');
+        if (event) actionStack.push(event);
+      } else if (typeof next === 'number' && next < depth) {
+        // Only a read of w confirms an observed repeat. A version alone can
+        // also change after disposal, without a corresponding write to w.
+        flush();
+        while (actionStack.length && actionStack[actionStack.length - 1].depth >= next) {
+          const event = actionStack.pop()!;
+          event.endSeq = sequence;
+        }
+      }
     } catch {}
     depth = next;
   }
@@ -132,7 +157,17 @@ export function watchGraph(graph: object) {
           )
             return;
         }
-        record('write', 'Observable #' + id(last), tentative);
+        // Capture ownership at the observed version change. A tentative
+        // event keeps that owner until flush, even across a depth boundary.
+        const owner = actionStack.at(-1);
+        const observableId = id(last);
+        record(
+          'write',
+          'Observable #' + observableId,
+          tentative,
+          owner && depth > owner.depth ? owner.seq : undefined,
+          observableId,
+        );
       }
     } catch {
       // Ignore reflection errors without interrupting writes.

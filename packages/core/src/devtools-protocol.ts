@@ -14,7 +14,21 @@ export interface DevModel {
 
 export type EventKind = 'mount' | 'unmount' | 'action' | 'write' | 'reaction' | 'flow';
 
+export interface TraceCause {
+  write: number;
+  via?: string[];
+}
+
 export interface DevEvent {
+  observableId?: number;
+  reactionId?: number;
+  storeId?: number;
+  causes?: TraceCause[];
+  partial?: boolean;
+  phase?: 'queued' | 'notified' | 'effect';
+  notificationSeq?: number;
+  change?: { before: string; after: string };
+
   seq: number;
   at: number;
   kind: EventKind;
@@ -24,6 +38,10 @@ export interface DevEvent {
   depth: number;
   pending: number;
   readers?: number;
+  args?: string;
+  stack?: string;
+  endSeq?: number;
+  parentSeq?: number;
 }
 
 export interface DevRegistry {
@@ -36,6 +54,11 @@ export interface DevRegistry {
   methods: WeakMap<Function, 'action' | 'flow'>;
   // Only heartbeats renew the lease; activity must not retain app objects.
   recordUntil: number;
+  resetRecording?(): void;
+  captureValues?: boolean;
+  captureChanges?: boolean;
+  traceLinks?: boolean;
+  traceDetails?: boolean;
   events: DevEvent[];
   sequence: number;
 }
