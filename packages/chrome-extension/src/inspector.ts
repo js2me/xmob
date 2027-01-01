@@ -497,6 +497,7 @@ export class Inspector {
       document: this.document,
       connected,
       graphSession: this.activity?.session,
+      recorderSession: registry && this.identity(registry, registry),
       traceLinks: registry?.traceLinks === true,
       captureValuesAvailable: registry?.traceDetails === true,
       captureValuesActive: registry?.captureValues === true,

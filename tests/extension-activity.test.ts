@@ -366,3 +366,27 @@ test('only participating panels receive changes from their own opt-in period', a
   inspect('b', false);
   expect(registry.captureChanges).toBe(false);
 });
+
+test('registry replacement changes recorder identity even at the same sequence', async () => {
+  const graph = { n: 0, q: [] as object[], w: undefined as unknown };
+  const create = () => createDevTools(graph as Parameters<typeof createDevTools>[0]);
+  const target = Object.assign(graph, { devtools: create() });
+  const { read } = await install(target);
+  const session = read('a').recorderSession;
+  expect(session).toEqual(expect.any(String));
+  expect(read('b').recorderSession).toBe(session);
+  target.devtools = create();
+  const next = read('a');
+  expect(next.recorderSession).toEqual(expect.any(String));
+  expect(next.recorderSession).not.toBe(session);
+  expect(next.graphSession).toBeUndefined();
+  target.devtools.trace('action', 'auto', undefined, undefined, undefined, {
+    transactionOnly: true,
+  });
+  graph.n++;
+  target.devtools.trace('write', 'standalone');
+  graph.n--;
+  const events = read('a', 0).events;
+  expect(events[0].endSeq).toBe(events[0].seq);
+  expect(events[1].parentSeq).toBeUndefined();
+});

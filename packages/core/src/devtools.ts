@@ -13,6 +13,7 @@ interface Source {
 
 interface TraceValues {
   args?: ArrayLike<unknown>;
+  transactionOnly?: boolean;
 }
 
 type ModelInput = Omit<DevModel, 'id' | 'mounted' | 'owner'> & { owner: Injector };
@@ -21,7 +22,7 @@ export interface DevTools extends DevRegistry {
   derive?(tracker: Reaction, output: Atom): void;
   publish?(output: Atom): void;
   discard?(output: Atom): void;
-  scheduled?(tracker: Reaction): void;
+  trackScheduled?<T>(tracker: Reaction, read: () => T): T | undefined;
   effect?(tracker: Reaction): void;
   box?(target: object, peek: () => unknown): void;
   changing?(target: object, before: unknown): void;
@@ -131,6 +132,15 @@ export function createDevTools(state: Graph): DevTools {
     sources.set(value, previous === undefined || previous === source ? source : null);
   }
   const boxes = new WeakMap<object, () => unknown>();
+  function preview(value: unknown) {
+    const reader = state[GraphKey.Active];
+    state[GraphKey.Active] = undefined;
+    try {
+      return snapshot(value, boxes);
+    } finally {
+      state[GraphKey.Active] = reader;
+    }
+  }
   const changes = new WeakMap<object, string>();
   const pending = new WeakMap<Atom, () => void>();
   const links = createCauses();
@@ -146,7 +156,7 @@ export function createDevTools(state: Graph): DevTools {
       boxes.set(target, peek);
     },
     changing(target, before) {
-      if (registry.captureChanges && active()) changes.set(target, snapshot(before, boxes));
+      if (registry.captureChanges && active()) changes.set(target, preview(before));
     },
     derive(tracker, output) {
       if (!active()) return;
@@ -163,16 +173,24 @@ export function createDevTools(state: Graph): DevTools {
     discard(output) {
       pending.delete(output);
     },
-    scheduled(tracker) {
-      if (!active()) return;
+    trackScheduled(tracker, read) {
       const notice = links.notifications.get(tracker);
-      if (!notice || notice.seq < (registry.events[0]?.seq ?? Infinity)) return;
-      // This notification may already be visible to panels. Leave it immutable.
+      if (!active() || !notice || notice.seq < (registry.events[0]?.seq ?? Infinity))
+        return tracker.track(read);
+      const inputs = new Map(tracker.sources);
+      const boundary = registry.sequence;
+      const next = tracker.track(read);
+      // Lazy computed values may publish during track. Writes made by the
+      // callback itself cannot be causes of the current invocation.
+      const change = links.collect(inputs);
+      // The original notification may already be visible to other panels.
       links.notifications.set(tracker, {
         ...notice,
-        ...links.collect(tracker.sources),
         notificationSeq: notice.seq,
+        partial: change.partial,
+        causes: change.causes.filter((cause) => cause.write <= boundary),
       });
+      return next;
     },
     effect(tracker) {
       if (!active()) return;
@@ -295,7 +313,7 @@ export function createDevTools(state: Graph): DevTools {
       const change = changes.get(target);
       const peek = boxes.get(target);
       if (change && registry.captureChanges && peek)
-        event.change = { before: change, after: snapshot(peek(), boxes) };
+        event.change = { before: change, after: preview(peek()) };
       changes.delete(target);
     }
     if (kind === 'reaction' && target && typeof target === 'object') {
@@ -306,9 +324,17 @@ export function createDevTools(state: Graph): DevTools {
       links.notifications.set(tracker, event);
     }
     if (registry.captureValues && values) {
-      if (values.args) event.args = snapshot(Array.from(values.args), boxes);
+      if (values.args) event.args = preview(Array.from(values.args));
     }
-    if (kind === 'action' || kind === 'flow') event.stack = new Error().stack?.slice(0, 4000);
+    if (values?.transactionOnly) event.endSeq = event.seq;
+    if (kind === 'action' || kind === 'flow') {
+      try {
+        const stack = new Error().stack;
+        if (typeof stack === 'string') event.stack = stack.slice(0, 4000);
+      } catch {
+        // A custom stack formatter must never prevent the call.
+      }
+    }
     append(event);
   }
 

@@ -92,7 +92,9 @@ export function useInspection(connection?: Connection) {
         } else {
           if (
             before &&
-            (reply.graphSession !== before.graphSession || reply.sequence < before.sequence)
+            (reply.graphSession !== before.graphSession ||
+              reply.recorderSession !== before.recorderSession ||
+              reply.sequence < before.sequence)
           ) {
             setEvents([]);
             setTraceEpoch((v) => v + 1);

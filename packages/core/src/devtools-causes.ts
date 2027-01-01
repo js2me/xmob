@@ -41,17 +41,11 @@ export function createCauses() {
       if (previous < 0 || atom.version === previous) continue;
       const id = ids.get(atom);
       const changes = id && byAtom.get(id);
-      if (
-        !changes ||
-        changes[0].version > previous + 1 ||
-        changes.at(-1)!.version !== atom.version
-      ) {
-        partial = true;
-        if (!changes) continue;
-      }
-      for (const change of changes) {
+      let version = previous;
+      for (const change of changes || []) {
         if (change.version <= previous || change.version > atom.version) continue;
-        if (change.partial) partial = true;
+        if (change.partial || change.version !== version + 1) partial = true;
+        version = change.version;
         for (const cause of change.causes) {
           const path = through ? [...(cause.via ?? []), through] : cause.via;
           if (causes.length >= 32 || (path && path.length > 12))
@@ -62,6 +56,7 @@ export function createCauses() {
           causes.push({ write: cause.write, via: path });
         }
       }
+      if (version !== atom.version) partial = true;
     }
     return partial ? { causes, partial } : { causes };
   }

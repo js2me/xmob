@@ -54,13 +54,20 @@ export function watchTrace(registry: DevRegistry, graph: object) {
       return Reflect.apply(original, this, args);
     const sequence = registry.sequence;
     const needsStack = !registry.traceDetails && (args[0] === 'action' || args[0] === 'flow');
-    const stack = needsStack ? new Error().stack : undefined;
+    let stack: unknown;
+    if (needsStack) {
+      try {
+        stack = new Error().stack;
+      } catch {
+        // Ignore errors from application stack formatters.
+      }
+    }
     try {
       return Reflect.apply(original, this, args);
     } finally {
       const event = registry.events.at(-1);
       if (registry.sequence > sequence && event?.seq === registry.sequence) {
-        if (event.kind === 'action') {
+        if (event.kind === 'action' && event.endSeq === undefined) {
           discardPendingAction();
           pendingAction = event;
           queueMicrotask(() => {
@@ -79,7 +86,7 @@ export function watchTrace(registry: DevRegistry, graph: object) {
           const parent = actionStack[actionStack.length - 1];
           if (parent && event.depth > parent.depth) event.parentSeq = parent.seq;
         }
-        if (!event.stack && stack) event.stack = stack.slice(0, 4000);
+        if (!event.stack && typeof stack === 'string') event.stack = stack.slice(0, 4000);
       }
     }
   };

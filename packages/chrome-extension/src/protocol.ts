@@ -95,6 +95,7 @@ export interface Snapshot {
   graph: string;
   connected: boolean;
   graphSession?: string;
+  recorderSession?: string;
   traceLinks?: boolean;
   captureValuesAvailable?: boolean;
   captureValuesActive?: boolean;

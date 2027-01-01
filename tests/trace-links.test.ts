@@ -124,3 +124,119 @@ test('captures bounded plain and observable field previews without evaluating ge
   expect(events.at(-1)?.change?.after.length).toBeLessThan(250);
   expect(events.some((e) => e.args)).toBe(false);
 });
+
+test('capturing observable arguments does not subscribe the caller to object keys', () => {
+  const payload = observable({} as Record<string, number>);
+  const trigger = observable.box(0);
+  const consume = action(vi.fn((_input: object) => {}));
+  const view = vi.fn(() => {
+    consume(payload);
+    trigger.get();
+  });
+  registry.captureValues = true;
+  const stop = autorun(view);
+  try {
+    runInAction(() => {
+      payload.extra = 1;
+    });
+    expect(view).toHaveBeenCalledTimes(1);
+    trigger.set(1);
+    expect(view).toHaveBeenCalledTimes(2);
+  } finally {
+    stop();
+    registry.captureValues = false;
+  }
+});
+
+test('a scheduled computed effect explains every published input even across recording gaps', () => {
+  const a = observable.box(0);
+  const double = computed(() => a.get() * 2, { name: 'double' });
+  let run!: () => void;
+  const values: number[] = [];
+  const stop = reaction(
+    () => double.get(),
+    (value) => values.push(value),
+    { scheduler: (fn) => (run = fn) },
+  );
+  a.set(1);
+  a.set(2);
+  run();
+  expect(values).toEqual([4]);
+  expect(events.at(-1)?.causes).toEqual(
+    events
+      .filter((e) => e.kind === 'write')
+      .map((e) => ({ write: e.seq, via: [expect.stringMatching(/^double #/)] })),
+  );
+  expect(events.at(-1)?.partial).toBeFalsy();
+  stop();
+  const dispose = reaction(
+    () => a.get(),
+    () => {},
+    { scheduler: (fn) => (run = fn) },
+  );
+  a.set(3);
+  registry.recordUntil = 0;
+  a.set(4);
+  registry.recordUntil = Infinity;
+  a.set(5);
+  run();
+  expect(events.at(-1)).toMatchObject({ phase: 'effect', partial: true });
+  expect(events.at(-1)?.causes).toHaveLength(2);
+  dispose();
+});
+
+test('custom stack formatting cannot break actions or inject non-text stacks', () => {
+  const original = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace');
+  const call = action(() => 42);
+  try {
+    for (const value of [
+      () => [],
+      () => {
+        throw Error('bad stack');
+      },
+    ]) {
+      Object.defineProperty(Error, 'prepareStackTrace', { configurable: true, value });
+      expect(call()).toBe(42);
+      expect(events.at(-1)?.stack).toBeUndefined();
+    }
+  } finally {
+    if (original) Object.defineProperty(Error, 'prepareStackTrace', original);
+    else Reflect.deleteProperty(Error, 'prepareStackTrace');
+  }
+});
+
+test('automatic methods inside a reader have no pending action scope', () => {
+  class Store {
+    constructor() {
+      makeAutoObservable(this);
+    }
+    read() {
+      return 1;
+    }
+  }
+  const store = new Store();
+  const stop = autorun(() => store.read());
+  const method = events.find((e) => e.kind === 'action')!;
+  expect(method.endSeq).toBe(method.seq);
+  stop();
+});
+
+test('a scheduled autorun cannot cause its own invocation', () => {
+  const a = observable.box(0);
+  let run!: () => void;
+  const stop = autorun(
+    () => {
+      if (a.get() === 1) runInAction(() => a.set(2));
+    },
+    { scheduler: (fn) => (run = fn) },
+  );
+  run();
+  a.set(1);
+  run();
+  const writes = events.filter((event) => event.kind === 'write');
+  expect(writes).toHaveLength(2);
+  expect(events.filter((event) => event.phase === 'effect').at(-1)?.causes).toEqual([
+    { write: writes[0].seq },
+  ]);
+  stop();
+});

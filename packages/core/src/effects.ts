@@ -99,11 +99,15 @@ function watch<T>(
   const evaluate = () => {
     if (!effect) clean();
     // Allow local dead-code elimination while guarding unbundled ESM without process.
-    if (DEV ? process.env.NODE_ENV !== 'production' : false) {
-      if (scheduler || delay) state.devtools?.scheduled?.(tracker);
+    const next = (
+      (DEV ? process.env.NODE_ENV !== 'production' : false) &&
+      (scheduler || delay) &&
+      state.devtools?.trackScheduled
+        ? state.devtools.trackScheduled(tracker, track)
+        : tracker.track(track)
+    ) as T;
+    if (DEV ? process.env.NODE_ENV !== 'production' : false)
       if (!effect && !once) state.devtools?.effect?.(tracker);
-    }
-    const next = tracker.track(track) as T;
     if (tracker.disposed) return;
     if (effect) {
       const old = value;
