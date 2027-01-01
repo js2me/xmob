@@ -282,11 +282,11 @@ Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node
 
 ## Size and checks
 
-`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 7,529-byte gzip budget. Each framework has a separate 6,912-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The DI exports alone have a 2,048-byte budget, the class store has a 4,352-byte budget and the internal reference box has a 1,024-byte budget.
+`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 7,527-byte gzip budget. Each framework has a separate 6,912-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The DI exports alone have a 2,048-byte budget, the class store has a 4,352-byte budget and the internal reference box has a 1,024-byte budget.
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 65 `@xmob/core` exports including DI, before UI binding     |         19,990 |      7,529 |
+| All 65 `@xmob/core` exports including DI, before UI binding     |         19,988 |      7,527 |
 | `makeAutoObservable` and `autorun`                              |         11,011 |      4,328 |
 | [GitHome](https://github.com/js2me/githome) direct core imports |         12,943 |      5,019 |
 | DI exports alone                                                |          4,426 |      2,008 |

@@ -10,12 +10,6 @@ interface Source {
 
 interface TraceValues {
   args?: ArrayLike<unknown>;
-  stack?: string;
-}
-
-interface ChangeValues {
-  previous: unknown;
-  next: unknown;
 }
 
 type ModelInput = Omit<DevModel, 'id' | 'mounted' | 'owner'> & { owner: Injector };
@@ -28,7 +22,6 @@ export interface DevTools extends DevRegistry {
     bindings: ReadonlyMap<unknown, { value?: unknown }>,
     deferred?: boolean,
   ): void;
-  recordChange(target: object, previous: unknown, next: unknown): void;
   mount(input: ModelInput): void;
   trace(
     kind: EventKind,
@@ -108,7 +101,6 @@ export function createDevTools(state: Graph): DevTools {
   });
   const collected = new FinalizationRegistry<number>((id) => models.delete(id));
   const sources = new WeakMap<object, Source | null>();
-  const changes = new WeakMap<object, ChangeValues>();
   // Index callbacks across mount/replacement without invoking getters or tracking reads.
   const callbacks = new WeakMap<object, Function>();
   function link(value: unknown, source: Source) {
@@ -151,13 +143,10 @@ export function createDevTools(state: Graph): DevTools {
     methods: new WeakMap(),
     recordUntil: 0,
     captureValues: false,
+    traceDetails: true,
     events: [],
     sequence: 0,
     mount,
-    recordChange(target, previous, next) {
-      if (registry.recordUntil && registry.captureValues)
-        changes.set(target, { previous, next });
-    },
     trace,
   };
 
@@ -203,15 +192,7 @@ export function createDevTools(state: Graph): DevTools {
     if (registry.captureValues && values) {
       if (values.args) event.args = snapshot(Array.from(values.args));
     }
-    if (values?.stack) event.stack = values.stack.slice(0, 4000);
-    if (kind === 'write') {
-      const change = changes.get(target as object);
-      changes.delete(target as object);
-      if (registry.captureValues && change) {
-        event.previous = snapshot(change.previous);
-        event.next = snapshot(change.next);
-      }
-    }
+    if (kind === 'action' || kind === 'flow') event.stack = new Error().stack?.slice(0, 4000);
     events.push(event);
   }
 

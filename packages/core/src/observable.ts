@@ -198,7 +198,6 @@ export class Box<T> extends Atom implements IObservableValue<T> {
     };
     this.set = (next) => {
       if (!equals(value, next, options?.equals)) {
-        DEV && state.devtools?.recordChange?.(this, value, next);
         value = wrap ? wrap(next, options) : next;
         if (DEV) state.devtools?.callback?.(this, value);
         this.reportChanged();

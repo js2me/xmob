@@ -404,16 +404,7 @@ function isTrace(item: TraceItem): item is Trace {
 function matchesTrace(trace: Trace, filter: string) {
   const query = filter.toLowerCase();
   return [trace.root, ...traceEvents(trace)].some((event) =>
-    [
-      event.label,
-      event.kind,
-      event.modelName,
-      event.modelId,
-      event.args,
-      event.previous,
-      event.next,
-      event.stack,
-    ]
+    [event.label, event.kind, event.modelName, event.modelId, event.args, event.stack]
       .join(' ')
       .toLowerCase()
       .includes(query),
@@ -443,12 +434,6 @@ function TraceEvent({
         <pre className="trace-value">
           <strong>Arguments</strong>
           {event.args}
-        </pre>
-      )}
-      {(event.previous !== undefined || event.next !== undefined) && (
-        <pre className="trace-value">
-          <strong>Value change</strong>
-          {event.previous ?? '—'} → {event.next ?? '—'}
         </pre>
       )}
       {event.stack && <TraceStack stack={event.stack} />}
@@ -609,16 +594,7 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
   const { traces, ungrouped } = buildTraces(data.events);
   const visible = traces.filter((trace) => matchesTrace(trace, filter));
   const loose = ungrouped.filter((event) =>
-    [
-      event.label,
-      event.kind,
-      event.modelName,
-      event.modelId,
-      event.args,
-      event.previous,
-      event.next,
-      event.stack,
-    ]
+    [event.label, event.kind, event.modelName, event.modelId, event.args, event.stack]
       .join(' ')
       .toLowerCase()
       .includes(filter.toLowerCase()),
@@ -633,7 +609,7 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
         <Filter shortcut placeholder="Filter traces" value={filter} change={setFilter} />
         <label
           className="trace-capture"
-          title="Keeps bounded action argument and observable box value previews in this browser session."
+          title="Keeps bounded action argument previews in this browser session."
         >
           <input
             type="checkbox"
@@ -641,7 +617,7 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
             disabled={!snapshot.captureValuesAvailable}
             onChange={(event) => data.setCaptureValues(event.target.checked)}
           />
-          Capture values
+          Capture arguments
         </label>
         <IconButton icon={Trash2} label="Clear events" onClick={data.clearEvents} />
       </div>
@@ -660,12 +636,12 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
       {snapshot.connected && !snapshot.captureValuesAvailable && (
         <small className="trace-capture-note">
           This app uses an older @xmob/core development runtime. Update and rebuild the app to
-          enable source stacks and value previews.
+          enable source stacks and argument previews.
         </small>
       )}
       {!snapshot.connected && (
         <small className="trace-capture-note">
-          Source stacks and value previews need a current development build; production graph
+          Source stacks and argument previews need a current development build; production graph
           tracing is metadata-only.
         </small>
       )}

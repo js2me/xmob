@@ -25,8 +25,6 @@ export interface DevEvent {
   pending: number;
   readers?: number;
   args?: string;
-  previous?: string;
-  next?: string;
   stack?: string;
 }
 
@@ -41,7 +39,7 @@ export interface DevRegistry {
   // Only heartbeats renew the lease; activity must not retain app objects.
   recordUntil: number;
   captureValues?: boolean;
-  recordChange?: (target: object, previous: unknown, next: unknown) => void;
+  traceDetails?: boolean;
   events: DevEvent[];
   sequence: number;
 }

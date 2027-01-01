@@ -136,7 +136,7 @@ test('Trace Explorer groups action events without changing the Activity stream',
   await expect.poll(() => side.text('.activity')).toContain('Queued Counter');
 });
 
-test('Trace Explorer captures bounded values only when enabled in development', async ({
+test('Trace Explorer captures bounded action arguments only when enabled in development', async ({
   context,
 }) => {
   const page = context.pages()[0];
@@ -168,9 +168,6 @@ test('Trace Explorer captures bounded values only when enabled in development', 
   const details = await side.text('.trace-detail');
   expect(details).toContain('Arguments');
   expect(details).toContain('SyntheticBaseEvent');
-  expect(details).toContain('Value change');
-  expect(details).toContain('false');
-  expect(details).toContain('true');
   expect(details).toContain('Call stack');
   expect(await side.run("document.querySelector('.trace-stack button').disabled")).toBe(true);
 });
