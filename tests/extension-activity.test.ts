@@ -250,6 +250,29 @@ test('a repeated observable write keeps its original action owner until observed
   activity.dispose();
 });
 
+test('a new action takes ownership of a repeated write to the same atom', () => {
+  const graph = { n: 0, q: [] as object[], w: undefined as unknown };
+  const activity = watchGraph(graph)!;
+  activity.recording = true;
+  const atom = { [Symbol.for('@xmob/4/a')]: 2, version: 0 };
+
+  graph.n++;
+  graph.w = atom;
+  graph.n--;
+  graph.n++;
+  atom.version++;
+  void graph.w;
+  graph.n--;
+
+  const events = activity.events;
+  const actions = events.filter((event) => event.kind === 'action');
+  const repeatedWrite = events.find(
+    (event) => event.kind === 'write' && event.seq > actions[1].seq,
+  );
+  expect(repeatedWrite?.parentSeq).toBe(actions[1].seq);
+  activity.dispose();
+});
+
 test('development registry action events include their synchronous depth boundary', async () => {
   const graph = { n: 0, q: [] as object[], w: undefined as unknown };
   const registry = createDevTools(graph as Parameters<typeof createDevTools>[0]);

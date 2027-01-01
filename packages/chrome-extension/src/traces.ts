@@ -12,7 +12,11 @@ export function buildTraces(events: DevEvent[]) {
     if (event.parentSeq !== undefined) {
       const parent = bySequence.get(event.parentSeq);
       if (parent) {
-        parent.items.push(event);
+        if (event.kind === 'flow') {
+          const trace: Trace = { root: event, items: [] };
+          parent.items.push(trace);
+          bySequence.set(event.seq, trace);
+        } else parent.items.push(event);
         continue;
       }
     }

@@ -147,17 +147,20 @@ function Settings() {
 }
 
 function Workspace({
+  tab,
+  setTab,
   connection,
   reason,
   retry,
 }: {
+  tab: Tab;
+  setTab: (tab: Tab) => void;
   connection?: Connection;
   reason?: string;
   retry: () => void;
 }) {
   const data = useInspection(connection);
   const { snapshot, message, error, paused } = data;
-  const [tab, setTab] = useState<Tab>('Components');
   const View = tabs[tab][1];
   const jump = (id: number) => {
     if (id) data.setSelected(id);
@@ -243,6 +246,7 @@ function Workspace({
 }
 
 function App() {
+  const [tab, setTab] = useState<Tab>('Components');
   const [target, setTarget] = useState<{ connection?: Connection; reason?: string }>({});
   const [revision, setRevision] = useState(0);
   useEffect(
@@ -255,6 +259,8 @@ function App() {
   return (
     <Workspace
       key={target.connection?.token}
+      tab={tab}
+      setTab={setTab}
       {...target}
       retry={() => setRevision((v) => v + 1)}
     />

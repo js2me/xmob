@@ -498,6 +498,7 @@ export class Inspector {
       connected,
       graphSession: this.activity?.session,
       captureValuesAvailable: registry?.traceDetails === true,
+      captureValuesActive: registry?.captureValues === true,
       graph: key,
       components,
       selected: this.selected,

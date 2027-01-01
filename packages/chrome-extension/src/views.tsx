@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, createRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -22,9 +22,10 @@ import {
 import { Fields } from './fields.js';
 import { inDevTools } from './connection.js';
 import type { ComponentInfo, DevEvent, Snapshot } from './protocol.js';
+import { findSourceResource } from './source-resources.js';
 import { buildTraces, isTrace, traceEvents, type Trace } from './traces.js';
 import { Empty, Filter, IconButton, time } from './ui.js';
-import { toggle, type Inspection } from './use-inspection.js';
+import { eventLimit, toggle, type Inspection } from './use-inspection.js';
 
 type Props = { data: Inspection; snapshot: Snapshot; jump: (id: number) => void };
 
@@ -443,18 +444,7 @@ function TraceStack({ stack }: { stack: string }) {
     setSourceError('');
     try {
       const resources = await chrome.devtools.inspectedWindow.getResources();
-      const expected = new URL(frame.url);
-      const resource = resources.find((candidate) => {
-        try {
-          const actual = new URL(candidate.url);
-          return (
-            actual.href === expected.href ||
-            (actual.origin === expected.origin && actual.pathname === expected.pathname)
-          );
-        } catch {
-          return candidate.url === frame.url;
-        }
-      });
+      const resource = findSourceResource(frame.url, resources);
       if (!resource) throw new Error('Frame URL is not available as a page resource.');
       await new Promise<void>((resolve, reject) => {
         resource.getContent((content) =>
@@ -598,20 +588,102 @@ function TraceGroup({
   );
 }
 
-export function TraceExplorer({ data, snapshot, jump }: Props) {
+type TraceListProps = {
+  events: DevEvent[];
+  expanded: number[];
+  filter: string;
+  children: ReactNode;
+};
+type Anchor = { row: HTMLElement; top: number };
+
+// Measure before React inserts rows. The buffer can lose rows at the bottom
+// simultaneously, so the change in scrollHeight alone doesn't tell us enough.
+class TraceList extends Component<TraceListProps> {
+  private list = createRef<HTMLDivElement>();
+
+  override getSnapshotBeforeUpdate(previous: TraceListProps): Anchor | null {
+    const list = this.list.current!;
+    if (previous.events === this.props.events) return null;
+    if (!list.scrollTop && !list.querySelector('[aria-expanded="true"], details[open]'))
+      return null;
+    const top = list.getBoundingClientRect().top;
+    for (const row of list.querySelectorAll<HTMLElement>('.trace-summary, .trace-event')) {
+      const rect = row.getBoundingClientRect();
+      if (rect.bottom > top) return { row, top: rect.top };
+    }
+    return null;
+  }
+
+  override componentDidUpdate(previous: TraceListProps, _: unknown, anchor: Anchor | null) {
+    const list = this.list.current!;
+    if (previous.filter !== this.props.filter || previous.expanded !== this.props.expanded) {
+      list.style.removeProperty('--trace-space');
+      return;
+    }
+    if (previous.events === this.props.events) return;
+    // Leave space below an open operation if all older rows were evicted.
+    const target = anchor?.row.isConnected
+      ? list.scrollTop + anchor.row.getBoundingClientRect().top - anchor.top
+      : 0;
+    list.style.removeProperty('--trace-space');
+    const missing = target + list.clientHeight - list.scrollHeight;
+    if (missing > 0) list.style.setProperty('--trace-space', missing + 'px');
+    list.scrollTop = target;
+  }
+
+  override render() {
+    return (
+      <div ref={this.list} className="scroll trace-list">
+        {this.props.children}
+      </div>
+    );
+  }
+}
+
+export function TraceExplorer(props: Props) {
+  const { document, graphSession } = props.snapshot;
+  return <TraceSession key={JSON.stringify([document, graphSession])} {...props} />;
+}
+
+function TraceSession({ data, snapshot, jump }: Props) {
   const [filter, setFilter] = useState('');
   const [expanded, setExpanded] = useState<number[]>([]);
-  const graphSession = snapshot.graphSession ?? snapshot.document;
-  useEffect(() => setExpanded([]), [graphSession]);
-  const { traces, ungrouped } = buildTraces(data.events);
-  const visible = traces.filter((trace) => matchesTrace(trace, filter));
-  const loose = ungrouped.filter((event) =>
-    [event.label, event.kind, event.modelName, event.modelId, event.args, event.stack]
-      .join(' ')
-      .toLowerCase()
-      .includes(filter.toLowerCase()),
-  );
-  const toggle = (seq: number) => setExpanded((items) => toggleValue(items, seq));
+  const [saved, setSaved] = useState<DevEvent[]>([]);
+  const first = data.events[0]?.seq;
+  const events =
+    first === undefined || !saved.length
+      ? data.events
+      : [...saved.filter((event) => event.seq < first), ...data.events];
+  const { traces, ungrouped } = buildTraces(events);
+  const visible = traces.reverse().filter((trace) => matchesTrace(trace, filter));
+  const loose = ungrouped
+    .reverse()
+    .filter((event) =>
+      [event.label, event.kind, event.modelName, event.modelId, event.args, event.stack]
+        .join(' ')
+        .toLowerCase()
+        .includes(filter.toLowerCase()),
+    );
+  const toggleTrace = (seq: number) => {
+    const next = toggle(expanded, seq);
+    // Hold complete open operations separately from Activity's rolling buffer.
+    const keep: DevEvent[] = [];
+    const roots = new Map(traces.map((trace) => [trace.root.seq, trace]));
+    for (const id of [...next].reverse()) {
+      const trace = roots.get(id);
+      if (!trace) continue;
+      const items = traceEvents(trace);
+      if (keep.length + items.length + 1 <= eventLimit) keep.push(trace.root, ...items);
+    }
+    setSaved(keep);
+    const available = new Set([...keep, ...data.events].map((event) => event.seq));
+    setExpanded(next.filter((id) => available.has(id)));
+  };
+  const clear = () => {
+    setExpanded([]);
+    setSaved([]);
+    data.clearEvents();
+  };
   const canOpen = (event: DevEvent) =>
     !!event.modelId && snapshot.components.some((component) => component.id === event.modelId);
   const visibleEventCount =
@@ -646,7 +718,7 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
             </div>
           </details>
         )}
-        <IconButton icon={Trash2} label="Clear events" onClick={data.clearEvents} />
+        <IconButton icon={Trash2} label="Clear events" onClick={clear} />
       </div>
       <div className="trace-intro">
         <strong>
@@ -666,10 +738,11 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
           tracing is metadata-only.
         </small>
       )}
-      {snapshot.captureValuesAvailable && data.captureValues && (
+      {(snapshot.captureValuesActive || events.some((event) => event.args !== undefined)) && (
         <small className="trace-capture-note">
-          Previews may contain sensitive app data and stay in memory. Turn off capture to stop
-          new previews; clear events to remove existing ones.
+          Previews may contain sensitive app data. Capture stays on while any recording panel
+          has it enabled; turn it off in every panel to stop new previews. Clear events only
+          clears this panel's display; reload the page to discard the shared buffer.
         </small>
       )}
       {!visible.length && !loose.length ? (
@@ -682,14 +755,14 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
             : 'Interact with the app to see action-centered traces. Activity remains available for the raw event stream.'}
         </Empty>
       ) : (
-        <div className="scroll trace-list">
+        <TraceList events={data.events} expanded={expanded} filter={filter}>
           {visible.map((trace) => (
             <TraceGroup
               key={trace.root.seq}
               trace={trace}
               jump={jump}
               expanded={expanded}
-              toggle={toggle}
+              toggle={toggleTrace}
               canOpen={canOpen}
             />
           ))}
@@ -710,12 +783,8 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
               ))}
             </section>
           )}
-        </div>
+        </TraceList>
       )}
     </main>
   );
-}
-
-function toggleValue(values: number[], value: number) {
-  return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 }

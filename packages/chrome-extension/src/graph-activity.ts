@@ -125,14 +125,25 @@ export function watchGraph(graph: object) {
       if (typeof next === 'number' && next > depth) {
         const event = record('action', 'runInAction');
         if (event) actionStack.push(event);
+        ownLastWrite(actionStack[actionStack.length - 1]);
       } else if (typeof next === 'number' && next < depth) {
+        // Only a read of w confirms an observed repeat. A version alone can
+        // also change after disposal, without a corresponding write to w.
+        flush();
         while (actionStack.length && actionStack[actionStack.length - 1].depth >= next) {
           const event = actionStack.pop()!;
           event.endSeq = sequence;
         }
+        ownLastWrite(actionStack[actionStack.length - 1]);
       }
     } catch {}
     depth = next;
+  }
+
+  function ownLastWrite(owner?: DevEvent) {
+    if (!last || typeof last !== 'object') return;
+    // Keep the owner until setLast clears the atom or a new action takes over.
+    if (owner) writeOwners.set(last, owner.seq);
   }
 
   function observeWrite(tentative = false) {

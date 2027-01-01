@@ -69,4 +69,15 @@ describe('buildTraces', () => {
     expect(traces).toMatchObject([{ root: { seq: 1 }, items: [] }]);
     expect(ungrouped.map((item) => item.seq)).toEqual([2]);
   });
+
+  test('does not attach transaction-only sibling writes to an earlier action', () => {
+    const { traces, ungrouped } = buildTraces([
+      event(1, 'action', 0, 1),
+      event(2, 'action', 0, 2),
+      event(3, 'write', 1),
+    ]);
+
+    expect(traces.map((trace) => trace.root.seq)).toEqual([1, 2]);
+    expect(ungrouped.map((item) => item.seq)).toEqual([3]);
+  });
 });

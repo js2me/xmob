@@ -139,6 +139,49 @@ test('Trace Explorer groups action events without changing the Activity stream',
   await expect.poll(() => side.text('.activity')).toContain('Queued Counter');
 });
 
+test('Trace Explorer keeps the open operation in place as new actions arrive', async ({
+  page,
+}) => {
+  await production(page);
+  const side = await openSidePanel(page);
+  await side.click('[data-tab="Trace Explorer"]');
+  const click = (count: number) =>
+    page.evaluate((n) => {
+      const button = document.querySelector('button')!;
+      for (let i = 0; i < n; i++) button.click();
+    }, count);
+  await click(35);
+  const count = () => side.run("document.querySelectorAll('.trace-summary').length");
+  await expect.poll(count).toBe(35);
+  await click(5);
+  await expect.poll(count).toBe(40);
+  expect(await side.run("document.querySelector('.trace-list').scrollTop")).toBe(0);
+  await side.click('.trace-summary');
+  await expect.poll(() => side.exists('.trace-detail')).toBe(true);
+  const top = () =>
+    side.run("document.querySelector('.trace-detail')?.getBoundingClientRect().top");
+  const initial = await top();
+  await click(5);
+  await expect.poll(count).toBe(45);
+  expect(await top()).toBe(initial);
+  expect(await side.run("document.querySelector('.trace-list').scrollTop")).toBeGreaterThan(0);
+  await side.run("document.querySelector('.trace-list').scrollTop += 50");
+  const scrolled = await top();
+  await click(40);
+  await expect.poll(count).toBe(75);
+  expect(await top()).toBe(scrolled);
+  await click(40);
+  await expect.poll(count).toBe(76);
+  expect(await top()).toBe(scrolled);
+  await side.click('[aria-label="Clear events"]');
+  await expect.poll(count).toBe(0);
+  await click(1);
+  await expect.poll(count).toBe(1);
+  await page.reload();
+  await expect.poll(count).toBe(0);
+  await expect.poll(() => side.exists('.trace-explorer')).toBe(true);
+});
+
 test('Trace Explorer captures best-effort call stacks from older development registries', async ({
   page,
 }) => {

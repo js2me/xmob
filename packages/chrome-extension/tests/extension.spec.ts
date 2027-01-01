@@ -164,6 +164,8 @@ test('no-runtime pages receive no inspector, then recover without reloading', as
   await expect.poll(() => side.value('pendingReactions')).toBe('Array(0)');
   expect(await side.exists('[aria-label=Edit]')).toBe(false);
   await page.goto(react);
+  await expect.poll(() => side.text('.framework')).toBe('Development');
+  await side.click('[data-tab=Components]');
   await expect.poll(() => side.text('.framework')).toBe('React');
 });
 

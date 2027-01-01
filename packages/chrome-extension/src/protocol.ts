@@ -95,6 +95,7 @@ export interface Snapshot {
   connected: boolean;
   graphSession?: string;
   captureValuesAvailable?: boolean;
+  captureValuesActive?: boolean;
   components: ComponentInfo[];
   selected?: number;
   sections: Section[];

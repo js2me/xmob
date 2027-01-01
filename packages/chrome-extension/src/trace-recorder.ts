@@ -17,14 +17,26 @@ export function watchTrace(registry: DevRegistry, graph: object) {
     return;
   const original = descriptor.value as TraceMethod;
   const actionStack: DevEvent[] = [];
+  let pendingAction: DevEvent | undefined;
   const actions = Object.getOwnPropertyDescriptor(graph, 'n');
   let depth = actions?.value;
+  function discardPendingAction() {
+    if (!pendingAction) return;
+    pendingAction.endSeq = pendingAction.seq;
+    pendingAction = undefined;
+  }
   function getDepth() {
     return depth;
   }
   Object.defineProperty(getDepth, actionDepthGetter, { value: true });
   function setDepth(next: number) {
-    if (typeof next === 'number' && typeof depth === 'number' && next < depth) {
+    if (typeof next === 'number' && typeof depth === 'number' && next > depth) {
+      if (pendingAction && pendingAction.depth === depth) {
+        actionStack.push(pendingAction);
+        pendingAction = undefined;
+      } else discardPendingAction();
+    } else if (typeof next === 'number' && typeof depth === 'number' && next < depth) {
+      discardPendingAction();
       while (actionStack.length && actionStack[actionStack.length - 1].depth >= next) {
         const event = actionStack.pop()!;
         event.endSeq = registry.sequence;
@@ -46,8 +58,16 @@ export function watchTrace(registry: DevRegistry, graph: object) {
     } finally {
       const event = registry.events.at(-1);
       if (registry.sequence > sequence && event?.seq === registry.sequence) {
-        if (event.kind === 'action') actionStack.push(event);
-        else if (event.kind === 'write' || event.kind === 'flow') {
+        if (event.kind === 'action') {
+          discardPendingAction();
+          pendingAction = event;
+          queueMicrotask(() => {
+            if (pendingAction === event) discardPendingAction();
+          });
+        } else {
+          discardPendingAction();
+        }
+        if (event.kind === 'write' || event.kind === 'flow') {
           const parent = actionStack[actionStack.length - 1];
           if (parent && event.depth > parent.depth) event.parentSeq = parent.seq;
         }

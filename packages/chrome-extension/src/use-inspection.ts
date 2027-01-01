@@ -4,6 +4,8 @@ import { pollInterval } from './protocol.js';
 import type { DevEvent, Operation, Read, Result, Row, Snapshot } from './protocol.js';
 import { errorText } from './values.js';
 
+export const eventLimit = 300;
+
 export interface Pin {
   id: string;
   model: number;
@@ -90,7 +92,8 @@ export function useInspection(connection?: Connection) {
             (reply.graphSession !== before.graphSession || reply.sequence < before.sequence)
           )
             setEvents([]);
-          if (reply.events.length) setEvents((list) => [...list, ...reply.events].slice(-300));
+          if (reply.events.length)
+            setEvents((list) => [...list, ...reply.events].slice(-eventLimit));
           setPins((previous) => sample(previous, reply.pins));
           if (reply.result && reply.result.callId === options.current.pendingCall) {
             options.current.pendingCall = undefined;

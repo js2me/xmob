@@ -760,7 +760,8 @@ h1 {
   font-size: 12px;
 }
 .trace-list {
-  padding: 0 8px 10px;
+  overflow-anchor: none;
+  padding: 0 8px calc(10px + var(--trace-space, 0px));
 }
 .trace-card,
 .trace-loose {
