@@ -361,7 +361,7 @@ export function Timeline({
               ? 'Interact with the app to see new graph events.'
               : snapshot.connected
                 ? 'Interact with the app to see writes, actions, reactions and model lifetimes.'
-                : 'Activity needs a compatible xmob v4 graph or development registry.')}
+                : 'Activity needs a compatible xmob v4 or v5 graph or development registry.')}
         </Empty>
       ) : (
         <div className="scroll">

@@ -1,9 +1,18 @@
 import type { DevRegistry } from '../../core/src/devtools-protocol.js';
 import type { Row } from './protocol.js';
 
-const fieldsKey = Symbol.for('@xmob/4/m');
-const atomKey = Symbol.for('@xmob/4/a');
-const hidden = new Set([fieldsKey, atomKey, Symbol.for('@xmob/4/di')]);
+const fieldsKey = Symbol.for('@xmob/5/m');
+const atomKey = Symbol.for('@xmob/5/a');
+const oldFieldsKey = Symbol.for('@xmob/4/m');
+const oldAtomKey = Symbol.for('@xmob/4/a');
+const hidden = new Set([
+  fieldsKey,
+  atomKey,
+  oldFieldsKey,
+  oldAtomKey,
+  Symbol.for('@xmob/5/di'),
+  Symbol.for('@xmob/4/di'),
+]);
 const base = new Set<unknown>([
   Object.prototype,
   Function.prototype,
@@ -16,9 +25,16 @@ const base = new Set<unknown>([
 ]);
 const unsafe = new Set(['__proto__', 'prototype', 'constructor']);
 
+interface Reader {
+  name: string;
+  o?: Atom;
+}
+
 export interface Atom {
   version: number;
-  observers: Set<{ name: string; o?: Atom }>;
+  // Protocol 5 indexes dependency links by reader. Protocol 4 used a set.
+  h?: Map<Reader, unknown>;
+  observers?: Set<Reader>;
   get(): unknown;
   set(value: unknown): void;
 }
@@ -51,6 +67,13 @@ function data(target: object, key: PropertyKey) {
   return Object.getOwnPropertyDescriptor(target, key)?.value;
 }
 
+function atomKind(target: object) {
+  return data(target, atomKey) ?? data(target, oldAtomKey);
+}
+function metadata(target: object) {
+  return data(target, fieldsKey) ?? data(target, oldFieldsKey);
+}
+
 function prototypeName(prototype: object | null): string {
   const ctor = prototype && data(prototype, 'constructor');
   const name = typeof ctor === 'function' && data(ctor, 'name');
@@ -78,8 +101,8 @@ export function preview(value: unknown, size = 240): string {
     }
     if (Array.isArray(value)) return 'Array(' + data(value, 'length') + ')';
     if (value instanceof RegExp) return 'RegExp';
-    if (data(value, atomKey) === 2) return 'ObservableBox';
-    if (data(value, atomKey) === 3) return 'Computed';
+    if (atomKind(value) === 2) return 'ObservableBox';
+    if (atomKind(value) === 3) return 'Computed';
     return objectName(value);
   } catch {
     return '[unavailable]';
@@ -112,7 +135,7 @@ function describe(
   const info = { name, key };
   // Read xmob boxes directly; other accessors/computed values require explicit inspection.
   let value = desc.value;
-  if (atom && data(atom, atomKey) === 2 && (desc.get || desc.set)) {
+  if (atom && atomKind(atom) === 2 && (desc.get || desc.set)) {
     const box = boxed(atom);
     if (typeof box.value !== 'function' || !registry?.methods.has(box.value))
       return { ...info, ...box };
@@ -120,7 +143,7 @@ function describe(
   } else if (desc.get || desc.set) {
     return {
       ...info,
-      kind: atom && data(atom, atomKey) === 3 ? 'computed' : 'getter',
+      kind: atom && atomKind(atom) === 3 ? 'computed' : 'getter',
       atom,
       get: desc.get && (() => desc.get!.call(target)),
     };
@@ -161,7 +184,7 @@ export function* members(target: object, registry?: DevRegistry): Generator<Memb
       yield { key: index, collectionKey: value, name: String(index++), kind: 'value', value };
     return;
   }
-  const kind = data(target, atomKey);
+  const kind = atomKind(target);
   if (kind === 2 || kind === 3) {
     const atom = target as Atom;
     yield kind === 2
@@ -179,7 +202,7 @@ export function* members(target: object, registry?: DevRegistry): Generator<Memb
     }
     return;
   }
-  const fields = data(target, fieldsKey);
+  const fields = metadata(target);
   const seen = new Set<PropertyKey>();
   let proto: object | null = target;
   // Bound traversal of potentially synthetic prototype chains.
@@ -229,10 +252,10 @@ export function hasMember(target: object, query: string) {
 }
 
 export function hint(props: object) {
-  const fields = data(props, fieldsKey);
+  const fields = metadata(props);
   for (const key of ['name', 'title', 'label', 'file', 'id', 'path']) {
     const atom = fields instanceof Map && Map.prototype.get.call(fields, key);
-    if (!atom || data(atom, atomKey) !== 2) continue;
+    if (!atom || atomKind(atom) !== 2) continue;
     const value = atom.get();
     if (typeof value === 'string' || typeof value === 'number')
       return String(value).slice(0, 80);

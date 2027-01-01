@@ -10,7 +10,7 @@
 
 ## コンポーネントごとに持つ状態 {#views-and-models}
 
-`Review` の各インスタンスは独自の `pendingOnly` フィールドを持ちます。再マウント時にフィールドは初期値に戻ります。
+`Review` の `pendingOnly` フィールドは未確認のファイルだけを表示するかどうかを決めます。フィルターは一覧ごとに独立しており、再マウントすると `pendingOnly` は `false` に戻ります。
 
 `src/router.ts` にチェックを入れて **未確認のみ** を押すと、行が消えます。フィルターを解除すると、チェックが付いたまま行が戻ってきます。次に **リセット** を押すと、チェックが外れます。
 
@@ -18,7 +18,7 @@
 import Examples from '../components/Examples.vue'
 </script>
 
-<Examples review-only />
+<Examples />
 
 ::: details `FileList` の JSX
 

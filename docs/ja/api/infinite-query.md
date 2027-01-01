@@ -25,6 +25,8 @@ try {
 }
 ```
 
+この例のカーソルはページの最初の項目のインデックスです。`pageParam: 0` で `Ada` と `Lin`、`pageParam: 2` で `Sam` を取得します。2 ページ目は 1 件だけなので、`getNextPageParam` は `null` を返します。
+
 ## オプション {#options}
 
 `InfiniteQueryOptions` または監視対象の入力を読んでオプションか `null` を返す関数を渡します。[`query` のオプション](query.md#source-and-options)をもとに、ページ分割したデータ専用のキーを用意します。フィルターはキーに含め、カーソルは `pageParam` で別に渡します。
@@ -36,7 +38,7 @@ try {
 
 ## ページを追加で読み込む、一覧を更新する {#result}
 
-`data`（`InfiniteData<TPage, TPageParam>`）の `pageParams[i]` は `pages[i]` に対応するカーソルです。`hasNextPage` が真なら `fetchNextPage()` を呼びます。逆方向は `hasPreviousPage` を確認して `fetchPreviousPage()` を呼びます。どちらの場合も、返された Promise から更新後のデータを受け取れます。
+`data`（`InfiniteData<TPage, TPageParam>`）の `pageParams[i]` は `pages[i]` に対応するカーソルです。`hasNextPage` が `true` なら `fetchNextPage()` を呼びます。逆方向は `hasPreviousPage` を確認して `fetchPreviousPage()` を呼びます。どちらの場合も、返された Promise から更新後のデータを受け取れます。
 
 読み込み中かどうかは `isFetchingNextPage` と `isFetchingPreviousPage` で、失敗したかどうかは `isFetchNextPageError` と `isFetchPreviousPageError` で確認します。
 

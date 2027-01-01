@@ -8,10 +8,12 @@
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | 状態の初期化や派生値の計算                                     | サーバーでも使えるフィールド、コンストラクター、ゲッター                                        |
 | マウント時にリクエストやタイマーを 1 回開始                    | `xmob()` を使い、コンストラクターに `fetch`、`setTimeout`、`setInterval` を独立した文として書く |
-| 独自クライアントの起動、DOM イベントの監視、タイマー ID の保持 | モデルの `onMount(signal)` メソッド                                                             |
+| 独自クライアントの起動、DOM イベントの監視、タイマー ID の保持 | モデルの [`onMount(signal)`](api/component.md#lifetime) メソッド                                |
 | prop の変更時にリクエストをやり直す                            | [終了処理付きの `autorun`](reactions.md#restart-work-when-inputs-change)                        |
 
 ## リクエストとタイマーの遅延実行 {#automatic-requests-and-timers}
+
+`Badge` は最初に `Ready · 0s` と表示します。ブラウザーでマウントするとステータスを取得し、経過秒数を数え始めます。
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -46,11 +48,13 @@ export const Badge = component(Status, (status) => (
 
 コンストラクターはサーバーでも実行されます。[Vite プラグイン](vite.md#constructor-calls)は `fetch` のチェーン全体と `setInterval` の呼び出しをブラウザーでのマウントまで延期します。アンマウント時にタイマーが停止し、処理中のリクエストはキャンセルされます。
 
-`fetch` に独自のシグナルを渡すと、xmob は `AbortSignal.any` でインジェクターのシグナルとまとめます。どちらでもリクエストを取り消せます。`.catch()` と `.finally()` は実行されるので、さらに非同期処理が続く場合は、状態を更新する前にキャンセルされていないか確認してください。
+`fetch` に独自のシグナルを渡すと、xmob は `AbortSignal.any` でインジェクターのシグナルとまとめます。どちらのシグナルでもリクエストを取り消せます。キャンセル時も `.catch()` と `.finally()` が実行されます。この例では `error.name` を調べ、`AbortError` の場合はステータスを `Offline` に変更しないようにしています。
+
+データの取得後にさらに非同期処理が続く場合は、コンストラクターで [`const { signal } = inject.get(Injector)`](api/create-injector.md#lifetime) を使ってシグナルを保存し、モデルを更新する前に `signal.aborted` を確認します。
 
 ## onMount で接続を開く {#custom-startup-with-onmount}
 
-`EventSource` などのブラウザー API には、モデルに `onMount()` または `onMount(signal: AbortSignal)` を定義します。通常のメソッドで十分です。必要なら `OnMount` インターフェースで TypeScript にシグネチャを検査させられます。サービスを使う場合は最初の `await` より前に `inject.get(token)` を呼びます。
+この例ではオンラインのユーザー数を表示します。[`onMount(signal)`](api/component.md#lifetime) が `EventSource` でサーバーとの接続を開き、メッセージを購読します。このメソッドはサーバーでは実行されません。
 
 ```tsx
 import { component, observable, type OnMount } from '@xmob/core';
@@ -72,11 +76,11 @@ export const PeopleOnline = component(Presence, (model) => (
 ));
 ```
 
-アンマウント時はクリーンアップの前にシグナルが中断されます。`addEventListener` に渡しておくと、接続を閉じる間にリスナーがイベントを受け取るのを防げます。
+アンマウント時に xmob はまずキャンセルを通知します。`addEventListener` に `signal` を渡してあるため、ブラウザーはメッセージのリスナーを解除します。次に xmob が `onMount` の返した関数を呼び、`events.close()` で接続を閉じます。
 
 非同期の `onMount` も終了処理を返せます。待機中にアンマウントされた場合、xmob は返された関数をすぐに実行します。遅れて届いた結果を使う前に `signal.aborted` を確認してください。
 
-`onMount` はコンポーネントのモデル自体に定義します。中ではプロバイダーのサービスを利用できます。prop が変わってもモデルは同じで、`onMount` は再実行されません。URL の変更時に再接続するなら `autorun` の中で URL を読み取ります。
+`onMount` はコンポーネントのモデル自体に定義します。中ではプロバイダーのサービスを利用できます。prop が変わってもモデルは同じで、`onMount` は再実行されません。URL の変更時に再接続するなら [`autorun`](reactions.md#restart-work-when-inputs-change) の中で URL を読み取ります。
 
 ## リクエストごとに状態を分ける {#per-request-state}
 
@@ -102,6 +106,8 @@ export function createPage(project: string) {
 
 ### React のサーバー側 {#react-server}
 
+リクエストごとに `createPage` を呼びます。`renderToString` が HTML を返した場合も、例外を投げた場合も、`finally` がインジェクターを解放します。
+
 ```tsx
 import { renderToString } from 'react-dom/server';
 import { createPage } from './page';
@@ -118,6 +124,8 @@ export function renderPage(project: string) {
 
 ### React のクライアント側 {#react-client}
 
+サーバーの `renderPage` と同じ `project` を `attachPage` に渡します。
+
 ```tsx
 import { hydrateRoot } from 'react-dom/client';
 import { createPage } from './page';
@@ -132,11 +140,11 @@ export function attachPage(container: HTMLElement, project: string) {
 }
 ```
 
-`renderPage` と `attachPage` に同じ初期データを渡します。ストリーミング時は Suspense の最後の再試行までインジェクターを維持します。応答が完了または中断した時点で `destroy()` を呼びます。[Solid ではレンダリングとハイドレーションに別の関数を使います](solid.md#hydrate-server-html)。
+サーバーが HTML を分割して送信する場合、React が `Suspense` 内でレンダリングをやり直すことがあります。応答が完了するまでインジェクターを保持し、送信の完了時かクライアントによるキャンセル時に `destroy()` を呼びます。[Solid ではレンダリングとハイドレーションに別の関数を使います](solid.md#hydrate-server-html)。
 
 ## レンダリングが 2 回行われる場合 {#render-retries}
 
-`component()` の同期レンダリング中に同じ[計算用ゲッター](computed.md#when-the-cache-is-shared)を 2 回読むと結果を共有できます。サーバーでの再レンダリングやハイドレーション時には新しいオブジェクトになることがあります。参照の違いがマークアップに影響しないように、オブジェクトの中身から HTML を組み立ててください。`keepAlive` を有効にしても、サーバーでのレンダリングやモデルの準備の後に購読は残りません。
+`component` の同期レンダリング中に同じ[計算用ゲッター](computed.md#when-the-cache-is-shared)を 2 回読むと結果を共有できます。サーバーでの再レンダリングやハイドレーション時には新しいオブジェクトになることがあります。参照の違いがマークアップに影響しないように、オブジェクトの中身から HTML を組み立ててください。`keepAlive` を有効にしても、サーバーでのレンダリングやモデルの準備の後に購読は残りません。
 
 コンストラクター、ゲッター、プロバイダーのファクトリーは試行ごとに実行されることがあります。両アダプターとも、モデルやサービスの準備中に作った `autorun`、`reaction`、`when` の開始を待ちます。レンダリング結果が破棄された場合は開始しません。共有サービスを使うコンポーネントがマウントされると、サービスは登録先のインジェクターで一度だけ有効になります。
 

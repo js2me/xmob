@@ -19,6 +19,8 @@ stop();
 console.log(length); // 7
 ```
 
+Inside `fn`, you can read the new title immediately. That’s why `runInAction` returns the length of `Changes`, which is `7`. The `autorun` callback prints the title together with the new status `ready`.
+
 ## When the changes become visible {#timing}
 
 Inside `fn` you can read each new value as soon as you write it. Those reads are [untracked](untracked.md). Reactions wait for the outermost batch to finish. An exception leaves earlier writes in place.

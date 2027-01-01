@@ -18,6 +18,8 @@ stop();
 
 ## Where to read the field {#tracking-boundaries}
 
-Keep the property access inside the callback. `untracked(() => file.name)` skips the read of `name`. In `untracked(() => file).name`, tracking has already resumed when you read `name`.
+In `untracked(() => file.name)`, the function reads the name while tracking is off. The `autorun` callback prints the new name `todo.md` only after `file.revision` changes.
+
+In `untracked(() => file).name`, tracking has already resumed by the time you read `.name`. Renaming the file would also trigger the reaction.
 
 `untracked` changes only how reads work. To group writes as well, use [`runInAction`](run-in-action.md). To track an expression separately from the effect it triggers, use [`reaction`](reaction.md).

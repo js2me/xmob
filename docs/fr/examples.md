@@ -1,61 +1,81 @@
 # Exemples interactifs {#live-examples}
 
-Cochez deux fichiers. Le compteur indique **3 à vérifier**. Cliquez sur **À vérifier uniquement** pour ne garder que ces trois fichiers à l’écran. Essayez aussi dans l’onglet Solid. Changer d’onglet ou cliquer sur **Réinitialiser** décoche toutes les cases.
-
 <script setup>
 import Examples from '../components/Examples.vue'
 import ReactTables from '../components/ReactTables.vue'
 </script>
 
+## Pourquoi les cases restent-elles cochées après le filtrage ? {#file-review}
+
+La pull request contient cinq fichiers. Cochez `src/router.ts`, puis activez **À vérifier uniquement**. La ligne disparaît, mais le nom du fichier reste visible dans **Fichiers cochés dans le modèle**.
+
 <Examples />
 
-## JSX commun à React et Solid {#file-review}
+Désactivez le filtre. La ligne réapparaît avec sa case cochée.
 
-Les versions React et Solid partagent le même [JSX](../examples/file-list.tsx) et les mêmes [modèles](../examples/review.ts). Seul le point d’entrée change.
+Quand vous cochez un fichier, le [service partagé de la liste](scopes.md#dependency-injection) ajoute son chemin à `ReviewedFiles.paths`. xmob suit les modifications de cet ensemble et met à jour le compteur. Le chemin reste dans l’ensemble même quand le filtre masque la ligne. À la création de la nouvelle ligne, son modèle `Row` retrouve le chemin et rétablit la coche.
 
-Les instances de `Row` reçoivent [la même instance de `ReviewedFiles`](scopes.md#dependency-injection) du modèle parent `Review`. Le filtrage peut démonter `Row` sans réinitialiser le service.
+Les versions React et Solid partagent le même [JSX](../examples/file-list.tsx) et les mêmes [modèles](../examples/review.ts). Seul le point d’entrée change. Changer d’onglet ou cliquer sur **Réinitialiser** crée une nouvelle liste.
+
+:::: details Code pour React et Solid
 
 ::: code-group
 
-<<< ../../examples/file-list.tsx [Vue commune]
-
 <<< ../../examples/review.ts [Modèles]
 
-<<< ../../examples/locale.ts [Langue]
+<<< ../../examples/file-list.tsx [Liste de fichiers]
 
 <<< ../../examples/react/main.tsx [Entrée React]
 
 <<< ../../examples/solid/main.tsx [Entrée Solid]
 
+<<< ../../examples/locale.ts [Traductions]
+
 :::
 
 Lancez `pnpm dev:react` ou `pnpm dev:solid` en local. Le guide des [modèles de composants](models.md) explique la mise à jour des props et l’accès au modèle parent.
 
+::::
+
 <div id="connect-a-microfrontend"></div>
 
-## État du module après reconnexion {#connect-a-module}
+## Quel compteur repart de zéro à la reconnexion ? {#connect-a-module}
 
-Dans l’onglet **Modules**, cliquez une fois sur **Vérifier le fichier suivant**, puis cochez **Connecter le panneau de suivi**.
+L’application compte tous les clics sur **+1**. Le module ne compte que les clics depuis sa connexion.
 
-Cliquez deux fois de plus sur **Vérifier le fichier suivant**, puis déconnectez et reconnectez le module. La valeur partagée reste à 3. La nouvelle instance de `Progress` repart de 0.
+Cliquez sur **+1**, puis sur **Connecter le module** et de nouveau sur **+1**. L’application affiche `2` et le module `1`.
+
+<Examples modules />
+
+Déconnectez le module, puis reconnectez-le. Le compteur de l’application reste à `2` et celui du module repart de `0`.
+
+À chaque connexion, xmob crée une nouvelle instance de `Progress` qui mémorise le compteur de l’application dans `startedAt`. Pour compter les clics sur **+1** depuis la connexion, le module soustrait `startedAt` du total.
+
+:::: details Code de l’application et du module
 
 ::: code-group
 
-<<< ../../examples/modules/main.ts [Application]
+<<< ../../examples/modules/progress.ts [Module]
 
-<<< ../../examples/modules/progress.ts [Panneau]
+<<< ../../examples/modules/main.ts [Application]
 
 <<< ../../examples/modules/contracts.ts [Jetons]
 
-<<< ../../examples/locale.ts [Langue]
+<<< ../../examples/modules/index.html [HTML]
+
+<<< ../../examples/locale.ts [Traductions]
 
 :::
 
 Lancez `pnpm dev:modules` pour tester [l’application](../examples/modules/main.ts) et [le module](../examples/modules/progress.ts) en local. Consultez le [guide des modules](modules.md) pour l’annulation et le nettoyage.
 
+::::
+
 ## React et 10 000 lignes — MobX 7 et xmob {#react-table}
 
-Déplacez le curseur et passez de **MobX 7** à **xmob**. À chaque modification de `threshold`, le graphique parcourt 60 instances de `ObservableMap` de 10 000 entrées chacune, soit 600 000 lectures par mise à jour.
+Déplacez le curseur **Stock threshold** pour modifier le seuil de stock. Chaque barre indique combien de produits avaient un stock inférieur à ce seuil ce jour-là. Passez de **MobX 7** à **xmob** et comparez la vitesse de mise à jour du graphique.
+
+À chaque modification de `threshold`, l’application vérifie le stock de 10 000 produits sur 60 jours. Elle lit 600 000 valeurs dans 60 instances de `ObservableMap`.
 
 <ReactTables />
 

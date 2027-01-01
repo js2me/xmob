@@ -26,7 +26,7 @@ import {
 } from './values.js';
 
 export function findGraph() {
-  for (const key of ['@xmob/4', '@xmob/3', '@xmob/2', '@xmob']) {
+  for (const key of ['@xmob/5', '@xmob/4', '@xmob/3', '@xmob/2', '@xmob']) {
     const graph = Object.getOwnPropertyDescriptor(globalThis, Symbol.for(key))?.value;
     if (isObject(graph)) return { key, graph };
   }
@@ -54,7 +54,7 @@ const labels: Record<string, string> = {
 };
 
 function* globals(key: string, graph: object, activity?: GraphActivity) {
-  const compact = key === '@xmob/4' || key === '@xmob/3';
+  const compact = key === '@xmob/5' || key === '@xmob/4' || key === '@xmob/3';
   const keys = new Set([
     ...Object.keys(graph),
     ...(compact ? ['r', 'p', 's', 't'] : []),
@@ -157,7 +157,7 @@ interface Handle {
 function describeLinks(atoms: Map<Atom, Row>) {
   for (const [atom, row] of atoms) {
     row.readers = [];
-    for (const reader of atom.observers) {
+    for (const reader of atom.h?.keys() ?? atom.observers ?? []) {
       const derived = reader.o && atoms.get(reader.o);
       if (derived) (derived.dependencies ??= []).push(row.path ?? row.name);
       row.readers.push(derived?.path || reader.name || (reader.o ? 'Computed' : 'Reaction'));

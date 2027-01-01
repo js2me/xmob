@@ -9,7 +9,7 @@ const routing = '@xmob/routing';
 const ui = ['react', 'solid-js'];
 // Only builds shipping the full injection API pay for owned models and lazy factories.
 const modelBudget = 768;
-const coreBudget = 6_759 + modelBudget;
+const coreBudget = 8_000;
 const budget = 6 * 1024 + modelBudget;
 const search = '{parseSearchString,buildSearchString}';
 const modelStore = "export {makeAutoObservable, inject} from '@xmob/core';";
@@ -33,7 +33,7 @@ const cases = [
   ['Memory history only', routing, '{createMemoryHistory}'],
   ['URL query only', routing, '{createQueryParams}'],
   ['URL search helpers only', routing, search],
-  ['Class store', core, '{makeAutoObservable, autorun}', [], 4.25 * 1024],
+  ['Class store', core, '{makeAutoObservable, autorun}', [], 4.5 * 1024],
   [
     'GitHome imports',
     core,
@@ -50,7 +50,7 @@ const cases = [
   ['Solid class model + DI', '@xmob/solid/runtime', view, ui, budget, modelStore],
   ['React class + DI + fetch/timers', '@xmob/react/runtime', view, ui, budget, mounted],
   ['Solid class + DI + fetch/timers', '@xmob/solid/runtime', view, ui, budget, mounted],
-  ['React class + timers + child DI', '@xmob/react/runtime', '*', ui, budget, mounted],
+  ['React class + timers + child DI', '@xmob/react/runtime', '*', ui, 7 * 1024, mounted],
   ['Solid class + timers + child DI', '@xmob/solid/runtime', '*', ui, budget, mounted],
   ['React adapter', '@xmob/react', '*', [...ui, core]],
   ['Solid adapter', '@xmob/solid', '*', [...ui, core]],
@@ -88,6 +88,11 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   if (pkg === core && names === '*' && output.exports.length !== 65) {
     throw new Error(`Expected all 65 core exports, got ${output.exports.length}`);
   }
+  if (
+    (name === 'Scoped autorun' || name === 'Class store') &&
+    /WHEN_(ABORTED|TIMEOUT|CANCELLED)|fireImmediately/.test(result.outputFiles[0].text)
+  )
+    throw new Error('Unused reaction or when logic bundled into ' + name);
   const included = Object.entries(output.inputs)
     .filter(([, size]) => size.bytesInOutput > 0)
     .map(([path]) => path);

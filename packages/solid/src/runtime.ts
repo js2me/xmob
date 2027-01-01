@@ -16,14 +16,18 @@ import {
 
 const Context = /* @__PURE__ */ createContext<Injector>();
 
-/** @internal Capture the owner once, including for lazy JSX expressions. */
+/** @internal Capture the owner once, including for lazy JSX expressions.
+ * [**documentation**](https://js2me.github.io/xmob/api/component.html#lifetime)
+ */
 export function useInjection<T>(render: (read: typeof inject) => T): T {
   const view = prepareView(useContext(Context), onCleanup);
   onMount(view.activate);
   return isServer ? renderStatic(() => render(view.inject)) : render(view.inject);
 }
 
-/** Internal bridge selected by the xmob Vite plugin. */
+/** Internal bridge selected by the xmob Vite plugin.
+ * [**documentation**](https://js2me.github.io/xmob/api/component.html#parameters-and-result)
+ */
 export function renderComponent<P extends object, M extends object>(
   Model: ModelType<P, M>,
   view: (model: M) => JSX.Element,

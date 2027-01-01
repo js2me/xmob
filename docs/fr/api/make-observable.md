@@ -31,6 +31,8 @@ timer.tick();
 console.log(timer.seconds, timer.minutes); // 1 0
 ```
 
+xmob suit `seconds`, calcule `minutes` et lie l’action `tick` à l’instance de `Timer`. Sans annotation, `label` reste un champ ordinaire.
+
 ## Quelle annotation choisir ? {#annotations}
 
 Passez un objet `AnnotationsMap<T, AdditionalKeys>` comme argument `annotations`. Chaque clé désigne une propriété existante et son entrée `AnnotationMapEntry` indique à xmob comment la traiter.
@@ -45,7 +47,7 @@ Passez un objet `AnnotationsMap<T, AdditionalKeys>` comme argument `annotations`
 
 Pour un champ TypeScript `private`, indiquez son nom dans le deuxième paramètre de type, comme dans `makeObservable<this, 'count'>(this, { count: observable })`. Les champs JavaScript `#private` ne sont pas accessibles par leur nom.
 
-## Options
+## Options {#options}
 
 Le troisième argument, [`CreateObservableOptions`](observable.md#options), définit les options par défaut des membres de l’objet. Une annotation explicite comme `observable.ref` est prioritaire pour le champ concerné.
 

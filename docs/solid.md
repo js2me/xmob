@@ -1,6 +1,6 @@
 # Solid
 
-For Solid 1.9, [install](getting-started.md#solid) `@xmob/core`, `@xmob/solid` and `@xmob/vite-plugin`. Keep `vite-plugin-solid` in your Vite config. The xmob plugin sets up tracking before the JSX modules run.
+For Solid 1.9, [install](getting-started.md#solid) `@xmob/core`, `@xmob/solid` and `@xmob/vite-plugin`. Add `xmob()` alongside `solid()` in Vite. The xmob plugin sets up tracking before the JSX modules run.
 
 ## Reading observable values in JSX {#keep-reads-inside-reactive-expressions}
 
@@ -13,9 +13,9 @@ export function FileCount() {
 }
 ```
 
-Solid runs the component body once per mount. Each `FileCount` instance gets its own array. Only the JSX expressions that read it need to update.
+Solid runs the component body once per mount. Each `FileCount` gets its own `files` array. The first click adds `test.ts` and the count goes from 1 to 2.
 
-`const total = files.length` in the component body captures the initial value. Read `files.length` in JSX or call an accessor such as `const total = () => files.length` there.
+Writing `const total = files.length` in the component body leaves `total` at its initial value. Read `files.length` in JSX or define `const total = () => files.length` and call `total()` in JSX.
 
 `obs` is deprecated and remains available for `mobx-solid` compatibility. With `xmob()`, read observables directly in JSX or use [`createMemo`](#combine-solid-signals-with-xmob) to cache a derived value. Without the plugin, call `enableObservableTracking()` from `@xmob/solid` before creating reactive computations.
 
@@ -40,7 +40,9 @@ export function FileSearch() {
 }
 ```
 
-Keep calculations that read Solid signals inside a Solid computation. An xmob reaction on its own won’t subscribe to those signals.
+Enter `model` in the search field. The list goes empty. Click **Add model** and `model.ts` appears.
+
+xmob reactions don’t subscribe to Solid signals. Here `createMemo` recalculates `matches` when either the `query` signal or the `files` array changes.
 
 ## Keep or recreate a model {#component-lifetime}
 
@@ -71,6 +73,6 @@ export function attachPage(container: HTMLElement, project: string) {
 }
 ```
 
-Call `renderPage` on the server. In the browser, call `attachPage` on the container that holds that HTML. Save the function it returns and call it when removing the root. [Model subscriptions](ssr.md) start after the client mounts the component.
+Call `renderPage(project)` on the server. In the browser, pass the container with that HTML and the same project name to `attachPage(container, project)`. Call the function it returns when removing the root. [Model subscriptions](ssr.md) start after the client mounts the component.
 
 [Live example](examples.md) · [Solid entry point](../examples/solid/main.tsx)

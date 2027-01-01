@@ -149,7 +149,8 @@ if (!Object.hasOwn(globalThis, key)) {
       if (!graph) {
         graph = current.graph;
         registry = next;
-        if (current.key === '@xmob/4' && !('devtools' in graph)) activity = watchGraph(graph);
+        if ((current.key === '@xmob/5' || current.key === '@xmob/4') && !('devtools' in graph))
+          activity = watchGraph(graph);
         else if (registry) stopTrace = watchTrace(registry, graph);
       }
       if (!client) {

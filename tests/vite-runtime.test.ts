@@ -79,7 +79,7 @@ test('Vite binds core component() to a complete server-rendered React tree', asy
     const files = ['src/index.ts', 'README.md'];
     const html = renderToStaticMarkup(createElement(FileList, { files, framework: 'React' }));
     expect(html).toContain('<small>xmob / React</small>');
-    expect(html).toContain('<output>2 remaining</output>');
+    expect(html).toContain('<output>2 of 2 remaining</output>');
     for (const file of files) expect(html).toContain('<code>' + file + '</code>');
   } finally {
     await server.close();
@@ -92,14 +92,27 @@ test.each(['react', 'solid'])(
     runExample(framework, async (document) => {
       const count = () => document.querySelector('output')?.textContent;
       const rows = () => document.querySelectorAll('li').length;
-      await vi.waitFor(() => expect(count()).toBe('5 remaining'));
+      const marks = () => document.querySelector('aside pre')?.textContent;
+      const filter = () => document.querySelector('button')!;
+      await vi.waitFor(() => expect(count()).toBe('5 of 5 remaining'));
+      expect(marks()).toBe('');
       document.querySelector('input')!.click();
-      await vi.waitFor(() => expect(count()).toBe('4 remaining'));
-      document.querySelector('button')!.click();
+      await vi.waitFor(() => expect(count()).toBe('4 of 5 remaining'));
+      expect(marks()).toBe('src/router.ts');
+      filter().click();
       await vi.waitFor(() => expect(rows()).toBe(4));
+      expect(filter().getAttribute('aria-pressed')).toBe('true');
+      expect(marks()).toBe('src/router.ts');
       document.querySelector('input')!.click();
       await vi.waitFor(() => expect(rows()).toBe(3));
-      expect(count()).toBe('3 remaining');
+      expect(count()).toBe('3 of 5 remaining');
+      expect(marks()).toBe('src/router.ts\nsrc/pages/review.tsx');
+      filter().click();
+      await vi.waitFor(() => expect(rows()).toBe(5));
+      expect(document.querySelectorAll('input:checked')).toHaveLength(2);
+      document.querySelector('input')!.click();
+      await vi.waitFor(() => expect(marks()).toBe('src/pages/review.tsx'));
+      expect(count()).toBe('4 of 5 remaining');
     }),
   15_000,
 );
@@ -108,22 +121,32 @@ test(
   'a reconnected module resets local state and retains the parent service',
   () =>
     runExample('modules', async (document) => {
-      const toggle = document.querySelector('input')!;
-      const advance = document.querySelector('button')!;
+      const toggle = document.querySelector<HTMLButtonElement>('#toggle')!;
+      const advance = document.querySelector<HTMLButtonElement>('#advance')!;
       const panel = document.querySelector('section')!;
+      const total = () => document.querySelector('output')?.textContent;
+      expect(total()).toBe('0');
+      expect(panel.children).toHaveLength(0);
       advance.click();
       toggle.click();
-      await vi.waitFor(() => expect(panel.textContent).toBe('Since connecting: 0'));
+      await vi.waitFor(() => expect(panel.textContent).toBe('0'));
+      expect(toggle.textContent).toBe('Disconnect module');
+      expect(total()).toBe('1');
       const old = panel.firstElementChild!;
       advance.click();
-      expect(panel.textContent).toBe('Since connecting: 1');
+      expect(panel.textContent).toBe('1');
+      expect(total()).toBe('2');
       toggle.click();
+      expect(toggle.textContent).toBe('Connect module');
       expect(panel.children.length).toBe(0);
       advance.click();
-      expect(old.textContent).toBe('Since connecting: 1');
+      expect(old.textContent).toBe('1');
       toggle.click();
-      await vi.waitFor(() => expect(panel.textContent).toBe('Since connecting: 0'));
-      expect(document.querySelector('output')?.textContent).toBe('Files reviewed: 3');
+      await vi.waitFor(() => expect(panel.textContent).toBe('0'));
+      expect(total()).toBe('3');
+      advance.click();
+      expect(panel.textContent).toBe('1');
+      expect(total()).toBe('4');
     }),
   15_000,
 );

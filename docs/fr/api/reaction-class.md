@@ -18,6 +18,8 @@ await Promise.resolve(); // Saved
 view.dispose();
 ```
 
+Le premier appel à `render()` affiche `Draft`. Après `label.set('Saved')`, `invalidate` place `render` dans la file des microtâches. Quand `await Promise.resolve()` se termine, la console affiche déjà `Saved`.
+
 ## Constructeur {#constructor}
 
 - `name: string` identifie la réaction dans les diagnostics.
@@ -32,4 +34,4 @@ view.dispose();
 | `detach()`              | Annule les abonnements actuels. Le prochain appel à `track` peut se réabonner.                                                                                                                               |
 | `dispose()`             | Arrête définitivement la réaction. Les appels suivants à `track` n’exécutent plus `fn`.                                                                                                                      |
 
-Vous pouvez aussi arrêter une `Reaction` avec `Symbol.dispose`. Pour signaler à xmob les changements d’une source externe, consultez [`createAtom`](create-atom.md).
+Pour arrêter la réaction, vous pouvez aussi appeler `view[Symbol.dispose]()`. Pour signaler à xmob les changements d’une source externe, consultez [`createAtom`](create-atom.md).

@@ -33,12 +33,12 @@ export function wrapFlow(fn: GeneratorFn): any {
   function execute(this: unknown) {
     if (DEV) state.devtools?.trace('flow', fn, this, execute, undefined, { args: arguments });
     const iterator = (fn as Function).apply(this, arguments) as Generator;
-    let done: boolean;
-    let yielded: any;
     let cancel!: () => void;
     return Object.assign(
       new Promise((resolve, reject) => {
-        function step(method: 'next' | 'throw' | 'return', value?: any) {
+        let done: boolean;
+        let yielded: any;
+        const step = (method: 'next' | 'throw' | 'return', value?: any) => {
           if (done) return;
           try {
             if (method === 'return') {
@@ -60,7 +60,7 @@ export function wrapFlow(fn: GeneratorFn): any {
             done = true;
             reject(error);
           }
-        }
+        };
         cancel = () => step('return');
         step('next');
       }),

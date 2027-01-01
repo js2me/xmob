@@ -4,6 +4,8 @@
 
 ## オブジェクトの変更を追跡する {#start-with-a-plain-object}
 
+`observable` にオブジェクトを渡します。変更をコンソールに表示するには、`autorun` の中で目的のフィールドを読み取ります。
+
 ```ts
 import { autorun, observable } from '@xmob/core';
 
@@ -23,11 +25,13 @@ review.files.push('test.ts');
 stop();
 ```
 
+最初に `autorun` は `Ada 0 1` を出力します。その後は変更のたびに `Ada 1 1`、`Lin 1 1`、`Lin 1 2` と順に表示されます。`stop()` でリアクションを停止します。
+
 `observable` が返したオブジェクトを使ってください。元のオブジェクトへの参照から書き込むと、xmob は変更を追跡できません。既定では、ネストしたプレーンオブジェクト、配列、Map、Set も監視対象になります。
 
-`review.done` には直接代入できます。数値だけを扱う場合は `const count = observable.box(0)` で[ボックス](api/observable-box.md)を作ります。`count.get()` で読み取り、`count.set(1)` で変更します。
+`review.done` には直接代入できます。単独の値には [`observable.box`](api/observable-box.md) を使います。`const count = observable.box(0)` の後、`count.get()` は `0` を返します。値を変えるには `count.set(1)` を呼びます。
 
-ボックスは通常、内部のオブジェクトやコレクションも監視可能にします。新しいレスポンスが届いたときだけ反応させるには、`{ deep: false }` を指定します。レスポンス自体はそのままで、入れ替えだけを追跡します。
+`box`は通常、内部のオブジェクトやコレクションも監視可能にします。新しいレスポンスが届いたときだけ反応させるには、`{ deep: false }` を指定します。レスポンス自体はそのままで、入れ替えだけを追跡します。
 
 ```ts
 import { observable } from '@xmob/core';
@@ -40,7 +44,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## メソッドとゲッターを持つストア {#give-a-class-behavior}
 
-[`makeAutoObservable`](api/make-auto-observable.md) はゲッターを計算値に変換します。結果を別のフィールドに保持して手作業で更新する必要はありません。
+[`makeAutoObservable`](api/make-auto-observable.md) はゲッターを計算値に変換します。ゲッター `remaining` が未確認のファイルを返すので、別の一覧を手作業で更新する必要はありません。
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -68,7 +72,7 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-メソッドをコールバックとして渡す場合は `autoBind` で `this` を維持します。フィールドのアロー関数でも `this` を維持できます。[メソッド、ゲッター、ジェネレーターのアノテーションの推論](api/make-auto-observable.md#inference)も参照してください。
+`autoBind: true` なら `mark('index.ts')` と `review.mark('index.ts')` は同じ動作になります。どちらでも `this` は `review` を指します。フィールドのアロー関数でも `this` を維持できます。[メソッド、ゲッター、ジェネレーターのアノテーションの推論](api/make-auto-observable.md#inference)も参照してください。
 
 フィールドを初期化してから `makeAutoObservable` を呼びます。xmob は列挙されないシンボルプロパティを追加するため、`Object.preventExtensions`、`Object.seal`、`Object.freeze` より先に呼んでください。別のクラスのインスタンスはそのまま保持されるので、そのクラス内で追跡を設定できます。
 
@@ -101,6 +105,8 @@ class Queue {
   }
 }
 ```
+
+この例で xmob は一覧 `items` の変更と `client` の置き換えを追跡します。ゲッター `empty` はキューが空かどうかを判定します。`action.bound` によって `enqueue` は `this` を保持します。
 
 | アノテーション                        | xmob が追跡する変更                                                  |
 | ------------------------------------- | -------------------------------------------------------------------- |

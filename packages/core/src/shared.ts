@@ -5,12 +5,14 @@ import { DEV } from './env.js';
 
 export { DEV };
 
+export const errorUrl = (code: number) =>
+  'https://js2me.github.io/xmob/errors/' + code + '.html';
+
 // Stable error codes link to docs; omit token names from production.
 export function fail(
   code: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11,
   token?: Token<unknown>,
 ): never {
-  const url = `\nhttps://js2me.github.io/xmob/errors/${code}.html`;
   if (DEV) {
     const messages = {
       1: 'xmob() needs Vite',
@@ -26,10 +28,13 @@ export function fail(
       11: 'No provider ',
     };
     throw Error(
-      messages[code] + (token ? String((token as Function).name ?? token) : '') + url,
+      messages[code] +
+        (token ? String((token as Function).name ?? token) : '') +
+        '\n' +
+        errorUrl(code),
     );
   }
-  throw Error('xmob ' + code + url);
+  throw Error('xmob ' + code + '\n' + errorUrl(code));
 }
 
 // Inline compact protocol keys consistently in all bundles.
@@ -41,7 +46,6 @@ export const enum GraphKey {
   Batch = 't',
   Queue = 'q',
   LastWrite = 'w',
-  LastRead = 'l',
 }
 export const enum AnnotationKey {
   Wrap = 'f',
@@ -49,26 +53,30 @@ export const enum AnnotationKey {
 export const enum ScopeKey {
   Start = 'a',
   Recipe = 'r',
-  Register = 'p',
   Scopes = 'c',
   Constructing = 'm',
   Pending = 't',
 }
 export const enum AtomKey {
-  Primary = 'p',
-  ReadVersion = 'n',
+  Cursor = 'c',
+  Readers = 'h',
   Live = 'a',
   Read = 'g',
+  Notify = 'z',
   Observed = 'o',
   Unobserved = 'e',
   Refresh = 'r',
   Release = 'f',
 }
+export const enum LinkKey {
+  Source = 's',
+  Target = 't',
+  Version = 'v',
+  Seen = 'u',
+}
 export const enum ReactionKey {
-  Tracking = 'p',
   Dirty = 'd',
   Output = 'o',
-  Inputs = 'c',
 }
 
 // Bundles share the graph; each root owns its services.
@@ -77,22 +85,20 @@ export interface Graph {
   [GraphKey.Capturing]?: true | Reaction['capture'];
   [GraphKey.Context]?: Injector;
   [GraphKey.Active]: Reaction | undefined;
-  [GraphKey.Batch]?: Set<Atom>;
+  [GraphKey.Batch]?: Atom[];
   [GraphKey.Actions]: number;
   enforceActions?: 'never' | 'always' | 'observed';
   [GraphKey.Queue]: Reaction[];
   [GraphKey.LastWrite]?: Atom;
-  // Older v4 bundles cache a set here instead of its atom.
-  [GraphKey.LastRead]?: Atom | Set<unknown>;
 }
 
 export const hasOwn = Object.hasOwn;
 export const defineProperty = Object.defineProperty;
 export const getPrototypeOf = Object.getPrototypeOf;
 export const isFunction = (value: unknown): value is Function => typeof value === 'function';
-export const $mobx = Symbol.for('@xmob/4/a');
+export const $mobx = Symbol.for('@xmob/5/a');
 // Version the shared graph protocol.
-export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/4')] ??= {
+export const state: Graph = ((globalThis as any)[Symbol.for('@xmob/5')] ??= {
   [GraphKey.Actions]: 0,
   [GraphKey.Queue]: [],
 });

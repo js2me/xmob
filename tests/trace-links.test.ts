@@ -12,7 +12,7 @@ import {
 } from '@xmob/core';
 import type { DevRegistry } from '../packages/core/src/devtools-protocol.js';
 
-const registry: DevRegistry = Reflect.get(globalThis, Symbol.for('@xmob/4')).devtools;
+const registry: DevRegistry = Reflect.get(globalThis, Symbol.for('@xmob/5')).devtools;
 const events = registry.events;
 beforeEach(() => {
   registry.recordUntil = Infinity;

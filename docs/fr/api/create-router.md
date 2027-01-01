@@ -21,6 +21,8 @@ try {
 }
 ```
 
+Après `user.open`, l’adresse dans l’historique devient `/users/42`. Le routeur conserve la chaîne `'42'` dans `user.params.id`.
+
 ## RouterOptions
 
 | Option    | Comportement                                                                                                                                                                                                              |
@@ -38,8 +40,8 @@ try {
 
 ## Naviguer et vérifier le résultat {#navigation}
 
-Lisez `location`, `matches`, `isNotFound` et [`query`](/fr/routing.md#work-with-query-parameters) dans un composant ou une réaction. Passez un objet `Navigation` à `navigate({ url, ...options })`. Pour parcourir l’historique, appelez `back()`, `forward()` ou `go(delta)`.
+`location` contient l’adresse actuelle, `matches` les routes ouvertes et `query.data` les [paramètres de la chaîne de requête](/fr/routing.md#work-with-query-parameters). Si aucune route avec un chemin ne s’ouvre pour cette URL, `isNotFound` vaut `true`. Passez un objet `Navigation` à `router.navigate({ url, ...options })`. Pour parcourir l’historique, appelez `back()`, `forward()` ou `go(delta)`.
 
 Attendez le résultat de la promesse de navigation. Vous obtenez `true` si la route s’est ouverte, `false` si la navigation a été bloquée, annulée ou remplacée par une plus récente. Une erreur entraîne le rejet de la promesse. Les [gardes de navigation](/fr/routing.md#guard-a-transition) peuvent bloquer ou rediriger la transition.
 
-Lorsque vous appelez `destroy()`, le routeur ferme aussi l’historique qu’il a lui-même créé.
+L’appel à `router.destroy()` ferme aussi l’historique créé par le routeur. Si vous avez fourni le vôtre, appelez également `history.destroy()`.

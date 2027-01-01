@@ -7,7 +7,7 @@ test('the toolbar inspects live React models and their parents, writes and activ
 }) => {
   const page = context.pages()[0];
   await page.goto(react);
-  await expect(page.locator('output')).toHaveText('5 remaining');
+  await expect(page.locator('output')).toHaveText('5 of 5 remaining');
   const panel = await openSidePanel(page);
   await expect.poll(() => panel.text('body')).toContain('pendingOnly');
   await expect.poll(() => panel.text('h1')).toBe('Review');
@@ -21,7 +21,7 @@ test('the toolbar inspects live React models and their parents, writes and activ
   await panel.click('[data-model=Row]');
   await expect.poll(() => panel.value('file')).toBe('"src/router.ts"');
   await panel.submit('toggle', '', true);
-  await expect(page.locator('output')).toHaveText('4 remaining');
+  await expect(page.locator('output')).toHaveText('4 of 5 remaining');
   await panel.click('.breadcrumb');
   await panel.submit('pendingOnly', 'true');
   await expect(page.locator('li')).toHaveCount(4);
@@ -56,7 +56,7 @@ test.describe('Chrome DevTools', () => {
   }) => {
     const page = context.pages()[0];
     await page.goto(solid);
-    await expect(page.locator('output')).toHaveText('5 remaining');
+    await expect(page.locator('output')).toHaveText('5 of 5 remaining');
     const panel = await openDevTools(page);
     await expect.poll(() => panel.text('body')).toContain('pendingOnly');
     expect(await panel.text('.framework')).toBe('Solid');
@@ -220,7 +220,7 @@ test.describe('private change previews', () => {
     await expect
       .poll(() =>
         page.evaluate(
-          () => Reflect.get(globalThis, Symbol.for('@xmob/4')).devtools.captureChanges,
+          () => Reflect.get(globalThis, Symbol.for('@xmob/5')).devtools.captureChanges,
         ),
       )
       .toBe(true);
@@ -237,7 +237,7 @@ test.describe('private change previews', () => {
     await expect
       .poll(() =>
         page.evaluate(
-          () => Reflect.get(globalThis, Symbol.for('@xmob/4')).devtools.captureChanges,
+          () => Reflect.get(globalThis, Symbol.for('@xmob/5')).devtools.captureChanges,
         ),
       )
       .toBe(false);

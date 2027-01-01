@@ -19,30 +19,10 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { useTrackedRender } from './tracking.js';
+import { createObserver, useTrackedRender } from './tracking.js';
 
 const Context = /* @__PURE__ */ createContext<Injector | undefined>(undefined);
 const useCommit = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
-// Replayed layout effects need a fresh scope. React 18 hydration can flush child
-// external-store updates first, so keep provider and consumers at the same sync priority.
-function createRevision() {
-  let value = 0;
-  let notify: (() => void) | undefined;
-  return {
-    get: () => value,
-    subscribe(listener: () => void) {
-      notify = listener;
-      return () => {
-        notify = undefined;
-      };
-    },
-    retry() {
-      value++;
-      notify?.();
-    },
-  };
-}
 
 // Defer startup until after Strict Mode's passive replay.
 function useActivation(
@@ -51,11 +31,10 @@ function useActivation(
   const [, update] = useState(0);
   useEffect(() => {
     if (!scope || scope.needsActivation === false) return;
-    let current = true;
-    let started = false;
+    let queued = true;
     queueMicrotask(() => {
-      if (!current) return;
-      started = true;
+      if (!queued) return;
+      queued = false;
       try {
         runInAction(() => scope.activate());
       } catch (error) {
@@ -65,8 +44,8 @@ function useActivation(
       }
     });
     return () => {
-      current = false;
-      if (started) scope.release?.();
+      if (queued) queued = false;
+      else scope.release?.();
     };
   }, [scope, update]);
 }
@@ -77,18 +56,24 @@ function useViewInjector() {
   return view.inject;
 }
 
-/** @internal An explicit observer or model view already tracks its reads. */
+/** @internal An explicit observer or model view already tracks its reads.
+ * [**documentation**](https://js2me.github.io/xmob/api/observer.html#react)
+ */
 export function useInjection<T>(render: (read: typeof inject) => T): T {
   return render(useViewInjector());
 }
 
-/** @internal A plain JSX function also needs a staged React subscription. */
+/** @internal A plain JSX function also needs a staged React subscription.
+ * [**documentation**](https://js2me.github.io/xmob/api/observer.html#react)
+ */
 export function useInjectedObserver<T>(render: (read: typeof inject) => T): T {
   const read = useViewInjector();
   return useTrackedRender(() => render(read), 'Observer', true);
 }
 
-/** Internal bridge selected by the xmob Vite plugin. */
+/** Internal bridge selected by the xmob Vite plugin.
+ * [**documentation**](https://js2me.github.io/xmob/api/component.html#parameters-and-result)
+ */
 export function renderComponent<P extends object, M extends object>(
   Model: ModelType<P, M>,
   view: (model: M) => ReactNode,
@@ -107,8 +92,14 @@ export function renderComponent<P extends object, M extends object>(
   function Component(props: P) {
     const inherited = useContext(Context);
     const parent = explicit ?? inherited;
-    const [revision] = useState(createRevision);
-    const generation = useSyncExternalStore(revision.subscribe, revision.get, revision.get);
+    // Replayed layout effects need a fresh scope. Keep its revision and the
+    // child observer updates at the same sync priority during hydration.
+    const [revision] = useState(createObserver);
+    const generation = useSyncExternalStore(
+      revision.subscribe,
+      revision.getSnapshot,
+      revision.getSnapshot,
+    );
     // Prepare detached models during SSR/hydration; attach and subscribe only at commit.
     const scope = useMemo(
       () =>
@@ -121,10 +112,7 @@ export function renderComponent<P extends object, M extends object>(
     useCommit(() => {
       if (!scope) return;
       // Reuse only live scopes after StrictMode/Suspense replay.
-      if (scope.injector.destroyed) {
-        revision.retry();
-        return;
-      }
+      if (scope.injector.destroyed) return revision.retry();
       // Host injector destruction can precede React unmount.
       const unlink = explicit?.onDestroy(revision.retry);
       return () => {
@@ -133,9 +121,7 @@ export function renderComponent<P extends object, M extends object>(
       };
     }, [scope, revision]);
 
-    useCommit(() => {
-      scope?.update(props);
-    }, [scope, props]);
+    useCommit(() => scope?.update(props), [scope, props]);
 
     useActivation(scope?.injector);
 

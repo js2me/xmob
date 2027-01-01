@@ -16,20 +16,24 @@ doc.id = 2; // 1 2 Published
 stop();
 ```
 
+La réaction suit `doc.id`. Seul l’effet lit `doc.title`, donc changer le titre ne déclenche rien. Quand `doc.id` change, l’effet affiche les deux identifiants et le titre actuel.
+
 ## Où lire la valeur et où exécuter l’effet {#parameters-and-return-value}
 
 - `expression(reader): T` lit ses dépendances de façon synchrone et renvoie la valeur à comparer. Sur l’argument de type `IReactionPublic`, appelez `reader.dispose()` pour arrêter le suivi.
 - `effect(next, previous, context)` reçoit la nouvelle valeur et la précédente. Ses lectures ne créent aucun abonnement. L’argument `IReactionContext` fournit `dispose()` et [`onCleanup(fn)`](autorun.md#cleanup-example). Le nettoyage a lieu avant le prochain effet et à l’arrêt de la réaction. Si les valeurs sont égales, l’effet actuel reste actif.
-- Appelez le `IReactionDisposer` renvoyé pour arrêter la réaction. Par défaut, la destruction de [l’injecteur](create-injector.md) qui l’a créée l’arrête aussi.
+- Appelez la fonction `IReactionDisposer` renvoyée par `reaction`, ici `stop()`, pour vous désabonner. Par défaut, la destruction de [l’injecteur](create-injector.md) arrête aussi la réaction.
 
-## Options
+## Options {#options}
 
 `IReactionOptions<T, Immediate>` inclut les [options de `autorun`](autorun.md#options) (`name`, `signal`, `delay`, `scheduler`, `onError` et `manualCleanup`) et deux réglages qui déterminent quand lancer l’effet.
 
 - `fireImmediately` vaut `false` par défaut. Passez `true` pour exécuter l’effet dès la première lecture. Lors de cet appel, `previous` vaut `undefined`. Les suivants reçoivent le résultat précédent.
 - `equals(previous, next)` utilise `Object.is` par défaut. Renvoyez `true` pour éviter l’effet. Consultez [`comparer`](comparer.md) pour les autres comparaisons intégrées.
 
-Une fois le propriétaire actif, la première lecture a lieu à la fin du groupe en cours. `delay` et `scheduler` concernent seulement les lectures suivantes.
+Après activation, la première lecture attend la fin de l’action ou de la transaction en cours (`runInAction` ou `transaction`). Même avec `fireImmediately: true`, `delay` et `scheduler` concernent seulement les lectures suivantes.
+
+Sans `onError`, une exception synchrone dans `expression` ou `effect` arrête cette `reaction` et remonte à l’appelant.
 
 ## Suivre des propriétés individuelles {#select-individual-fields}
 

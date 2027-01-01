@@ -1,6 +1,6 @@
 # createModel
 
-`createModel(Model, initialProps, options?)` from `@xmob/core/model` lets you run a model in a test or supply your own renderer.
+`createModel(Model, initialProps, options?)` from `@xmob/core/model` lets you run a model in a test or supply your own renderer. It returns a `ModelScope`.
 
 Use `deferred: true` to test what happens when props change before the first render commits.
 
@@ -21,11 +21,13 @@ scope.update({ title: 'Published' }); // Published
 scope.destroy();
 ```
 
+The first run of `autorun` prints `Review` because the title changed before `activate()`. The next update prints `Published`.
+
 ## Parameters
 
 Pass the same model class as for [`component`](component.md#parameters-and-result), followed by the initial props. In `ModelOptions`, `injector` selects the parent injector and `providers` registers local dependencies before the model’s fields and constructor run. Use these options to provide test overrides.
 
-By default, subscriptions and `onMount` start as you create the model. With `deferred: true`, the constructor still runs immediately. Call `scope.injector.activate()` to start the subscriptions and `onMount`. Always call `destroy()` when you’re done, even if you skipped activation.
+By default, subscriptions and [`onMount`](component.md#lifetime) start when you create the model. With `deferred: true`, the constructor still runs immediately. Call `scope.injector.activate()` to start the subscriptions and run `onMount`.
 
 ## ModelScope
 
@@ -36,4 +38,4 @@ By default, subscriptions and `onMount` start as you create the model. With `def
 | `update(props)` | Updates all props in one action. Keys you leave out are removed.                   |
 | `destroy()`     | Aborts the signal, stops subscriptions and releases providers. Safe to call again. |
 
-See [how to test a discarded render](/testing.md#test-preparation-and-activation) to check which callbacks run before and after activation.
+With [`component`](component.md), xmob closes the model’s injector on unmount. Here we created the model directly, so we call `scope.destroy()` at the end. The [discarded render test](/testing.md#test-preparation-and-activation) does this even for a model that never activated.

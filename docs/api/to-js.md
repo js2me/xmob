@@ -13,6 +13,8 @@ cart.ids.add(2);
 console.log(snapshot.items[0].name, snapshot.ids.size); // Tea 1
 ```
 
+Even after you change the cart, the snapshot still contains `Tea` and one ID.
+
 ## What gets copied {#return-value}
 
 | Input                                                     | Result                                                                   |

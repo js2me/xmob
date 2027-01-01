@@ -1,6 +1,6 @@
 # isObservable
 
-`isObservable(value: unknown): boolean` は監視可能なオブジェクト、コレクション、ボックス、計算値、アトムを判別します。
+`isObservable(value: unknown): boolean` は監視可能なオブジェクト、コレクション、`box`、計算値、アトムに対して `true` を返します。
 
 プリミティブ値からは、元のフィールドが監視対象かどうかを判定できません。`isObservableProp` にオブジェクトとキーを渡します。
 
@@ -21,12 +21,16 @@ console.log(isObservableProp(order, 'cents')); // true
 console.log(isComputedProp(order, 'cents')); // true
 ```
 
+`isObservable(order.price)` が調べるのは数値 `4` です。フィールド自体が監視対象かどうかは `isObservableProp(order, 'price')` でオブジェクトとキーを指定して調べます。
+
 ## 値を読み取らずにプロパティを調べる {#properties}
 
 - `isObservableProp(target, key)` は監視対象のフィールドと計算ゲッターを判別します。
 - `isComputedProp(target, key)` は計算ゲッターだけを判別します。
 
 オブジェクトと `PropertyKey` を渡します。どちらの関数もプロパティがなければ `false` を返し、ゲッターは呼び出しません。フィールドのアトムを取得するには [`getAtom(target, key)`](create-atom.md#getatom) を使います。
+
+[`ObservableMap`](observable-map.md) のキーの有無は `map.has(key)` で確認します。`isObservableProp(map, key)` の結果はそのキーの値が購読されているかどうかで変わるため、キーの存在確認には使えません。
 
 ## コンテナーの種類を判別する {#containers}
 
@@ -53,7 +57,7 @@ console.log(isComputed(doubled.get())); // false, the number 4
 
 ## 関数を調べる {#functions}
 
-`isAction(fn)` または `isFlow(fn)` に関数そのものを渡します。前者は明示的に指定した[アクション](action.md)と xmob が自動判定したアクションの両方を認識します。後者は [flow でラップされた関数](flow.md)かを調べます。戻り値はどちらも真偽値です。
+`isAction(fn)` は明示的に指定した[アクション](action.md)と xmob が自動判定したアクションの両方を認識します。`isFlow(fn)` は [`flow` でラップされた関数](flow.md)かを調べます。どちらも関数そのものを受け取り、`boolean` を返します。
 
 ```ts
 import { action, flow, isAction, isFlow } from '@xmob/core';

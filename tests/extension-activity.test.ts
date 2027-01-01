@@ -11,7 +11,7 @@ import {
 } from '../packages/chrome-extension/src/protocol.js';
 
 const bridge = Symbol.for(bridgeKey);
-const graphKey = Symbol.for('@xmob/4');
+const graphKey = Symbol.for('@xmob/5');
 const task: Read = { kind: 'read', expanded: [], watches: [], limits: {} };
 const present = () => Object.hasOwn(globalThis, bridge);
 
@@ -125,7 +125,7 @@ test('close restores live values, leaves new owners alone and works if the page 
   const { read, close } = await install(graph);
   read('a');
   graph.n = 2;
-  const atom = { [Symbol.for('@xmob/4/a')]: 2, version: 4 };
+  const atom = { [Symbol.for('@xmob/5/a')]: 2, version: 4 };
   graph.w = atom;
   const replacement = () => 0;
   graph.q.push = replacement;
@@ -184,7 +184,7 @@ test('only trace metadata is retained, including for repeated writes and nested 
   const graph = { n: 0, q: [] as object[], w: undefined as unknown };
   const { read } = await install(graph);
   const { sequence } = read('a');
-  const atom = { [Symbol.for('@xmob/4/a')]: 2, version: 1, secret: 42 };
+  const atom = { [Symbol.for('@xmob/5/a')]: 2, version: 1, secret: 42 };
   graph.n++;
   graph.n++;
   graph.w = atom;
@@ -296,7 +296,7 @@ test('a failed trace cannot interrupt the last write or batch cleanup', () => {
   const graph = { n: 0, q: [], w: undefined as unknown };
   const recorder = watchGraph(graph)!;
   recorder.recording = true;
-  const atom = { [Symbol.for('@xmob/4/a')]: 2, version: 1 };
+  const atom = { [Symbol.for('@xmob/5/a')]: 2, version: 1 };
   graph.w = atom;
   const events = recorder.events;
   // Simulate a page where appending to the trace fails.

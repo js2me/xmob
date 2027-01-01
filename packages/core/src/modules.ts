@@ -17,12 +17,16 @@ export interface Module {
 export type ModuleLoader = (signal: AbortSignal) => MaybeAsync<Module>;
 
 export interface ModuleConnection extends ModuleContext {
-  /** False means the module was disconnected before it became ready. */
+  /** False means the module was disconnected before it became ready.
+   * [**documentation**](https://js2me.github.io/xmob/api/create-module.html#moduleconnection)
+   */
   ready: Promise<boolean>;
   disconnect(): void;
 }
 
-/** Connects application modules with one active connection per ID. */
+/** Connects application modules with one active connection per ID.
+ * [**documentation**](https://js2me.github.io/xmob/api/create-module.html#host-methods)
+ */
 export function createModule(parent?: Injector) {
   const host = createInjector([], parent);
   const connections = new Map<string, ModuleConnection>();

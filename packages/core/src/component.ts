@@ -3,7 +3,9 @@ import type { Injector, Provider } from './di.js';
 
 export type ModelType<P extends object, M extends object> = new (props: P) => M;
 
-/** Optional model hook. Its synchronous part can use inject(). */
+/** Optional model hook. Its synchronous part can use inject().
+ * [**documentation**](https://js2me.github.io/xmob/api/component.html#lifetime)
+ */
 export interface OnMount {
   onMount(signal: AbortSignal): void | (() => void) | Promise<void | (() => void)>;
 }
@@ -19,11 +21,17 @@ type FallbackContent =
   | Iterable<FallbackContent | undefined>;
 
 export interface ComponentOptions<P extends object = object> {
-  /** Explicit parent injector. Its creator owns its lifetime. */
+  /** Explicit parent injector. Its creator owns its lifetime.
+   * [**documentation**](https://js2me.github.io/xmob/api/component.html#parameters-and-result)
+   */
   injector?: Injector;
-  /** Local providers registered before the model's fields and constructor run. */
+  /** Local providers registered before the model's fields and constructor run.
+   * [**documentation**](https://js2me.github.io/xmob/api/component.html#parameters-and-result)
+   */
   providers?: readonly Provider[];
-  /** Delay model construction until client mount. A component receives the view's props. */
+  /** Delay model construction until client mount. A component receives the view's props.
+   * [**documentation**](https://js2me.github.io/xmob/api/component.html#fallback)
+   */
   fallback?:
     FallbackContent | ((props: P) => unknown) | (new (props: P) => { render(): unknown });
 }
@@ -34,6 +42,7 @@ export interface ComponentOptions<P extends object = object> {
  * Give the view a model with live props and its own injector per mount.
  * Configure dependencies where the component is composed, or use inject.scoped in the model.
  * @example `component(AppModel, view, { injector: root, providers: [Cart] })`
+ * [**documentation**](https://js2me.github.io/xmob/api/component.html#parameters-and-result)
  */
 export const component: <P extends object, M extends object, R>(
   Model: ModelType<P, M>,
@@ -43,6 +52,8 @@ export const component: <P extends object, M extends object, R>(
   fail(1);
 };
 
-/** Explicit compatibility wrapper. Most JSX functions are tracked automatically. */
+/** Explicit compatibility wrapper. Most JSX functions are tracked automatically.
+ * [**documentation**](https://js2me.github.io/xmob/api/observer.html#react)
+ */
 export const observer: <T extends (...args: any[]) => unknown>(view: T) => T =
   component as () => never;

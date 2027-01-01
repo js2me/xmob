@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` reconnaît les objets et collections observables, les boîtes, les valeurs calculées et les atomes.
 
-Une valeur primitive ne permet pas de savoir si sa propriété est observable. Passez l’objet et la clé à `isObservableProp`.
+Le nombre `4` ne porte aucune information sur la propriété qui le contient. Ici, `isObservable(order.price)` renvoie `false` mais `isObservableProp(order, 'price')` renvoie `true`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -27,6 +27,8 @@ console.log(isComputedProp(order, 'cents')); // true
 - `isComputedProp(target, key)` reconnaît uniquement les getters calculés.
 
 Passez un objet et une clé de type `PropertyKey`. Les deux fonctions renvoient `false` si la propriété est absente et aucune n’appelle le getter. Pour obtenir l’atome du champ, appelez [`getAtom(target, key)`](create-atom.md#getatom).
+
+Pour une [`ObservableMap`](observable-map.md), vérifiez la présence d’une clé avec `map.has(key)`. Le résultat de `isObservableProp(map, key)` dépend des abonnements à la valeur associée à cette clé.
 
 ## Identifier un conteneur {#containers}
 

@@ -46,7 +46,7 @@ try {
   const { hydrateRoot } = await import('react-dom/client');
   const container = document.querySelector('main');
   const count = container.querySelector('output');
-  assert.equal(count.textContent, '1 remaining');
+  assert.equal(count.textContent, '1 of 1 remaining');
   assert.equal(container.querySelector(':scope > span').textContent, '/api');
   assert.equal(container.lastElementChild.textContent, '#42…');
   const errors = [];
@@ -56,7 +56,7 @@ try {
   await act(async () => container.querySelector('input').click());
   assert.deepEqual(errors, []);
   assert.equal(container.querySelector('output'), count);
-  assert.equal(count.textContent, '0 remaining');
+  assert.equal(count.textContent, '0 of 1 remaining');
   assert.equal(container.lastElementChild.textContent, `#42 · ${window.innerWidth}px`);
   console.log('Hydration passed');
 } finally {

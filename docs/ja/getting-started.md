@@ -1,12 +1,14 @@
 # はじめに {#getting-started}
 
-xmob はコードがどのフィールドを読み取ったかを記録します。フィールドの値が変わると、その値を使うコンポーネントを更新します。
+xmob はコードがどのフィールドを読み取ったかを記録します。フィールドの値が変わると、その値を使うコンポーネントを更新します。この例ではクリックした回数を表示するボタンを作成します。
 
-UI フレームワークを使わない TypeScript プロジェクトなら、[`@xmob/core`](https://www.npmjs.com/package/@xmob/core) だけで始められます。インストールしたら[ストアの最初の例](stores.md)を試してください。React または Solid を使う場合は、下の該当する手順に進んでください。
+[React](#react) または [Solid](#solid) を使う場合は、それぞれの Vite の設定に進みます。TypeScript で状態を管理するだけなら、[`@xmob/core`](https://www.npmjs.com/package/@xmob/core) をインストールして[ストアを作成します](stores.md)。
 
 ```sh
 npm install @xmob/core
 ```
+
+依存性注入を含むコア全体のサイズは [gzip 圧縮後で 8 KB 未満](testing.md#bundle-size)です。各フレームワーク用のアダプターは別に測定します。
 
 ## Vite で React または Solid を設定する {#add-xmob-to-an-existing-app}
 
@@ -42,7 +44,7 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
-## コンポーネントのインスタンスごとのモデル {#create-a-counter}
+## 専用のカウンターを持つボタン {#create-a-counter}
 
 次のコードを `CounterButton.tsx` に保存します。同じファイルを React と Solid のどちらでも使えます。
 
@@ -62,7 +64,9 @@ export const CounterButton = component(Counter, (counter) => (
 ));
 ```
 
-`CounterButton` を 2 つマウントすると、独立した `Counter` が 2 つ作られます。再レンダリング時にもそれぞれの状態は維持されます。
+JSX に `<CounterButton />` を 2 つ配置して、最初のボタンを 2 回押します。最初のボタンには `2` と表示され、もう一方は `0` のままです。
+
+各ボタンには専用の `Counter` があります。`makeAutoObservable(this)` で `count` が監視対象になるため、クリックハンドラーが `count` を増やすとそのボタンだけが更新されます。再レンダリング後も両方の値が保持されます。
 
 インスタンスを共有するには、[共通の親のモデルを取得](models.md#inject-a-parent-model)します。既存の MobX ストアについては[移行ガイド](migration.md)を参照してください。
 
@@ -77,4 +81,4 @@ export const CounterButton = component(Counter, (counter) => (
 - [モジュール](modules.md)は遅延読み込みに対応し、切断時にローカルのサービスと購読を解放します。
 - [ルーティング](routing.md)では型付き URL パラメーターの読み書きを説明します。
 - [サーバーサイドレンダリング](ssr.md)では、最初の HTML レスポンスと、ブラウザーでマウントした後に実行するコードを扱います。
-- [API リファレンス](api.md)で関数のシグネチャ、オプション、戻り値の型を確認できます。
+- [API](api.md) で関数の引数と戻り値を確認する

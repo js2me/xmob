@@ -60,9 +60,13 @@ export class Injector implements Disposable {
   #definitions = new Map<Token<any>, Binding>();
 
   private [ScopeKey.Scopes] = new Set<Injector>();
-  /** @internal Work waiting for the first committed view. */
+  /** @internal Work waiting for the first committed view.
+   * [**documentation**](https://js2me.github.io/xmob/api/component.html#lifetime)
+   */
   declare [ScopeKey.Pending]?: Setup;
-  /** @internal Transient constructor currently running in this child. */
+  /** @internal Transient constructor currently running in this child.
+   * [**documentation**](https://js2me.github.io/xmob/api/inject.html#class-requirements)
+   */
   declare [ScopeKey.Constructing]?: Token<object>;
   declare readonly parent?: Injector;
 
@@ -93,7 +97,9 @@ export class Injector implements Disposable {
     else parent?.[ScopeKey.Scopes].add(this);
   }
 
-  /** Validate the whole batch before replacing any unresolved bindings. */
+  /** Validate the whole batch before replacing any unresolved bindings.
+   * [**documentation**](https://js2me.github.io/xmob/api/create-injector.html#providers)
+   */
   provide(providers: readonly Provider[]) {
     assertAlive(this);
     const batch = providers.map((provider) =>
@@ -135,11 +141,6 @@ export class Injector implements Disposable {
     }
   }
 
-  /** @internal Register a fallback without resolving it. */
-  [ScopeKey.Register]<T>(token: Token<T>, register: Type<T>) {
-    (this.get as Lookup)(token, {}, null, register);
-  }
-
   get<T>(token: Token<T>, options?: InjectOptions & { optional?: false }): T;
   get<T>(token: Token<T>, options?: InjectOptions): T | null;
   get<T>(
@@ -175,7 +176,9 @@ export class Injector implements Disposable {
     return optional ? null : fail(11, token);
   }
 
-  /** Attach a prepared scope only when its owner commits. */
+  /** Attach a prepared scope only when its owner commits.
+   * [**documentation**](https://js2me.github.io/xmob/api/create-model.html#parameters)
+   */
   activate() {
     const parent = this.parent;
     if (!this[ScopeKey.Pending]) return;

@@ -46,6 +46,7 @@ test.each([
   { code: 9, output: [[true], [true]] },
   { code: 10, output: [['/api/images']] },
   { code: 11, output: [['/api']] },
+  { code: 12, output: [['ADA']] },
 ])('xmob $code has a working guide and both AI prompts', async ({ code, output }) => {
   const page = readFileSync(`docs/errors/${code}.md`, 'utf8');
   const url = `https://js2me.github.io/xmob/errors/${code}.html`;
@@ -60,8 +61,16 @@ test.each([
   const [reproduction, ...fixes] = [...page.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(
     ([, text]) => text,
   );
-  await expect(runExample(reproduction)).rejects.toThrow(new Error(`xmob ${code}\n${url}`));
   using log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  if (code === 12) {
+    using report = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await runExample(reproduction);
+    expect(report.mock.calls).toEqual([[url]]);
+    expect(log.mock.calls).toEqual(output);
+    log.mockClear();
+  } else {
+    await expect(runExample(reproduction)).rejects.toThrow(new Error(`xmob ${code}\n${url}`));
+  }
   for (const fix of fixes) await runExample(fix);
   expect(log.mock.calls).toEqual(output);
 });

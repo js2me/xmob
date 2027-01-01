@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/%40xmob%2Fcore.svg)](https://www.npmjs.com/package/@xmob/core)
 [![Build and tests](https://github.com/js2me/xmob/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/js2me/xmob/actions/workflows/main.yml)
 
-xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](https://js2me.github.io/xmob/migration.html#compatibility-boundary). The full core, including dependency injection, measures **7.35 KiB gzip** and has no runtime dependencies.
+xmob is a **drop-in replacement for MobX** in TypeScript apps that use the [supported APIs](https://js2me.github.io/xmob/migration.html#compatibility-boundary). The full core, including dependency injection, is **[under 8 KB gzipped](#size-and-checks)** and has no runtime dependencies.
 
 The [GitHome migration](https://github.com/js2me/githome/pull/3) changed imports and enabled [Vite aliases](docs/migration.md#mobx-imports) for third-party packages. The business logic stayed the same. [All 1,153 tests and 628 browser checks passed](https://github.com/js2me/githome/actions/runs/52121918402/job/161169275563).
 
@@ -258,46 +258,49 @@ Download the versioned ZIP from [GitHub Releases](https://github.com/js2me/xmob/
 
 Core errors link to the [error code reference](https://js2me.github.io/xmob/errors/). Each page includes a failing example, a fix and copyable AI prompts for diagnosis or repair. For example, [`xmob 3`](https://js2me.github.io/xmob/errors/3.html) means a computed getter depends on itself.
 
+If an `autorun` callback throws, xmob logs the error and runs the callback again when a dependency read before the failure changes. Production logs only the [link to error 12](https://js2me.github.io/xmob/errors/12.html). Pass `onError` to handle the original exception in either build.
+
 ## Development
 
 - [CLI sources](packages/cli/src) live in a private workspace package. Building core compiles them into `packages/core/dist/cli`. The `xmob` binary ships with core.
 - `pnpm test:extension` runs the packaged DevTools and side panel in Chromium. Install the browser once with `pnpm --filter @xmob/chrome-extension exec playwright install chromium`.
 - `pnpm test:mobx` builds the core, runs the [shared reactivity tests](docs/testing.md#compare-reactivity-with-mobx) on xmob, MobX 6 and MobX 7, and compares 100 generated graphs.
-- `pnpm compare:mobx` reports [known differences](scripts/mobx/differences.mjs) separately, including getter counts and missing updates.
+- `pnpm compare:mobx` reports [known differences](docs/testing.md#known-differences) separately, including getter counts and missing updates.
 - `pnpm examples:build` runs the API example and builds the React, Solid and module examples.
 - `pnpm test:compatibility 18 6` installs packed archives outside the workspace, checks types, builds both views with React 18, Solid and Vite 6, and hydrates the React example under Strict Mode. CI also checks React 19 with Vite 7 and 8.
 - Run `pnpm exec changeset` for a package change. See [release and Pages setup](.changeset/README.md).
 
 ## Performance
 
-The [45 benchmarks](docs/testing.md#example-results) cover 38 core operations and seven application workloads without DOM rendering. In this run, xmob had a lower median time than MobX 7.1.11 in 38 of 45 cases in Node.js and 36 of 45 in Chrome. Small differences can vary across runs and machines.
+The [45 benchmarks](docs/testing.md#example-results) cover 38 core operations and seven application workloads without DOM rendering. In this run, xmob had a lower median time than both MobX 6.16.1 and MobX 7.1.11 in all 45 cases in Node.js and all 45 in Chrome. Small differences can vary across runs and machines.
 
 | Operation (ns)                                        | Node xmob | Node MobX 6 | Node MobX 7 | Chrome xmob | Chrome MobX 6 | Chrome MobX 7 |
 | ----------------------------------------------------- | --------: | ----------: | ----------: | ----------: | ------------: | ------------: |
-| Replace 100 array items                               |     1,078 |       3,925 |       2,143 |         863 |         3,563 |         1,918 |
-| Recalculate the total and discount for 100 cart items |    17,806 |      26,438 |      24,434 |      15,304 |        19,498 |        18,660 |
-| Copy 100 nested records with `toJS`                   |   757,956 |     276,294 |     266,473 |     468,336 |       205,684 |       223,820 |
+| Replace 100 array items                               |     1,463 |       3,845 |       2,118 |         762 |         3,325 |         1,778 |
+| Recalculate the total and discount for 100 cart items |    13,192 |      23,817 |      23,435 |      11,448 |        17,536 |        17,673 |
+| Copy 100 nested records with `toJS`                   |   201,762 |     236,149 |     247,283 |     140,345 |       187,034 |       199,038 |
 
 Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node.js. Set `CHROME_BIN` to a Chrome executable to run the same workloads in a browser. The [benchmark guide](docs/testing.md#compare-runtime-performance) explains the measurements and their limits.
 
 ## Size and checks
 
-`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core has a 7,527-byte gzip budget. Each framework has a separate 6,912-byte budget for a class model using `component`, `makeAutoObservable` and `inject`, including automatic fetch and timer handling and injection in child functions. The DI exports alone have a 2,048-byte budget, the class store has a 4,352-byte budget and the internal reference box has a 1,024-byte budget.
+`pnpm check` builds the packages, checks types, tests the production examples, verifies bundle contents and size, and checks formatting. `pnpm size` measures ES2022 ESM minified with esbuild and compressed with gzip level 9. The full core measures **7,989 bytes** against a gzip limit of **8 KB (8,000 bytes)**. React and Solid class models using `component`, `makeAutoObservable` and `inject` have a 6,912-byte budget, including automatic fetch and timer handling. The React build that also injects dependencies in child functions has a 7,168-byte budget. The DI exports alone have a 2,048-byte budget, the class store has a 4,608-byte budget and the internal reference box has a 1,024-byte budget.
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 65 `@xmob/core` exports including DI, before UI binding     |         19,988 |      7,527 |
-| `makeAutoObservable` and `autorun`                              |         11,011 |      4,328 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         12,943 |      5,019 |
-| DI exports alone                                                |          4,426 |      2,008 |
-| Scoped model including DI                                       |          6,279 |      2,714 |
-| React runtime with tracking, model and child DI                 |         11,404 |      4,671 |
-| Solid runtime with tracking, model and child DI                 |         10,430 |      4,287 |
-| React class model with `makeAutoObservable` and `inject`        |         17,002 |      6,486 |
-| Solid class model with `makeAutoObservable` and `inject`        |         16,110 |      6,119 |
-| React class model including fetch and timers                    |         17,419 |      6,651 |
-| Solid class model including fetch and timers                    |         16,527 |      6,285 |
-| React class model with fetch, timers and child DI               |         17,973 |      6,856 |
-| Solid class model with fetch, timers and child DI               |         17,003 |      6,473 |
+| All 65 `@xmob/core` exports including DI, before UI binding     |         20,871 |      7,989 |
+| `autorun` alone with scope support                              |          2,700 |      1,370 |
+| `makeAutoObservable` and `autorun`                              |         11,172 |      4,550 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         13,352 |      5,320 |
+| DI exports alone                                                |          4,455 |      2,005 |
+| Scoped model including DI                                       |          6,285 |      2,765 |
+| React runtime with tracking, model and child DI                 |         11,012 |      4,674 |
+| Solid runtime with tracking, model and child DI                 |         10,685 |      4,471 |
+| React class model with `makeAutoObservable` and `inject`        |         16,824 |      6,712 |
+| Solid class model with `makeAutoObservable` and `inject`        |         16,581 |      6,530 |
+| React class model including fetch and timers                    |         17,241 |      6,875 |
+| Solid class model including fetch and timers                    |         16,998 |      6,700 |
+| React class model with fetch, timers and child DI               |         17,800 |      7,083 |
+| Solid class model with fetch, timers and child DI               |         17,479 |      6,884 |
 
 Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

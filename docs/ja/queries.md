@@ -10,6 +10,8 @@ npm install @xmob/core @xmob/queries
 
 [コンポーネントモデル](models.md)の `query` と `mutation` は最も近いクライアントを使います。既定ではルートが提供します。コンポーネントツリー間でキャッシュを共有する場合は同じ[親インジェクター](models.md#component-options)を指定します。JSX の読み取りを追跡するには [Vite プラグイン](vite.md)を有効にします。
 
+この例の `ProjectCard` は `props.id` でプロジェクトを取得します。**Archive** を押すと、ミューテーションが `PATCH` を送信し、応答を使ってプロジェクトカードを更新します。開いているプロジェクト一覧も再取得します。
+
 ```tsx
 import { component } from '@xmob/core';
 import { query, mutation } from '@xmob/queries';
@@ -70,7 +72,7 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 ));
 ```
 
-`onSuccess` では `mutate` に渡した `id` からキャッシュキーを組み立てます。応答を受け取る時点で `props.id` が別のエントリーを指している可能性があります。
+`onSuccess` では `mutate` に渡した `id` からキャッシュキー `['project', id]`を組み立てます。応答を受け取る時点で `props.id` が別のエントリーを指している可能性があります。
 
 キーには結果に影響するすべての引数を JSON 互換の値の配列で指定します。オブジェクトのフィールドの順序は問いません。認証情報はキーに含めないでください。
 
@@ -78,17 +80,19 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 
 - キーが固定ならオプションをオブジェクトで、props に依存するなら関数で渡します。入力がそろうまでは `null` を返します。キーが分かっていて読み込みだけを一時停止したいなら `enabled: false` を指定します。
 - `signal` を `fetch` に渡すと、最後の購読者が離れたときにクライアントがリクエストを取り消せます。キャンセルしたリクエストの応答が後から届いても、新しいデータは上書きされません。
-- `staleTime` はデータを最新とみなす期間（既定値 `0` ミリ秒）、`gcTime` は購読者がいないエントリーの保持期間（既定値 `300000` ミリ秒）です。
+- `staleTime` はデータを最新とみなす期間です。この例では 30 秒、既定値は `0` ミリ秒です。`gcTime` は購読者のいない項目の保持期間で、既定値は `300_000` ミリ秒（5 分）です。
 - 初回読み込みの画面には `isLoading`、バックグラウンドを含む更新の表示には `isFetching` を使います。`refetch()` は最新データを要求し、`invalidate()` は現在の項目に古くなった印を付けます。
 - キャッシュの更新には `setData(next)` または `setData(previous => next)` を使います。未保存の編集内容は[監視可能なフィールド](stores.md)に持たせます。
 
-**保存処理が重なった場合**　`mutate(variables)` は呼び出しごとに別の Promise と `onSuccess`、`onError`、`onSettled` のコールバックを持ちます。UI に `error` を表示していても Promise の拒否を処理してください。表示される `data` と `error` は最後に呼んだ処理の結果です。`isPending` はすべての呼び出しが終わるまで true のままです。`reset()` は表示用の結果を消します。
+**保存処理が重なった場合**　`mutate(variables)` は呼び出しごとに別の Promise と `onSuccess`、`onError`、`onSettled` のコールバックを持ちます。UI に `error` を表示していても Promise の拒否を処理してください。表示される `data` と `error` は最後に呼んだ処理の結果です。`isPending` はすべての呼び出しが終わるまで `true` のままです。`reset()` は表示用の結果を消します。
 
-ミューテーションを破棄すると中断シグナルが送られます。サーバーではすでに変更が適用されている場合があります。
+`destroy()` でミューテーションを破棄すると中断シグナルが送られます。サーバーではすでに変更が適用されている場合があります。
 
 ## 一覧を 1 ページずつ読み込む {#load-pages}
 
 `infiniteQuery` は既存の一覧にページを追加します。キーは一覧とフィルターを、`pageParam` は取得するページを指定します。通常のクエリと結果の形式が違うため、ページ分割した一覧には専用のキーを使います。
+
+最初のページは位置 `0` から始まります。`getNextPageParam` が現在の位置に受け取った行数を足して次の位置を求めます。ページが空なら `null` を返します。
 
 ```ts
 import { createQueryClient, infiniteQuery } from '@xmob/queries';
@@ -118,7 +122,7 @@ try {
 }
 ```
 
-`data.pages` の各項目には `data.pageParams` に対応するカーソルがあります。前後どちらかの端に達したら、その方向のカーソル関数から `null` または `undefined` を返します。`fetchPreviousPage()` を呼ぶ前に `hasPreviousPage` を確認します。`isFetchingNextPage` や `isFetchNextPageError` など、状態を示すフラグも方向ごとにあります。
+各ページ `data.pages[i]` のカーソルは `data.pageParams[i]` にあります。前後どちらかの端に達したら、その方向のカーソル関数から `null` または `undefined` を返します。`fetchPreviousPage()` を呼ぶ前に `hasPreviousPage` を確認します。`isFetchingNextPage` や `isFetchNextPageError` など、状態を示すフラグも方向ごとにあります。
 
 `maxPages: 3` なら 4 ページ目を読み込むと 1 ページ目が外れます。1 ページ目を読み直すと 4 ページ目が外れます。すべて残すには `maxPages` を省略するか 0 にします。
 
@@ -128,7 +132,7 @@ try {
 
 ## インジェクターなしでクエリを実行する {#use-an-explicit-client}
 
-`query` と `mutation` に `client` を直接渡します。モデル内でも明示的に指定したクライアントが優先されます。この例はサーバーなしで動きます。
+`query` と `mutation` に同じ `client` を渡します。モデル内でも明示的に指定したクライアントが優先されます。この例では `add.mutate('Lin')` がローカルの配列に名前を追加し、`invalidateQueries` がサーバーに接続せずに `users.data` を更新します。
 
 ```ts
 import { createQueryClient, mutation, query } from '@xmob/queries';
@@ -170,7 +174,14 @@ async function refresh(client: QueryClient, accountId: string) {
 }
 ```
 
-`invalidateQueries` は一致したすべての項目に古くなった印を付け、利用中のクエリを更新します。`refetchQueries` は利用中で有効なクエリを持つ項目だけを再取得します。`clear()` はキャッシュ全体を空にします。
+この例の `refresh` は 4 つの処理を行います。
+
+- `invalidateQueries` はプロジェクトのデータを古いものとしてマークし、購読中のデータを更新します。
+- `refetchQueries` は指定したキーのプロフィールだけを、取得が有効な購読者がいる場合に更新します。
+- `cancelQueries` は実行中の検索リクエストをすべてキャンセルします。
+- `removeQueries` は選択したアカウントの下書きをキャッシュから削除します。
+
+`clear()` はキャッシュ全体を空にします。
 
 ## どのコンポーネントがキャッシュを共有するか {#choose-the-cache-lifetime}
 
@@ -190,8 +201,8 @@ panel.destroy();
 root.destroy();
 ```
 
-`@xmob/queries` が 1 つならモジュールはホストのクライアントを継承できます。各バンドルが別々のコピーを持つ場合、`QUERY_CLIENT` は異なるオブジェクトです。ホストのクライアントをモジュールに渡し、`{ provide: QUERY_CLIENT, useValue: hostClient }` でモジュール側のトークンに登録してください。
+`panel.destroy()` でパネルのクライアントとキャッシュを解放します。`@xmob/queries` が 1 つならモジュールはホストのクライアントを継承できます。各バンドルが別々のコピーを持つ場合、`QUERY_CLIENT` は異なるオブジェクトです。ホストのクライアントをモジュールに渡し、`{ provide: QUERY_CLIENT, useValue: hostClient }` でモジュール側のトークンに登録してください。
 
-[SSR](ssr.md) ではリクエストごとにルートを作ります。レンダリング前にサーバーのキャッシュを、ハイドレーション前にブラウザーのキャッシュを同じデータで埋めます。コンポーネントはデータをすぐに読めます。自動リクエストはマウントまで待ちます。`useValue` で渡したクライアントは自分で破棄してください。
+[SSR](ssr.md) ではリクエストごとにルートを作ります。レンダリング前にサーバーのキャッシュを、ハイドレーション前にブラウザーのキャッシュを同じデータで埋めます。コンポーネントはデータをすぐに読めます。自動リクエストはマウントまで待ちます。`useValue` で渡したクライアントは終了時に自分で `client.destroy()` を呼んで破棄します。
 
 独自のキャッシュを使うには `BaseQueryClient` を継承するか `QueryClient` を実装します。`subscribe(options, listener)` では現在の状態を同期的に送り、変更をリスナーに通知し、購読解除の関数を返す必要があります。

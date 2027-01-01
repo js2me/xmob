@@ -20,10 +20,12 @@ stop();
 
 ## 読み取りの追跡とリアクションの実行タイミング {#tracking-and-timing}
 
-外側の [`autorun`](autorun.md) は `transaction` 内の読み取りを追跡します。`action` 内の読み取りは依存関係に含まれません。
+[`autorun`](autorun.md) は `transaction` 経由でも `point.x` と `point.y` の変更を購読します。`runInAction` で合計を計算すると、この購読は作られません。
+
+2 回目のトランザクションでは代入直後に `point.x` の新しい値を読めます。`autorun` は両方の座標が更新された後に再実行されるので、途中の `2` は出力されず、`5` と表示されます。
 
 ネストしたトランザクションは 1 つにまとまります。リアクションが動くのは最も外側の処理が終わってからです。処理中の[計算値](computed.md#cache-lifetime)は以前の結果を再利用できます。
 
 書き込みは即座に反映され、例外が発生しても残ります。`fn` が Promise を返す場合も、返した時点で一括更新は終わります。
 
-トランザクション内でも[アクション外の書き込みの警告](configure.md)が有効です。更新をアクションにして読み取りを追跡しない場合は [`runInAction`](run-in-action.md) を使います。
+開発時に [`enforceActions: 'always'`](configure.md) を指定すると、両方の座標について `Use action` と表示されます。警告を出さずに変更するには 2 回目の `transaction` を [`runInAction`](run-in-action.md) に置き換えます。

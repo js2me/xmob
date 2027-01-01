@@ -1,6 +1,6 @@
 # createInjector
 
-`createInjector(providers?, parent?)` renvoie un `Injector`. Omettez `parent` pour créer une racine indépendante. L’injecteur crée chaque service à sa première utilisation et le conserve jusqu’à sa propre destruction.
+`createInjector(providers?, parent?)` renvoie un nouvel `Injector`. Passez `parent` pour accéder aux services du parent. Sans `parent`, la fonction crée un injecteur racine indépendant.
 
 ```ts
 import { createInjector, Injector, inject } from '@xmob/core';
@@ -20,9 +20,11 @@ root.destroy();
 console.log(session.lifetime.destroyed); // true
 ```
 
+`tab.get(Session)` et `root.get(Session)` renvoient la même instance. Elle appartient à `root` et reste disponible après `tab.destroy()`.
+
 ## Enregistrer un service {#providers}
 
-Passez un tableau `readonly Provider[]`. L’instance créée par un fournisseur appartient à l’injecteur où il est enregistré. Un enfant peut enregistrer son propre fournisseur pour le même `Token<T>`.
+Passez les fournisseurs dans un tableau `readonly Provider[]`. L’injecteur crée chaque service à la première demande et le conserve jusqu’à sa fermeture. Un enfant peut enregistrer son propre fournisseur pour le même `Token<T>`.
 
 | Enregistrement                                       | Résultat                                                                                       |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -35,15 +37,18 @@ Terminez les enregistrements avant la première recherche. Remplacer un fourniss
 
 ## Méthodes de l’injecteur {#injector-methods}
 
-- `get(token, options?)` recherche un service et accepte les [mêmes options que `inject.get`](inject.md#parameters-and-return-value).
-- `run(fn)` fait de cet injecteur l’injecteur courant pendant l’exécution synchrone de `fn`, puis renvoie le résultat de `fn`.
-- `provide(providers)` ajoute des fournisseurs à cet injecteur. `createChild(providers?)` crée un injecteur enfant avec ses propres enregistrements.
-- `destroy()` ferme l’injecteur une seule fois. Toute recherche ultérieure déclenche l’erreur [xmob 7](/fr/errors/7.md). `Symbol.dispose` appelle aussi `destroy()`.
+- `get(token, options?)` renvoie la valeur associée au jeton et accepte les [mêmes options que `inject.get`](inject.md#parameters-and-return-value).
+- `run(fn)` fait de cet injecteur l’injecteur courant pendant l’exécution synchrone de `fn` et renvoie son résultat.
+- `provide(providers)` ajoute des fournisseurs à l’injecteur courant.
+- `createChild(providers?)` crée un injecteur enfant avec ses propres fournisseurs.
+- `destroy()` ferme l’injecteur. Vous pouvez répéter cet appel sans risque. Après la fermeture, `get` déclenche l’erreur [xmob 7](/fr/errors/7.md). La méthode `[Symbol.dispose]()` appelle aussi `destroy()`.
 
-## signal · onDestroy {#lifetime}
+## Libérer les ressources d’un service {#lifetime}
 
-Appelez `inject.get(Injector)` pour savoir quand un service doit s’arrêter. Au début de la fermeture, `signal` (de type `AbortSignal`) se déclenche et `destroyed` passe à `true`.
+Pour annuler une requête à la fermeture de l’injecteur, passez `inject.get(Injector).signal` de type `AbortSignal` à `fetch`. À l’émission du signal, `destroyed` passe à `true`.
 
 Enregistrez une fonction de nettoyage avec `onDestroy(fn)`. La fonction renvoyée permet de désinscrire `fn`. Si la fermeture a déjà commencé, `onDestroy` exécute `fn` immédiatement.
 
-L’injecteur ferme d’abord ses enfants, puis exécute les fonctions de nettoyage dans l’ordre inverse de leur enregistrement. Un service créé par une classe ou une fabrique peut implémenter `[Symbol.dispose]()` ou `ngOnDestroy()`. L’injecteur arrête également ses [abonnements](autorun.md), sauf si vous avez choisi le nettoyage manuel.
+Après l’annulation, l’injecteur ferme ses enfants, puis exécute les fonctions de nettoyage dans l’ordre inverse de leur enregistrement. Si une fonction lève une exception, l’injecteur exécute les autres et regroupe les erreurs dans une `AggregateError`.
+
+Pour libérer de façon synchrone les ressources d’un service créé par une classe ou une fabrique, implémentez `[Symbol.dispose]()` ou `ngOnDestroy()`. L’injecteur [arrête aussi ses abonnements](/fr/di.md#release-services), sauf si vous avez choisi le nettoyage manuel.

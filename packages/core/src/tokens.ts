@@ -1,4 +1,4 @@
-export const provider = Symbol.for('@xmob/4/di');
+export const provider = Symbol.for('@xmob/5/di');
 
 // Match esbuild's using fallback on older browsers.
 export const dispose: typeof Symbol.dispose =
@@ -26,7 +26,9 @@ export class InjectionToken<T> {
   }
 }
 
-/** Declare a fresh key without reading the current injection context. */
+/** Declare a fresh key without reading the current injection context.
+ * [**documentation**](https://js2me.github.io/xmob/api/inject.html#injectiontoken-and-injectable)
+ */
 export const token = /* @__PURE__ */ Object.assign(
   <T>(description: string, options?: TokenOptions<T>) =>
     new InjectionToken(description, options),

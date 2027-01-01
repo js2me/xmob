@@ -32,6 +32,9 @@ test('React and a removable Solid app share one mutable service and isolate loca
     pretendToBeVisual: true,
   });
   const { document } = dom.window;
+  // A prior adapter may have registered this Solid runtime with a different graph.
+  const legacy = { enabled: false, reactions: new Set() };
+  Reflect.set(dom.window, Symbol.for('@xmob/solid/v1'), { get: () => legacy });
   const host = dom.window.eval(shell) as typeof import('./fixtures/host');
   const remote = dom.window.eval(feature) as typeof import('./fixtures/remote');
   const app = host.start(document.querySelector('main')!);
@@ -40,6 +43,7 @@ test('React and a removable Solid app share one mutable service and isolate loca
   try {
     const first = app.connect('counter', () => remote);
     expect(await first.ready).toBe(true);
+    expect(legacy.enabled).toBe(false);
     await vi.waitFor(() => expect(shared()?.textContent).toBe('0'));
     shared().click();
     expect(panel().textContent).toBe('1/0');

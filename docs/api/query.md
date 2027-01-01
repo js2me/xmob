@@ -22,6 +22,8 @@ try {
 }
 ```
 
+With `enabled: false`, the query waits for a manual request. After `await project.refetch()`, `project.data` contains `{ title: 'Docs' }`.
+
 ## Configure a query {#source-and-options}
 
 Pass `QueryOptions<TData>` or a function that returns them. xmob tracks observable reads in the function and updates the options when the inputs change. Return `null` to unsubscribe from the previous key while a required input is missing.
@@ -33,7 +35,7 @@ Pass `QueryOptions<TData>` or a function that returns them. xmob tracks observab
 | `client`              | Uses `QUERY_CLIENT` from the injector by default. Outside DI, pass a [client](create-query-client.md) explicitly.       |
 | `enabled`             | Defaults to `true`. Set to `false` to watch the cache without loading automatically.                                    |
 | `staleTime`           | How long data stays fresh, in milliseconds. The client defaults to `0`.                                                 |
-| `gcTime`              | How long to keep an unused entry after the last subscriber leaves. The default is five minutes (`300000` ms).           |
+| `gcTime`              | How long to keep an unused entry after the last subscriber leaves. The default is five minutes (`300_000` ms).          |
 
 ## Read and refresh the result {#query-result}
 
@@ -41,7 +43,7 @@ Read `data`, `error` and `status` (`pending`, `success` or `error`). Use `isLoad
 
 - `refetch()` asks for fresh data and returns `Promise<TData>`.
 - `invalidate()` marks this key stale and refreshes it for active, enabled subscribers.
-- `setData(valueOrUpdater)` writes a value or applies an update function to the cache and returns the result.
+- `setData(valueOrUpdater)` writes a value or applies an update function to the cache and returns the result. If the updater returns `undefined`, the cache stays unchanged.
 - `destroy()` unsubscribes this query. If you created it in an injector, the injector calls `destroy()` when it shuts down.
 
 To load more pages, see [`infiniteQuery`](infinite-query.md). To save changes, see [`mutation`](mutation.md).

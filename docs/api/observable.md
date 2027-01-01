@@ -1,6 +1,6 @@
 # observable
 
-`observable(value)` lets xmob track what changes in an object or a collection. For a primitive, it returns a box.
+`observable(value)` creates an observable object or collection. For a primitive such as a number, it returns a `box`. Here `autorun` recalculates the total when the price or quantity changes.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -28,7 +28,7 @@ If the value is already observable, you get it back unchanged. You also get back
 
 `observable.object(props, annotations?, options?)` works like `observable({ ... })`. Both create an object and infer observable fields, [computed getters](computed.md), [automatic actions](make-auto-observable.md#inference) and [flows](flow.md). Make changes on the returned object. Writes to the original record bypass xmob.
 
-Reading `order.discount` before it exists subscribes you to its creation. Use `'discount' in order` to track whether the key exists and `Object.keys(order)` to track changes to the list of keys. If your keys are objects, choose [`observable.map`](observable-map.md).
+If you don’t know the keys in advance, start with `const filters = observable<Record<string, string>>({})`. Reading [`filters.owner` before its first assignment](/collections.md#dynamic-fields) subscribes the reaction to its creation. Use `'owner' in filters` to track whether the key exists and `Object.keys(filters)` to track the list of keys. For object keys, use [`observable.map`](observable-map.md).
 
 ## Choose how to track each field {#annotations}
 
@@ -36,7 +36,9 @@ For a plain object, pass an `AnnotationsMap<T>` as the second argument. Use the 
 
 ### observable.deep
 
-`observable` and `observable.deep` track replacement of the field and recursively convert nested objects, arrays, maps and sets. A function that reads `order.customer.name` subscribes to that path. It can ignore changes to `order.customer.email`. Inferred data fields use deep conversion by default.
+`observable` and `observable.deep` track replacement of the field and recursively convert nested objects, arrays, maps and sets. Inferred fields use deep conversion by default.
+
+In the [`review` store](/stores.md#start-with-a-plain-object), a reaction that reads only `review.owner.name` runs when the name changes or you replace `owner`. Changing `review.done` won’t trigger it.
 
 ### observable.ref
 
@@ -44,7 +46,7 @@ Keep the value exactly as supplied and track when the field gets a different one
 
 ### observable.shallow
 
-xmob tracks the collection and keeps the original item references. Mutating a plain item won’t notify subscribers.
+xmob tracks the collection and keeps the original item references. A reaction can track new rows in the observable array `table.rows`. Changing `row.id` on a plain row won’t trigger it.
 
 ```ts
 import { isObservable, observable } from '@xmob/core';

@@ -19,6 +19,8 @@ stop();
 console.log(length); // 7
 ```
 
+Dans `fn`, vous pouvez lire immédiatement le nouveau titre. L’appel à `runInAction` renvoie donc la longueur de `Changes`, soit `7`. La réaction `autorun` affiche le titre avec le nouveau statut `ready`.
+
 ## Quand les changements deviennent visibles {#timing}
 
 Dans `fn`, chaque nouvelle valeur est lisible dès son écriture. Ces lectures [ne sont pas suivies](untracked.md). Les réactions attendent la fin du groupe le plus externe. Une exception conserve les modifications précédentes.

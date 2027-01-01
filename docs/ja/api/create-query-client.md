@@ -17,9 +17,11 @@ console.log(client.getQueryState(key)?.isStale); // true
 client.destroy();
 ```
 
+この例の `invalidateQueries(['project'])` はプロジェクト `42` のデータを古いものとしてマークします。購読者がいないため再取得は行われず、`Draft` がキャッシュに残ります。
+
 ## キャッシュの保持期間 {#options-and-lifetime}
 
-`defaultOptions.queries` の `staleTime` はデータを最新とみなす期間です（既定値は `0` ミリ秒）。`gcTime` は使われなくなったエントリをメモリに残す期間です（既定値は `300000` ミリ秒）。どちらもクエリごとに変更できます。
+`defaultOptions.queries` の `staleTime` はデータを最新とみなす期間です（既定値は `0` ミリ秒）。`gcTime` は使われなくなったエントリをメモリに残す期間です（既定値は `300_000` ミリ秒、5 分）。どちらもクエリごとに変更できます。
 
 DI では `QUERY_CLIENT` を初めて要求したときにルートごとにクライアントが 1 つ作られます。[キャッシュを分ける](/ja/queries.md#choose-the-cache-lifetime)にはこのトークンを上書きします。単独でクライアントを作成した場合は、すべての利用元が使い終わったら `destroy()` を呼びます。動作を変えたい場合は `BaseQueryClient` を拡張できます。
 
@@ -29,7 +31,7 @@ DI では `QUERY_CLIENT` を初めて要求したときにルートごとにク�
 - `setQueryData(key, valueOrUpdater)` は値を保存するか更新関数を適用し、その結果を返します。
 - `fetchQuery(options)` は Promise を返します。最新のデータがあれば再利用し、なければリクエストの完了を待ちます。
 - `prefetchQuery(options)` はデータを先に読み込みます。`Promise<void>` を返し、リクエストの失敗は無視します。
-- `subscribe(options, listener)` はリスナーに同期的に状態を渡します。戻り値の関数を呼ぶと購読を解除できます。
+- `subscribe(options, listener)` は現在の状態をすぐにリスナーに渡し、その後の変更を通知します。`subscribe` が返した関数を呼ぶと購読を解除できます。
 - `clear()` はキャッシュを空にします。クライアント自体が不要になったら `destroy()` を使います。
 
 [`invalidateQueries`、`refetchQueries`、`cancelQueries`、`removeQueries`](/ja/queries.md#work-with-cached-entries) にはキーの接頭辞または判定関数を渡します。キーの完全一致だけを対象にするには `{ exact: true }` を指定します。無効化すると一致したエントリが古いデータとして扱われ、そのうち購読中で読み込みが有効なものは再取得されます。

@@ -23,9 +23,11 @@ review.files.push('test.ts');
 stop();
 ```
 
+`autorun` affiche d’abord `Ada 0 1`. Chaque modification produit une nouvelle ligne, dans l’ordre `Ada 1 1`, `Lin 1 1` puis `Lin 1 2`. L’appel à `stop()` arrête la réaction.
+
 Utilisez l’objet renvoyé par `observable`. xmob ne voit pas les écritures effectuées sur l’objet d’origine. Par défaut, il rend aussi observables les objets simples, tableaux, Map et Set imbriqués.
 
-Vous pouvez affecter une valeur directement à `review.done`. Pour un nombre isolé, créez une [boîte](api/observable-box.md) avec `const count = observable.box(0)`. Lisez sa valeur avec `count.get()` et modifiez-la avec `count.set(1)`.
+Pour une valeur isolée, utilisez [`observable.box`](api/observable-box.md). Après `const count = observable.box(0)`, la méthode `count.get()` renvoie `0`. Pour modifier la valeur, appelez `count.set(1)`.
 
 Une boîte rend aussi les objets et les collections observables par défaut. Si seule l’arrivée d’une nouvelle réponse vous intéresse, `{ deep: false }` garde l’objet intact et suit ses remplacements.
 
@@ -40,7 +42,7 @@ user.set({ name: 'Lin' }); // replacing the reference notifies observers
 
 ## Un store avec des méthodes et des getters {#give-a-class-behavior}
 
-[`makeAutoObservable`](api/make-auto-observable.md) transforme les getters en valeurs calculées. Vous évitez ainsi de stocker et de mettre à jour le résultat dans un champ distinct.
+[`makeAutoObservable`](api/make-auto-observable.md) transforme les getters en valeurs calculées. Le getter `remaining` renvoie les fichiers à vérifier. Vous évitez ainsi de maintenir une liste distincte.
 
 ```ts
 import { makeAutoObservable } from '@xmob/core';
@@ -68,7 +70,7 @@ mark('index.ts');
 console.log(review.remaining); // ['test.ts']
 ```
 
-Activez `autoBind` si vous passez une méthode en rappel pour qu’elle conserve `this`. Une fonction fléchée dans un champ conserve aussi `this`. Voir [le choix des annotations pour les méthodes, getters et générateurs](api/make-auto-observable.md#inference).
+Avec `autoBind: true`, les appels à `mark('index.ts')` et à `review.mark('index.ts')` sont équivalents. Dans les deux cas, `this` désigne `review`. Une fonction fléchée dans un champ conserve aussi `this`. Consultez [le choix des annotations pour les méthodes, getters et générateurs](api/make-auto-observable.md#inference).
 
 Initialisez les champs avant d’appeler `makeAutoObservable`. Faites cet appel avant `Object.preventExtensions`, `Object.seal` ou `Object.freeze`, car xmob ajoute une propriété non énumérable dont la clé est un symbole. Une instance imbriquée d’une autre classe reste intacte et peut configurer son propre suivi.
 
@@ -101,6 +103,8 @@ class Queue {
   }
 }
 ```
+
+Ici, xmob suit les modifications de la liste `items` et le remplacement de `client`. Le getter `empty` indique si la file est vide. Grâce à `action.bound`, la méthode `enqueue` conserve `this`.
 
 | Annotation                        | Ce que xmob suit                                                                                                |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------- |

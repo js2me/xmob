@@ -2,11 +2,13 @@
 
 xmob tracks which fields your code reads. Change a field and xmob knows which components to update.
 
-For a TypeScript project without a UI framework, [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) is all you need. After installing it, try the first [store example](stores.md). If you’re using React or Solid, skip to the instructions for your framework below.
+For [React](#react) or [Solid](#solid), jump to the Vite setup for your framework. For state management in plain TypeScript, install [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) and [create a store](stores.md).
 
 ```sh
 npm install @xmob/core
 ```
+
+The full core, including dependency injection, is [under 8 KB gzipped](testing.md#bundle-size). Framework adapters are measured separately.
 
 ## Set up React or Solid with Vite {#add-xmob-to-an-existing-app}
 
@@ -62,7 +64,9 @@ export const CounterButton = component(Counter, (counter) => (
 ));
 ```
 
-Mounting `CounterButton` twice creates two independent `Counter` instances. Rerendering preserves each instance.
+Render two copies of `<CounterButton />`. Click the first button twice. It shows `2` while the second still shows `0`.
+
+Each button has its own `Counter`. Calling `makeAutoObservable(this)` makes `count` observable. A click increments `count` and updates only that button. Both counters keep their values across renders.
 
 To share one instance, [get the model from a common parent](models.md#inject-a-parent-model). For existing MobX stores, see the [migration guide](migration.md).
 
@@ -77,4 +81,4 @@ To share one instance, [get the model from a common parent](models.md#inject-a-p
 - [Modules](modules.md) support lazy loading and release local services and subscriptions on disconnect.
 - [Routing](routing.md) covers reading and writing typed URL parameters.
 - [Server rendering](ssr.md) covers the first HTML response and the code that runs once the component mounts in the browser.
-- The [API reference](api.md) lists function signatures, options and return types.
+- The [API](api.md) lists function signatures, options and return types.

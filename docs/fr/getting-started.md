@@ -2,11 +2,13 @@
 
 xmob repère les champs que votre code lit. Quand vous modifiez un champ, xmob sait quels composants mettre à jour.
 
-Pour un projet TypeScript sans framework d’interface, [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) suffit. Après l’installation, essayez le [premier exemple de store](stores.md). Si vous utilisez React ou Solid, passez directement aux instructions de votre framework ci-dessous.
+Pour un projet TypeScript sans framework d’interface, [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) suffit. Après l’installation, essayez le [premier exemple de store](stores.md). Pour une application avec interface, passez directement aux instructions pour [React](#react) ou [Solid](#solid).
 
 ```sh
 npm install @xmob/core
 ```
+
+Le cœur complet, injection de dépendances comprise, fait [moins de 8 ko après compression gzip](testing.md#bundle-size). La taille des adaptateurs pour les frameworks est mesurée séparément.
 
 ## Configurer React ou Solid avec Vite {#add-xmob-to-an-existing-app}
 
@@ -62,7 +64,7 @@ export const CounterButton = component(Counter, (counter) => (
 ));
 ```
 
-Monter deux fois `CounterButton` crée deux instances indépendantes de `Counter`. Chacune conserve son état au prochain rendu.
+Ajoutez deux boutons `<CounterButton />` à la page. Cliquez deux fois sur le premier. Son compteur affiche `2` et le second reste à `0`. Chaque bouton a sa propre instance de `Counter`. L’appel à `makeAutoObservable(this)` permet à xmob de suivre le champ `count`.
 
 Pour partager une instance entre plusieurs composants, [récupérez le modèle d’un parent commun](models.md#inject-a-parent-model). Pour les stores MobX existants, consultez le [guide de migration](migration.md).
 
@@ -77,4 +79,4 @@ Pour partager une instance entre plusieurs composants, [récupérez le modèle d
 - Les [modules](modules.md) se chargent à la demande et libèrent leurs services et abonnements locaux à la déconnexion.
 - Le guide du [routage](routing.md) explique comment lire et écrire des paramètres d’URL typés.
 - Le chapitre sur le [rendu côté serveur](ssr.md) détaille la première réponse HTML et le code exécuté au montage du composant dans le navigateur.
-- La [référence de l’API](api.md) répertorie les signatures des fonctions, leurs options et leurs types de retour.
+- L’[API](api.md) présente les signatures des fonctions, leurs options et leurs types de retour.

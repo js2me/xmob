@@ -19,6 +19,8 @@ cart.count = 0; // tea false
 stop();
 ```
 
+`cart.count` が `1` から `2` に変わると、関数は同じ要素を持つ新しい配列 `['tea', true]` を返します。`comparer.shallow` はこの 2 つの配列を等しいと判定します。在庫がなくなるとエフェクトが実行されます。
+
 ## 比較方法を選ぶ {#functions}
 
 4 つの関数はすべて `IEqualsComparer<T> = (previous: T, next: T) => boolean` を満たします。戻り値が `true` なら更新をスキップします。独自の比較関数も使えます。比較中の読み取りは[追跡されません](untracked.md)。

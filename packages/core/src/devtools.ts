@@ -1,8 +1,15 @@
 import { createCauses } from './devtools-causes.js';
-import { GraphKey, type Graph } from './shared.js';
+import { GraphKey, LinkKey, type Graph } from './shared.js';
 import type { DevEvent, DevModel, DevRegistry, EventKind } from './devtools-protocol.js';
 import type { Atom, Reaction } from './graph.js';
 import type { Injector } from './di.js';
+
+// Links are reused by the graph. Copy their committed versions before track updates them.
+function inputsOf(tracker: Reaction) {
+  const inputs = new Map<Atom, number>();
+  for (const link of tracker.sources) inputs.set(link[LinkKey.Source], link[LinkKey.Version]);
+  return inputs;
+}
 
 interface Source {
   id?: number;
@@ -45,7 +52,7 @@ export interface DevTools extends DevRegistry {
 }
 
 function fieldsOf(item: object) {
-  const fields = Object.getOwnPropertyDescriptor(item, Symbol.for('@xmob/4/m'))?.value;
+  const fields = Object.getOwnPropertyDescriptor(item, Symbol.for('@xmob/5/m'))?.value;
   return fields instanceof Map ? fields : undefined;
 }
 
@@ -164,7 +171,10 @@ export function createDevTools(state: Graph): DevTools {
       const label = source?.field
         ? source.name + '.' + source.field
         : tracker.name || 'Computed';
-      pending.set(output, links.derive(tracker, output, label + ' #' + links.identity(output)));
+      pending.set(
+        output,
+        links.derive(inputsOf(tracker), output, label + ' #' + links.identity(output)),
+      );
     },
     publish(output) {
       if (active()) pending.get(output)?.();
@@ -177,7 +187,7 @@ export function createDevTools(state: Graph): DevTools {
       const notice = links.notifications.get(tracker);
       if (!active() || !notice || notice.seq < (registry.events[0]?.seq ?? Infinity))
         return tracker.track(read);
-      const inputs = new Map(tracker.sources);
+      const inputs = inputsOf(tracker);
       const boundary = registry.sequence;
       const next = tracker.track(read);
       // Lazy computed values may publish during track. Writes made by the
@@ -320,7 +330,7 @@ export function createDevTools(state: Graph): DevTools {
       const tracker = target as Reaction;
       event.reactionId = links.identity(tracker);
       event.phase = 'notified';
-      Object.assign(event, links.collect(tracker.sources));
+      Object.assign(event, links.collect(inputsOf(tracker)));
       links.notifications.set(tracker, event);
     }
     if (registry.captureValues && values) {

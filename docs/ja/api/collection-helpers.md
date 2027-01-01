@@ -30,12 +30,12 @@ console.log(keys(scores), values(scores), entries(scores)); // ['ada'] [5] [['ad
 ## get と has {#get-and-has}
 
 - `get(target, key)` はオブジェクトのフィールド、配列の要素、Map の値を読み取ります。Map にキーがなければ `undefined` を返します。
-- `has(target, key)` は値が `undefined` の場合でもキーの有無を判定できます。オブジェクトと配列では `in`、Map と Set では `.has(key)` を使います。
+- `has(target, key)` は値が `undefined` の場合でもキーの有無を判定できます。オブジェクトと配列では `in`、Map と Set では `has` を使います。
 
 ## set
 
 - `set(target, key, value)` はフィールド、配列の要素、Map の値を 1 つ書き込みます。
-- `set(target, record)` は文字列キーを持つ列挙可能なプロパティを 1 回の[アクション](action.md)でまとめてコピーします。
+- `set(target, record)` は `record` 自身の列挙可能な文字列キーのフィールドを、1 回の[アクション](action.md)で `target` にコピーします。たとえば `set(scores, { ada: 4, lin: 2 })` は Map に 2 件追加します。
 - `set(setObject, value)` は Set に `value` を追加します。
 
 戻り値の型はいずれも `void` です。クラスのインスタンスに監視可能なフィールドを追加するには [`extendObservable`](extend-observable.md) を使います。

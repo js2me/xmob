@@ -30,93 +30,85 @@ export interface IWritableComputedValue<T> extends IComputedValue<T> {
   set(value: T): void;
 }
 
-export class Derived<T> extends Atom {
-  override readonly [atomKind] = AtomKind.Computed;
-  declare get: () => T;
-  declare set: (value: T) => void;
+// Use the same Atom representation as ordinary sources and boxes; the cached
+// computed tracker retains its independent lifecycle and closure state.
+export function createDerived<T>(
+  read: () => T,
+  options: IComputedValueOptions<T> = {},
+  context = options.context,
+  { set }: Pick<IComputedValueOptions<T>, 'set'> = options,
+): Atom & IWritableComputedValue<T> {
+  const atom = new Atom(AtomKind.Computed) as Atom & IWritableComputedValue<T>;
+  let tracker: Reaction;
+  let reading: boolean | undefined;
+  const evaluate = () => {
+    reading = true;
+    try {
+      return read.call(context);
+    } finally {
+      reading = false;
+    }
+  };
 
-  // Reuse class accessor context/descriptors instead of allocating per-instance options.
-  constructor(
-    read: () => T,
-    options: IComputedValueOptions<T> = {},
-    context = options.context,
-    { set }: Pick<IComputedValueOptions<T>, 'set'> = options,
-  ) {
-    super();
-    let tracker: Reaction;
-    let reading: boolean | undefined;
-    const evaluate = () => {
-      reading = true;
+  // Cache failures until dependencies change; ready === undefined means uninitialized.
+  let value: T | undefined;
+  let ready: boolean | undefined;
+
+  atom[AtomKey.Release] = () => {
+    value = ready = undefined;
+    tracker.detach();
+  };
+
+  atom[AtomKey.Refresh] = (observe) => {
+    // Speculative reads invalidate results without starting external subscriptions.
+    if (!tracker) {
+      tracker = new Reaction(options.name ?? '', evaluate);
+      tracker[ReactionKey.Output] = atom;
+    }
+    if (ready == null) state[GraphKey.Batch]!.push(atom);
+    if (options.keepAlive && atom[AtomKey.Release] && !state[GraphKey.Capturing]) {
+      atom[AtomKey.Release] = undefined;
+      observe = true;
+    }
+
+    if (ready == null || ((tracker.stale || observe) && tracker.changed(observe))) {
+      if (DEV ? process.env.NODE_ENV !== 'production' : false)
+        state.devtools?.derive?.(tracker, atom);
       try {
-        return read.call(context);
-      } finally {
-        reading = false;
-      }
-    };
-
-    // Cache failures until dependencies change; ready === undefined means uninitialized.
-    let value: T | undefined;
-    let ready: boolean | undefined;
-
-    this[AtomKey.Release] = () => {
-      value = ready = undefined;
-      tracker.detach();
-    };
-
-    this[AtomKey.Refresh] = (observe) => {
-      // Speculative reads invalidate results without starting external subscriptions.
-      if (!tracker) {
-        tracker = new Reaction(options.name ?? '', evaluate);
-        tracker[ReactionKey.Output] = this;
-      }
-      if (ready == null) state[GraphKey.Batch]!.add(this);
-      if (options.keepAlive && this[AtomKey.Release] && !state[GraphKey.Capturing]) {
-        this[AtomKey.Release] = undefined;
-        observe = true;
-      }
-
-      if (ready == null || ((tracker.stale || observe) && tracker.changed(observe))) {
-        // The inner NODE_ENV check is folded locally by esbuild. DEV protects raw browser imports.
-        // Snapshot the previous subscription before track replaces it. Publish only
-        // when this computed actually advances its output version.
-        if (DEV ? process.env.NODE_ENV !== 'production' : false)
-          state.devtools?.derive?.(tracker, this);
-        try {
-          const next = tracker.track(evaluate) as T;
-          if (ready && equals(value as T, next, options.equals)) {
-            if (DEV ? process.env.NODE_ENV !== 'production' : false)
-              state.devtools?.discard?.(this);
-            return value;
-          }
-          ready = true;
-          value = next;
-        } catch (cause) {
-          ready = false;
-          value = cause as T;
+        const next = tracker.track(evaluate) as T;
+        if (ready && equals(value as T, next, options.equals)) {
+          if (DEV ? process.env.NODE_ENV !== 'production' : false)
+            state.devtools?.discard?.(atom);
+          return value;
         }
-        this.version++;
-        if (DEV ? process.env.NODE_ENV !== 'production' : false)
-          state.devtools?.publish?.(this);
+        ready = true;
+        value = next;
+      } catch (cause) {
+        ready = false;
+        value = cause as T;
       }
-      // Force a retry on commit even when a thrown and returned value are both undefined.
-      return ready ? value : {};
-    };
+      atom.version++;
+      if (DEV ? process.env.NODE_ENV !== 'production' : false) state.devtools?.publish?.(atom);
+    }
+    // Force a retry on commit even when a thrown and returned value are both undefined.
+    return ready ? value : {};
+  };
 
-    this.get = () => {
-      if (reading) fail(3);
-      if (!state[GraphKey.Batch]) {
-        // Batch standalone reads without retaining dependencies unless the result stays cached.
-        if (ready == null || tracker.stale)
-          return transaction(ready == null && !options.keepAlive ? evaluate : this.get);
-      } else if (!this.reportObserved()) this[AtomKey.Refresh]!();
-      if (!ready) throw value;
-      return value as T;
-    };
-    this.set = (next) => {
-      if (!set) fail(4);
-      runInAction(() => set.call(context, next));
-    };
-  }
+  atom.get = () => {
+    if (reading) fail(3);
+    if (!state[GraphKey.Batch]) {
+      // Batch standalone reads without retaining dependencies unless the result stays cached.
+      if (ready == null || tracker.stale)
+        return transaction(ready == null && !options.keepAlive ? evaluate : atom.get);
+    } else if (!atom.reportObserved()) atom[AtomKey.Refresh]!();
+    if (!ready) throw value;
+    return value as T;
+  };
+  atom.set = (next) => {
+    if (!set) fail(4);
+    runInAction(() => set.call(context, next));
+  };
+  return atom;
 }
 
 export const isComputed = (value: unknown): value is IComputedValue<unknown> =>
@@ -130,7 +122,7 @@ function decorator(options?: IComputedValueOptions<any>) {
   function apply(get: Getter, context: ClassGetterDecoratorContext) {
     const key = context.name;
     context.addInitializer(function (this: any) {
-      administration(this).set(key, new Derived(get.bind(this), options));
+      administration(this).set(key, createDerived(get.bind(this), options));
     });
     return accessors(key).get;
   }
@@ -153,7 +145,7 @@ function createComputed<T>(
 function createComputed(read: Getter | IComputedValueOptions<any>, options?: any): any {
   if (!isFunction(read)) return decorator(read);
   if (options?.addInitializer) return decorator()(read, options);
-  return new Derived(read, options);
+  return createDerived(read, options);
 }
 
 export const computed = /* @__PURE__ */ Object.assign(createComputed, {

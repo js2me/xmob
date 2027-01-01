@@ -28,6 +28,8 @@ add('Tea');
 console.log(cart.count); // 1
 ```
 
+The `client: false` override excludes `client` from tracking. With `autoBind: true`, `this` still refers to `cart` when you call `add('Tea')`.
+
 ## How xmob treats each member {#inference}
 
 xmob checks the object’s own properties, then walks up the prototype chain.
@@ -41,7 +43,7 @@ xmob checks the object’s own properties, then walks up the prototype chain.
 
 For example, if a computed getter calls an inferred method, the getter also depends on the fields the method reads. To exclude those reads, mark the method `action` explicitly.
 
-By default, xmob tracks changes to fields that hold functions. If you replace `row.render`, an `autorun` that calls `row.render()` runs again and tracks the fields the new function reads. With `autoBind: true`, only the initial function is bound to the instance.
+By default, xmob tracks changes to fields that hold functions. If you replace `row.render`, `autorun(() => row.render())` runs again and tracks the fields the new function reads. With `autoBind: true`, only the initial function is bound to the instance.
 
 ## Change the defaults {#overrides-and-options}
 

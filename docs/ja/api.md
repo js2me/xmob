@@ -1,9 +1,9 @@
 ---
-title: API リファレンス
+title: API
 description: パッケージごとに xmob の関数を探し、引数と戻り値の型を確認して、TypeScript の例を試せます。
 ---
 
-# API リファレンス {#api-by-package}
+# API {#api-by-package}
 
 ## @xmob/core
 
@@ -21,7 +21,7 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 
 - コンストラクターで [`makeAutoObservable`](api/make-auto-observable.md) を呼ぶと、監視対象のフィールド、計算用ゲッター、アクション、flow が自動で決まります。
 - メンバーごとに指定するには [`makeObservable`](api/make-observable.md) に列挙します。後でフィールドを追加するには [`extendObservable`](api/extend-observable.md) を使います。
-- キーが変わるオブジェクトには [`observable.object`](api/observable.md#observable-object)、1 つの値を `get` と `set` で読み書きするには [`observable.box`](api/observable-box.md) を使います。
+- キーを追加、削除するオブジェクトには [`observable.object`](api/observable.md#observable-object) を使います。値を 1 つ保存するには [`observable.box`](api/observable-box.md) を作成し、`get()` で現在の値を読み、`set(value)` で新しい値を設定します。
 - フィールドの追跡方法は [`observable.deep`](api/observable.md#observable-deep)、[`observable.ref`](api/observable.md#observable-ref)、[`observable.shallow`](api/observable.md#observable-shallow)、[`observable.struct`](api/observable.md#observable-struct) から選べます。対応する[デコレーター名](api/observable.md#excluded-fields-and-decorators)は `observableDeep`、`observableRef`、`observableShallow`、`observableStruct` です。
 - [`comparer`](api/comparer.md) から比較方法を選ぶか、[`compareDefault`、`compareIdentity`、`compareShallow`、`compareStructural`](api/comparer.md#functions) を直接インポートします。ゲッターの結果を構造で比較するには [`computed.struct` または `computedStruct`](api/computed.md#computed-struct) を使います。
 
@@ -37,16 +37,16 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 - [`flow`](api/flow.md) はジェネレーターの各ステップをアクションとして実行し、途中でキャンセルできます。[`flowResult`](api/flow.md#flowresult) は Promise の型を TypeScript に伝えます。[`isFlowCancellationError`](api/flow.md#cancellation) は `FlowCancellationError` かどうかを判定します。
 - メソッドをコールバックに渡すときに `this` を保持するには [`action.bound` または `actionBound`](api/action.md#action-bound)、[`flow.bound` または `flowBound`](api/flow.md#flow-bound) を使います。
 - 読み取りを追跡したまま書き込みをまとめるには [`transaction`](api/transaction.md) を使います。購読から外す読み取りは [`untracked`](api/untracked.md) で囲みます。
-- [`configure`](api/configure.md) で開発時にアクション外の書き込みに対する警告を有効にします。
+- [`configure`](api/configure.md) で開発時にアクション外の変更を検出できます。購読者のいるフィールドを検査するには `enforceActions: 'observed'`、すべての監視対象を検査するには `'always'` を指定します。
 
 ### xmob の追跡対象を確認する {#inspect-a-value}
 
-[`isObservable(value)`](api/is-observable.md) は値そのものを調べます。プリミティブ値からは読み取り元のフィールドが監視対象かどうかを判断できません。フィールドの検査には [`isObservableProp(object, key)`](api/is-observable.md#properties) を使います。
+[`isObservable(value)`](api/is-observable.md) は値そのものを調べます。たとえば `store.count` が数値なら `isObservable(store.count)` は `false` を返します。`count` が監視対象かどうかを調べるには [`isObservableProp(store, 'count')`](api/is-observable.md#properties) を使います。
 
 | 検査対象                     | 関数                                                                                                               |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | オブジェクト、配列、Map、Set | [`isObservableObject`、`isObservableArray`、`isObservableMap`、`isObservableSet`](api/is-observable.md#containers) |
-| ボックスまたは計算値         | [`isBoxedObservable`、`isComputed`](api/is-observable.md#containers)                                               |
+| `box`または計算値            | [`isBoxedObservable`、`isComputed`](api/is-observable.md#containers)                                               |
 | 計算用ゲッター               | [`isComputedProp`](api/is-observable.md#properties)                                                                |
 | ラップした関数               | [`isAction`、`isFlow`](api/is-observable.md#functions)                                                             |
 
@@ -60,11 +60,13 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 
 [`component`](api/component.md) はマウントごとにモデルを作ります。[`observer`](api/observer.md) は React では読み取りを追跡し、Solid では元の関数を返します。どちらも `@xmob/core` からインポートする場合は [Vite に `xmob()` を追加します](vite.md)。
 
+モデルの [`onMount(signal)`](api/component.md#lifetime) はブラウザーでのマウント時に実行されます。アンマウント時にタイマーを止めたり、接続を閉じたりするには、このメソッドから後処理の関数を返します。
+
 ### 依存性の注入 {#dependency-injection}
 
-- [`inject(Class, ...args)`](api/inject.md#models) は呼び出すたびに新しいインスタンスを作ります。インジェクターごとに共有するには `inject.scoped`、ルートごとに共有するには `inject.singleton` を使います。
+- [`inject(Class, ...args)`](api/inject.md#models) は呼び出すたびにインスタンスを作成します。現在のインジェクターで共有するには `inject.scoped(Class)`、ルートごとに共有するには `inject.singleton(Class)` を使います。
 - `inject.factory` は後で呼び出すために現在のインジェクターを保持します。[`inject.lazy`](api/inject.md#lazy) はさらに、最初の呼び出しまでクラスの読み込みを延期します。
-- [`createInjector` と `Injector`](api/create-injector.md) でサービスを登録します。[`inject.get(Injector)`](api/create-injector.md#lifetime) で中断シグナルを取得し、終了処理を登録できます。
+- [`createInjector`](api/create-injector.md) にプロバイダーの一覧を渡します。サービス内で [`inject.get(Injector)`](api/create-injector.md#lifetime) を呼ぶと、キャンセルシグナル `signal` を取得したり、`onDestroy` で後処理を登録したりできます。
 - [`inject.get`](api/inject.md) は最も近いプロバイダーの値を返します。プロバイダーが見つからないときは `inject.optional` が `null` を返します。トークンの定義やクラスの登録には [`inject.token` と `Injectable`](api/inject.md#injectiontoken-and-injectable) を使います。
 - [`getCurrentInjector` と `runInInjectionContext`](api/inject.md#injection-context) で現在のインジェクターを取得したり、別のインジェクターで関数を実行したりできます。`@xmob/core/di` からも同じ関数をインポートできます。
 
@@ -82,11 +84,11 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 
 ## @xmob/core/model
 
-[`createModel`](api/create-model.md) はモデルのテストや独自レンダラーとの連携に使います。戻り値の `ModelScope` から `model` とその `injector` を取得できます。新しい props は `update` で渡し、終了時に `destroy` を呼びます。
+テストや独自レンダラーで JSX なしでモデルを検証するには [`createModel`](api/create-model.md) を使います。戻り値の `ModelScope` から `model` と `injector` を取得できます。`update(props)` で props を更新し、テストでは `destroy()` でアンマウントを再現します。
 
 ## @xmob/core/modules
 
-[`createModule`](api/create-module.md) で必要なときにプラグインを読み込み、後で切り離せます。`ModuleLoader` は `Module` を提供し、その `mount` 関数は `ModuleContext` を受け取ります。切断に使うので `connect` が返す `ModuleConnection` を保持しておきます。
+[`createModule`](api/create-module.md) で必要なときにモジュールを読み込めます。`connect` にモジュールの ID と読み込み関数 `ModuleLoader` を渡します。読み込み後、xmob は取得した `Module` の `mount` に `ModuleContext` を渡します。`connect` が返す `ModuleConnection` を保存しておき、切断するときに `disconnect()` を呼びます。
 
 ## @xmob/queries
 
@@ -101,7 +103,7 @@ description: パッケージごとに xmob の関数を探し、引数と戻り�
 
 ## @xmob/routing
 
-- [`createRouter`](api/create-router.md) で型付きパス、仮想ルート、グループを持つルーターを作り、`ROUTER` で注入します。
+- [`createRouter`](api/create-router.md) でルーターを作成するか、モデルで `inject.get(ROUTER)` を呼んで取得します。次に型付きパス、仮想ルート、グループを定義します。
 - 履歴の種類の選択や移動のブロックには [`createBrowserHistory`、`createHashHistory`、`createMemoryHistory`、`blockHistoryWhile`](routing.md#choose-and-block-a-history) を使います。
 - [`createQueryParams`](routing.md#work-with-query-parameters) でクエリパラメーターを読み取ります。検証が必要なら [Zod スキーマ](routing.md#validate-query-parameters-with-zod)を追加します。
 

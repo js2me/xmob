@@ -129,7 +129,7 @@ function sidebar(prefix: string, labels: typeof groups) {
         collapsed: true,
         items: [
           page('errors/', labels.allErrors),
-          ...Array.from({ length: 11 }, (_, i) => page('errors/' + (i + 1))),
+          ...Array.from({ length: 12 }, (_, i) => page('errors/' + (i + 1))),
         ],
       },
     ],
@@ -174,7 +174,7 @@ for (const [lang, ui] of Object.entries(translations)) {
 
 export default defineConfig({
   title: 'xmob',
-  description: 'Manage state in TypeScript, React and Solid with xmob.',
+  description: 'xmob is a library for reactive state management in TypeScript applications.',
   base,
   head: [['link', { rel: 'stylesheet', href: base + 'theme.css' }]],
   sitemap: { hostname: 'https://js2me.github.io/xmob/' },

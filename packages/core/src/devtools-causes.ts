@@ -74,8 +74,7 @@ export function createCauses() {
         causes: [{ write: event.seq }],
       });
     },
-    derive(tracker: Reaction, output: Atom, label: string) {
-      const inputs = new Map(tracker.sources);
+    derive(inputs: Inputs, output: Atom, label: string) {
       return () => {
         const change = collect(inputs, label);
         remember({ id: identity(output), version: output.version, ...change });

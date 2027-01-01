@@ -18,13 +18,15 @@ export function NextFile() {
 }
 ```
 
-レンダリング中に読み取った監視対象の値が変わると、props が同じでも再レンダリングが起こります。イベントハンドラー内の読み取りだけでは購読されません。
+最初にボタンには `index.ts` と表示されます。押すと `shift()` がこのファイルを一覧から削除し、表示が `test.ts` に変わります。もう一度押すと `All done` と表示され、ボタンが無効になります。
+
+`NextFile` はレンダリング時に `review.files[0]` と `review.files.length` を読むので、props が同じでも配列が変わると再レンダリングされます。イベントハンドラー内でしか読まない値は購読しません。
 
 ブラウザーではすべての `NextFile` がモジュールで定義したストアを共有します。SSR では[リクエストごとにストアを作成](ssr.md#per-request-state)します。
 
 ## モデルのライフサイクルとコンポーネントのキー {#keep-local-state}
 
-コンポーネントの関数本体でストアを作ると、レンダリングのたびに新しいインスタンスになります。ローカルな状態を維持するには、モジュールで[コンポーネントのモデル](models.md)を定義します。
+レンダリングのたびにストアを作ると入力した文章が消えてしまいます。下書きを保持するにはモジュールのトップレベルで[コンポーネントのモデル](models.md)を定義して `component` に渡します。
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -46,13 +48,13 @@ export function Review({ file }: { file: string }) {
 }
 ```
 
-`key` が変わると React は `Editor` を再マウントし、新しい `Draft` を作ります。props だけが変わる場合は画面の描画前に既存の props オブジェクトを更新します。Fast Refresh でもモデルが置き換わる場合があります。
+`key` が変わると React は `Editor` を再マウントし、新しい `Draft` を作ります。props だけが変わる場合は画面の描画前に既存の `draft.props`を更新します。Fast Refresh でもモデルが置き換わる場合があります。
 
 子コンポーネントは [`inject.get(Draft)`](models.md#inject-a-parent-model) で最も近い `Draft` を取得できます。JSX で `draft.text.get()` を読むと子が変更を購読します。
 
 ## observer で関数をラップする場合 {#explicit-tracking}
 
-Vite プラグインは JSX を目印にコンポーネントを判別します。`FileCount` は文字列を返すため、[`observer`](api/observer.md) を明示的に使います。
+Vite プラグインは `memo` や `forwardRef` でラップしたものを含むほとんどの同期 JSX コンポーネントを認識します。`FileCount` は文字列を返すため、[`observer`](api/observer.md) を明示的に使います。
 
 ```tsx
 import { observable, observer } from '@xmob/core';
@@ -61,11 +63,11 @@ const count = observable.box(0);
 export const FileCount = observer(() => String(count.get()));
 ```
 
-プラグインは通常の同期 JSX コンポーネントを認識します。`memo` や `forwardRef` でラップしたものも対象です。ウィジェットが後から描画用コールバックを呼ぶ場合は、変更を追跡したい部分を独立したコンポーネントにします。
+`count` が変わると React が `FileCount` を再び呼びます。サードパーティのウィジェットがレンダリング後にコールバックを呼ぶ場合は、監視対象の読み取りを独立した JSX コンポーネントに移し、コールバックからそのコンポーネントを返します。
 
 ## Strict Mode とサーバーサイドレンダリング {#strict-mode-and-server-rendering}
 
-React はレンダリングを途中で破棄してやり直すことがあります。モデルのコンストラクターは試行ごとに呼ばれ得ますが、購読が始まるのは React が結果を反映した後です。ブラウザーで行う処理は [`onMount` またはプラグインが管理するコンストラクター内の呼び出し](ssr.md#choose-when-code-runs)にまとめます。
+React はレンダリングを途中で破棄してやり直すことがあります。モデルのコンストラクターは試行ごとに呼ばれますが、購読が始まるのはブラウザーでのマウント後です。ブラウザー API の利用には [`onMount`](api/component.md#lifetime) を使います。一部の[コンストラクター内の呼び出し](ssr.md#automatic-requests-and-timers)は Vite プラグインがマウントまで延期します。
 
 [実例](examples.md) · [React のエントリーポイント](../examples/react/main.tsx)
 

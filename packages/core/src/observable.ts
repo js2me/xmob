@@ -1,7 +1,7 @@
 import { Atom, AtomKind, atomKind, isAtom, type IEqualsComparer, equals } from './graph.js';
 import { AtomKey, DEV, isFunction, state, defineProperty, getPrototypeOf } from './shared.js';
 import { isArray, compareStructural } from './compare.js';
-import { fieldsKey, administration, isObservable } from './metadata.js';
+import { FieldKey, fieldsKey, administration, isObservable } from './metadata.js';
 import {
   array,
   type IObservableArray,
@@ -63,7 +63,7 @@ export const enhance = <T>(value: T, options?: Options): T => {
   return value;
 };
 
-// Reuse accessors with a bounded key cache.
+// Share accessors by field name while keeping the cache bounded.
 const descriptors = /* @__PURE__ */ new Map<PropertyKey, PropertyDescriptor>();
 
 export const accessors = (key: PropertyKey) => ({
@@ -82,18 +82,22 @@ export function install(
   enumerable?: boolean,
   fields = administration(target),
 ) {
-  // Proxy-backed fields bind directly; classes reuse accessors by key.
-  let descriptor = fields.set(key, atom).proxy ? atom : descriptors.get(key);
+  fields.set(key, atom);
+  let descriptor = descriptors.get(key);
   if (!descriptor) {
     if (descriptors.size === 256) descriptors.clear();
-    descriptors.set(key, (descriptor = accessors(key)));
+    descriptor = accessors(key);
+    descriptor.configurable = true;
+    descriptors.set(key, descriptor);
   }
-  defineProperty(target, key, {
-    get: descriptor.get,
-    set: descriptor.set,
-    configurable: true,
-    enumerable,
-  });
+  // defineProperty consumes the flags synchronously. Keep the public proxy
+  // as receiver for accessors defined outside the library.
+  descriptor.enumerable = enumerable;
+  defineProperty(
+    fields[FieldKey.View] === target ? fields[FieldKey.Target]! : target,
+    key,
+    descriptor,
+  );
 }
 
 type Field = ClassAccessorDecoratorContext<any> | ClassFieldDecoratorContext<any>;
@@ -183,31 +187,29 @@ export const isObservableObject = (value: unknown): value is object =>
   isObservable(value) &&
   !(isAtom(value) || value instanceof Map || value instanceof Set || isArray(value));
 
-export class Box<T> extends Atom implements IObservableValue<T> {
-  override readonly [atomKind] = AtomKind.Box;
-  declare get: () => T;
-  declare set: (value: T) => void;
+export type Box<T> = Atom & IObservableValue<T>;
 
-  constructor(value: T, wrap?: typeof enhance, options?: Options) {
-    super();
-    value = wrap ? wrap(value, options) : value;
-    if (DEV) {
-      state.devtools?.callback?.(this, value);
-      state.devtools?.box?.(this, () => value);
-    }
-    this.get = () => {
-      this[AtomKey.Read]();
-      return value;
-    };
-    this.set = (next) => {
-      if (!equals(value, next, options?.equals)) {
-        if (DEV) state.devtools?.changing?.(this, value);
-        value = wrap ? wrap(next, options) : next;
-        if (DEV) state.devtools?.callback?.(this, value);
-        this.reportChanged();
-      }
-    };
+export function createBox<T>(value: T, wrap?: typeof enhance, options?: Options): Box<T> {
+  const atom = new Atom(AtomKind.Box) as Box<T>;
+  value = wrap ? wrap(value, options) : value;
+  if (DEV) {
+    state.devtools?.callback?.(atom, value);
+    state.devtools?.box?.(atom, () => value);
   }
+  atom.get = () => {
+    atom[AtomKey.Read]();
+    return value;
+  };
+  atom.set = (next) => {
+    if (!equals(value, next, options?.equals)) {
+      if (DEV ? process.env.NODE_ENV !== 'production' : false)
+        state.devtools?.changing?.(atom, value);
+      value = wrap ? wrap(next, options) : next;
+      if (DEV) state.devtools?.callback?.(atom, value);
+      atom.reportChanged();
+    }
+  };
+  return atom;
 }
 
 export function box<T>(value: T, options?: CreateObservableOptions): IObservableValue<T>;
@@ -216,5 +218,5 @@ export function box<T>(
   options?: CreateObservableOptions,
 ): IObservableValue<T | undefined>;
 export function box<T>(value?: T, options?: CreateObservableOptions) {
-  return new Box(value, enhance, options);
+  return createBox(value, enhance, options);
 }

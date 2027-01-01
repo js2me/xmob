@@ -9,6 +9,28 @@ import {
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { record } from './record';
 
+test('autorun logs uncaught failures and retries on changes, including after a failed start', () => {
+  using log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const source = observable.box(0);
+  const values: number[] = [];
+  const stop = autorun(() => {
+    const n = source.get();
+    if (n % 2 === 0) throw Error('even');
+    values.push(n);
+  });
+  try {
+    expect(log).toHaveBeenCalledOnce();
+    source.set(1);
+    source.set(2);
+    source.set(3);
+  } finally {
+    stop();
+  }
+  source.set(4);
+  expect(log).toHaveBeenCalledTimes(2);
+  expect(values).toEqual([1, 3]);
+});
+
 test('an observed failure is cached and shared until the failing input changes', () => {
   const id = observable.box(0);
   const failure = new Error('missing id');

@@ -1,6 +1,6 @@
 # when
 
-`when` は同期的に判定できる条件が一度成立するのを待ちます。コールバックを呼ぶ前、または Promise を解決する前に監視を止めます。
+`when` は判定関数が初めて `true` を返すのを待ちます。xmob は購読を解除してからハンドラーを呼ぶか、Promise を解決します。この例では接続を最大 1 秒待ちます。
 
 ```ts
 import { observable, when } from '@xmob/core';
@@ -39,10 +39,10 @@ stop(); // safe after a match
 
 `IWhenOptions` の `timeout` をミリ秒で指定すると待ち時間を制限できます。既定では制限はありません。`name`、`signal`、`onError`、`manualCleanup` も指定できます。[注入コンテキスト](inject.md)では、`manualCleanup: true` を指定しない限りインジェクターの破棄時に待機が終わります。
 
-`await` を `try/catch` で囲み、エラーメッセージで待機が終わった理由を確認します。
+`when` が Promise を返す場合は `await` を `try/catch` で囲みます。`onError` を渡しても `predicate` の例外とタイムアウトエラーは `catch` で受け取ります。キャンセルやタイムアウトの理由はエラーメッセージで確認できます。
 
 - `WHEN_CANCELLED` はコードが `promise.cancel()` を呼んだ場合です。
 - `WHEN_ABORTED` は中断シグナルを受け取ったか、所有するインジェクターが破棄された場合です。
 - `WHEN_TIMEOUT` は条件が成立する前に時間切れになった場合です。
 
-コールバック形式では、購読解除と中断のどちらも通知なしで待機を止めます。時間切れや同期例外は `onError(error)` に渡されます。指定しなければ xmob が例外を投げます。
+`effect` を渡した場合、購読解除と中断のどちらも通知なしで待機を止めます。時間切れや同期例外は `onError(error)` に渡されます。指定しなければ xmob が例外を投げます。

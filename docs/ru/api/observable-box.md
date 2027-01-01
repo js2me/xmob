@@ -1,6 +1,6 @@
 # observable.box
 
-`observable.box` хранит одно значение. Читайте его через `get()` и заменяйте через `set()`.
+`observable.box` хранит одно наблюдаемое значение. Читайте его через `get()` и заменяйте через `set(value)`.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -8,22 +8,22 @@ import { autorun, observable } from '@xmob/core';
 const selection = observable.box<number>();
 const stop = autorun(() => console.log(selection.get())); // undefined
 selection.set(42); // 42
-selection.set(42); // no output
+selection.set(42); // значение не изменилось
 stop();
 ```
 
 ## Начальное значение {#signatures}
 
 - `observable.box<T>(value, options?)` создаёт `IObservableValue<T>` с начальным значением `value`.
-- `observable.box<T>()` возвращает `IObservableValue<T | undefined>`. До первой записи `get()` вернёт `undefined`.
+- `observable.box<T>()` возвращает `IObservableValue<T | undefined>`. До первого вызова `set` метод `get()` возвращает `undefined`.
 
-Если реакция вызывает `get()`, она подписывается на изменения значения. Метод `set(next)` возвращает `void`. Если при сравнении значения равны, в `box` остаётся прежнее.
+Внутри реакции `get()` создаёт подписку. Первый вызов `selection.set(42)` запускает реакцию, повторный вызов с тем же значением — нет. Метод `set(next)` возвращает `void`.
 
 ## Параметры {#options}
 
-По умолчанию xmob превращает обычные объекты и вложенные коллекции в наблюдаемые при создании `box` или принятии нового значения. Чтобы сохранить исходную ссылку, укажите `deep: false`.
+При создании `box` и замене значения через `set` xmob делает обычные объекты и вложенные коллекции наблюдаемыми. Чтобы сохранить исходную ссылку, укажите `deep: false`.
 
-При вызове `set(next)` функция `equals(previous, next)` получает текущее значение из `box` и исходное значение из `set`. По умолчанию их сравнивает `Object.is`. Если сравнение возвращает `true`, xmob пропускает преобразование нового объекта и его вложенных данных. MobX преобразует новое значение до сравнения.
+Метод `set(next)` передаёт в `equals(previous, next)` текущее значение из `box` и аргумент `next` до преобразования. По умолчанию xmob использует `Object.is`. Если функция сравнения возвращает `true`, xmob сохраняет прежнее значение и пропускает преобразование нового объекта и его полей. В MobX преобразование происходит до сравнения.
 
 ```ts
 import { comparer, observable } from '@xmob/core';
@@ -34,4 +34,6 @@ profile.set({ name: 'Ada' });
 console.log(profile.get() === original); // true
 ```
 
-Вызов [`observable(0)`](observable.md) тоже вернёт `box`. У результата `observable({ name: 'Ada' })` можно менять поле `name` напрямую. Проверить, что у вас именно `box`, поможет [`isBoxedObservable`](is-observable.md#containers).
+Поле `name` в обоих объектах равно `'Ada'`. Функция `comparer.shallow` считает объекты равными, и `profile.get()` возвращает исходный объект.
+
+Вызов [`observable(0)`](observable.md) тоже возвращает `box`. У результата `observable({ name: 'Ada' })` можно менять `name` напрямую. Проверить, что перед вами `box`, поможет [`isBoxedObservable`](is-observable.md#containers).

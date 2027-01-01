@@ -1,6 +1,6 @@
 # observable
 
-`observable(value)` permet à xmob de suivre les changements d’un objet ou d’une collection. Pour une valeur primitive, la fonction renvoie une boîte.
+`observable(value)` crée un objet ou une collection observable. Pour une valeur primitive, la fonction renvoie une boîte (`box`). Dans cet exemple, `autorun` recalcule le total quand le prix ou la quantité change.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -28,7 +28,7 @@ Une valeur déjà observable ou une instance de classe définie par l’utilisat
 
 `observable.object(props, annotations?, options?)` fonctionne comme `observable({ ... })`. Les deux créent un objet et déduisent les champs observables, [getters calculés](computed.md), [actions automatiques](make-auto-observable.md#inference) et [flows](flow.md). Modifiez l’objet renvoyé. xmob ne voit pas les écritures sur l’objet d’origine.
 
-Lire `order.discount` avant sa création vous abonne à son ajout. Utilisez `'discount' in order` pour suivre la présence de la clé et `Object.keys(order)` pour suivre la liste des clés. Si vos clés sont des objets, choisissez [`observable.map`](observable-map.md).
+Si vous ne connaissez pas les noms des champs à l’avance, créez l’objet avec `const filters = observable<Record<string, string>>({})`. Une réaction qui [lit `filters.owner` avant sa première affectation](/fr/collections.md#dynamic-fields) se déclenche dès l’ajout du champ. Utilisez `'owner' in filters` pour suivre sa présence et `Object.keys(filters)` pour suivre la liste des clés. Si vos clés sont des objets, choisissez [`observable.map`](observable-map.md).
 
 ## Choisir le suivi de chaque champ {#annotations}
 
@@ -36,7 +36,9 @@ Pour un objet simple, passez un `AnnotationsMap<T>` en deuxième argument avec l
 
 ### observable.deep
 
-`observable` et `observable.deep` suivent le remplacement du champ et convertissent récursivement les objets, tableaux, Map et Set imbriqués. Une fonction qui lit `order.customer.name` s’abonne à ce chemin et peut ignorer les changements de `order.customer.email`. Cette conversion en profondeur est le réglage par défaut pour les champs de données déduits.
+`observable` et `observable.deep` suivent le remplacement du champ et convertissent récursivement les objets, tableaux, Map et Set imbriqués. C’est le réglage par défaut des champs de données déduits.
+
+Dans le [store `review`](/fr/stores.md#start-with-a-plain-object), une réaction qui lit uniquement `review.owner.name` s’exécute si le nom change ou si vous remplacez l’objet `owner`. Modifier le compteur `review.done` ne la relance pas.
 
 ### observable.ref
 
@@ -44,7 +46,7 @@ La valeur reste telle quelle et xmob suit son remplacement. C’est utile pour u
 
 ### observable.shallow
 
-xmob suit la collection et conserve les références d’origine des éléments. Modifier un champ d’un objet ordinaire de la collection ne prévient pas les abonnés.
+xmob suit le remplacement de la collection et les changements de son contenu, tout en conservant les références aux éléments d’origine. Ici, `table.rows` est un tableau observable. Une réaction peut suivre l’ajout de lignes sans se déclencher quand `row.id` change.
 
 ```ts
 import { isObservable, observable } from '@xmob/core';
@@ -67,7 +69,7 @@ console.log(table.rows[0] === row, table.selection === row); // true true
 
 Indiquez `false` pour exclure un membre. Avec les [décorateurs standard](/fr/stores.md#standard-decorators), écrivez `@observable accessor count = 0`. Les formes nommées `observableDeep`, `observableRef`, `observableShallow` et `observableStruct` fonctionnent comme décorateurs et comme entrées d’une table d’annotations.
 
-## Options
+## Options {#options}
 
 Pour un objet, `CreateObservableOptions` vient après les annotations, comme dans `observable(props, {}, { deep: false })`. Pour les collections et les [boîtes](observable-box.md), les options arrivent en deuxième position.
 

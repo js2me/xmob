@@ -50,17 +50,31 @@ export default defineConfig({
 
 :::
 
-Keep the imports in your components and stores as they are. Vite only redirects names that match a `compat` entry exactly. Calling `xmob()` with no options leaves all MobX imports alone.
+Vite redirects only exact matches for entries in `compat`. Imports from package subdirectories keep their original targets. Calling `xmob()` without options leaves MobX imports alone.
 
-| Existing import   | Vite loads        |
-| ----------------- | ----------------- |
-| `mobx`            | `@xmob/core/mobx` |
-| `mobx-solid`      | `@xmob/solid`     |
-| `mobx-react-lite` | `@xmob/react`     |
+| Existing import   | Vite loads                                      |
+| ----------------- | ----------------------------------------------- |
+| `mobx`            | `@xmob/core/mobx` with legacy decorator support |
+| `mobx-solid`      | `@xmob/solid`                                   |
+| `mobx-react-lite` | `@xmob/react`                                   |
 
 You can leave `tsconfig.json` as it is. TypeScript still uses the declarations from the installed MobX packages. You’ll get type checks against xmob when you replace the imports.
 
-## Test the app before editing source files {#run-your-existing-application}
+## Test the app before switching imports {#run-your-existing-application}
+
+If the app uses MobX `observe`, replace those calls before the first run. xmob doesn’t export `observe`. For example, to load data when `store.id` changes, use [`reaction`](api/reaction.md).
+
+```diff
+- import { observe } from 'mobx';
++ import { reaction } from 'mobx';
+
+- const stop = observe(store, 'id', change => load(change.newValue));
++ const stop = reaction(() => store.id, id => load(id));
+```
+
+The `compat` option redirects the import from `mobx`. Call `stop()` where you previously unsubscribed. Use `{ fireImmediately: true }` only if the original listener ran on subscription.
+
+Check whether the handler needs intermediate values. If a single action changes `store.id` from `1` to `2` and then to `3`, `observe` calls both `load(2)` and `load(3)`. The reaction runs after the action finishes and calls only `load(3)`.
 
 1. Restart the dev server. Open a page that reads a store, edit a value and check that the page reflects the change.
 2. Run your usual tests and production build.
@@ -72,15 +86,16 @@ The [Vite plugin](vite.md#mobx-compatibility) redirects imports in workers and n
 
 xmob implements [part of the MobX API](api.md). Start with packages that call private MobX functions or check for a particular class with `instanceof`.
 
-- **Diagnostics.** In development, `configure` can warn about writes outside actions. The `enforceActions` options are `never` (default), `observed` and `always`. Inspect the running app with [xmob DevTools for Chrome](devtools.md). In production, look up the [error code](errors/index.md). xmob doesn’t support the MobX DevTools protocol, `spy`, `intercept`, `observe` or a global reaction scheduler.
-- **Stores.** Replace legacy TypeScript decorators with standard decorators such as `@observable accessor` or explicit annotations. Deep conversion of objects and collections expects data without cycles. Keep external objects with cycles or private internals in `observable.ref`. `toJS` preserves back-references added after conversion.
-- **Reactions.** Reactions run synchronously and track reads up to the first `await`. Wrap later writes in an action. Independent reactions may run in a different order. If you need a particular order to get the right value, try a [computed getter](computed.md). Iterating a collection can subscribe you to the entire collection.
-- **Components.** The React plugin recognizes synchronous function components in JSX files. Check class components and custom component factories separately. Solid follows its usual rules for ownership and updates to individual expressions.
+- **Diagnostics.** In development, [`configure`](api/configure.md) can warn about writes outside actions. The `enforceActions` options are `'never'` (default), `'observed'` and `'always'`. Inspect the running app with [xmob DevTools for Chrome](devtools.md). In production, look up the [error code](errors/index.md). xmob doesn’t support the MobX DevTools protocol, `spy`, `intercept`, `observe` or a global reaction scheduler.
+- **Stores.** With `'mobx'` in `compat`, legacy decorators with `makeObservable(this)` still work. Before removing the alias, switch to [standard decorators](stores.md#standard-decorators) such as `@observable accessor` or explicit annotations. Deep conversion expects data without cycles. Keep external objects with cycles or private internals in `observable.ref`. `toJS` preserves back-references added after conversion.
+- **Reactions.** By default, reactions run synchronously and track reads up to the first `await`. Wrap later writes in [`runInAction`](api/run-in-action.md). Iterating a collection can subscribe you to the entire collection. Independent reactions may run in a different order. If one reaction computes data for another, use a [computed getter](computed.md).
+- **Error handling.** [`autorun` logs errors from its callback](errors/12.md) and keeps the subscription active. Pass `onError` to receive the original error in production. An unhandled error in `reaction` stops that subscription.
+- **Components.** The [xmob Vite plugin](vite.md) recognizes synchronous React function components in JSX and TSX files. Check class components and custom component factories separately. In Solid, [read fields inside reactive expressions](solid.md#keep-reads-inside-reactive-expressions).
 - **Dependencies.** Check the production bundle for a second runtime. MobX and xmob track changes independently. A library can bring its own copy of MobX or bypass an alias by importing a subpath. Packages such as `mobx-view-model` keep their own entry points.
 
 ### When the app and its modules ship separately {#upgrading-independent-bundles}
 
-The current `@xmob/core` uses version 4 of the dependency graph protocol. If your app and [separately built modules](modules.md#independent-bundles) share state or services, update core in each build and deploy them together. Versions 3 and 4 have separate reaction queues and injection contexts. With one copy of core you can keep your existing setup.
+The current `@xmob/core` uses version 5 of the dependency graph protocol. If your app and [separately built modules](modules.md#independent-bundles) share state or services, update core in each build and deploy them together. Version 5 uses a separate reaction queue and injection context from version 4 and earlier protocols. With one copy of core you can keep your existing setup.
 
 Call `makeObservable` or `makeAutoObservable` before sealing or freezing an instance. xmob adds a non-enumerable symbol property for metadata. `Reflect.ownKeys` and `Object.getOwnPropertySymbols` can see it. Use `Object.keys` for enumerable string fields and the [inspection functions](api/is-observable.md) to check which fields are observable.
 
@@ -101,7 +116,7 @@ The private hooks `$mobx`, `_getGlobalState` and `_isComputingDerivation` are av
 | `count.update(n => n + 1)`                | `runInAction(() => count.set(count.get() + 1))`                    |
 | `count.asReadonly()`                      | Pass `count.get` as a read-only callback                           |
 | `computed(read, { equal })`               | `computed(read, { equals: equal })` and read with `.get()`         |
-| `effect(cleanup => ...)`, `ref.destroy()` | `autorun(({ onCleanup }) => ...)`, then call the returned disposer |
+| `effect(cleanup => ...)`, `ref.destroy()` | `const stop = autorun(({ onCleanup }) => ...)`, then call `stop()` |
 | `batch(fn)`                               | `transaction(fn)`                                                  |
 
 A [computed value](computed.md) caches its result while it has subscribers and during an action or transaction. To compare values in a box yourself, pass `observable.box(value, { deep: false, equals })`. Options that take a native `AbortSignal` and Solid’s own primitives work as before.
@@ -112,7 +127,7 @@ A [computed value](computed.md) caches its result while it has subscribers and d
 
 If you’re replacing `mobx-view-model` with xmob’s component models, start with one component. Otherwise you can [skip to the import changes](#finish-the-migration).
 
-Both React and Solid use `component(Model, view)` from `@xmob/core`. Define the component outside the render function. Its constructor receives the props. The model can call `inject` in a field initializer or the constructor.
+Define `component(Model, view)` from `@xmob/core` at module scope in both React and Solid. Its model constructor receives the props. Look up services with `inject.get` in a field initializer or in the constructor.
 
 Declare local shared services with `inject.scoped(Service, ...args)` in an ordinary model class. Pass `{ injector: root, providers: [Images] }` to [`component`](api/component.md#parameters-and-result) when configuring the composition root explicitly. The third argument also accepts [`fallback`](api/component.md#fallback).
 
@@ -150,7 +165,7 @@ Changing `props.id` preserves the `Avatar` instance. Use `inject.scoped(Service,
 | Give each component a model its children can read | Each mount creates a model. Children get it with `inject.get(ParentModel)`.                 |
 | Share a service within a subtree                  | Register the service by calling `inject.scoped(Images)` in the closest common parent model. |
 | Use a module’s injector                           | Pass `{ injector: connection.injector }` to the module’s root `component`.                  |
-| Run code once in the browser                      | Define `onMount(signal: AbortSignal)` on the model.                                         |
+| Run code once in the browser                      | Define [`onMount(signal: AbortSignal)`](api/component.md#lifetime) on the model.            |
 | `unmountSignal`                                   | `inject.get(Injector).signal`                                                               |
 | Cancel work or stop subscriptions                 | Use `autorun(({ onCleanup }) => ...)`, `Injector.onDestroy` or `ngOnDestroy`.               |
 | Look up a child by ID to call a method            | Put the shared action in a service on the closest common parent.                            |
@@ -158,8 +173,8 @@ Changing `props.id` preserves the `Avatar` instance. Use `inject.scoped(Service,
 xmob updates the same props object in place. Read `this.props.id` in a getter, an `autorun` callback or JSX to see the latest ID. Copying the ID into a field in the constructor freezes that initial value. Props are shallow, so objects and functions keep their identity. Keep local edits in separate observable fields.
 
 - **React and Solid.** Omit `fallback` to render the full component on the server. With `fallback: null`, the model is created only in the browser. React applies prop changes before paint.
-- **Browser APIs.** With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in model constructors wait for mount in both frameworks. Use [`onMount(signal)`](ssr.md#custom-startup-with-onmount) for custom clients, calls whose results you store and work previously started in field initializers. To restart work when a prop changes, use [`autorun` with `onCleanup`](reactions.md#restart-work-when-inputs-change).
-- **Solid.** The current Solid owner also owns the model’s injector. JSX children are evaluated lazily, so they can look up the parent model. To create a fresh model when an ID changes, use a keyed boundary in Solid or `key` in React.
+- **Browser APIs.** With `xmob()`, standalone `fetch`, `setTimeout` and `setInterval` calls in model constructors wait for mount in both frameworks. Use [`onMount(signal)`](api/component.md#lifetime) for custom clients, calls whose results you store and work previously started in field initializers. To restart work when a prop changes, use [`autorun` with `onCleanup`](reactions.md#restart-work-when-inputs-change).
+- **Solid.** The model injector belongs to the current Solid owner. Lazy JSX children can access the parent model. To recreate the model when the ID changes, use `<Show keyed>` in Solid or `key` in React.
 - **Shared services.** The code that creates the parent passed to `component` or `createModel` owns it. Call `destroy()` when the application or request ends.
 
 See [`FileList`](../examples/file-list.tsx) and [its models](../examples/review.ts) for an example of a [service shared with descendants](scopes.md).

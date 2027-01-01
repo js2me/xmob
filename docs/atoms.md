@@ -1,6 +1,6 @@
 # Tracking external data {#custom-observables}
 
-The browser already knows how wide an element is. To use that width in a reaction, connect `ResizeObserver` to xmob with `createAtom`. The atom tells xmob when someone reads the width and when it may have changed. The browser still holds the value.
+To track an element’s width, connect `ResizeObserver` to xmob with [`createAtom`](api/create-atom.md). The atom keeps track of subscribers. Read the width directly from `element.clientWidth`.
 
 ## Watch an element’s width {#connect-an-external-source}
 
@@ -24,9 +24,11 @@ export function watchWidth(element: HTMLElement) {
 }
 ```
 
-After mount, call `const stop = watchWidth(element)`. One observer can serve all subscribers until the last one leaves. Call `stop()` when removing the element. An untracked read returns `false` from `reportObserved()` and won’t start the observer.
+After mount, call `const stop = watchWidth(element)`. In `read`, the call to `width.reportObserved()` subscribes `autorun`. The first subscription starts `resize.observe(element)`. When the browser detects a resize, `width.reportChanged()` triggers another run.
 
-If the value is already observable, use `getAtom(target, key)` for a field or `getAtom(target)` for a box or computed value. If there’s no atom, you’ll get [xmob 5](errors/5.md). For a yes or no answer, use `isObservable`, `isObservableProp` or `isComputedProp`.
+Call `stop()` before removing the element. After the last reader leaves, xmob calls `resize.disconnect()`. Calling `read()` outside a reaction makes `reportObserved()` return `false` and leaves the observer idle.
+
+Call `getAtom(target, key)` for a field or `getAtom(target)` for a `box` or `computed` value. If there’s no atom, you’ll get [xmob 5](errors/5.md). To check first, use [`isObservable`, `isObservableProp` or `isComputedProp`](api/is-observable.md).
 
 ## Detect the first and last subscriber {#listen-to-an-existing-observable}
 
@@ -42,11 +44,11 @@ offStart();
 offEnd();
 ```
 
-Stopping a reader leaves the lifecycle callbacks registered. Remove those separately if you no longer need to know when another subscriber arrives.
+The first read of `state.count` prints `first reader` and `0`. After `stop()` you’ll see `last reader left`. The callbacks stay registered until you call `offStart()` and `offEnd()`.
 
 ## Schedule a render yourself {#drive-tracking-manually}
 
-Use `Reaction` when the renderer controls the timing of each frame. Call `track` on every render because the new frame may depend on different data.
+Use [`Reaction`](api/reaction-class.md) to control when the UI updates. Call `track` on every render so xmob can collect the current dependencies.
 
 ```ts
 import { observable, Reaction } from '@xmob/core';
@@ -63,5 +65,7 @@ count.set(1);
 await Promise.resolve();
 view.dispose();
 ```
+
+Initially, `render()` prints `0`. After `count.set(1)`, the reaction queues `render` as a microtask. The next call prints `1`. Call `dispose()` to stop the reaction.
 
 For everyday subscriptions, [`autorun` and `reaction`](reactions.md) handle the next run and give you a stop function.

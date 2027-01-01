@@ -2,7 +2,7 @@
 
 `flow(generator)` turns a synchronous generator into a function that returns a `CancellablePromise<T>`. Each step runs in its own [action](action.md), including the code that resumes after `yield`.
 
-Put synchronous cleanup in `finally` so it also runs on failure or cancellation.
+Here `load` sets `page.busy` before loading the title. The `finally` block clears it on success, failure or cancellation.
 
 ```ts
 import { flow, observable } from '@xmob/core';
@@ -26,7 +26,9 @@ console.log(length, page.title, page.busy); // 4 Docs false
 
 ## How yield and return work {#parameters-and-result}
 
-The generator receives the arguments and `this` from the call. If a promise passed to `yield` resolves, its value becomes the result of that expression. If it rejects, the generator gets an exception at `yield`. A `return` value of type `T` resolves the outer promise. An uncaught error rejects it.
+The generator receives the arguments and `this` from the call to `load`. When `source` resolves to `'Docs'`, the result of `yield source` becomes `page.title`. The generator returns the title length, so `await load(...)` gives you `4`.
+
+If `source` rejects, xmob throws the error at `yield` inside the generator. An uncaught error rejects the promise returned by `load(...)`.
 
 ## Cancel a pending flow {#cancellation}
 
@@ -50,13 +52,15 @@ try {
 }
 ```
 
+In this example, cancelling the `request` returned by `load()` triggers the rejection handler. It uses `isFlowCancellationError` to recognize the error and print `Cancelled`.
+
 ## flow.bound
 
 [`makeAutoObservable`](make-auto-observable.md) recognizes synchronous generator methods automatically. If you pass a method as a callback, use `flow.bound` in the [annotation map](make-observable.md#annotations) or `@flowBound` on the method to keep its original `this`. With `@flow`, `this` depends on the call.
 
 ## flowResult
 
-TypeScript can still see a generator method where xmob has already installed a flow. Wrap the call in `flowResult(result)` to get the `CancellablePromise<T>` type. At runtime `flowResult` returns exactly what you passed in, so the method must already be a flow.
+Here `makeAutoObservable` applies `flow` to `load`. The runtime returns a promise, but TypeScript infers a generator from `*load()`. Use `flowResult` to get the `CancellablePromise<T>` type. At runtime it returns its argument unchanged.
 
 ```ts
 import { flowResult, makeAutoObservable } from '@xmob/core';

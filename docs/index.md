@@ -2,8 +2,8 @@
 layout: home
 hero:
   name: xmob
-  text: State management for React and Solid
-  tagline: When you change a field in a TypeScript model, xmob updates the parts of your UI that read it in JSX.
+  text: Reactive state management
+  tagline: Define your model in TypeScript. When a field changes, xmob updates the parts of the UI that depend on it. The full core is under 8 KB gzipped.
   image:
     src: /logo.png
     alt: xmob
@@ -15,17 +15,17 @@ hero:
       text: Live examples
       link: /examples
     - theme: alt
-      text: API reference
+      text: API
       link: /api
 
 features:
   - title: Track changes in a store
-    details: Store observable state in fields and derive values with getters.
+    details: Keep data in observable fields. Use getters to calculate values such as the number of files left to review.
     link: /stores
   - title: One component for React and Solid
     details: Write the model and JSX once. The Vite plugin picks the React or Solid adapter for your app.
     link: /models
   - title: Where to keep state
-    details: Choose a scope for shared state based on which components can unmount without resetting it.
+    details: Keep review marks when a filter hides files from the list.
     link: /scopes
 ---

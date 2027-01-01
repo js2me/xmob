@@ -1,53 +1,62 @@
 # 依存性の注入 {#dependency-injection}
 
-**インジェクター**はトークンで依存先を検索します。**プロバイダー**は値またはその作成方法を指定します。子インジェクターは親のプロバイダーを継承し、ローカルで上書きできます。
+「カートに追加」ボタンから、props を介さずに商品カタログのカートを使うにはどうすればよいでしょうか。カタログのモデルで [`inject.scoped(Cart)`](api/inject.md#model) を呼んでカートを作成します。子コンポーネント `AddToCart` は [`inject.get(Cart)`](models.md#inject-a-parent-model) で同じインスタンスを取得できます。
 
-`component` はモデルのインジェクターを自動で作成し、破棄します。テストなどで依存先の寿命を自分で管理するには [`createInjector`](api/create-injector.md) を使います。
+```tsx
+import { component, inject, observable } from '@xmob/core';
 
-インスタンスの寿命はクラスの登録先で決まります。`tab.destroy()` の後もルートの `Session` インスタンスは利用できます。[SSR](ssr.md#per-request-state) ではリクエストごとにルートを作成します。
-
-```ts
-import { createInjector, inject, Injector } from '@xmob/core';
-
-const Workspace = inject.token<string>('workspace');
-
-class Session {
-  id = crypto.randomUUID();
+class Cart {
+  count = observable.box(0);
 }
 
-class Tab {
-  workspace = inject.get(Workspace);
-  session = inject.singleton(Session);
-  lifetime = inject.get(Injector);
+class CatalogModel {
+  cart = inject.scoped(Cart);
 }
 
-const root = createInjector();
-const tab = root.createChild([Tab, { provide: Workspace, useValue: 'project-a' }]);
-const model = tab.get(Tab);
+function AddToCart() {
+  const cart = inject.get(Cart);
+  return <button onClick={() => cart.count.set(cart.count.get() + 1)}>カートに追加</button>;
+}
 
-console.log(model.workspace, model.session === root.get(Session));
-tab.destroy();
-console.log(model.lifetime.signal.aborted);
-root.destroy();
+export const Catalog = component(CatalogModel, (model) => (
+  <section>
+    <AddToCart />
+    <output>カート内の商品数: {model.cart.count.get()}</output>
+  </section>
+));
 ```
+
+ページに `<Catalog />` を 2 つ配置し、最初のカタログのボタンを 2 回押します。最初のカタログには **カート内の商品数: 2** と表示され、もう一方は **カート内の商品数: 0** のままです。カタログごとに別のカートがあるためです。
+
+## サービスの有効期間 {#release-services}
+
+カートはカタログが存在する間だけ有効です。[`component`](api/component.md) を使うと、xmob はマウント時にモデルのインジェクターを作成し、アンマウント時に破棄します。自分で `destroy()` を呼ぶ必要はありません。
+
+- `AddToCart` ボタンだけを取り除くと、商品数は 2 のままです。
+- `Catalog` 全体をアンマウントすると、xmob はモデルとカートを解放します。次にマウントしたときの商品数は 0 です。
+- ページを移動してもカートを保持するには、画面に残る[共通の親にカートを登録します](scopes.md#project-state)。
+
+既定では、モデル内で作成した [`autorun`、`reaction`、`when`](reactions.md) は xmob が自動で停止します。[`onMount`](api/component.md#lifetime) でタイマーを開始した場合は、そのメソッドからタイマーを止める関数を返します。アンマウント時に xmob がこの関数を呼びます。
 
 ## サービスの登録先 {#register-providers}
 
-[コンポーネントのモデル](models.md#choose-a-factory-lifetime)ごとに `Service` を作成するには、フィールドの初期化時かコンストラクターで `inject.scoped(Service)` を呼びます。現在のインジェクターにプロバイダーがなければ登録して取得します。子孫のモデルは `inject.get(Service)` で同じインスタンスを共有できます。 子孫コンポーネントのみがサービスを必要とする場合は、`inject.provide(Service, ...args)` で遅延登録します。
+**インジェクター**は**トークン**というキーでサービスを検索します。カートの例ではクラス `Cart` がトークンです。**プロバイダー**はサービスの作成方法や、すでにある値のどれを返すかを指定します。
 
-スコープを明示的に設定する場合、`component` と `createModel` のオプションに `injector` と `providers` を渡します。`providers` には `createInjector()` と同じ形式で指定でき、モデルの初期化前に登録されます。テストで依存先を差し替えるには [`createModel`](api/create-model.md#parameters) のオプションを使います。
+- 親とその子孫が同じサービスを使うなら、親のモデルで `inject.scoped(Service)` を呼びます。`CatalogModel` もこの方法でカートを取得しています。
+- 子孫だけがサービスを使うなら、親のコンストラクターで [`inject.provide(Service, ...args)`](api/inject.md#model) を呼びます。子孫が初めて要求したときにインジェクターがサービスを作成します。
+- アプリの既存のインジェクターを使う場合やテストでサービスを差し替える場合は、`component` または `createModel` に [`injector` または `providers`](models.md#component-options) を渡します。xmob はモデルのフィールドを初期化する前にプロバイダーを登録します。
 
-| 登録方法                                                     | 値を作成・解放するのは誰か                                                          |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `Service` または `{ provide: Api, useClass: Service }`       | 登録先のインジェクターが最初の利用時にインスタンスを 1 つ作り、終了時に解放します。 |
-| `{ provide: Api, useFactory: () => new Service() }`          | 登録先のインジェクターが同期的に 1 回だけファクトリーを呼び、結果を管理します。     |
-| `{ provide: Name, useValue: 'docs' }`                        | 値を渡した側が管理します。                                                          |
-| `{ provide: Alias, useExisting: Api }`                       | 2 つのトークンが同じプロバイダーを指し、終了処理は 1 回だけ実行されます。           |
-| `inject.token('id', { factory: () => crypto.randomUUID() })` | より近いプロバイダーで上書きしない限り、ルートが既定値を提供します。                |
+| 登録方法                                                     | 値の作成と解放                                                                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `Service` または `{ provide: Api, useClass: Service }`       | インジェクターが最初の要求時にインスタンスを作成し、終了時に解放します。                             |
+| `{ provide: Api, useFactory: () => new Service() }`          | インジェクターが同期的に 1 回だけファクトリーを呼び、結果を保持して終了時に解放します。              |
+| `{ provide: Name, useValue: 'docs' }`                        | インジェクターは指定された値を返します。値を渡した側が解放します。                                   |
+| `{ provide: Alias, useExisting: Api }`                       | どちらのトークンでも同じサービスを取得できます。インジェクターは 1 回だけ解放します。                |
+| `inject.token('id', { factory: () => crypto.randomUUID() })` | ルートインジェクターが最初の要求時にファクトリーを呼びます。子インジェクターで別の値を指定できます。 |
 
 ## 呼び出すたびにモデルを作成する {#owned-models}
 
-`Product` のインスタンスごとに購読は独立しています。`ProductPage` の `Cart` を共有するには、`Product` で `inject.get(Cart)` を使います。`Product` で `inject.scoped(Cart)` を呼ぶとインスタンスごとに専用の `Cart` が作られます。
+`inject(Product, { id })` を呼ぶたびに、`id` が同じでも新しい商品モデルが作られます。すべての商品で 1 つのカートを共有するには、`ProductPage` で `inject.scoped(Cart)` を呼んでカートを作成します。
 
 ```ts
 import { inject } from '@xmob/core';
@@ -72,23 +81,29 @@ class ProductPage {
 }
 ```
 
-ファクトリーは `ProductPage` のインジェクターを保持するので、`await` の後でも使えます。各 `Product` インスタンスには固有の子インジェクターがあります。親を破棄するとモデルとそのリクエストや購読が解放されます。早めに解放するには [`using`](api/inject.md#lazy) を使います。
+ファクトリーは `ProductPage` のインジェクターを保持するので、`await` の後でも使えます。各 `Product` インスタンスには固有の子インジェクターがあります。親を破棄すると xmob はモデルとそのリクエストや購読を解放します。早めに解放するには [`using`](api/inject.md#lazy) を使います。
 
 ## inject が依存先を探す手順 {#resolve-dependencies}
 
-[ネストした JSX コンポーネント](models.md#inject-a-parent-model)では関数本体で `inject.get(Token)` を呼びます。Vite プラグインにより、最も近いモデルから検索が始まります。取得したオブジェクトをイベントハンドラーや非同期コールバックで使えます。
+[ネストした JSX コンポーネント](models.md#inject-a-parent-model)では関数本体で `inject.get(Token)` を呼びます。Vite プラグインを使うと、xmob は最も近いモデルのインジェクターから検索を始めます。イベントハンドラーや非同期関数では取得済みのオブジェクトを使います。
 
-TypeScript だけで使う場合は、モデルやサービスのフィールド初期化時に `inject` を呼ぶか `scope.run(() => inject.get(Token))` を使います。依存先は `await` の前に取得します。[現在のインジェクター](errors/8.md)を参照できるのは同期呼び出しの間だけです。後から探す場合は `scope` を保持しておき、シグナルを確認してから `scope.get(Token)` を呼びます。
+通常の TypeScript では、モデルやサービスのフィールドを初期化するときに `inject.get(Token)` を呼びます。インジェクターを明示的に選ぶには `scope.run(() => inject.get(Token))` を使います。
 
-通常は現在のインジェクターから親を順にたどります。`self` は現在のインジェクターだけを調べ、`skipSelf` は親から始めます。`optional: true` を指定すると[プロバイダーがない](errors/11.md)場合に `null` が返ります。[循環依存](errors/10.md)では引き続き例外が発生します。
+[現在のインジェクター](errors/8.md)を参照できるのは同期呼び出しの間だけです。`await` の前に依存先を取得するか、`scope` を保持します。`await` の後は `scope.signal.aborted` を確認し、インジェクターがまだ有効なら `scope.get(Token)` を呼びます。
 
-プロバイダーの追加は最初の検索より前に `scope.provide([...])` で行います。同じトークンでは最後の登録が使われます。一度要求してから差し替えると [xmob 9](errors/9.md) が発生します。親がサービスを作成するときに使えるのは、自身とその祖先の登録だけです。子の登録は見えません。
+既定では現在のインジェクターからルートまで親を順にたどります。子孫のプロバイダーは検索対象に含まれません。
 
-DI とストアの関数は `@xmob/core` から名前付きでインポートすると、バンドラーが不要なエクスポートを省けます。`@xmob/core/di` でも同じクラス、トークン、現在のインジェクターを利用できます。
+- `{ self: true }` を指定すると現在のインジェクターだけを調べます。
+- `{ skipSelf: true }` を指定すると親から検索を始めます。
+- `{ optional: true }` を指定すると[プロバイダーがない](errors/11.md)場合に `null` が返ります。[循環依存](errors/10.md)では引き続き例外が発生します。
 
-### prop を使ってサービスを作る {#register-a-service-from-constructor-inputs}
+プロバイダーの追加には `scope.provide([...])` を使います。トークンを初めて要求するまでは最後の登録が優先されます。値を取得した後に差し替えようとすると [xmob 9](errors/9.md) が発生します。
 
-コンストラクターの引数を `inject.scoped` に直接渡します。インジェクターは最初の `Client` インスタンスをキャッシュします。`props.url` が変わってもインスタンスは再作成されません。
+`@xmob/core` から必要な関数を名前付きでインポートすると、バンドラーが不要なコードを省けます。`@xmob/core/di` でも同じクラス、トークン、現在のインジェクターを利用できます。
+
+### prop をサービスに渡す {#register-a-service-from-constructor-inputs}
+
+サービスのコンストラクターの引数を `inject.scoped` に直接渡します。この例では `Panel` が `props.url` のアドレスを使ってクライアントを作成します。
 
 ```ts
 import { inject } from '@xmob/core';
@@ -106,17 +121,11 @@ class Panel {
 }
 ```
 
-URL が変わるたびに新しいクライアントが必要なら、[ファクトリーを注入して計算用ゲッターから呼びます](models.md#choose-a-factory-lifetime)。
+`props.url` が変わってもインジェクターは同じ `Client` を返します。URL ごとに別のクライアントが必要なら、[`inject.get` でファクトリーを取得して計算用ゲッターから呼びます](models.md#choose-a-factory-lifetime)。
 
-## destroy の動作 {#release-services}
+## テストでプロバイダーを差し替える {#override-a-service-in-a-test}
 
-`destroy()` を呼ぶと `Injector.signal` が中断を通知します。それ以降の検索は [xmob 7](errors/7.md) になります。子インジェクターの終了後、親の終了処理が登録と逆の順に実行されます。途中で例外が出ても残りは実行されます。インジェクターが作成したサービスには `[Symbol.dispose]()` または `ngOnDestroy()` を実装できます。破棄は同期的で、`destroy()` を再度呼んでも安全です。
-
-現在のインジェクターは [`autorun`、`reaction`、`when`](reactions.md) も停止します。それぞれのコールバックでは毎回同期的に `inject.get(token)` を呼べます。インジェクターを選ぶには `injector.run(() => autorun(...))` を使います。`{ manualCleanup: true }` なら停止関数は自分で呼びます。インジェクターより長く購読する場合は、開始時に依存先を取得しておきます。
-
-## テストでのプロバイダーの差し替え {#override-a-service-in-a-test}
-
-子インジェクターで `Clock` を上書きすれば、グローバルの `Date.now` を変更せずにテストを分離できます。
+テストで常に同じ時刻を取得するには、子インジェクターで `Clock` を上書きします。この例ではコンポーネントを使わないので、テスト内で [`createInjector()`](api/create-injector.md) を呼んでルートインジェクターを作成します。
 
 ```ts
 import { createInjector, inject } from '@xmob/core';
@@ -127,8 +136,9 @@ const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
 
 const timestamp = test.run(() => inject.get(Clock)());
 console.log(timestamp); // 42
-test.destroy();
 root.destroy();
 ```
 
-`inject.token('clock')` を 2 回呼ぶと、名前が同じでも別のキーになります。すべての箇所で同じトークンをインポートするか、独立したバンドル間では[共有トークン](modules.md#independent-bundles)を使います。
+テストの最後に [`root.destroy()`](api/create-injector.md#injector-methods) を呼ぶだけで、xmob はルートインジェクターと一緒に子インジェクター `test` も破棄します。
+
+`inject.token('clock')` を 2 回呼ぶと別のキーになります。同じトークンをインポートするか、[独立したバンドル間では `inject.token.shared` を使います](modules.md#independent-bundles)。

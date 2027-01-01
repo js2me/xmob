@@ -1,61 +1,81 @@
 # Live examples
 
-Check two files. The counter should read **3 remaining**. Click **Pending only** and you’ll see just those three files. Try the same steps in Solid. Switching tabs or clicking **Reset** clears the checkboxes.
-
 <script setup>
 import Examples from './components/Examples.vue'
 import ReactTables from './components/ReactTables.vue'
 </script>
 
+## Why do checkmarks survive filtering? {#file-review}
+
+The pull request has five files. Check `src/router.ts` and select **Pending only**. The row disappears, but the filename stays under **Checked files in the model**.
+
 <Examples />
 
-## Shared JSX for React and Solid {#file-review}
+Turn off the filter. The row returns with its checkmark.
 
-React and Solid both use this [JSX](../examples/file-list.tsx) and these [models](../examples/review.ts). Only the entry point changes.
+When you check a file, the [list’s shared service](scopes.md#dependency-injection) adds its path to `ReviewedFiles.paths`. xmob tracks this set and updates the counter. Filtering hides the row and leaves the path in the set. When the row returns, its new `Row` model finds the path and restores the checkmark.
 
-Each `Row` gets [the same `ReviewedFiles` instance](scopes.md#dependency-injection) from its parent `Review`. Filtering can unmount `Row` without resetting the service.
+React and Solid both use this [JSX](../examples/file-list.tsx) and these [models](../examples/review.ts). Only the entry point changes. Switching between React and Solid or clicking **Reset** starts a fresh list.
+
+:::: details Source for React and Solid
 
 ::: code-group
 
-<<< ../examples/file-list.tsx [Shared view]
-
 <<< ../examples/review.ts [Models]
 
-<<< ../examples/locale.ts [Language]
+<<< ../examples/file-list.tsx [File list]
 
 <<< ../examples/react/main.tsx [React entry]
 
 <<< ../examples/solid/main.tsx [Solid entry]
 
+<<< ../examples/locale.ts [Translations]
+
 :::
 
 Run `pnpm dev:react` or `pnpm dev:solid` to try this locally. See [component models](models.md) for prop updates and access to parent models.
 
+::::
+
 <div id="connect-a-microfrontend"></div>
 
-## Module state after reconnection {#connect-a-module}
+## Which counter resets when the module reconnects? {#connect-a-module}
 
-On the **Modules** tab, click **Review next file** once. Check **Connect progress panel**.
+The app counts every click on **+1**. The module counts only clicks since it connected.
 
-Click **Review next file** twice more, then disconnect and reconnect the module. The shared value stays at 3. The new `Progress` instance starts at 0.
+Click **+1**, **Connect module**, then **+1** again. The app shows `2` and the module shows `1`.
+
+<Examples modules />
+
+Disconnect and reconnect the module. The app keeps its count of `2` and the module starts at `0`.
+
+Each connection creates a new `Progress` instance. It saves the app’s current count in `startedAt`. The module subtracts `startedAt` from the total to count clicks since it connected.
+
+:::: details Host and module source
 
 ::: code-group
 
-<<< ../examples/modules/main.ts [Host]
+<<< ../examples/modules/progress.ts [Module]
 
-<<< ../examples/modules/progress.ts [Panel]
+<<< ../examples/modules/main.ts [Host]
 
 <<< ../examples/modules/contracts.ts [Tokens]
 
-<<< ../examples/locale.ts [Language]
+<<< ../examples/modules/index.html [Markup]
+
+<<< ../examples/locale.ts [Translations]
 
 :::
 
 Run `pnpm dev:modules` to try the [host](../examples/modules/main.ts) and [module](../examples/modules/progress.ts) locally. See [loading and unloading modules](modules.md) for cancellation and cleanup.
 
+::::
+
 ## React with 10,000 rows — MobX 7 vs xmob {#react-table}
 
-Drag the slider, then switch between **MobX 7** and **xmob**. Each change to `threshold` triggers a full scan of 60 `ObservableMap` instances with 10,000 entries each. The chart reads 600,000 values per update.
+Move the **Stock threshold** slider. Each bar shows how many products fell below the threshold that day. Switch from **MobX 7** to **xmob** and compare how quickly the chart updates.
+
+Each change to `threshold` scans 10,000 products across 60 days. The chart reads 600,000 values from 60 `ObservableMap` instances per update.
 
 <ReactTables />
 

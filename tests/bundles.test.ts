@@ -332,6 +332,28 @@ test.each([
   expect(released).toHaveBeenCalledOnce();
 });
 
+test('production autorun logs only a guide URL and preserves error handlers', async () => {
+  const api = await bundle(true);
+  using log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const source = api.observable.box(false);
+  const secret = new Error('private data');
+  const onError = vi.fn();
+  const read = vi.fn(() => {
+    if (!source.get()) throw secret;
+  });
+  const stop = api.autorun(read, { name: 'private name' });
+  const handled = api.autorun(read, { onError });
+  try {
+    source.set(true);
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(secret);
+    expect(log.mock.calls).toEqual([['https://js2me.github.io/xmob/errors/12.html']]);
+  } finally {
+    stop();
+    handled();
+  }
+});
+
 test('production core links to the guides without bundling development diagnostics', async () => {
   const { outputFiles } = await build({
     entryPoints: ['@xmob/core'],
@@ -343,7 +365,9 @@ test('production core links to the guides without bundling development diagnosti
   });
   const source = outputFiles[0].text;
   expect(source).toContain('https://js2me.github.io/xmob/errors/');
-  expect(source).not.toMatch(/Circular computed|No provider|Use action/);
+  expect(source).not.toMatch(
+    /Circular computed|No provider|Use action|Uncaught error in autorun/,
+  );
 });
 
 test('only development builds warn about writes outside actions', async () => {

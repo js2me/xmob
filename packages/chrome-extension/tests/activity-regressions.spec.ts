@@ -231,7 +231,7 @@ test.describe('DevTools interactions in the same document', () => {
   }) => {
     const page = context.pages()[0];
     await page.goto(react);
-    await expect(page.locator('output')).toHaveText('5 remaining');
+    await expect(page.locator('output')).toHaveText('5 of 5 remaining');
     const tab = await openDevTools(page);
     await tab.action('pendingOnly', 'Edit');
     await tab.input('.editor input', 'true');
@@ -275,7 +275,7 @@ test('Trace Explorer compares two calls and returns to the same selection from A
   await expect
     .poll(() =>
       page.evaluate(
-        () => Reflect.get(globalThis, Symbol.for('@xmob/4')).devtools.captureChanges,
+        () => Reflect.get(globalThis, Symbol.for('@xmob/5')).devtools.captureChanges,
       ),
     )
     .toBe(true);

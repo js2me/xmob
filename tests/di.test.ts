@@ -342,9 +342,16 @@ test('a failed startup preserves the original error alongside cleanup failures',
     throw cleanup;
   });
   injector.run(() =>
-    autorun(() => {
-      throw start;
-    }),
+    autorun(
+      () => {
+        throw start;
+      },
+      {
+        onError(error) {
+          throw error;
+        },
+      },
+    ),
   );
   let thrown: unknown;
   try {

@@ -10,7 +10,7 @@ The **xmob** Chrome extension shows actions, field changes and component unmount
 2. Open `chrome://extensions` in Chrome 116 or later. Turn on **Developer mode** and click **Load unpacked**. Select the folder that contains `manifest.json`. For a local build, choose `packages/chrome-extension/dist`.
 3. Open your app. Select the **xmob** tab in DevTools or click the pinned xmob icon in Chrome to open the side panel. Use a development build for the component tree.
 
-Run `pnpm dev:react` or `pnpm dev:solid` in the xmob repository and open [`FileList`](examples.md#file-review) at the URL printed in the terminal. The extension inspects the main page. The demos embedded here run production builds in iframes.
+Run `pnpm dev:react` or `pnpm dev:solid` in the xmob repository and open [`FileList`](examples.md#file-review) at the URL printed in the terminal. The extension inspects the main page. The demos embedded here run production builds in iframes. Use `?lang=en` for the English interface.
 
 In version 0.1.1 and later, **Settings** in either panel shows the installed version. Click **Release notes** to open that release on GitHub in a new tab.
 
@@ -19,7 +19,7 @@ In version 0.1.1 and later, **Settings** in either panel shows the installed ver
 Select **Review** in **Components**. The tree groups models by injection scope. Each **Row** shows `props.file` and an instance number that stays the same until unmount. Press **Ctrl+F** or **Cmd+F** to search by name, instance number, prop, field or method.
 
 1. Hover over `pendingOnly` or focus it with the keyboard. Click **Watch**, then **Show reactive links**. You’ll see the field’s version and who reads it. For computed fields, the inspector uses atoms that xmob already tracks. **Visible dependencies** lists the inputs it can match to fields on screen.
-2. Check a file and click **Pending only** in the app. The checked row disappears. In **Activity**, follow the action through the field updates and reactions to the row’s unmount. Filter by event type or model. Click a model link to inspect an instance that’s still mounted.
+2. Check a file and click **Pending only**. The checked row disappears. In **Activity**, follow the call to `toggleFilter`, the change to `pendingOnly`, the reactions and the row’s unmount. Filter by event type or model. Click a model link to inspect an instance that’s still mounted.
 3. Expand `pendingOnly` in **Watches** to see it change from `false` to `true`. The panel keeps up to 30 previews per pinned field, skips consecutive duplicates and keeps your pins when you switch models. A deleted field shows as unavailable.
 4. Open **Runtime** to check the shared dependency graph, queued reactions, action nesting depth and `enforceActions`. Short keys next to the labels are the names xmob uses internally. Most synchronous actions finish between refreshes. To see individual events in a batch, use **Activity**.
 
@@ -39,11 +39,11 @@ Search matches methods, models, fields, reaction names, computed paths, recorded
 
 ## Read a value, edit a field or call a method {#inspect-values-and-methods}
 
-- Expand **State** to browse the model’s own and inherited fields, including symbol keys, nested objects, arrays, maps and sets. The panel loads large branches 100 rows at a time. For deeper nesting, open the object in the console.
+- Expand **State** to browse the model’s own and inherited fields, including `symbol` keys, nested objects, arrays, `Map` and `Set`. The panel loads large branches 100 rows at a time. For deeper nesting, open the object in the console.
 - Check **Props** for the current inputs and **Providers** for services registered here or higher in the tree. Inspecting a provider won’t run its factory.
 - Click **Read** to evaluate a getter or computed field once, then **Read again** for a fresh value. Automatic refresh skips ordinary getters and method calls.
 - Use **Edit** to enter a JSON value for a writable scalar field. Props and global runtime data are read-only.
-- Use **Call** to run a method. Enter JSON arguments separated by commas, such as `2, "USD"`, or leave the input blank for no arguments. The call runs in an action with the model’s injector. The panel shows promise results and exceptions.
+- Choose **Call** to run a method. Enter JSON arguments separated by commas, such as `2, "USD"`, or leave the input blank for no arguments. Click **Call method**. The inspector calls the method inside `runInAction` with the model’s injector. The panel shows promise results and exceptions.
 - **Copy** takes a size-limited snapshot without calling ordinary getters. The terminal button gives you a live reference in the page console (`$xmob1`, `$xmob2` and so on). It keeps the object in memory until you run `delete globalThis.$xmob1` for that reference or reload the page.
 
 **These commands run in your app.** Editing a field, reading a getter or calling a method can send a request, save data or navigate away. The extension can’t undo those changes.
@@ -69,7 +69,7 @@ export const preferences = new Preferences();
 
 The development registry uses weak references and removes a model as soon as its scope is destroyed.
 
-In production, **Runtime and Activity available** means the extension can observe the `@xmob/4` graph without a rebuild. **Activity** shows action entries, writes to values with subscribers and queued reactions. A queued reaction can skip execution. Observable numbers last for one recording session. Field and method names, flows and component lifetimes require a development build. **Runtime only** means the extension can read the graph but cannot record events.
+In production, **Runtime and Activity available** means the extension can observe the `@xmob/5` or `@xmob/4` graph without a rebuild. **Activity** shows action entries, writes to values with subscribers and queued reactions. A queued reaction can skip execution. Observable numbers last for one recording session. Field and method names, flows and component lifetimes require a development build. **Runtime only** means the extension can read the graph but cannot record events.
 
 ## Tab access and saved data {#access-and-retention}
 

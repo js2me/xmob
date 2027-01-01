@@ -1,6 +1,6 @@
 # createRouter
 
-`createRouter(options?)` from `@xmob/routing` returns a `Router`. Register your routes, then wait for `start()` before opening one. With [dependency injection](create-injector.md), `inject.get(ROUTER)` gives you one router per root.
+`createRouter(options?)` from `@xmob/routing` returns a `Router`. Register routes and wait for `router.start()` to match the current URL. Models with the same [root injector](create-injector.md) share a router through `inject.get(ROUTER)`.
 
 Use in-memory history in tests to keep the browser URL intact.
 
@@ -21,14 +21,16 @@ try {
 }
 ```
 
+After `user.open`, the history contains `/users/42` and `user.params.id` holds the string `'42'`.
+
 ## RouterOptions
 
-| Option    | Behavior                                                                                                                                                                       |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `history` | Uses browser history when `window` exists and memory history otherwise. If you pass your own [history](/routing.md#choose-and-block-a-history), call its `destroy()` yourself. |
-| `baseUrl` | Adds a prefix to route paths. Defaults to an empty string.                                                                                                                     |
-| `signal`  | Aborting this signal destroys the router.                                                                                                                                      |
-| `onError` | Handles background errors. Defaults to `console.error`.                                                                                                                        |
+| Option    | Behavior                                                                                                                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `history` | Uses browser history when `window` exists and memory history otherwise. If you pass your own [history](/routing.md#choose-and-block-a-history), call `history.destroy()` yourself. |
+| `baseUrl` | Adds a prefix to route paths. Defaults to an empty string.                                                                                                                         |
+| `signal`  | Aborting this signal destroys the router.                                                                                                                                          |
+| `onError` | Handles background errors. Defaults to `console.error`.                                                                                                                            |
 
 ## Define routes and groups {#routes}
 
@@ -38,8 +40,10 @@ try {
 
 ## Navigate and check the result {#navigation}
 
-Read `location`, `matches`, `isNotFound` and [`query`](/routing.md#work-with-query-parameters) in a component or reaction. Pass a `Navigation` object to `navigate({ url, ...options })`. To move through history, call `back()`, `forward()` or `go(delta)`.
+Read the current URL from `location`, the open routes from `matches` and the [query parameters](/routing.md#work-with-query-parameters) from `query.data`. If no route with a path opens for the URL, `isNotFound` is `true`.
+
+Pass a `Navigation` object to `router.navigate({ url, ...options })`. To move through history, call `back()`, `forward()` or `go(delta)`.
 
 Await the navigation promise. You get `true` if the route opened, or `false` if the transition was blocked, cancelled or replaced by a newer one. Errors reject the promise. [Route guards](/routing.md#guard-a-transition) can block or redirect a transition.
 
-When you call `destroy()`, the router also closes any history it created itself.
+Calling `router.destroy()` releases the routes and any history the router created itself.

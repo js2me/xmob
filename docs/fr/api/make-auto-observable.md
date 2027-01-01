@@ -28,6 +28,8 @@ add('Tea');
 console.log(cart.count); // 1
 ```
 
+L’option `client: false` exclut le champ `client` du suivi. Grâce à `autoBind: true`, `this` désigne toujours `cart` quand vous appelez `add('Tea')`.
+
 ## Traitement des membres de l’objet {#inference}
 
 xmob examine les propriétés propres de l’objet, puis remonte la chaîne des prototypes.
