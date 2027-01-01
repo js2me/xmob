@@ -2,7 +2,7 @@
 
 xmob はコードがどのフィールドを読み取ったかを記録します。フィールドの値が変わると、その値を使うコンポーネントを更新します。この例ではクリックした回数を表示するボタンを作成します。
 
-[React](#react) または [Solid](#solid) を使う場合は、それぞれの Vite の設定に進みます。TypeScript で状態を管理するだけなら、[`@xmob/core`](https://www.npmjs.com/package/@xmob/core) をインストールして[ストアを作成します](stores.md)。
+[React](#react)、[Solid](#solid) または [Vue](#vue) を使う場合は、それぞれの Vite の設定に進みます。TypeScript で状態を管理するだけなら、[`@xmob/core`](https://www.npmjs.com/package/@xmob/core) をインストールして[ストアを作成します](stores.md)。
 
 ```sh
 npm install @xmob/core
@@ -10,9 +10,9 @@ npm install @xmob/core
 
 `@xmob/core` は依存性の注入に対応しています。最小化と gzip 圧縮後のバンドルサイズは [8 KB 未満](testing.md#bundle-size)です。各フレームワーク用のアダプターはこのサイズに含まれません。
 
-## Vite で React または Solid を設定する {#add-xmob-to-an-existing-app}
+## Vite で React、Solid、Vue を設定する {#add-xmob-to-an-existing-app}
 
-フレームワークに合ったパッケージをインストールします。`vite.config.ts` で React または Solid のプラグインの前に `xmob()` を追加してください。xmob は後続のプラグインを見て、読み込むアダプターを決めます。
+フレームワークに合ったパッケージをインストールし、次の例のように `vite.config.ts` に `xmob()` を追加します。xmob はプラグインの一覧からフレームワークを検出し、対応するアダプターを読み込みます。
 
 ### React
 
@@ -44,6 +44,23 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
+### Vue
+
+```sh
+npm install @xmob/core @xmob/vue
+npm install -D @xmob/vite-plugin
+```
+
+```ts
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({ plugins: [xmob(), vue()] });
+```
+
+[Vue のガイド](vue.md)では、ファイル一覧を絞り込むコンポーネントを作成します。
+
 ## 専用のカウンターを持つボタン {#create-a-counter}
 
 次のコードを `CounterButton.tsx` に保存します。同じファイルを React と Solid のどちらでも使えます。
@@ -74,7 +91,7 @@ JSX に `<CounterButton />` を 2 つ配置して、最初のボタンを 2 回�
 
 ## 次に読むページ {#choose-the-next-step}
 
-- [動かして試す](examples.md)では、インストールせずに両方のフレームワークを試せます。
+- [動かして試す](examples.md)では、インストールせずに React と Solid を試せます。
 - [ストア](stores.md)は複数のコンポーネントで使うデータを保持します。TypeScript だけでも使えます。
 - [コンポーネントのモデル](models.md)はそのコンポーネントの状態を保持し、子からも参照できるようにします。
 - [クエリとミューテーション](queries.md)では、レスポンスをキャッシュし、保存後にキャッシュを更新する方法を扱います。

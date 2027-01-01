@@ -1,6 +1,6 @@
 # Vite プラグイン {#vite-plugin}
 
-Vite 6、7、8 では `@xmob/vite-plugin` を開発用依存関係に追加します。[React または Solid の設定](getting-started.md#add-xmob-to-an-existing-app)から始めてください。SSR やブラウザーテストを含め、コンポーネントを実行するすべてのビルドに `xmob()` を追加します。アプリでは動くのにテストで [`xmob() needs Vite`](errors/1.md) が出る場合は、テストが読み込む設定を確認してください。
+Vite 6、7、8 では `@xmob/vite-plugin` を開発用依存関係に追加します。[React、Solid または Vue の設定](getting-started.md#add-xmob-to-an-existing-app)から始めてください。SSR やブラウザーテストを含め、コンポーネントを実行するすべてのビルドに `xmob()` を追加します。アプリでは動くのにテストで [`xmob() needs Vite`](errors/1.md) が出る場合は、テストが読み込む設定を確認してください。
 
 ## プラグインのオプション {#options}
 

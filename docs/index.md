@@ -3,7 +3,13 @@ layout: home
 hero:
   name: xmob
   text: Reactive state management
-  tagline: Define your model in TypeScript. When a field changes, xmob updates the parts of the UI that depend on it. The core bundle is under 8 KB (minified and gzipped).
+  tagline: >-
+    Write plain TypeScript. xmob takes care of reactivity.
+    <span class="hero-specs">
+    <span title="@xmob/core">&lt; 8 KB gzip · 0 dependencies</span>
+    <span aria-hidden="true">·</span>
+    <span>TypeScript · React · Solid · Vue</span>
+    </span>
   image:
     src: /logo.png
     alt: xmob
@@ -19,13 +25,16 @@ hero:
       link: /api
 
 features:
-  - title: Track changes in a store
-    details: Keep data in observable fields. Use getters to calculate values such as the number of files left to review.
+  - title: MobX compatibility
+    details: xmob supports the core APIs of MobX 6 and 7. Enable compat mode in the Vite plugin to try xmob without changing your imports.
+    link: /migration
+  - title: Reactive stores
+    details: Update object properties directly. xmob refreshes the components that read them.
     link: /stores
-  - title: One component for React and Solid
-    details: Write the model and JSX once. The Vite plugin picks the React or Solid adapter for your app.
+  - title: Component models
+    details: Move your logic out of JSX into a TypeScript class and use the same model in React and Solid.
     link: /models
-  - title: Where to keep state
-    details: Keep review marks when a filter hides files from the list.
-    link: /scopes
+  - title: Dependency injection
+    details: Child components can access a parent’s services without passing props through every level.
+    link: /scopes#dependency-injection
 ---

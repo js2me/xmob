@@ -3,7 +3,13 @@ layout: home
 hero:
   name: xmob
   text: Реактивне керування станом
-  tagline: Опишіть модель на TypeScript. Коли значення поля зміниться, xmob оновить ті частини інтерфейсу, які від нього залежать. Розмір ядра — менш як 8 КБ (мініфікація + gzip).
+  tagline: >-
+    Пишіть звичайний TypeScript. xmob подбає про реактивність.
+    <span class="hero-specs">
+    <span title="@xmob/core">&lt; 8 КБ gzip · 0 залежностей</span>
+    <span aria-hidden="true">·</span>
+    <span>TypeScript · React · Solid · Vue</span>
+    </span>
   image:
     src: /logo.png
     alt: xmob
@@ -19,13 +25,16 @@ hero:
       link: /uk/api
 
 features:
-  - title: Як працює сховище
-    details: Зберігайте вихідні дані в спостережуваних полях. За допомогою гетерів обчислюйте, наприклад, кількість неперевірених файлів.
+  - title: Сумісність із MobX
+    details: xmob підтримує основні API MobX 6 і 7. Увімкніть режим compat у плагіні Vite, щоб спробувати xmob без заміни імпортів.
+    link: /uk/migration
+  - title: Реактивні сховища
+    details: Змінюйте поля об’єкта напряму. xmob оновить компоненти, які читають ці поля.
     link: /uk/stores
-  - title: Один компонент для React і Solid
-    details: Використовуйте одну модель і один JSX-файл в обох застосунках. Плагін Vite підключить потрібний адаптер під час збірки.
+  - title: Моделі компонентів
+    details: Винесіть логіку з JSX у клас TypeScript і використовуйте одну модель у React і Solid.
     link: /uk/models
-  - title: Де зберігати стан
-    details: Дізнайтеся, як зберегти позначки про перевірку файлів, навіть коли фільтр приховує рядки списку.
-    link: /uk/scopes
+  - title: Впровадження залежностей
+    details: Дочірні компоненти отримують доступ до сервісів батьківського компонента без ланцюжка пропсів.
+    link: /uk/scopes#dependency-injection
 ---

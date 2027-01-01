@@ -3,7 +3,13 @@ layout: home
 hero:
   name: xmob
   text: リアクティブな状態管理
-  tagline: TypeScript でモデルを定義します。フィールドの値が変わると、xmob はその値を使っている箇所だけを画面上で更新します。コアのサイズは 8 KB 未満です（最小化・gzip 圧縮後）。
+  tagline: >-
+    いつもどおりに TypeScript を書くだけ。リアクティビティは xmob にお任せください。
+    <span class="hero-specs">
+    <span title="@xmob/core">gzip 圧縮後 8 KB 未満 · 依存関係なし</span>
+    <span aria-hidden="true">·</span>
+    <span>TypeScript · React · Solid · Vue</span>
+    </span>
   image:
     src: /logo.png
     alt: xmob
@@ -19,13 +25,16 @@ hero:
       link: /ja/api
 
 features:
-  - title: ストアの仕組み
-    details: 元のデータは監視対象のフィールドに保持します。未確認のファイル数など、そこから求められる値はゲッターで計算します。
+  - title: MobX との互換性
+    details: xmob は MobX 6 と 7 の主要な API に対応しています。Vite プラグインで compat モードを有効にすると、既存のインポートを変更せずに xmob を試せます。
+    link: /ja/migration
+  - title: リアクティブなストア
+    details: オブジェクトのプロパティを直接変更すると、その値を読み取るコンポーネントが xmob によって更新されます。
     link: /ja/stores
-  - title: React と Solid で同じコンポーネントを使う
-    details: 両方のアプリで同じモデルと JSX ファイルを使えます。Vite プラグインがビルド時に適切なアダプターを選びます。
+  - title: コンポーネントモデル
+    details: ロジックを JSX から TypeScript のクラスに切り出して、React と Solid で同じモデルを使えます。
     link: /ja/models
-  - title: 状態をどこに持たせるか
-    details: フィルターで一覧の行を非表示にしても、ファイルの確認済みマークを保持する方法を紹介します。
-    link: /ja/scopes
+  - title: 依存性の注入
+    details: 親のサービスを子孫のコンポーネントから利用できます。途中のコンポーネントに props を渡す必要はありません。
+    link: /ja/scopes#dependency-injection
 ---

@@ -2,7 +2,7 @@
 
 Le plugin `@xmob/vite-plugin` charge l’adaptateur du framework et ajoute le suivi des modifications dans les composants. Il fonctionne avec Vite 6, 7 et 8.
 
-Installez le plugin comme dépendance de développement. Ajoutez `xmob()` à la [configuration Vite de React ou Solid](getting-started.md#add-xmob-to-an-existing-app). Si le SSR ou Vitest utilise une configuration distincte, ajoutez-y également le plugin. Sinon, l’import d’un composant peut déclencher l’erreur [`xmob() needs Vite`](errors/1.md).
+Installez le plugin comme dépendance de développement. Ajoutez `xmob()` à la [configuration Vite de React, Solid ou Vue](getting-started.md#add-xmob-to-an-existing-app). Si le SSR ou Vitest utilise une configuration distincte, ajoutez-y également le plugin. Sinon, l’import d’un composant peut déclencher l’erreur [`xmob() needs Vite`](errors/1.md).
 
 ## Options du plugin {#options}
 

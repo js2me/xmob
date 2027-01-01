@@ -2,7 +2,7 @@
 
 xmob відстежує, які поля читає ваш код. Коли ви змінюєте поле, xmob знає, які компоненти оновити.
 
-Якщо ви працюєте з [React](#react) або [Solid](#solid), перейдіть до налаштування Vite для свого фреймворку. Якщо вам потрібне лише керування станом у TypeScript, достатньо встановити [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) і [створити сховище](stores.md).
+Якщо ви працюєте з [React](#react), [Solid](#solid) або [Vue](#vue), перейдіть до налаштування Vite для свого фреймворку. Якщо вам потрібне лише керування станом у TypeScript, достатньо встановити [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) і [створити сховище](stores.md).
 
 ```sh
 npm install @xmob/core
@@ -10,9 +10,9 @@ npm install @xmob/core
 
 `@xmob/core` підтримує впровадження залежностей. [Розмір збірки](testing.md#bundle-size) — менш як 8 КБ (мініфікація + gzip). Адаптери для фреймворків до цього розміру не входять.
 
-## Налаштування React або Solid у Vite {#add-xmob-to-an-existing-app}
+## Налаштування React, Solid і Vue у Vite {#add-xmob-to-an-existing-app}
 
-Установіть пакети для свого фреймворку. У `vite.config.ts` додайте `xmob()` перед наявним плагіном React або Solid. За цим плагіном xmob визначить, який адаптер завантажити.
+Установіть пакети для свого проєкту й додайте `xmob()` у `vite.config.ts`, як у прикладі нижче. xmob визначить фреймворк за списком плагінів і підключить потрібний адаптер.
 
 ### React
 
@@ -44,6 +44,23 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
+### Vue
+
+```sh
+npm install @xmob/core @xmob/vue
+npm install -D @xmob/vite-plugin
+```
+
+```ts
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({ plugins: [xmob(), vue()] });
+```
+
+У [посібнику з Vue](vue.md) ви створите компонент для фільтрації списку файлів.
+
 ## Окрема модель для кожного екземпляра компонента {#create-a-counter}
 
 Збережіть цей код у файлі `CounterButton.tsx`. Він працює і з React, і з Solid.
@@ -74,7 +91,7 @@ export const CounterButton = component(Counter, (counter) => (
 
 ## Що далі {#choose-the-next-step}
 
-- В [інтерактивних прикладах](examples.md) можна спробувати обидва фреймворки без встановлення.
+- В [інтерактивних прикладах](examples.md) можна спробувати React і Solid без встановлення.
 - [Сховища](stores.md) зберігають дані, потрібні кільком компонентам. Їх можна використовувати й у звичайному TypeScript.
 - [Моделі компонентів](models.md) зберігають локальний стан компонента й дають доступ до нього дочірнім компонентам.
 - [Запити й мутації](queries.md) кешують відповіді й оновлюють кеш після збереження.

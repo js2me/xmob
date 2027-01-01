@@ -2,7 +2,7 @@
 
 xmob tracks which fields your code reads. Change a field and xmob knows which components to update.
 
-For [React](#react) or [Solid](#solid), jump to the Vite setup for your framework. For state management in plain TypeScript, install [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) and [create a store](stores.md).
+For [React](#react), [Solid](#solid), or [Vue](#vue), jump to the Vite setup for your framework. For state management in plain TypeScript, install [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) and [create a store](stores.md).
 
 ```sh
 npm install @xmob/core
@@ -10,9 +10,9 @@ npm install @xmob/core
 
 The minified and gzipped `@xmob/core` bundle is [under 8 KB](testing.md#bundle-size). That includes dependency injection but excludes framework adapters.
 
-## Set up React or Solid with Vite {#add-xmob-to-an-existing-app}
+## Set up React, Solid, or Vue with Vite {#add-xmob-to-an-existing-app}
 
-Install the packages for your framework. In `vite.config.ts`, put `xmob()` before your existing React or Solid plugin. xmob uses that plugin to work out which adapter to load.
+In an existing Vite project, install the packages for your framework. Add `xmob()` to `vite.config.ts` as shown below. It detects the framework plugin and loads the corresponding adapter.
 
 ### React
 
@@ -44,6 +44,23 @@ import xmob from '@xmob/vite-plugin';
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
 
+### Vue
+
+```sh
+npm install @xmob/core @xmob/vue
+npm install -D @xmob/vite-plugin
+```
+
+```ts
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({ plugins: [xmob(), vue()] });
+```
+
+See [Vue](vue.md) for a component that filters a list of files.
+
 ## One model per component instance {#create-a-counter}
 
 Save this as `CounterButton.tsx`. The same file works in both React and Solid.
@@ -74,7 +91,7 @@ To share one instance, [get the model from a common parent](models.md#inject-a-p
 
 ## Where to go next {#choose-the-next-step}
 
-- [Live examples](examples.md) let you try both frameworks without installing anything.
+- [Live examples](examples.md) let you try React and Solid without installing anything.
 - [Stores](stores.md) hold data that several components need. You can also use them in plain TypeScript.
 - [Component models](models.md) keep state local to a component and let children access it.
 - [Queries and mutations](queries.md) cache responses and keep the cache up to date after a save.

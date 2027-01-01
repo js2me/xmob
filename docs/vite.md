@@ -1,6 +1,6 @@
 # Vite plugin
 
-Install `@xmob/vite-plugin` as a development dependency for Vite 6, 7 or 8. Start with the [React or Solid config](getting-started.md#add-xmob-to-an-existing-app). Add `xmob()` to every build that runs your components, including SSR and browser tests. If the app works but a test fails with [`xmob() needs Vite`](errors/1.md), check which config the test loads.
+Install `@xmob/vite-plugin` as a development dependency for Vite 6, 7 or 8. Start with the [React, Solid, or Vue config](getting-started.md#add-xmob-to-an-existing-app). Add `xmob()` to every build that runs your components, including SSR and browser tests. If the app works but a test fails with [`xmob() needs Vite`](errors/1.md), check which config the test loads.
 
 ## Plugin options {#options}
 

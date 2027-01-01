@@ -2,7 +2,7 @@
 
 xmob отслеживает, какие поля модели читает компонент, и обновляет интерфейс при их изменении. В этом примере вы создадите кнопку, которая показывает число нажатий.
 
-Если вы работаете с [React](#react) или [Solid](#solid), перейдите к настройке Vite для своего фреймворка. Если вам нужно только управление состоянием в TypeScript, достаточно установить [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) и [создать хранилище](stores.md).
+Если вы работаете с [React](#react), [Solid](#solid) или [Vue](#vue), перейдите к настройке Vite для своего фреймворка. Если вам нужно только управление состоянием в TypeScript, достаточно установить [`@xmob/core`](https://www.npmjs.com/package/@xmob/core) и [создать хранилище](stores.md).
 
 ```sh
 npm install @xmob/core
@@ -10,9 +10,9 @@ npm install @xmob/core
 
 В `@xmob/core` уже есть поддержка внедрения зависимостей. [Размер сборки](testing.md#bundle-size) — менее 8 КБ (минификация + gzip). Адаптеры для фреймворков в расчёт не входят.
 
-## Настройка Vite для React и Solid {#add-xmob-to-an-existing-app}
+## Настройка Vite для React, Solid и Vue {#add-xmob-to-an-existing-app}
 
-В существующем проекте установите пакеты для своего фреймворка. В файле `vite.config.ts` добавьте `xmob()` перед плагином React или Solid. По списку плагинов xmob определит, какой адаптер подключить.
+Установите пакеты для своего проекта и добавьте `xmob()` в `vite.config.ts`, как в примере ниже. xmob определит фреймворк по списку плагинов и подключит нужный адаптер.
 
 ### React
 
@@ -43,6 +43,23 @@ import xmob from '@xmob/vite-plugin';
 
 export default defineConfig({ plugins: [xmob(), solid()] });
 ```
+
+### Vue
+
+```sh
+npm install @xmob/core @xmob/vue
+npm install -D @xmob/vite-plugin
+```
+
+```ts
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import xmob from '@xmob/vite-plugin';
+
+export default defineConfig({ plugins: [xmob(), vue()] });
+```
+
+В [руководстве по Vue](vue.md) вы создадите компонент для фильтрации списка файлов.
 
 ## Кнопка со своим счётчиком {#create-a-counter}
 

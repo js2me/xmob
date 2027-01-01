@@ -20,6 +20,36 @@
   text-wrap: balance;
 }
 
+/* Keep the MobX migration card above the three feature guides. */
+.VPHomeFeatures .items > .item.grid-4 {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .VPHomeFeatures .items > .item.grid-4:not(:first-child) {
+    width: calc(100% / 3);
+  }
+}
+
+.VPHero .hero-specs {
+  display: block;
+  container: hero-specs / inline-size;
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: normal;
+}
+
+@container hero-specs (max-width: 34em) {
+  .hero-specs > span {
+    display: block;
+  }
+
+  .hero-specs > [aria-hidden] {
+    display: none;
+  }
+}
+
 /* Keep the sidebar text from showing through the title as the guide scrolls. */
 .VPNavBar.has-sidebar .title {
   background-color: var(--vp-c-bg-alt);
