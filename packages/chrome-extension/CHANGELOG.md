@@ -1,5 +1,15 @@
 # @xmob/chrome-extension
 
+## 0.2.0
+
+### Minor Changes
+
+- 2f3d47d: Add Trace Explorer to compare calls, inspect source frames and follow reactions back to field writes through computed values. In development builds, opt into bounded previews of arguments and field changes independently. Activity keeps the full event stream with links back to operations. Open an observable from a write to inspect current readers, review its write history and watch its live value.
+
+### Patch Changes
+
+- 0db70ec: Inspect dependencies and record activity in apps that use graph protocol 5. The inspector also supports apps on protocol 4.
+
 ## 0.1.3
 
 ### Patch Changes

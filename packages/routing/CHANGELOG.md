@@ -1,5 +1,11 @@
 # @xmob/routing
 
+## 0.1.3
+
+### Patch Changes
+
+- 76e6a44: Add links from package JSDoc comments to the relevant documentation sections.
+
 ## 0.1.2
 
 ### Patch Changes

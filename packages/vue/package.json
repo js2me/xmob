@@ -1,6 +1,6 @@
 {
   "name": "@xmob/vue",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Automatic Vue 3 bindings for xmob",
   "type": "module",
   "sideEffects": false,
