@@ -487,7 +487,8 @@ function TraceStack({ stack }: { stack: string }) {
             disabled={!inDevTools}
             onClick={() => open(callSite)}
           >
-            Open app call site in Sources <ArrowUpRight size={12} />
+            {inDevTools ? 'Open app call site in Sources' : 'Open app call site in DevTools'}{' '}
+            <ArrowUpRight size={12} />
           </button>
         ) : (
           <small className="trace-no-callsite">
@@ -508,10 +509,16 @@ function TraceStack({ stack }: { stack: string }) {
               disabled={!inDevTools}
               onClick={() => open(frame)}
             >
-              Open in Sources <ArrowUpRight size={12} />
+              {inDevTools ? 'Open in Sources' : 'Open in DevTools'} <ArrowUpRight size={12} />
             </button>
           </div>
         ))}
+        {!inDevTools && (
+          <small className="trace-source-note">
+            Open the xmob panel inside Chrome DevTools to jump to Sources. The side panel cannot
+            switch DevTools panels.
+          </small>
+        )}
       </div>
     </details>
   );

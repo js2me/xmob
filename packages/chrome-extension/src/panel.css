@@ -908,6 +908,12 @@ h1 {
   color: var(--brand);
   font-size: 11px;
 }
+.trace-source-note {
+  display: block;
+  padding-top: 4px;
+  color: var(--subtle);
+  font-size: 10px;
+}
 .trace-event .source {
   color: var(--brand);
   font-size: 10px;
