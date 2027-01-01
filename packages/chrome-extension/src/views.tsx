@@ -551,16 +551,15 @@ function TraceGroup({
         <span className={'kind ' + trace.root.kind}>{trace.root.kind}</span>
         <span className="trace-title">
           <code title={trace.root.label}>{trace.root.label}</code>
-          <small>
-            {trace.root.modelName
-              ? trace.root.modelName +
-                (trace.root.modelId ? ' #' + trace.root.modelId : '') +
-                ' · '
-              : ''}
-            {time(trace.root.at)}
-          </small>
         </span>
+        {trace.root.modelName && (
+          <small className="trace-model">
+            {trace.root.modelName}
+            {trace.root.modelId ? ' #' + trace.root.modelId : ''}
+          </small>
+        )}
         <small className="trace-count">{summary || `${events.length} related events`}</small>
+        <time>{time(trace.root.at)}</time>
       </button>
       {open && (
         <div className="trace-detail">
@@ -635,8 +634,8 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
       )}
       {snapshot.connected && !snapshot.captureValuesAvailable && (
         <small className="trace-capture-note">
-          This app uses an older @xmob/core development runtime. Update and rebuild the app to
-          enable source stacks and argument previews.
+          Action argument previews require a newer @xmob/core runtime. Available source frames
+          are captured best-effort by the extension.
         </small>
       )}
       {!snapshot.connected && (

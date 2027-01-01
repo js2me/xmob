@@ -129,11 +129,40 @@ test('Trace Explorer groups action events without changing the Activity stream',
     .toContain('production graph tracing');
   await page.locator('button').click();
   await expect.poll(() => side.text('.trace-explorer')).toContain('2 writes · 1 reaction');
+  expect(
+    await side.run("document.querySelector('.trace-summary').getBoundingClientRect().height"),
+  ).toBeLessThanOrEqual(36);
   await side.click('.trace-summary');
   await expect.poll(() => side.text('.trace-detail')).toContain('Observable #');
 
   await side.click('[data-tab=Activity]');
   await expect.poll(() => side.text('.activity')).toContain('Queued Counter');
+});
+
+test('Trace Explorer captures best-effort call stacks from older development registries', async ({
+  page,
+}) => {
+  await page.goto(react);
+  await expect(page.locator('output')).toHaveText('5 remaining');
+  await page.evaluate(() => {
+    const graph = Reflect.get(globalThis, Symbol.for('@xmob/4'));
+    const registry = graph.devtools;
+    delete registry.traceDetails;
+    const original = registry.trace;
+    registry.trace = function (...args: unknown[]) {
+      const result = original.apply(this, args as Parameters<typeof original>);
+      if (args[0] === 'action') delete registry.events.at(-1)?.stack;
+      return result;
+    };
+  });
+  const side = await openSidePanel(page);
+  await expect.poll(() => side.text('.framework')).toBe('React');
+  await page.getByRole('button', { name: 'Pending only' }).click();
+  await side.click('[data-tab="Trace Explorer"]');
+  await expect.poll(() => side.exists('.trace-summary')).toBe(true);
+  await side.click('.trace-summary');
+  await expect.poll(() => side.exists('.trace-stack')).toBe(true);
+  expect(await side.run("document.querySelector('.trace-capture input').disabled")).toBe(true);
 });
 
 test('Trace Explorer captures bounded action arguments only when enabled in development', async ({

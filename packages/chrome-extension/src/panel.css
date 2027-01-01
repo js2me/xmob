@@ -771,26 +771,43 @@ h1 {
 }
 .trace-summary {
   width: 100%;
+  min-height: 32px;
   justify-content: flex-start;
-  gap: 7px;
-  padding: 7px;
+  gap: 6px;
+  padding: 4px 7px;
   text-align: left;
 }
 .trace-title {
   display: flex;
+  align-items: center;
   flex: 1;
   min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
 }
-.trace-title small,
+.trace-title code {
+  flex: 1;
+}
 .trace-count,
 .trace-meta {
   color: var(--subtle);
   font-size: 10px;
 }
+.trace-model {
+  flex: none;
+  max-width: 70px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .trace-count {
   flex: none;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trace-summary time {
+  flex: none;
+  font-size: 10px;
 }
 .trace-capture {
   display: inline-flex;

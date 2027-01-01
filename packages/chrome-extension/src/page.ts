@@ -1,6 +1,7 @@
 import { bridgeKey, lease, type Request, type Reply } from './protocol.js';
 import { findGraph, getRegistry, Inspector } from './inspector.js';
 import { watchGraph, type GraphActivity } from './graph-activity.js';
+import { watchTrace } from './trace-recorder.js';
 import { errorText } from './values.js';
 
 // Page recorder uses no extension APIs, listeners or network.
@@ -18,6 +19,7 @@ if (!Object.hasOwn(globalThis, key)) {
   let graph: object | undefined;
   let registry: ReturnType<typeof getRegistry>;
   let activity: GraphActivity | undefined;
+  let stopTrace: (() => void) | undefined;
   // A panel can close before its first read.
   const cancelIdle = expire(uninstall);
 
@@ -47,6 +49,8 @@ if (!Object.hasOwn(globalThis, key)) {
     clients.clear();
     activity?.dispose();
     activity = undefined;
+    stopTrace?.();
+    stopTrace = undefined;
     if (registry) {
       registry.recordUntil = 0;
       registry.captureValues = false;
@@ -139,6 +143,7 @@ if (!Object.hasOwn(globalThis, key)) {
         graph = current.graph;
         registry = next;
         if (current.key === '@xmob/4' && !('devtools' in graph)) activity = watchGraph(graph);
+        else if (registry) stopTrace = watchTrace(registry);
       }
       if (!client) {
         client = {
