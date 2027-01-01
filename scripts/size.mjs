@@ -2,9 +2,6 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
 const core = '@xmob/core';
-const subscribe = core + '/subscribe';
-const allCore = "export * from '@xmob/core';";
-const allMobx = "export * from '@xmob/core/mobx';";
 const internal = '@xmob/core/internal';
 const queries = '@xmob/queries';
 const api = '@xmob/queries-api';
@@ -22,16 +19,6 @@ const view = '{renderComponent as component}';
 const mounted = modelStore + "export {mountFetch, mountTimer} from '@xmob/core/model';";
 const cases = [
   ['Core (all exports)', core, '*', [], coreBudget],
-  ['MobX exports plus subscribe', subscribe, '{subscribe}', [], coreBudget, allMobx],
-  ['Core plus subscribe', subscribe, '{subscribe}', [], undefined, allCore],
-  [
-    'Observable, computed, subscribe',
-    subscribe,
-    '{subscribe}',
-    [],
-    coreBudget,
-    "export {observable, computed} from '@xmob/core';",
-  ],
   ['Queries (external core)', queries, '*', [core]],
   ['Queries including core', queries, '*'],
   ['Query only', queries, '{query}'],
@@ -101,11 +88,6 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
   if (pkg === core && names === '*' && output.exports.length !== 65) {
     throw new Error(`Expected all 65 core exports, got ${output.exports.length}`);
   }
-  if (
-    pkg === subscribe &&
-    output.exports.length !== (extra === allMobx ? 62 : extra === allCore ? 66 : 3)
-  )
-    throw new Error('Missing exports in ' + name);
   if (
     (name === 'Scoped autorun' || name === 'Class store') &&
     /WHEN_(ABORTED|TIMEOUT|CANCELLED)|fireImmediately/.test(result.outputFiles[0].text)
@@ -178,9 +160,7 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
     throw new Error('Injector implementation bundled into ' + name);
   const optional = usesInternal || /\/(modules|di|model|runtime)$/.test(pkg);
   const subscriptions = included.some((path) => path.endsWith('/effects.js'));
-  const withDI = (pkg === core && (names === '*' || names === di)) || extra === allCore;
-  if (included.some((path) => path.endsWith('/core/dist/subscribe.js')) !== (pkg === subscribe))
-    throw new Error('Unexpected fixed subscription dependencies in ' + name);
+  const withDI = pkg === core && (names === '*' || names === di);
   if (
     names === di &&
     included.some((path) => !/\/(di|inject|tokens|context|shared|mount)\.js$/.test(path))
@@ -214,7 +194,7 @@ for (const [name, pkg, names, external = [], limit, extra = ''] of cases) {
     throw new Error('Unused constructor helpers bundled into ' + name);
   }
   if (
-    (pkg === core || pkg === internal || pkg === subscribe) &&
+    (pkg === core || pkg === internal) &&
     included.some((path) => !path.includes('packages/core/dist/'))
   ) {
     throw new Error('Unexpected runtime dependency in ' + name);

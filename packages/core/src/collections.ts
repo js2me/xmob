@@ -2,7 +2,15 @@ import { Atom, type KeyedAtom, runInAction, transaction } from './graph.js';
 import { isArray } from './compare.js';
 import { type Fields, fieldsKey, administration, changeKey, trackKeys } from './metadata.js';
 import { enhance, type CreateObservableOptions } from './observable.js';
-import { state, GraphKey, isFunction, AtomKey, hasOwn, getPrototypeOf } from './shared.js';
+import {
+  state,
+  GraphKey,
+  isFunction,
+  AtomKey,
+  hasOwn,
+  getPrototypeOf,
+  getOwnPropertyDescriptor as descriptor,
+} from './shared.js';
 
 export type IObservableMapInitialValues<K, V> = Iterable<readonly [K, V]> | Record<string, V>;
 export type IObservableSetInitialValues<T> = Iterable<T>;
@@ -232,7 +240,6 @@ const mutators = new Set([
 
 // Use native fast paths only for the saved array methods.
 const prototype = Array.prototype;
-const descriptor = Reflect.getOwnPropertyDescriptor;
 const species = descriptor(Array, Symbol.species)?.get;
 // A custom constructor or species can install getters during allocation.
 const nativeSpecies = (ctor: unknown) =>
@@ -369,7 +376,11 @@ export function array<T = any>(
                 (a: unknown, item: T, i: number) => first(a, item, i, result),
                 arg,
               );
-            // Keep a separate call site so V8 can specialize findLast.
+            // Keep separate call sites so V8 can specialize reverse searches.
+            if (key === 'findLastIndex')
+              return value.call(target, (item: T, i: number, _array: T[]) =>
+                first(item, i, result),
+              );
             if (key === 'findLast')
               return value.call(target, (item: T, i: number, _array: T[]) =>
                 first(item, i, result),

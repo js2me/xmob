@@ -41,7 +41,7 @@ function sources(observable, seed, initial) {
   ];
 }
 
-function trace({ observable, computed, autorun, runInAction }, seed) {
+function trace({ observable, computed, autorun, runInAction }, seed, standalone) {
   let state = seed;
   function index(n) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -98,13 +98,16 @@ function trace({ observable, computed, autorun, runInAction }, seed) {
   });
   try {
     for (step = 1; step <= 40; step++) {
-      runInAction(() => {
-        const edits = 1 + index(7);
-        for (let i = 0; i < edits; i++) {
-          if (index(6)) inputs[index(inputs.length)].set(index(5));
-          else reads.push(nodes[inputs.length + index(calls.length)].get());
-        }
-      });
+      // Standalone writes can refresh a shared computed before visiting its readers.
+      if (standalone) inputs[index(inputs.length)].set(index(5));
+      else
+        runInAction(() => {
+          const edits = 1 + index(7);
+          for (let i = 0; i < edits; i++) {
+            if (index(6)) inputs[index(inputs.length)].set(index(5));
+            else reads.push(nodes[inputs.length + index(calls.length)].get());
+          }
+        });
       reads.push(nodes.at(-1).get(), nodes.at(-2).get(), nodes.at(-3).get());
     }
     return { reads, runs, calls };
@@ -115,19 +118,22 @@ function trace({ observable, computed, autorun, runInAction }, seed) {
 
 const count = Number(process.argv[2] ?? 100);
 if (!Number.isSafeInteger(count) || count < 1) throw Error('Expected a positive graph count');
-for (let seed = 1; seed <= count; seed++) {
-  const local = trace(xmob, seed);
-  for (const [version, runtime] of [
-    ['6', mobx6],
-    ['7', mobx7],
-  ]) {
-    const reference = trace(runtime, seed);
-    for (const key of Object.keys(local))
-      deepStrictEqual(
-        local[key],
-        reference[key],
-        `Graph ${seed}, ${key} differ from MobX ${version}`,
-      );
+for (const standalone of [false, true]) {
+  const mode = standalone ? 'standalone writes' : 'transactions';
+  for (let seed = 1; seed <= count; seed++) {
+    const local = trace(xmob, seed, standalone);
+    for (const [version, runtime] of [
+      ['6', mobx6],
+      ['7', mobx7],
+    ]) {
+      const reference = trace(runtime, seed, standalone);
+      for (const key of Object.keys(local))
+        deepStrictEqual(
+          local[key],
+          reference[key],
+          `Graph ${seed}, ${key} differ from MobX ${version} during ${mode}`,
+        );
+    }
   }
+  console.log(`${count} graphs matched MobX 6 and 7 over ${count * 40} ${mode}`);
 }
-console.log(`${count} graphs matched MobX 6 and 7 over ${count * 40} transactions`);

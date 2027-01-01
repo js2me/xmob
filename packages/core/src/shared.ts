@@ -61,7 +61,6 @@ export const enum AtomKey {
   Cursor = 'c',
   Readers = 'h',
   Live = 'a',
-  Listeners = 'j',
   Read = 'g',
   Notify = 'z',
   Observed = 'o',
@@ -97,6 +96,7 @@ export interface Graph {
 export const hasOwn = Object.hasOwn;
 export const defineProperty = Object.defineProperty;
 export const getPrototypeOf = Object.getPrototypeOf;
+export const getOwnPropertyDescriptor = Reflect.getOwnPropertyDescriptor;
 export const isFunction = (value: unknown): value is Function => typeof value === 'function';
 export const $mobx = Symbol.for('@xmob/5/a');
 // Version the shared graph protocol.

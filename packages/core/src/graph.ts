@@ -44,12 +44,16 @@ export const runInAction = <T>(fn: () => T): T =>
   });
 
 export const untracked = <T>(fn: () => T): T => withObserver(fn);
-function withObserver<T>(fn: () => T, observer?: Reaction, staticRender?: true) {
+function withObserver<T>(
+  fn: () => T,
+  observer?: Reaction,
+  capture?: true | Reaction['capture'],
+) {
   const previous = state[GraphKey.Active];
   // Preserve the enclosing speculative render across nested trackers and untracked reads.
   const staged = state[GraphKey.Capturing];
   state[GraphKey.Active] = observer;
-  state[GraphKey.Capturing] ||= staticRender || observer?.capture;
+  state[GraphKey.Capturing] ||= capture;
   try {
     return fn();
   } finally {
@@ -96,6 +100,17 @@ interface Link {
   [LinkKey.Seen]: number;
 }
 
+function refresh(atom: Atom, observe?: boolean) {
+  // Subscription hooks can change the value; check the version afterwards.
+  const start = !atom[AtomKey.Live] && observe;
+  if (start) {
+    atom[AtomKey.Observed]?.forEach(untracked);
+    atom[AtomKey.Live] = true;
+  }
+  atom[AtomKey.Refresh]?.(start);
+  return atom.version;
+}
+
 export class Reaction implements IReactionPublic {
   readonly sources: Link[] = [];
 
@@ -104,7 +119,7 @@ export class Reaction implements IReactionPublic {
   declare [ReactionKey.Dirty]?: boolean;
   stale = false;
   disposed = false;
-  declare [ReactionKey.Output]?: Atom;
+  [ReactionKey.Output]?: Atom;
   // Capture speculative reads without subscribing until replay.
   declare capture?: Array<() => boolean>;
 
@@ -162,7 +177,7 @@ export class Reaction implements IReactionPublic {
     if (first) first[LinkKey.Source][AtomKey.Cursor] = first;
 
     try {
-      return withObserver(fn, this);
+      return withObserver(fn, this, this.capture);
     } catch (error) {
       if (!this.#onError) throw error;
       untracked(() => this.#onError!(error, this));
@@ -227,9 +242,10 @@ export const enum AtomKind {
 }
 
 export class Atom implements IAtom {
-  declare [AtomKey.Readers]?: Map<Reaction, Link>;
-  declare [AtomKey.Cursor]?: Link;
-  declare [AtomKey.Listeners]?: { [AtomKey.Notify]: Lambda };
+  // Initialize the shared graph fields together. Only boxes and computed
+  // values need get and set, which their factories install in the same order.
+  [AtomKey.Readers]?: Map<Reaction, Link>;
+  [AtomKey.Cursor]?: Link;
   declare readonly [atomKind]: AtomKind;
   constructor(kind = AtomKind.Atom) {
     this[atomKind] = kind;
@@ -240,14 +256,13 @@ export class Atom implements IAtom {
   declare [AtomKey.Observed]?: Set<Lambda>;
   declare [AtomKey.Unobserved]?: Set<Lambda>;
   // Temporary links invalidate caches but do not start external resources.
-  declare [AtomKey.Live]?: boolean;
-  declare [AtomKey.Refresh]?: (observe?: boolean) => unknown;
+  [AtomKey.Live]?: boolean;
+  [AtomKey.Refresh]?: (observe?: boolean) => unknown;
   declare [AtomKey.Release]?: Lambda;
 
-  [AtomKey.Read]() {
-    const reader = state[GraphKey.Active];
-    const link = this[AtomKey.Cursor];
+  [AtomKey.Read](reader = state[GraphKey.Active]) {
     if (reader) {
+      const link = this[AtomKey.Cursor];
       if (link?.[LinkKey.Target] === reader && this[AtomKey.Live] && !reader.capture)
         link[LinkKey.Seen] = this.version;
       else this.reportObserved();
@@ -271,7 +286,7 @@ export class Atom implements IAtom {
       let atom = fields.get(key);
       if (!atom) {
         fields.set(key, (atom = new Atom()));
-        atom[AtomKey.Release] = () => fields.get(key) === atom && fields.delete(key);
+        atom[AtomKey.Release] = () => atom === fields.get(key) && fields.delete(key);
       }
       atom[AtomKey.Read]();
       return true;
@@ -300,32 +315,31 @@ export class Atom implements IAtom {
     return !!this[AtomKey.Live];
   }
 
-  [AtomKey.Notify](): void {
-    // A standalone write with one reader has no sibling paths to invalidate.
-    // Nested notifications and actions always use lazy propagation.
-    const isolated = !state[GraphKey.Batch] && this[AtomKey.Readers]!.size < 2;
-    transaction(() => {
-      if (this[AtomKey.Readers]) {
-        for (const link of this[AtomKey.Readers].values()) {
-          const r = link[LinkKey.Target];
-          if (link[LinkKey.Version] >= 0) {
-            // A published computed version is as decisive as a direct write.
-            // During tracking the last read still decides which version was seen.
-            if (link[LinkKey.Version] !== this.version) r[ReactionKey.Dirty] ??= true;
-            if (!r.stale) {
-              r.stale = true;
-              if (r[ReactionKey.Output]) {
-                // Fall back to normal propagation for trackers from older bundles.
-                if (!(isolated && r[ReactionKey.Unchanged]?.(r[ReactionKey.Output])))
-                  r[ReactionKey.Output][AtomKey.Notify]();
-              } else state[GraphKey.Queue].push(r);
-            }
+  [AtomKey.Notify](isolated?: boolean): void {
+    // Only a standalone write can refresh its sole direct reader early.
+    // All nested notifications stay in the same transaction.
+    if (!state[GraphKey.Batch])
+      return transaction(() => this[AtomKey.Notify](this[AtomKey.Readers]!.size === 1));
+    if (this[AtomKey.Readers]) {
+      for (const link of this[AtomKey.Readers].values()) {
+        const r = link[LinkKey.Target];
+        if (link[LinkKey.Version] >= 0) {
+          // A published computed version is as decisive as a direct write.
+          // During tracking the last read still decides which version was seen.
+          if (link[LinkKey.Version] !== this.version) r[ReactionKey.Dirty] ??= true;
+          if (!r.stale) {
+            r.stale = true;
+            if (r[ReactionKey.Output]) {
+              // Fall back to normal propagation for trackers from older bundles.
+              if (!(isolated && r[ReactionKey.Unchanged]?.(r[ReactionKey.Output])))
+                r[ReactionKey.Output][AtomKey.Notify]();
+            } else state[GraphKey.Queue].push(r);
           }
-          // An early refresh can attach new readers during live Map iteration.
-          if (isolated) return;
         }
+        // An early refresh can attach new readers during live Map iteration.
+        if (isolated) return;
       }
-    });
+    }
   }
 
   reportChanged() {
@@ -350,20 +364,9 @@ export class Atom implements IAtom {
     // to detect repeated writes to observed sources.
     if (this[AtomKey.Readers] && state[GraphKey.LastWrite] !== this) {
       state[GraphKey.LastWrite] = this;
-      (this[AtomKey.Listeners] || this)[AtomKey.Notify]();
+      this[AtomKey.Notify]();
     }
   }
-}
-
-function refresh(atom: Atom, observe?: boolean) {
-  // Subscription hooks can change the value; check the version afterwards.
-  const start = !atom[AtomKey.Live] && observe;
-  if (start) {
-    atom[AtomKey.Observed]?.forEach(untracked);
-    atom[AtomKey.Live] = true;
-  }
-  atom[AtomKey.Refresh]?.(start);
-  return atom.version;
 }
 
 function finish(queue = state[GraphKey.Queue], rethrow?: Lambda) {
@@ -403,20 +406,4 @@ function finish(queue = state[GraphKey.Queue], rethrow?: Lambda) {
   state[GraphKey.Batch] = state[GraphKey.LastWrite] = undefined;
   if (rounds >= 0) rethrow?.();
   else fail(2);
-}
-
-// Only for the sole reader of a standalone write. Drain nested reactions
-// after delivery, keeping the first failure just as the regular queue does.
-export function dispatchListener(deliver: Lambda) {
-  state[GraphKey.Batch] = pending;
-  state[GraphKey.LastWrite] = undefined;
-  let rethrow: Lambda | undefined;
-  try {
-    deliver();
-  } catch (error) {
-    rethrow = () => {
-      throw error;
-    };
-  }
-  finish(undefined, rethrow);
 }

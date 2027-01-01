@@ -65,26 +65,3 @@ stop(); // Leave Docs
 By the time cleanup runs, `room.get()` returns `'Docs'`, but `name` from the previous run still holds `'Lobby'`. The console prints `Leave Lobby` before `Join Docs`.
 
 Use [`reaction`](reaction.md) when you want to compare a selected value before running an effect. Use [`when`](when.md) to stop after the first match.
-
-## Subscribe to one box or computed value {#subscribe}
-
-Use `subscribe(source, listener)` when the source is fixed. It calls the listener immediately with the current value, even inside a transaction. Writes before delivery are combined into one update at the end of the transaction. If a listener writes again, another update can run before `runInAction` returns. The example logs `false` and then `true`. Setting the count to 2 leaves the computed value unchanged.
-
-```ts
-import { computed, observable, runInAction } from '@xmob/core';
-import { subscribe } from '@xmob/core/subscribe';
-
-const count = observable.box(0);
-const odd = computed(() => count.get() % 2 === 1);
-const stop = subscribe(odd, (value) => console.log(value)); // false
-count.set(2);
-runInAction(() => {
-  count.set(4);
-  count.set(5);
-}); // true
-stop();
-```
-
-All listeners share one read per update. Reading other observables inside the listener creates no extra dependencies. Use `autorun` for dynamic tracking.
-
-Call `stop()` or use `Symbol.dispose` to unsubscribe. The injector does not manage this subscription. An exception on the first call cancels registration. On later updates, the other listeners still run and the first error propagates to the caller.

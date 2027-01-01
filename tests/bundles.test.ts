@@ -4,7 +4,6 @@ import { expect, test, vi } from 'vitest';
 type Runtime = typeof import('@xmob/routing') &
   typeof import('@xmob/queries') &
   typeof import('@xmob/core') &
-  typeof import('@xmob/core/subscribe') &
   typeof import('@xmob/core/model') &
   typeof import('@xmob/core/modules');
 
@@ -13,7 +12,6 @@ async function bundle(minify: boolean): Promise<Runtime> {
     stdin: {
       contents: `
         export * from '@xmob/core';
-        export * from '@xmob/core/subscribe';
         export * from '@xmob/queries';
         export * from '@xmob/routing';
         export * from '@xmob/core/model';
@@ -411,36 +409,6 @@ test('independent bundles share computed updates across standalone and batched w
   } finally {
     stops.forEach((stop) => stop());
   }
-});
-
-test('fixed subscriptions share a source and a batch across independent builds', async () => {
-  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
-  const input = host.observable.box(0);
-  const parity = remote.computed(() => input.get() % 2);
-  const box: number[] = [];
-  const local: number[] = [];
-  const shared: number[] = [];
-  const released = vi.fn();
-  host.onBecomeUnobserved(input, released);
-  using stop = remote.subscribe(input, (v) => box.push(v));
-  input.set(1);
-  const first = host.subscribe(parity, (v) => local.push(v));
-  const second = remote.subscribe(parity, (v) => shared.push(v));
-  remote.runInAction(() => {
-    input.set(2);
-    input.set(3);
-  });
-  input.set(4);
-  first();
-  input.set(5);
-  second();
-  input.set(6);
-  expect(released).not.toHaveBeenCalled();
-  stop();
-  expect(released).toHaveBeenCalledOnce();
-  expect(box).toEqual([0, 1, 3, 4, 5, 6]);
-  expect(local).toEqual([1, 0]);
-  expect(shared).toEqual([1, 0, 1]);
 });
 
 test('a host action shares the remote computed cache and releases it at the outer boundary', async () => {

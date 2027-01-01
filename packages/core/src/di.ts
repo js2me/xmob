@@ -126,7 +126,7 @@ export class Injector implements Disposable {
   }
 
   createChild(providers?: readonly Provider[]) {
-    const child = new Injector(providers, this);
+    const child = createInjector(providers, this);
     this.#rollback?.push(child);
     return child;
   }

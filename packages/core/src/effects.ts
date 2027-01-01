@@ -241,10 +241,11 @@ export function when(
       opts,
       undefined,
       (fail) => {
-        if (fail) {
-          if (opts?.timeout != null)
-            return setTimeout(fail, opts.timeout, Error('WHEN_TIMEOUT'));
-        } else reject?.(Error('WHEN_ABORTED'));
+        if (!fail) {
+          reject?.(Error('WHEN_ABORTED'));
+          return;
+        }
+        if (opts?.timeout != null) return setTimeout(fail, opts.timeout, Error('WHEN_TIMEOUT'));
       },
       reject,
     );

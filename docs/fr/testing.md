@@ -249,7 +249,7 @@ Le test de performance de `replace()` porte sur 100 éléments. Un test de compa
 
 ## Mesurer la taille du cœur {#bundle-size}
 
-Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **7 999 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
+Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **7 997 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
 
 À la racine du dépôt, lancez `pnpm build`, puis `pnpm size`. Le [script de vérification](../scripts/size.mjs) utilise esbuild pour regrouper et minifier le code au format ESM pour ES2022, puis le compresse avec gzip au niveau 9.
 

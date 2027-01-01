@@ -63,26 +63,3 @@ stop(); // Leave Docs
 Conservez le nom de chaque salle au moment de l’abonnement. Quand la salle passe de `'Lobby'` à `'Docs'`, le nettoyage affiche `Leave Lobby` avant que la réaction affiche `Join Docs`. Au moment du nettoyage, `room.get()` renvoie déjà le nouveau nom.
 
 Utilisez [`reaction`](reaction.md) pour comparer une valeur avant d’exécuter un effet et [`when`](when.md) pour arrêter dès que la condition est satisfaite.
-
-## Suivre une seule box ou valeur calculée {#subscribe}
-
-Utilisez `subscribe(source, listener)` si la source est connue à l’avance. La fonction reçoit immédiatement la valeur courante, même dans une transaction. Les écritures qui précèdent la notification sont regroupées en une seule mise à jour en fin de transaction. Si une fonction abonnée écrit à nouveau, une autre notification peut avoir lieu avant le retour de `runInAction`. Dans cet exemple, la console affiche `false`, puis `true`. La valeur 2 conserve la même parité.
-
-```ts
-import { computed, observable, runInAction } from '@xmob/core';
-import { subscribe } from '@xmob/core/subscribe';
-
-const count = observable.box(0);
-const odd = computed(() => count.get() % 2 === 1);
-const stop = subscribe(odd, (value) => console.log(value)); // false
-count.set(2);
-runInAction(() => {
-  count.set(4);
-  count.set(5);
-}); // true
-stop();
-```
-
-À chaque mise à jour, xmob lit la valeur une seule fois pour tous les abonnés. La lecture d’autres observables dans la fonction ne crée aucune dépendance supplémentaire. Pour suivre des dépendances qui varient, utilisez `autorun`.
-
-Appelez `stop()` ou utilisez `Symbol.dispose` pour vous désabonner. L’injecteur ne gère pas cet abonnement. Une exception au premier appel annule l’inscription. Lors des mises à jour suivantes, xmob appelle les autres abonnés puis propage la première erreur au code appelant.

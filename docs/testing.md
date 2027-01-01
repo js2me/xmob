@@ -246,7 +246,7 @@ The array benchmark replaces 100 items. A separate compatibility test checks tha
 
 ## Measure the core bundle {#bundle-size}
 
-All 65 exports of `@xmob/core`, including dependency injection, take **7,999 bytes** after gzip compression. The limit is **8 KB (8,000 bytes)**. This measurement excludes framework adapters.
+All 65 exports of `@xmob/core`, including dependency injection, take **7,997 bytes** after gzip compression. The limit is **8 KB (8,000 bytes)**. This measurement excludes framework adapters.
 
 Run `pnpm build` and then `pnpm size` from the repository root. The [size check](../scripts/size.mjs) bundles and minifies the code as ES2022 ESM with esbuild, then compresses it with gzip at level 9.
 
