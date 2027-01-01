@@ -160,7 +160,7 @@ Chaque réaction enregistre les sources qu’elle lit et leurs versions. Lire un
 
 Pour une réaction qui avait `d` dépendances et effectue `r` lectures, la mise à jour des abonnements prend en moyenne un temps `O(d + r)`. Chaque lecture marque un lien. À la fin de l’exécution, xmob supprime les liens inutilisés en un seul passage. Cette estimation exclut le travail des getters et des fonctions de rappel.
 
-Lors d’une écriture isolée en dehors d’une `action` ou d’une `transaction`, xmob peut vérifier immédiatement la version d’un `computed` partagé. Il faut que ce `computed` soit le seul à lire directement la source, qu’il ait plusieurs abonnés et que la dernière lecture de sa valeur provienne d’une réaction active. Si le résultat reste identique, xmob évite de parcourir les abonnés. L’évaluation reste différée pour les écritures groupées.
+Lors d’une écriture isolée en dehors d’une `action` ou d’une `transaction`, xmob peut vérifier immédiatement la version d’un `computed` partagé. Ce `computed` doit être le seul à lire directement la source, et son lecteur en cache doit être une réaction active. Un seul abonné suffit. Si le résultat reste identique, xmob évite de parcourir les abonnés. L’évaluation reste différée pour les écritures groupées.
 
 Les 45 scénarios couvrent 38 opérations du cœur de la bibliothèque et sept tâches applicatives. Dans le test de sélection, chacune des 1 000 lignes possède un indicateur de sélection calculé. Seuls les abonnés de l’ancienne et de la nouvelle ligne sélectionnée doivent réagir. Le test de défilement décale une fenêtre de 20 lignes d’une ligne et additionne les identifiants visibles, sans calcul de mise en page ni rendu.
 

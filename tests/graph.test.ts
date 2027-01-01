@@ -101,29 +101,32 @@ test('a lone reader can queue another failure without losing the original error'
   expect(fail).toHaveBeenCalledOnce();
 });
 
-test('a shared computed checks its version once before visiting independent readers', () => {
-  const count = observable.box(0);
-  const read = vi.fn(() => count.get() % 2);
-  const parity = computed(read);
-  const render = vi.fn(() => parity.get());
-  const stops = Array.from({ length: 1000 }, () => autorun(render));
-  const check = vi.spyOn(Reaction.prototype, 'changed');
-  try {
-    count.set(2);
-    expect(check).toHaveBeenCalledOnce();
-    expect(read).toHaveBeenCalledTimes(2);
-    expect(render).toHaveBeenCalledTimes(1000);
-    count.set(3);
-    expect(render).toHaveBeenCalledTimes(2000);
-    check.mockClear();
-    count.set(5);
-    expect(check).toHaveBeenCalledOnce();
-    expect(render).toHaveBeenCalledTimes(2000);
-  } finally {
-    check.mockRestore();
-    stops.forEach((stop) => stop());
-  }
-});
+test.each([1, 1000])(
+  'an equal computed result needs one check with %i subscriber(s)',
+  (readers) => {
+    const count = observable.box(0);
+    const read = vi.fn(() => count.get() % 2);
+    const parity = computed(read);
+    const render = vi.fn(() => parity.get());
+    const stops = Array.from({ length: readers }, () => autorun(render));
+    const check = vi.spyOn(Reaction.prototype, 'changed');
+    try {
+      count.set(2);
+      expect(check).toHaveBeenCalledOnce();
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(render).toHaveBeenCalledTimes(readers);
+      count.set(3);
+      expect(render).toHaveBeenCalledTimes(2 * readers);
+      check.mockClear();
+      count.set(5);
+      expect(check).toHaveBeenCalledOnce();
+      expect(render).toHaveBeenCalledTimes(2 * readers);
+    } finally {
+      check.mockRestore();
+      stops.forEach((stop) => stop());
+    }
+  },
+);
 
 test('a shared computed keeps the cached value when its custom comparer accepts a write', () => {
   const n = observable.box(0);
