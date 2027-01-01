@@ -320,10 +320,6 @@ export class Atom implements IAtom {
 
   [AtomKey.Notify](isolated?: boolean): void {
     state[GraphKey.Checking] = undefined;
-    // Only a standalone write can refresh its sole direct reader early.
-    // All nested notifications stay in the same transaction.
-    if (!state[GraphKey.Batch])
-      return transaction(() => this[AtomKey.Notify](this[AtomKey.Readers]!.size === 1));
     if (this[AtomKey.Readers]) {
       for (const [r, link] of this[AtomKey.Readers]) {
         if (link[LinkKey.Version] >= 0) {
@@ -332,10 +328,10 @@ export class Atom implements IAtom {
           if (link[LinkKey.Version] !== this.version) r[ReactionKey.Dirty] ??= true;
           if (!r.stale) {
             r.stale = true;
-            if (r[ReactionKey.Output]) {
+            const output = r[ReactionKey.Output];
+            if (output) {
               // Fall back to normal propagation for trackers from older bundles.
-              if (!(isolated && r[ReactionKey.Unchanged]?.(r[ReactionKey.Output])))
-                r[ReactionKey.Output][AtomKey.Notify]();
+              if (!(isolated && r[ReactionKey.Unchanged]?.(output))) output[AtomKey.Notify]();
             } else state[GraphKey.Queue].push(r);
           }
         }
@@ -368,7 +364,10 @@ export class Atom implements IAtom {
     if (this[AtomKey.Readers] && state[GraphKey.LastWrite] !== this) {
       state[GraphKey.Checking]?.[AtomKey.Notify]();
       state[GraphKey.LastWrite] = this;
-      this[AtomKey.Notify]();
+      // Open the transaction once at the write. Only a standalone write can
+      // refresh its sole direct reader before notifying downstream readers.
+      if (state[GraphKey.Batch]) this[AtomKey.Notify]();
+      else transaction(() => this[AtomKey.Notify](this[AtomKey.Readers]!.size === 1));
     }
   }
 }
