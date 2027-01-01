@@ -363,11 +363,11 @@ export class Atom implements IAtom {
     // to detect repeated writes to observed sources.
     if (this[AtomKey.Readers] && state[GraphKey.LastWrite] !== this) {
       state[GraphKey.Checking]?.[AtomKey.Notify]();
-      state[GraphKey.LastWrite] = this;
-      // Open the transaction once at the write. Only a standalone write can
-      // refresh its sole direct reader before notifying downstream readers.
-      if (state[GraphKey.Batch]) this[AtomKey.Notify]();
-      else transaction(() => this[AtomKey.Notify](this[AtomKey.Readers]!.size === 1));
+      // Capture the source here so coalesced writes skip the closure's context.
+      const source = (state[GraphKey.LastWrite] = this);
+      // Only a standalone write can refresh its sole direct reader early.
+      if (state[GraphKey.Batch]) source[AtomKey.Notify]();
+      else transaction(() => source[AtomKey.Notify](source[AtomKey.Readers]!.size === 1));
     }
   }
 }

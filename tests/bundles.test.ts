@@ -411,6 +411,43 @@ test('independent bundles share computed updates across standalone and batched w
   }
 });
 
+test('a remote observation hook preserves the order of host subscribers', async () => {
+  const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
+  const input = host.observable.box(false);
+  const extra = remote.observable.box(0);
+  const log: string[] = [];
+  const stops: Array<() => void> = [];
+  const resource = remote.createAtom('resource', () => {
+    extra.set(1);
+    stops.push(remote.autorun(() => log.push('new')));
+  });
+  const shared = host.computed(() => {
+    const enabled = input.get();
+    if (enabled) resource.reportObserved();
+    return enabled;
+  });
+  try {
+    stops.push(
+      host.autorun(() => {
+        if (shared.get()) {
+          log.push('first');
+          stops[1]();
+        }
+      }),
+      host.autorun(() => {
+        const enabled = shared.get();
+        extra.get();
+        if (enabled) log.push('second');
+      }),
+      remote.autorun(() => shared.get() && log.push('last')),
+    );
+    input.set(true);
+    expect(log).toEqual(['first', 'last', 'new']);
+  } finally {
+    stops.forEach((stop) => stop());
+  }
+});
+
 test('a host action shares the remote computed cache and releases it at the outer boundary', async () => {
   const [host, remote] = await Promise.all([bundle(false), bundle(true)]);
   const rows = host.observable.map({ avatar: 128 });

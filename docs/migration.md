@@ -97,6 +97,8 @@ xmob implements [part of the MobX API](api.md). Start with packages that call pr
 
 The current `@xmob/core` uses version 5 of the dependency graph protocol. If your app and [separately built modules](modules.md#independent-bundles) share state or services, update core in each build and deploy them together. Version 5 uses a separate reaction queue and injection context from version 4 and earlier protocols. With one copy of core you can keep your existing setup.
 
+During a rolling update, even two releases that use protocol 5 can notify subscribers in a different order. This can happen when a standalone write refreshes a shared `computed` and an observation hook writes to an older build or starts a reaction there. Until both builds use the same release, wrap the original write in `transaction(() => source.set(value))` to defer the refresh.
+
 Call `makeObservable` or `makeAutoObservable` before sealing or freezing an instance. xmob adds a non-enumerable symbol property for metadata. `Reflect.ownKeys` and `Object.getOwnPropertySymbols` can see it. Use `Object.keys` for enumerable string fields and the [inspection functions](api/is-observable.md) to check which fields are observable.
 
 ### Replace refBox and the old Signals API {#migrating-from-signals}
