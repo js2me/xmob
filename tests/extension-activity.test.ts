@@ -231,7 +231,7 @@ test('production graph action events include their synchronous depth boundary', 
   expect(Object.getOwnPropertyDescriptors(graph)).toEqual(original);
 });
 
-test('a repeated observable write keeps its original action owner until observed', () => {
+test('a repeated write after an empty action has no owner', () => {
   const graph = { n: 0, q: [] as object[], w: undefined as unknown };
   const activity = watchGraph(graph)!;
   activity.recording = true;
@@ -240,14 +240,18 @@ test('a repeated observable write keeps its original action owner until observed
   graph.n++;
   graph.w = atom;
   graph.n--;
+  graph.n++;
+  graph.n--;
   atom.version++;
   void graph.w;
 
   expect(activity.events).toMatchObject([
     { kind: 'action', seq: 1, endSeq: 2 },
     { kind: 'write', seq: 2, parentSeq: 1 },
-    { kind: 'write', seq: 3, parentSeq: 1 },
+    { kind: 'action', seq: 3, endSeq: 3 },
+    { kind: 'write', seq: 4, depth: 0 },
   ]);
+  expect(activity.events.at(-1)?.parentSeq).toBeUndefined();
   activity.dispose();
 });
 
@@ -448,4 +452,37 @@ test('a collection signal lists readers without executing a get accessor', async
   expect(info?.readers).toEqual(['List']);
   expect(info?.row).toBeUndefined();
   expect(get).not.toHaveBeenCalled();
+});
+
+test('legacy stack capture isolates and restores the active reader and bounds automatic methods', async () => {
+  const reader = {};
+  const graph = { n: 0, q: [], r: undefined };
+  const registry = createDevTools(graph);
+  registry.traceDetails = false;
+  const target = { ...graph, r: reader, devtools: registry };
+  const { read } = await install(target);
+  read('a');
+  const original = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace');
+  const seen: unknown[] = [];
+  try {
+    Object.defineProperty(Error, 'prepareStackTrace', {
+      configurable: true,
+      value: () => {
+        seen.push(target.r);
+        throw Error('stack unavailable');
+      },
+    });
+    registry.trace('action', 'read');
+  } finally {
+    if (original) Object.defineProperty(Error, 'prepareStackTrace', original);
+    else Reflect.deleteProperty(Error, 'prepareStackTrace');
+  }
+  expect(seen[0]).toBeUndefined();
+  expect(seen.length).toBeGreaterThan(0);
+  expect(target.r).toBe(reader);
+  target.n++;
+  registry.trace('write', 'value');
+  target.n--;
+  expect(registry.events[0].endSeq).toBe(registry.events[0].seq);
+  expect(registry.events[1].parentSeq).toBeUndefined();
 });

@@ -240,3 +240,103 @@ test('a scheduled autorun cannot cause its own invocation', () => {
   ]);
   stop();
 });
+
+test('stack formatters cannot add dependencies to an action caller', () => {
+  const config = observable.box(0);
+  const real = observable.box(0);
+  const noop = action(() => {});
+  const view = vi.fn(() => {
+    noop();
+    real.get();
+  });
+  const original = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace');
+  let stop: (() => void) | undefined;
+  try {
+    Object.defineProperty(Error, 'prepareStackTrace', {
+      configurable: true,
+      value: () => String(config.get()),
+    });
+    stop = autorun(view);
+    config.set(1);
+    expect(view).toHaveBeenCalledTimes(1);
+    real.set(1);
+    expect(view).toHaveBeenCalledTimes(2);
+  } finally {
+    stop?.();
+    if (original) Object.defineProperty(Error, 'prepareStackTrace', original);
+    else Reflect.deleteProperty(Error, 'prepareStackTrace');
+  }
+});
+
+test('scheduled effects survive buffer eviction but never cross recorder sessions', () => {
+  const input = observable.box(0);
+  const noise = observable.box(0);
+  let run!: () => void;
+  const effect = vi.fn();
+  const stop = reaction(() => input.get(), effect, { scheduler: (fn) => (run = fn) });
+  input.set(1);
+  const notice = events.at(-1)!;
+  for (let i = 1; i <= 260; i++) noise.set(i);
+  expect(events).not.toContain(notice);
+  run();
+  expect(effect).toHaveBeenCalledTimes(1);
+  expect(events.at(-1)).toMatchObject({
+    phase: 'effect',
+    notificationSeq: notice.seq,
+    partial: true,
+    causes: notice.causes,
+  });
+  input.set(2);
+  registry.resetRecording!();
+  events.length = 0;
+  noise.set(300);
+  run();
+  expect(effect).toHaveBeenCalledTimes(2);
+  expect(events.at(-1)?.kind).toBe('write');
+  stop();
+});
+
+test('a disposed scheduled autorun never reports a skipped callback, but a self-disposing view ran', () => {
+  const input = observable.box(0);
+  let run!: () => void;
+  const view = vi.fn(() => input.get());
+  const stop = autorun(view, { scheduler: (fn) => (run = fn) });
+  run();
+  input.set(1);
+  stop();
+  const count = events.length;
+  run();
+  expect(view).toHaveBeenCalledTimes(1);
+  expect(events).toHaveLength(count);
+  expect(events.at(-1)?.phase).toBe('notified');
+  autorun((r) => r.dispose(), { scheduler: (fn) => (run = fn) });
+  run();
+  expect(events.at(-1)?.phase).toBe('effect');
+});
+
+test('callback writes do not exhaust the scheduled cause budget', () => {
+  const a = observable.box(0),
+    b = observable.box(0),
+    c = observable.box(0);
+  let run!: () => void;
+  const stop = autorun(
+    () => {
+      a.get();
+      if (b.get())
+        runInAction(() => {
+          for (let i = 1; i <= 32; i++) a.set(i);
+        });
+      c.get();
+    },
+    { scheduler: (fn) => (run = fn) },
+  );
+  run();
+  b.set(1);
+  c.set(1);
+  const causes = events.filter((e) => e.kind === 'write').map((e) => ({ write: e.seq }));
+  run();
+  const effect = events.filter((e) => e.phase === 'effect').at(-1)!;
+  expect(effect.causes).toEqual(causes);
+  expect(effect.partial).toBeFalsy();
+  stop();
+});

@@ -100,7 +100,7 @@ export function TracePanel({ data, snapshot, jump, tab, navigate }: Props) {
   const browsing = active || tab === 'Activity' || !!data.observable;
   const index = useMemo(() => {
     const events = new Map<number, DevEvent>();
-    if (browsing) {
+    if (browsing || pin || selection) {
       for (const saved of [pin, selection?.op])
         for (const e of saved?.events ?? []) events.set(e.seq, e);
       for (const e of data.events) events.set(e.seq, e);
@@ -109,6 +109,13 @@ export function TracePanel({ data, snapshot, jump, tab, navigate }: Props) {
   }, [browsing, data.events, pin, selection?.op]);
   const selected = index.operations.find((op) => op.root.seq === selection?.op.root.seq);
   const pinned = index.operations.find((op) => op.root.seq === pin?.root.seq);
+  // A scheduled effect may arrive after selection, including while another
+  // tab is visible. Save new events before they leave the rolling buffer.
+  useLayoutEffect(() => {
+    if (selection && selected && selected.events.length > selection.op.events.length)
+      select({ ...selection, op: selected });
+    if (pin && pinned && pinned.events.length > pin.events.length) setPin(pinned);
+  }, [selection, selected, pin, pinned]);
   const visible = useMemo(
     () =>
       index.operations.filter((op) => {

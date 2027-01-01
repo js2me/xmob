@@ -33,7 +33,20 @@ export function findObservable(registry: DevRegistry, id: number) {
 }
 
 // Add stack frames on older runtimes and execution bounds on every development runtime.
-export function watchTrace(registry: DevRegistry, graph: object) {
+export function watchTrace(registry: DevRegistry, graph: object, key: string) {
+  const compact = key === '@xmob/4' || key === '@xmob/5';
+  function legacyStack() {
+    if (!compact) return;
+    const slot = Object.getOwnPropertyDescriptor(graph, 'r');
+    if (slot ? !slot.writable : 'r' in graph) return;
+    const reader = slot?.value;
+    if (reader && !Reflect.set(graph, 'r', undefined)) return;
+    try {
+      return new Error().stack;
+    } finally {
+      if (reader) Reflect.set(graph, 'r', reader);
+    }
+  }
   const target = registry as TraceableRegistry;
   const descriptor = Object.getOwnPropertyDescriptor(target, 'trace');
   if (
@@ -83,7 +96,7 @@ export function watchTrace(registry: DevRegistry, graph: object) {
     let stack: unknown;
     if (needsStack) {
       try {
-        stack = new Error().stack;
+        stack = legacyStack();
       } catch {
         // Ignore errors from application stack formatters.
       }
@@ -95,10 +108,20 @@ export function watchTrace(registry: DevRegistry, graph: object) {
       if (registry.sequence > sequence && event?.seq === registry.sequence) {
         if (event.kind === 'action' && event.endSeq === undefined) {
           discardPendingAction();
-          pendingAction = event;
-          queueMicrotask(() => {
-            if (pendingAction === event) discardPendingAction();
-          });
+          // An older core can't distinguish automatic transaction-only methods
+          // from explicit actions in a reader. Don't guess at a later depth change.
+          if (
+            compact &&
+            args[5]?.transactionOnly === undefined &&
+            Object.getOwnPropertyDescriptor(graph, 'r')?.value
+          )
+            event.endSeq = event.seq;
+          else {
+            pendingAction = event;
+            queueMicrotask(() => {
+              if (pendingAction === event) discardPendingAction();
+            });
+          }
         } else {
           discardPendingAction();
         }

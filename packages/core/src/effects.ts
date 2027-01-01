@@ -150,6 +150,8 @@ export const autorun = (view: (r: IReactionContext) => unknown, options?: IAutor
     const readView = () => view(handle);
     return () => {
       clean();
+      // Cleanup may dispose the tracker. A view disposing itself still ran.
+      if (DEV ? process.env.NODE_ENV !== 'production' : false) if (tracker.disposed) return;
       (DEV ? process.env.NODE_ENV !== 'production' : false) &&
       (options?.scheduler || options?.delay) &&
       state.devtools?.trackScheduled

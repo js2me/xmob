@@ -12,7 +12,6 @@ export function createCauses() {
   let lastId = 0;
   const history: Change[] = [];
   const byAtom = new Map<number, Change[]>();
-  const notifications = new WeakMap<Reaction, DevEvent>();
 
   function identity(target: object) {
     let id = ids.get(target);
@@ -33,9 +32,16 @@ export function createCauses() {
     else byAtom.set(change.id, [change]);
   }
 
-  function collect(inputs: Inputs, through?: string): Causes {
-    const causes: TraceCause[] = [];
-    const seen = new Set<string>();
+  function collect(
+    inputs: Inputs,
+    through?: string,
+    boundary = Infinity,
+    confirmed: TraceCause[] = [],
+  ): Causes {
+    // A notification may outlive the rolling history. Preserve its known
+    // causes and use the remaining slots only for additional input writes.
+    const causes = [...confirmed];
+    const seen = new Set(confirmed.map((cause) => JSON.stringify([cause.write, cause.via])));
     let partial = false;
     for (const [atom, previous] of inputs) {
       if (previous < 0 || atom.version === previous) continue;
@@ -47,11 +53,12 @@ export function createCauses() {
         if (change.partial || change.version !== version + 1) partial = true;
         version = change.version;
         for (const cause of change.causes) {
+          if (cause.write > boundary) continue;
           const path = through ? [...(cause.via ?? []), through] : cause.via;
-          if (causes.length >= 32 || (path && path.length > 12))
-            return { causes, partial: true };
           const key = JSON.stringify([cause.write, path]);
           if (seen.has(key)) continue;
+          if (causes.length >= 32 || (path && path.length > 12))
+            return { causes, partial: true };
           seen.add(key);
           causes.push({ write: cause.write, via: path });
         }
@@ -63,7 +70,12 @@ export function createCauses() {
 
   return {
     identity,
-    notifications,
+    notifications: new WeakMap<Reaction, DevEvent>(),
+    reset() {
+      history.length = 0;
+      byAtom.clear();
+      this.notifications = new WeakMap();
+    },
     collect,
     write(atom: Atom, event: DevEvent) {
       event.observableId = identity(atom);

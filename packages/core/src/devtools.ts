@@ -139,15 +139,16 @@ export function createDevTools(state: Graph): DevTools {
     sources.set(value, previous === undefined || previous === source ? source : null);
   }
   const boxes = new WeakMap<object, () => unknown>();
-  function preview(value: unknown) {
+  function withoutReader<T>(read: () => T): T {
     const reader = state[GraphKey.Active];
     state[GraphKey.Active] = undefined;
     try {
-      return snapshot(value, boxes);
+      return read();
     } finally {
       state[GraphKey.Active] = reader;
     }
   }
+  const preview = (value: unknown) => withoutReader(() => snapshot(value, boxes));
   const changes = new WeakMap<object, string>();
   const pending = new WeakMap<Atom, () => void>();
   const links = createCauses();
@@ -185,34 +186,38 @@ export function createDevTools(state: Graph): DevTools {
     },
     trackScheduled(tracker, read) {
       const notice = links.notifications.get(tracker);
-      if (!active() || !notice || notice.seq < (registry.events[0]?.seq ?? Infinity))
-        return tracker.track(read);
+      if (!active() || !notice) return tracker.track(read);
       const inputs = inputsOf(tracker);
       const boundary = registry.sequence;
       const next = tracker.track(read);
       // Lazy computed values may publish during track. Writes made by the
       // callback itself cannot be causes of the current invocation.
-      const change = links.collect(inputs);
+      const change = links.collect(inputs, undefined, boundary, notice.causes);
       // The original notification may already be visible to other panels.
       links.notifications.set(tracker, {
         ...notice,
         notificationSeq: notice.seq,
-        partial: change.partial,
-        causes: change.causes.filter((cause) => cause.write <= boundary),
+        partial: change.partial || notice.partial,
+        causes: change.causes,
       });
       return next;
     },
     effect(tracker) {
       if (!active()) return;
       const notice = links.notifications.get(tracker);
-      if (!notice || notice.seq < (registry.events[0]?.seq ?? Infinity)) return;
+      if (!notice) return;
       links.notifications.delete(tracker);
-      notice.phase = 'effect';
-      if (notice.notificationSeq) {
-        notice.seq = ++registry.sequence;
-        notice.at = Date.now();
-        append(notice);
-      }
+      const evicted = notice.seq < (registry.events[0]?.seq ?? Infinity);
+      if (notice.notificationSeq || evicted) {
+        append({
+          ...notice,
+          phase: 'effect',
+          notificationSeq: notice.notificationSeq ?? notice.seq,
+          partial: evicted || notice.partial,
+          seq: ++registry.sequence,
+          at: Date.now(),
+        });
+      } else notice.phase = 'effect';
     },
     callback(box, value) {
       const source = sources.get(box);
@@ -262,6 +267,9 @@ export function createDevTools(state: Graph): DevTools {
     providers: new WeakMap(),
     methods: new WeakMap(),
     recordUntil: 0,
+    resetRecording() {
+      links.reset();
+    },
     captureValues: false,
     traceDetails: true,
     events: [],
@@ -339,7 +347,7 @@ export function createDevTools(state: Graph): DevTools {
     if (values?.transactionOnly) event.endSeq = event.seq;
     if (kind === 'action' || kind === 'flow') {
       try {
-        const stack = new Error().stack;
+        const stack = withoutReader(() => new Error().stack);
         if (typeof stack === 'string') event.stack = stack.slice(0, 4000);
       } catch {
         // A custom stack formatter must never prevent the call.

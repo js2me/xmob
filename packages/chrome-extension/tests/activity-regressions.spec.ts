@@ -385,3 +385,42 @@ test('an anonymous legacy write opens the live box, its readers, history and a w
   await side.click('.event .observable-link');
   await expect.poll(() => side.text('.observable-value')).toBe('103');
 });
+
+test('selected and pinned traces retain delayed effects after the live buffer rolls over', async ({
+  page,
+}) => {
+  await loadApp(
+    page,
+    `
+    import {action,observable,reaction} from '@xmob/core';
+    const source = observable.box(0), noise = observable.box(0);
+    let step=0, run;
+    reaction(()=>source.get(),()=>{}, {name:'delayed',scheduler:fn=>run=fn});
+    const write=action(function update(){source.set(1)});
+    document.querySelector('button').onclick=()=>{
+      step++;
+      if(step===1) write();
+      else if(step===2) run();
+      else for(let i=0;i<180;i++) noise.set(step*200+i);
+    };
+  `,
+  );
+  const side = await openSidePanel(page);
+  const click = () => page.locator('button').click();
+  await side.click('[data-tab="Trace Explorer"]');
+  await click();
+  await side.click('.trace-summary');
+  const phase = () => side.text('.trace-detail .kind.reaction');
+  await expect.poll(phase).toBe('notified');
+  await side.click('[aria-label="Pin operation"]');
+  await click();
+  await expect.poll(phase).toBe('effect');
+  await click();
+  await expect.poll(() => side.text('.trace-intro')).toContain('180 unlinked');
+  await click();
+  await expect.poll(() => side.text('.trace-intro')).toContain('300 unlinked');
+  expect(await phase()).toBe('effect');
+  await side.click('[aria-label="Back to operations"]');
+  await side.click('[title="Open pinned operation"]');
+  await expect.poll(phase).toBe('effect');
+});

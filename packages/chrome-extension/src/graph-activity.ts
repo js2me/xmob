@@ -28,7 +28,6 @@ export function watchGraph(graph: object) {
   let version: number | undefined;
   let repeat: DevEvent | undefined;
   const events: DevEvent[] = [];
-  const writeOwners = new WeakMap<object, number>();
   let sequence = 0;
   const atomKey = Symbol.for('@xmob/5/a');
   const oldAtomKey = Symbol.for('@xmob/4/a');
@@ -129,7 +128,6 @@ export function watchGraph(graph: object) {
       if (typeof next === 'number' && next > depth) {
         const event = record('action', 'runInAction');
         if (event) actionStack.push(event);
-        ownLastWrite(actionStack[actionStack.length - 1]);
       } else if (typeof next === 'number' && next < depth) {
         // Only a read of w confirms an observed repeat. A version alone can
         // also change after disposal, without a corresponding write to w.
@@ -138,16 +136,9 @@ export function watchGraph(graph: object) {
           const event = actionStack.pop()!;
           event.endSeq = sequence;
         }
-        ownLastWrite(actionStack[actionStack.length - 1]);
       }
     } catch {}
     depth = next;
-  }
-
-  function ownLastWrite(owner?: DevEvent) {
-    if (!last || typeof last !== 'object') return;
-    // Keep the owner until setLast clears the atom or a new action takes over.
-    if (owner) writeOwners.set(last, owner.seq);
   }
 
   function observeWrite(tentative = false) {
@@ -166,12 +157,15 @@ export function watchGraph(graph: object) {
           )
             return;
         }
+        // Capture ownership at the observed version change. A tentative
+        // event keeps that owner until flush, even across a depth boundary.
+        const owner = actionStack.at(-1);
         const observableId = id(last);
         record(
           'write',
           'Observable #' + observableId,
           tentative,
-          writeOwners.get(last),
+          owner && depth > owner.depth ? owner.seq : undefined,
           observableId,
         );
       }
@@ -188,28 +182,11 @@ export function watchGraph(graph: object) {
   }
 
   function setLast(next: unknown) {
-    const previous = last;
     // Reading w without replacement confirms a repeated write; clearing w ends the batch.
     if (next) repeat = undefined;
-    else {
-      flush();
-      if (previous && typeof previous === 'object') writeOwners.delete(previous);
-    }
-    if (
-      next &&
-      typeof next === 'object' &&
-      previous &&
-      previous !== next &&
-      typeof previous === 'object'
-    )
-      writeOwners.delete(previous);
+    else flush();
     last = next;
     version = undefined;
-    if (next && typeof next === 'object') {
-      const owner = actionStack[actionStack.length - 1];
-      if (owner && depth > owner.depth) writeOwners.set(next, owner.seq);
-      else writeOwners.delete(next);
-    }
     observeWrite();
   }
 

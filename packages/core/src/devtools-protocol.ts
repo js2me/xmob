@@ -54,6 +54,7 @@ export interface DevRegistry {
   methods: WeakMap<Function, 'action' | 'flow'>;
   // Only heartbeats renew the lease; activity must not retain app objects.
   recordUntil: number;
+  resetRecording?(): void;
   captureValues?: boolean;
   captureChanges?: boolean;
   traceLinks?: boolean;

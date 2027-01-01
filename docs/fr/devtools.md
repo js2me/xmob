@@ -25,7 +25,7 @@ Dans **Components**, sélectionnez **Review**. L’arbre regroupe les modèles p
 
 ## Comparer les appels dans Trace Explorer {#trace-explorer}
 
-En développement avec une version à jour de `@xmob/core`, activez **Capture arguments** et **Capture changes** avant de reproduire le problème. Ces options sont désactivées par défaut. Recherchez `setPayload`, épinglez le premier appel avec **Pin operation**, sélectionnez le second et ouvrez **Compare**. Comparez les arguments, les champs modifiés et les sites d’appel dans **Stack**.
+En développement avec une version à jour de `@xmob/core`, activez **Capture arguments** et **Capture changes** avant de reproduire le problème. Ces options sont désactivées par défaut. Dans la démo FileList, cliquez deux fois sur **Pending only**. Recherchez `toggleFilter`, épinglez le premier appel avec **Pin operation**, sélectionnez le second et ouvrez **Compare**. Comparez les arguments, les champs modifiés et les sites d’appel dans **Stack**.
 
 Dans **Overview**, sélectionnez une réaction et suivez les liens **From** vers les écritures, y compris celles qui passent par une valeur calculée. **notified** indique une notification et **effect** le début de l’effet. Aucun des deux ne confirme un rendu. **Unlinked** affiche les événements sans opération connue dans Activity. **Show all** retire le filtre.
 

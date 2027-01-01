@@ -57,6 +57,7 @@ if (!Object.hasOwn(globalThis, key)) {
       registry.captureValues = false;
       if (registry.traceLinks) registry.captureChanges = false;
       registry.events.length = 0;
+      registry.resetRecording?.();
     }
     registry = undefined;
     graph = undefined;
@@ -151,7 +152,7 @@ if (!Object.hasOwn(globalThis, key)) {
         registry = next;
         if ((current.key === '@xmob/5' || current.key === '@xmob/4') && !('devtools' in graph))
           activity = watchGraph(graph);
-        else if (registry) stopTrace = watchTrace(registry, graph);
+        else if (registry) stopTrace = watchTrace(registry, graph, current.key);
       }
       if (!client) {
         client = {
