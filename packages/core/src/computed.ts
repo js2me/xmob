@@ -100,6 +100,9 @@ export function createDerived<T>(
       // Batch standalone reads without retaining dependencies unless the result stays cached.
       if (ready == null || tracker.stale)
         return transaction(ready == null && !options.keepAlive ? evaluate : atom.get);
+    } else if (atom[AtomKey.Live] && !tracker.stale) {
+      // A live, current value only needs to record this reader.
+      atom[AtomKey.Read]();
     } else if (!atom.reportObserved()) atom[AtomKey.Refresh]!();
     if (!ready) throw value;
     return value as T;

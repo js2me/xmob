@@ -65,3 +65,26 @@ stop(); // Leave Docs
 `onCleanup` の実行時には `room.get()` はすでに `'Docs'` を返します。前回の実行時に保存した `name` には `'Lobby'` が残っているので、`Join Docs` の前に `Leave Lobby` が出力されます。
 
 値を比較してからエフェクトを実行するなら [`reaction`](reaction.md)、条件が一度成立したら止めるなら [`when`](when.md) を使います。
+
+## 1 つの box または computed を購読する {#subscribe}
+
+購読する値が決まっている場合は `subscribe(source, listener)` を使います。トランザクション内でも、登録時に現在の値がすぐに渡されます。同じトランザクション内でその後に何度書き込んでも、終了時の通知は最大 1 回です。この例では `false`、続いて `true` が出力されます。2 を設定したときは偶数のままなので通知されません。
+
+```ts
+import { computed, observable, runInAction } from '@xmob/core';
+import { subscribe } from '@xmob/core/subscribe';
+
+const count = observable.box(0);
+const odd = computed(() => count.get() % 2 === 1);
+const stop = subscribe(odd, (value) => console.log(value)); // false
+count.set(2);
+runInAction(() => {
+  count.set(4);
+  count.set(5);
+}); // true
+stop();
+```
+
+更新時に xmob が値を読み取るのは、購読者の数にかかわらず 1 回です。コールバックで他の observable を読んでも依存関係は増えません。依存先が変わる場合は `autorun` を使います。
+
+解除するには `stop()` を呼び出すか `Symbol.dispose` を使います。インジェクターはこの購読を管理しません。初回の呼び出しで例外が発生すると登録は取り消されます。以降の更新で例外が発生した場合は、残りの購読者に通知してから最初のエラーを呼び出し元に送出します。

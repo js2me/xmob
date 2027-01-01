@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import {
   Reaction,
   observable,
@@ -14,6 +14,92 @@ import {
   runInAction,
   untracked,
 } from '@xmob/core';
+
+test('alternating readers reuse the first live box and computed links until they detach', () => {
+  const n = observable.box(0);
+  const twice = computed(() => n.get() * 2);
+  const log: number[] = [];
+  const readers = [n, n, twice, twice].map((input) => autorun(() => log.push(input.get())));
+  using boxReads = vi.spyOn(getAtom(n), 'reportObserved');
+  using computedReads = vi.spyOn(getAtom(twice), 'reportObserved');
+  try {
+    n.set(1);
+    n.set(2);
+    expect(log).toEqual([0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 4, 4]);
+    expect(boxReads).not.toHaveBeenCalled();
+    expect(computedReads).not.toHaveBeenCalled();
+  } finally {
+    readers.forEach((stop) => stop());
+  }
+  onTestFinished(autorun(() => log.push(twice.get())));
+  expect(boxReads).toHaveBeenCalledOnce();
+  expect(computedReads).toHaveBeenCalledOnce();
+  n.set(3);
+  expect(log.slice(-2)).toEqual([4, 6]);
+});
+
+test('a reader can drop its first input and keep a different cached source', () => {
+  const a = observable.box(1);
+  const b = observable.box(2);
+  const chooseA = observable.box(true);
+  const log: number[] = [];
+  let first = true;
+  const detach = vi.fn();
+  onBecomeUnobserved(a, detach);
+  onTestFinished(
+    autorun(() => {
+      if (first) a.get();
+      first = false;
+      log.push((chooseA.get() ? a : b).get());
+    }),
+  );
+  chooseA.set(false);
+  expect(detach).toHaveBeenCalledOnce();
+  a.set(3);
+  b.set(4);
+  chooseA.set(true);
+  b.set(5);
+  expect(log).toEqual([1, 2, 4, 3]);
+});
+
+test('a standalone write cannot revisit a reader added by the only subscriber', () => {
+  const n = observable.box(0);
+  const log: (number | string)[] = [];
+  using nested = new Reaction('nested', () => log.push('nested'));
+  onTestFinished(
+    autorun(() => {
+      const value = n.get();
+      log.push(value);
+      if (value === 1)
+        nested.track(() => {
+          n.get();
+          n.set(2);
+        });
+    }),
+  );
+  n.set(1);
+  expect(log).toEqual([0, 1]);
+  n.set(3);
+  expect(log).toEqual([0, 1, 3, 'nested']);
+});
+
+test('a lone reader can queue another failure without losing the original error', () => {
+  const source = observable.box(0);
+  const nested = observable.box(0);
+  const first = new Error('first');
+  using outer = new Reaction('outer', () => {
+    nested.set(1);
+    throw first;
+  });
+  const fail = vi.fn(() => {
+    throw new Error('second');
+  });
+  using inner = new Reaction('inner', fail);
+  outer.track(source.get);
+  inner.track(nested.get);
+  expect(() => source.set(1)).toThrow(first);
+  expect(fail).toHaveBeenCalledOnce();
+});
 
 test('a shared computed checks its version once before visiting independent readers', () => {
   const count = observable.box(0);

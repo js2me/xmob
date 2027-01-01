@@ -237,14 +237,15 @@ For [Vue](packages/vue/README.md), install `@xmob/core` and `@xmob/vue` and add 
 
 ## Entry points
 
-| Import                                                | Purpose                                                                                                         |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [`@xmob/core`](packages/core/README.md)               | Stores, actions, reactions, flows, [dependency injection](docs/di.md) and Vite-bound `component` and `observer` |
-| [`@xmob/core/modules`](docs/modules.md)               | Cancelable module loading and a child injector per connection                                                   |
-| [`@xmob/queries`](docs/queries.md)                    | Reactive queries, pagination, mutations and a shared cache per client                                           |
-| [`@xmob/queries-api`](docs/queries-api.md)            | HTTP endpoints and OpenAPI generation with `xmob generate api`                                                  |
-| [`@xmob/routing`](docs/routing.md)                    | Typed routes, navigation history, guards and URL query parameters                                               |
-| [`@xmob/vite-plugin`](packages/vite-plugin/README.md) | Framework detection, tracking and optional MobX import aliases                                                  |
+| Import                                                  | Purpose                                                                                                         |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [`@xmob/core`](packages/core/README.md)                 | Stores, actions, reactions, flows, [dependency injection](docs/di.md) and Vite-bound `component` and `observer` |
+| [`@xmob/core/subscribe`](docs/api/autorun.md#subscribe) | Listen to a single observable box or computed value                                                             |
+| [`@xmob/core/modules`](docs/modules.md)                 | Cancelable module loading and a child injector per connection                                                   |
+| [`@xmob/queries`](docs/queries.md)                      | Reactive queries, pagination, mutations and a shared cache per client                                           |
+| [`@xmob/queries-api`](docs/queries-api.md)              | HTTP endpoints and OpenAPI generation with `xmob generate api`                                                  |
+| [`@xmob/routing`](docs/routing.md)                      | Typed routes, navigation history, guards and URL query parameters                                               |
+| [`@xmob/vite-plugin`](packages/vite-plugin/README.md)   | Framework detection, tracking and optional MobX import aliases                                                  |
 
 Install the [React](packages/react/README.md) or [Solid](packages/solid/README.md) adapter for the plugin to load. Import store and view APIs from `@xmob/core`. Add `@xmob/queries` for shared server data and `@xmob/routing` for navigation as needed. The plugin binds `component` and `observer` per build, so different frameworks can run on the same page.
 
@@ -288,19 +289,22 @@ Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 65 `@xmob/core` exports including DI, before UI binding     |         20,914 |      7,999 |
-| `autorun` alone with scope support                              |          2,764 |      1,392 |
-| `makeAutoObservable` and `autorun`                              |         11,212 |      4,563 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         13,392 |      5,339 |
-| DI exports alone                                                |          4,459 |      2,004 |
-| Scoped model including DI                                       |          6,298 |      2,779 |
-| React runtime with tracking, model and child DI                 |         11,089 |      4,705 |
-| Solid runtime with tracking, model and child DI                 |         10,763 |      4,505 |
-| React class model with `makeAutoObservable` and `inject`        |         16,834 |      6,717 |
-| Solid class model with `makeAutoObservable` and `inject`        |         16,591 |      6,534 |
-| React class model including fetch and timers                    |         17,247 |      6,882 |
-| Solid class model including fetch and timers                    |         17,004 |      6,700 |
-| React class model with fetch, timers and child DI               |         17,810 |      7,090 |
-| Solid class model with fetch, timers and child DI               |         17,489 |      6,887 |
+| All 65 `@xmob/core` exports including DI, before UI binding     |         20,949 |      7,999 |
+| All 61 `@xmob/core/mobx` exports and `subscribe`                |         18,032 |      6,954 |
+| All 65 `@xmob/core` exports and `subscribe`                     |         21,724 |      8,306 |
+| `observable`, `computed` and `subscribe`                        |         12,429 |      4,918 |
+| `autorun` alone with scope support                              |          2,780 |      1,404 |
+| `makeAutoObservable` and `autorun`                              |         11,250 |      4,578 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         13,430 |      5,352 |
+| DI exports alone                                                |          4,450 |      2,003 |
+| Scoped model including DI                                       |          6,291 |      2,776 |
+| React runtime with tracking, model and child DI                 |         11,107 |      4,712 |
+| Solid runtime with tracking, model and child DI                 |         10,781 |      4,512 |
+| React class model with `makeAutoObservable` and `inject`        |         16,872 |      6,732 |
+| Solid class model with `makeAutoObservable` and `inject`        |         16,629 |      6,545 |
+| React class model including fetch and timers                    |         17,285 |      6,898 |
+| Solid class model including fetch and timers                    |         17,042 |      6,713 |
+| React class model with fetch, timers and child DI               |         17,848 |      7,103 |
+| Solid class model with fetch, timers and child DI               |         17,527 |      6,900 |
 
-Each row measures a separate import. Shared code counts once in an app. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.
+Each row measures a separate import. The optional `@xmob/core/subscribe` entry shares the graph with core. The 8,000-byte check also covers all MobX compatibility exports together with `subscribe`. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.

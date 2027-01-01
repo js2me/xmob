@@ -23,6 +23,8 @@ runInAction(() => {
 stop();
 ```
 
+For a fixed source, import [`subscribe`](https://js2me.github.io/xmob/api/autorun.html#subscribe) from `@xmob/core/subscribe`. Pass an observable box or computed value and a listener. The listener immediately receives the current value. Subsequent updates share one read across listeners. Call the returned disposer to stop.
+
 ## Command line
 
 Core installs the `xmob` command. With Node.js 24, run these commands from the directory where you want to create the files.

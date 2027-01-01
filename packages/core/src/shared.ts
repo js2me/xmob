@@ -9,10 +9,10 @@ export const errorUrl = (code: number) =>
   'https://js2me.github.io/xmob/errors/' + code + '.html';
 
 // Stable error codes link to docs; omit token names from production.
-export function fail(
+export const fail: (
   code: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11,
   token?: Token<unknown>,
-): never {
+) => never = (code, token) => {
   if (DEV) {
     const messages = {
       1: 'xmob() needs Vite',
@@ -35,7 +35,7 @@ export function fail(
     );
   }
   throw Error('xmob ' + code + '\n' + errorUrl(code));
-}
+};
 
 // Inline compact protocol keys consistently in all bundles.
 export const enum GraphKey {
@@ -61,6 +61,7 @@ export const enum AtomKey {
   Cursor = 'c',
   Readers = 'h',
   Live = 'a',
+  Listeners = 'j',
   Read = 'g',
   Notify = 'z',
   Observed = 'o',

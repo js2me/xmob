@@ -48,6 +48,11 @@
       "import": "./dist/model.js",
       "default": "./dist/model.js"
     },
+    "./subscribe": {
+      "types": "./dist/subscribe.d.ts",
+      "import": "./dist/subscribe.js",
+      "default": "./dist/subscribe.js"
+    },
     "./modules": {
       "types": "./dist/modules.d.ts",
       "import": "./dist/modules.js",

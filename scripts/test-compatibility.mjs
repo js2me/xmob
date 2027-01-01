@@ -76,6 +76,7 @@ try {
       import * as core from '@xmob/core';
       import { signal } from '@xmob/core/internal';
       import { observable } from '@xmob/core/mobx';
+      import { subscribe } from '@xmob/core/subscribe';
       import { infiniteQuery, query } from '@xmob/queries';
       import { Endpoint, HttpClient } from '@xmob/queries-api';
       import { generateApi } from '@xmob/queries-api/cli';
@@ -85,6 +86,13 @@ try {
       import { createComponent } from 'solid-js';
       import { renderToString } from 'solid-js/web';
       assert.equal(observable, core.observable);
+      const shared = observable.box(0);
+      const values = [];
+      const stop = subscribe(shared, (value) => values.push(value));
+      shared.set(1);
+      stop();
+      shared.set(2);
+      assert.deepEqual(values, [0, 1]);
       const count = signal(1);
       assert.equal(core.isBoxedObservable(count), true);
       const cached = core.computed(() => ({ count: count.get() }));
