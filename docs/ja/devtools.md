@@ -26,7 +26,7 @@ xmob のリポジトリで `pnpm dev:react` または `pnpm dev:solid` を実行
 
 ## Trace Explorer で呼び出しを比較する {#trace-explorer}
 
-最新の `@xmob/core` を使う開発ビルドで、問題を再現する前に **Capture arguments** と **Capture changes** を有効にします。どちらも初期設定では無効です。デモの FileList で **Pending only** を 2 回クリックします。`toggleFilter` を検索し、最初の呼び出しを **Pin operation** で固定します。次の呼び出しを選び、**Compare** で引数と変更されたフィールドを比較し、**Stack** で呼び出し元を確認します。
+最新の `@xmob/core` を使う開発ビルドで、問題を再現する前に **Capture arguments** と **Capture changes** を有効にします。どちらも初期設定では無効です。デモの FileList で **未確認のみ** を 2 回クリックします。`toggleFilter` を検索し、最初の呼び出しを **Pin operation** で固定します。次の呼び出しを選び、**Compare** で引数と変更されたフィールドを比較し、**Stack** で呼び出し元を確認します。
 
 **Overview** でリアクションを選び、**From** のリンクから計算値を経由した書き込みも確認できます。**notified** は通知、**effect** は副作用の開始を示します。どちらもレンダリングを保証しません。**Unlinked** では関連する操作が不明なイベントを Activity に表示します。**Show all** で絞り込みを解除します。
 

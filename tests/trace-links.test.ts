@@ -340,3 +340,24 @@ test('callback writes do not exhaust the scheduled cause budget', () => {
   expect(effect.partial).toBeFalsy();
   stop();
 });
+
+test('previews distinguish non-finite numbers from null and finite values', () => {
+  const box = observable.box(NaN);
+  registry.captureChanges = true;
+  registry.captureValues = true;
+  try {
+    action((...values: unknown[]) => box.set(Number(values[0])))(
+      Infinity,
+      -Infinity,
+      NaN,
+      null,
+      0,
+    );
+    expect(events.at(-2)?.args).toBe('["[Infinity]","[-Infinity]","[NaN]",null,0]');
+    expect(events.at(-1)?.change).toEqual({ before: '"[NaN]"', after: '"[Infinity]"' });
+    box.set(-Infinity);
+    expect(events.at(-1)?.change?.after).toBe('"[-Infinity]"');
+  } finally {
+    registry.captureValues = false;
+  }
+});

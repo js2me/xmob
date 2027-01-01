@@ -59,7 +59,8 @@ function fieldsOf(item: object) {
 function snapshot(value: unknown, boxes: WeakMap<object, () => unknown>) {
   const seen = new WeakSet<object>();
   function visit(item: unknown, depth: number): unknown {
-    if (item === null || typeof item === 'boolean' || typeof item === 'number') return item;
+    if (item === null || typeof item === 'boolean') return item;
+    if (typeof item === 'number') return Number.isFinite(item) ? item : '[' + item + ']';
     if (typeof item === 'string') return item.length > 180 ? item.slice(0, 180) + '…' : item;
     if (typeof item === 'undefined') return '[undefined]';
     if (typeof item === 'bigint') return String(item) + 'n';
