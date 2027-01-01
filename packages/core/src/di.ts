@@ -91,7 +91,8 @@ export class Injector implements Disposable {
   constructor(providers?: readonly Provider[], parent?: Injector, deferred?: boolean) {
     assertAlive(parent);
     this.parent = parent;
-    if (DEV) state.devtools?.scope(this, this.#definitions, deferred);
+    if (DEV ? process.env.NODE_ENV !== 'production' : false)
+      state.devtools?.scope(this, this.#definitions, deferred);
     if (providers) this.provide(providers);
     if (deferred) this[ScopeKey.Pending] = new Set();
     else parent?.[ScopeKey.Scopes].add(this);
@@ -125,7 +126,7 @@ export class Injector implements Disposable {
   }
 
   createChild(providers?: readonly Provider[]) {
-    const child = createInjector(providers, this);
+    const child = new Injector(providers, this);
     this.#rollback?.push(child);
     return child;
   }

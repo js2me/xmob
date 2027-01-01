@@ -160,7 +160,30 @@ Chaque réaction enregistre les sources qu’elle lit et leurs versions. Lire un
 
 Pour une réaction qui avait `d` dépendances et effectue `r` lectures, la mise à jour des abonnements prend en moyenne un temps `O(d + r)`. Chaque lecture marque un lien. À la fin de l’exécution, xmob supprime les liens inutilisés en un seul passage. Cette estimation exclut le travail des getters et des fonctions de rappel.
 
+Lors d’une écriture isolée en dehors d’une `action` ou d’une `transaction`, xmob peut vérifier immédiatement la version d’un `computed` partagé. Il faut que ce `computed` soit le seul à lire directement la source, qu’il ait plusieurs abonnés et que la dernière lecture de sa valeur provienne d’une réaction active. Si le résultat reste identique, xmob évite de parcourir les abonnés. L’évaluation reste différée pour les écritures groupées.
+
 Les 45 scénarios couvrent 38 opérations du cœur de la bibliothèque et sept tâches applicatives. Dans le test de sélection, chacune des 1 000 lignes possède un indicateur de sélection calculé. Seuls les abonnés de l’ancienne et de la nouvelle ligne sélectionnée doivent réagir. Le test de défilement décale une fenêtre de 20 lignes d’une ligne et additionne les identifiants visibles, sans calcul de mise en page ni rendu.
+
+Comparer un identifiant partagé à celui de chaque ligne peut encore appeler les 1 000 getters. Pour limiter le calcul aux deux lignes concernées, stockez la clé de la ligne sélectionnée dans une `observable.map` et vérifiez sa présence avec `has(id)`.
+
+```ts
+import { autorun, computed, observable } from '@xmob/core';
+
+const selected = observable.map([[0, true]]);
+let checks = 0;
+const stops = Array.from({ length: 1_000 }, (_, id) => {
+  const active = computed(() => {
+    checks++;
+    return selected.has(id);
+  });
+  return autorun(() => active.get());
+});
+
+checks = 0;
+selected.replace([[73, true]]);
+console.log(checks); // 2
+stops.forEach((stop) => stop());
+```
 
 Le script chronomètre l’opération indiquée sur chaque ligne du tableau. Par exemple, le démarrage et l’arrêt d’un `autorun` comprennent la première lecture de dix boîtes et la désinscription. Le script prépare les données à l’avance, puis vérifie le résultat et le nombre d’exécutions des abonnés après chaque série. Dans le test de `reaction`, l’expression est évaluée à chaque écriture et l’effet s’exécute une fois toutes les dix écritures.
 
@@ -226,7 +249,7 @@ Le test de performance de `replace()` porte sur 100 éléments. Un test de compa
 
 ## Mesurer la taille du cœur {#bundle-size}
 
-Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **7 989 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
+Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **7 999 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
 
 À la racine du dépôt, lancez `pnpm build`, puis `pnpm size`. Le [script de vérification](../scripts/size.mjs) utilise esbuild pour regrouper et minifier le code au format ESM pour ES2022, puis le compresse avec gzip au niveau 9.
 

@@ -77,6 +77,7 @@ export const enum LinkKey {
 export const enum ReactionKey {
   Dirty = 'd',
   Output = 'o',
+  Unchanged = 'p',
 }
 
 // Bundles share the graph; each root owns its services.

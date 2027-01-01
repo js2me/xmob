@@ -270,8 +270,7 @@ export function array<T = any>(
   let nativePrototype =
     map === nativeMethods.get('map') &&
     isArray(initial) &&
-    (deep || (getPrototypeOf(initial) === prototype && defaultArray(initial))) &&
-    prototype;
+    (deep || (getPrototypeOf(initial) === prototype && defaultArray(initial)));
   const convert = (v: T) => enhance(v, options);
   // A proxy can supply a different constructor during native map. Observe that
   // lookup once. A separate proxy target avoids extra descriptor checks on
@@ -282,8 +281,8 @@ export function array<T = any>(
       ? new Proxy([], {
           has: (_, key) => key in initial,
           get(_, key) {
-            const value = Reflect.get(initial, key);
-            if (key === 'constructor') nativePrototype = nativeSpecies(value) && prototype;
+            const value = initial[key as keyof typeof initial];
+            if (key === 'constructor') nativePrototype = nativeSpecies(value);
             return value;
           },
         })
@@ -292,7 +291,8 @@ export function array<T = any>(
   ) as T[];
   // Array.prototype.length detects inherited indices.
   const direct = () =>
-    nativePrototype === getPrototypeOf(items) &&
+    nativePrototype &&
+    getPrototypeOf(items) === prototype &&
     !prototype.length &&
     Object.isExtensible(items);
 
@@ -369,11 +369,7 @@ export function array<T = any>(
                 (a: unknown, item: T, i: number) => first(a, item, i, result),
                 arg,
               );
-            // Keep separate call sites so V8 can specialize reverse searches.
-            if (key === 'findLastIndex')
-              return value.call(target, (item: T, i: number, _array: T[]) =>
-                first(item, i, result),
-              );
+            // Keep a separate call site so V8 can specialize findLast.
             if (key === 'findLast')
               return value.call(target, (item: T, i: number, _array: T[]) =>
                 first(item, i, result),

@@ -157,7 +157,30 @@ Each reaction records which sources it reads and their versions. Repeated reads 
 
 For a reaction with `d` previous dependencies and `r` reads in the current run, updating its subscriptions takes `O(d + r)` time on average. Each read marks a link. At the end of the run xmob removes unused links in a single pass. This estimate excludes the work of getters and callbacks.
 
+On a standalone write outside an `action` or `transaction`, xmob can check the version of a shared `computed` immediately. The `computed` must be the source’s only direct reader, have multiple subscribers and have been read most recently by an active reaction. If its value stays equal, xmob skips the subscriber traversal. Batched writes keep their usual lazy evaluation.
+
 The 45 cases include 38 core operations and seven application workloads. In the selection test, 1,000 rows each have a computed flag. Only the old and new selections should trigger their subscribers. The scrolling test moves a 20-row window by one row and sums the visible IDs. It does no layout or rendering.
+
+Comparing a shared ID with each row ID can still run all 1,000 getters. To limit the work to the two affected rows, store the selected key in an `observable.map` and read it with `has(id)`.
+
+```ts
+import { autorun, computed, observable } from '@xmob/core';
+
+const selected = observable.map([[0, true]]);
+let checks = 0;
+const stops = Array.from({ length: 1_000 }, (_, id) => {
+  const active = computed(() => {
+    checks++;
+    return selected.has(id);
+  });
+  return autorun(() => active.get());
+});
+
+checks = 0;
+selected.replace([[73, true]]);
+console.log(checks); // 2
+stops.forEach((stop) => stop());
+```
 
 The timer covers the operation named in each row. For example, starting and stopping an `autorun` includes both its first read of ten boxes and disposal. The runner prepares the inputs before timing and checks the result and subscriber counts after each batch. In the `reaction` test, the expression runs on every write and the effect runs on every tenth write.
 
@@ -223,7 +246,7 @@ The array benchmark replaces 100 items. A separate compatibility test checks tha
 
 ## Measure the core bundle {#bundle-size}
 
-All 65 exports of `@xmob/core`, including dependency injection, take **7,989 bytes** after gzip compression. The limit is **8 KB (8,000 bytes)**. This measurement excludes framework adapters.
+All 65 exports of `@xmob/core`, including dependency injection, take **7,999 bytes** after gzip compression. The limit is **8 KB (8,000 bytes)**. This measurement excludes framework adapters.
 
 Run `pnpm build` and then `pnpm size` from the repository root. The [size check](../scripts/size.mjs) bundles and minifies the code as ES2022 ESM with esbuild, then compresses it with gzip at level 9.
 

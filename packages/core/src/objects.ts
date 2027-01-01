@@ -124,7 +124,11 @@ function apply(
   }
   fields ||= administration(target);
   // Only register stores outside DI and nested conversions.
-  if (DEV && !state[GraphKey.Context] && (target === source || options?.name))
+  if (
+    (DEV ? process.env.NODE_ENV !== 'production' : false) &&
+    !state[GraphKey.Context] &&
+    (target === source || options?.name)
+  )
     state.devtools?.store(target, options?.name);
   return target;
 }
