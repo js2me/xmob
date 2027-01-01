@@ -5,7 +5,7 @@ import Examples from '../components/Examples.vue'
 import ReactTables from '../components/ReactTables.vue'
 </script>
 
-## Почему галочки сохраняются после фильтрации? {#file-review}
+## Сохранение выбора при фильтрации {#file-review}
 
 В пул-реквесте пять файлов. Отметьте `src/router.ts` как проверенный и включите фильтр **Только непроверенные**. Строка исчезнет из списка, а имя файла останется в разделе **Отметки в модели**.
 
@@ -39,7 +39,7 @@ import ReactTables from '../components/ReactTables.vue'
 
 <div id="connect-a-microfrontend"></div>
 
-## Какой счётчик сбросится при переподключении? {#connect-a-module}
+## Жизненный цикл модуля {#connect-a-module}
 
 Кнопка **+1** увеличивает счётчик приложения. Второй счётчик работает в отдельном модуле. Он учитывает только нажатия с момента подключения.
 

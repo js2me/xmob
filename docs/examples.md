@@ -5,7 +5,7 @@ import Examples from './components/Examples.vue'
 import ReactTables from './components/ReactTables.vue'
 </script>
 
-## Why do checkmarks survive filtering? {#file-review}
+## Preserving selection when filtering a list {#file-review}
 
 The pull request has five files. Check `src/router.ts` and select **Pending only**. The row disappears, but the filename stays under **Checked files in the model**.
 
@@ -39,7 +39,7 @@ Run `pnpm dev:react` or `pnpm dev:solid` to try this locally. See [component mod
 
 <div id="connect-a-microfrontend"></div>
 
-## Which counter resets when the module reconnects? {#connect-a-module}
+## Module lifecycle {#connect-a-module}
 
 The app counts every click on **+1**. The module counts only clicks since it connected.
 

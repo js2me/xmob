@@ -5,7 +5,7 @@ import Examples from '../components/Examples.vue'
 import ReactTables from '../components/ReactTables.vue'
 </script>
 
-## 絞り込んでもチェックが残るのはなぜか {#file-review}
+## 絞り込み時の選択状態の保持 {#file-review}
 
 プルリクエストにはファイルが 5 件あります。`src/router.ts` にチェックを入れ、**未確認のみ** を押します。行は消えますが、**モデルに記録したファイル** にはファイル名が残ります。
 
@@ -39,7 +39,7 @@ React 版と Solid 版で [JSX](../examples/file-list.tsx) と[モデル](../exa
 
 <div id="connect-a-microfrontend"></div>
 
-## モジュールを再接続するとどちらのカウンターがリセットされるか {#connect-a-module}
+## モジュールのライフサイクル {#connect-a-module}
 
 アプリは **+1** を押した回数をすべて数えます。モジュールは接続後の回数だけを数えます。
 

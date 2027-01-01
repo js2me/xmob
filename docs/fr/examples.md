@@ -5,7 +5,7 @@ import Examples from '../components/Examples.vue'
 import ReactTables from '../components/ReactTables.vue'
 </script>
 
-## Pourquoi les cases restent-elles cochées après le filtrage ? {#file-review}
+## Conservation de la sélection lors du filtrage {#file-review}
 
 La pull request contient cinq fichiers. Cochez `src/router.ts`, puis activez **À vérifier uniquement**. La ligne disparaît, mais le nom du fichier reste visible dans **Fichiers cochés dans le modèle**.
 
@@ -39,7 +39,7 @@ Lancez `pnpm dev:react` ou `pnpm dev:solid` en local. Le guide des [modèles de 
 
 <div id="connect-a-microfrontend"></div>
 
-## Quel compteur repart de zéro à la reconnexion ? {#connect-a-module}
+## Cycle de vie d’un module {#connect-a-module}
 
 L’application compte tous les clics sur **+1**. Le module ne compte que les clics depuis sa connexion.
 

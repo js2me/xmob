@@ -5,7 +5,7 @@ import Examples from '../components/Examples.vue'
 import ReactTables from '../components/ReactTables.vue'
 </script>
 
-## Чому позначки зберігаються після фільтрації? {#file-review}
+## Збереження вибору під час фільтрації {#file-review}
 
 У пул-реквесті п’ять файлів. Позначте `src/router.ts` як перевірений та ввімкніть фільтр **Лише неперевірені**. Рядок зникне зі списку, а назва файлу залишиться в розділі **Позначки в моделі**.
 
@@ -39,7 +39,7 @@ import ReactTables from '../components/ReactTables.vue'
 
 <div id="connect-a-microfrontend"></div>
 
-## Який лічильник обнулиться після повторного підключення? {#connect-a-module}
+## Життєвий цикл модуля {#connect-a-module}
 
 Кнопка **+1** збільшує лічильник застосунку. Другий лічильник працює в окремому модулі й рахує лише натискання з моменту підключення.
 
