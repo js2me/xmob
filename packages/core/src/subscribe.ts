@@ -1,4 +1,4 @@
-import { AtomKey, GraphKey, fail, state } from './shared.js';
+import { AtomKey, GraphKey, ReactionKey, fail, state } from './shared.js';
 import {
   AtomKind,
   atomKind,
@@ -80,11 +80,32 @@ export function subscribe<T>(
 
   // Reserve the position before the initial read. A hook or listener may
   // subscribe again, write to the same box, or throw during initialization.
-  const joining = !!state[GraphKey.Batch];
+  let joining = !!state[GraphKey.Batch];
   listeners.set(stop, () => {});
   try {
     transaction(() => {
-      const value = listeners.size === 1 ? listeners.tracker.track(get)! : untracked(get);
+      let value: T;
+      if (listeners.size > 1) value = untracked(get);
+      else {
+        const tracker = listeners.tracker;
+        try {
+          value = tracker.track(get)!;
+        } finally {
+          // A first-observation hook can subscribe before the edge exists.
+          // Recheck these listeners at commit, even if the hook threw.
+          if (listeners.size > 1) {
+            if (!source[AtomKey.Live]) {
+              // The nested subscription succeeded. Finish activation without
+              // invoking the failed hook twice. It may stop before commit.
+              source[AtomKey.Live] = true;
+              state[GraphKey.Batch]!.push(source);
+              source[AtomKey.Refresh]?.(true);
+            }
+            joining = tracker[ReactionKey.Dirty] = tracker.stale = true;
+            state[GraphKey.Queue].push(tracker);
+          }
+        }
+      }
       const initial = source.version;
       untracked(() => listener(value));
       // Only a subscriber joining an open batch can encounter the same

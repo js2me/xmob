@@ -66,7 +66,7 @@ Utilisez [`reaction`](reaction.md) pour comparer une valeur avant d’exécuter 
 
 ## Suivre une seule box ou valeur calculée {#subscribe}
 
-Utilisez `subscribe(source, listener)` si la source est connue à l’avance. La fonction reçoit immédiatement la valeur courante, même dans une transaction. Les écritures suivantes dans cette transaction déclenchent au plus un appel à la fin. Dans cet exemple, la console affiche `false`, puis `true`. La valeur 2 conserve la même parité.
+Utilisez `subscribe(source, listener)` si la source est connue à l’avance. La fonction reçoit immédiatement la valeur courante, même dans une transaction. Les écritures qui précèdent la notification sont regroupées en une seule mise à jour en fin de transaction. Si une fonction abonnée écrit à nouveau, une autre notification peut avoir lieu avant le retour de `runInAction`. Dans cet exemple, la console affiche `false`, puis `true`. La valeur 2 conserve la même parité.
 
 ```ts
 import { computed, observable, runInAction } from '@xmob/core';

@@ -262,6 +262,67 @@ test('observation hooks can supply a first value and release the last listener',
   expect(seen).toEqual([5, 5]);
 });
 
+test.each([false, true])(
+  'subscriptions made inside a first observation hook survive it (throws %s)',
+  (fail) => {
+    for (const derived of [false, true]) {
+      const n = observable.box(0);
+      const source = derived ? computed(() => n.get()) : n;
+      const nested: number[] = [];
+      const outer: number[] = [];
+      const released = vi.fn();
+      onBecomeUnobserved(source, released);
+      let stopNested!: IReactionDisposer;
+      const observe = vi.fn(() => {
+        stopNested = subscribe(source, (value) => nested.push(value));
+        n.set(1);
+        if (fail) throw Error('observation failed');
+      });
+      onBecomeObserved(source, observe);
+      const start = () => subscribe(source, (value) => outer.push(value));
+      let stopOuter: IReactionDisposer | undefined;
+      try {
+        if (fail) expect(start).toThrow('observation failed');
+        else stopOuter = start();
+        expect(observe).toHaveBeenCalledOnce();
+        n.set(2);
+        expect(nested).toEqual([0, 1, 2]);
+        expect(outer).toEqual(fail ? [] : [1, 2]);
+        expect(released).not.toHaveBeenCalled();
+      } finally {
+        stopNested();
+        stopOuter?.();
+      }
+      expect(released).toHaveBeenCalledOnce();
+    }
+  },
+);
+
+test('a nested listener can stop before a failed observation finishes its batch', () => {
+  const input = observable.box(1);
+  const source = computed(() => input.get());
+  const released = vi.fn();
+  const stopped = vi.fn();
+  onBecomeUnobserved(input, released);
+  onBecomeUnobserved(source, stopped);
+  let stop!: IReactionDisposer;
+  const off = onBecomeObserved(source, () => {
+    stop = subscribe(source, () => {});
+    throw Error('failed hook');
+  });
+  runInAction(() => {
+    expect(() => subscribe(source, () => {})).toThrow('failed hook');
+    off();
+    stop();
+  });
+  expect(released).toHaveBeenCalledOnce();
+  expect(stopped).toHaveBeenCalledOnce();
+  const seen: number[] = [];
+  onTestFinished(subscribe(source, (value) => seen.push(value)));
+  input.set(2);
+  expect(seen).toEqual([1, 2]);
+});
+
 test('an initial write runs after the initial callback and respects box equality', () => {
   const n = observable.box(0);
   const log: string[] = [];

@@ -23,7 +23,7 @@ runInAction(() => {
 stop();
 ```
 
-For a fixed source, import [`subscribe`](https://js2me.github.io/xmob/api/autorun.html#subscribe) from `@xmob/core/subscribe`. Pass an observable box or computed value and a listener. The listener immediately receives the current value. Subsequent updates share one read across listeners. Call the returned disposer to stop.
+For a fixed source, import [`subscribe`](https://js2me.github.io/xmob/api/autorun.html#subscribe) from `@xmob/core/subscribe`. Pass an observable box or computed value and a listener. The listener immediately receives the current value. Subsequent updates share one read across listeners. Call the returned disposer to stop, or register it with `injector.onDestroy(stop)`. The injector does not stop this subscription automatically.
 
 ## Command line
 
@@ -121,7 +121,7 @@ await ready;
 stop();
 ```
 
-Use `autorun(({ onCleanup }) => { ... })` to release resources before each rerun and on disposal. The third argument of a `reaction` effect offers the same `onCleanup` method. Subscriptions created in a model or service stop with their injector. Use `injector.run(() => autorun(...))` to choose an owner or `{ manualCleanup: true }` to manage disposal yourself.
+Use `autorun(({ onCleanup }) => { ... })` to release resources before each rerun and on disposal. The third argument of a `reaction` effect offers the same `onCleanup` method. By default, `autorun`, `reaction` and `when` created in a model or service stop with their injector. Use `injector.run(() => autorun(...))` to choose an owner or `{ manualCleanup: true }` to manage disposal yourself.
 
 `autorun` and `reaction` return disposers and accept `signal`, `delay`, `scheduler` and `onError`.
 

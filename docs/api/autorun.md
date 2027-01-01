@@ -68,7 +68,7 @@ Use [`reaction`](reaction.md) when you want to compare a selected value before r
 
 ## Subscribe to one box or computed value {#subscribe}
 
-Use `subscribe(source, listener)` when the source is fixed. It calls the listener immediately with the current value, even inside a transaction. Subsequent writes in the same transaction produce at most one update at the end. The example logs `false` and then `true`. Setting the count to 2 leaves the computed value unchanged.
+Use `subscribe(source, listener)` when the source is fixed. It calls the listener immediately with the current value, even inside a transaction. Writes before delivery are combined into one update at the end of the transaction. If a listener writes again, another update can run before `runInAction` returns. The example logs `false` and then `true`. Setting the count to 2 leaves the computed value unchanged.
 
 ```ts
 import { computed, observable, runInAction } from '@xmob/core';

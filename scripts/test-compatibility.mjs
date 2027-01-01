@@ -74,8 +74,9 @@ try {
       import assert from 'node:assert/strict';
       import { readFileSync } from 'node:fs';
       import * as core from '@xmob/core';
+      import * as di from '@xmob/core/di';
       import { signal } from '@xmob/core/internal';
-      import { observable } from '@xmob/core/mobx';
+      import * as mobx from '@xmob/core/mobx';
       import { subscribe } from '@xmob/core/subscribe';
       import { infiniteQuery, query } from '@xmob/queries';
       import { Endpoint, HttpClient } from '@xmob/queries-api';
@@ -85,8 +86,12 @@ try {
       import { renderComponent } from '@xmob/solid/runtime';
       import { createComponent } from 'solid-js';
       import { renderToString } from 'solid-js/web';
-      assert.equal(observable, core.observable);
-      const shared = observable.box(0);
+      const common = Object.keys(core).filter((key) => !(key in di));
+      assert.deepEqual(Object.keys(mobx), [
+        ...common, '$mobx', '_getGlobalState', '_isComputingDerivation',
+      ].sort());
+      for (const key of common) assert.equal(mobx[key], core[key], key);
+      const shared = mobx.observable.box(0);
       const values = [];
       const stop = subscribe(shared, (value) => values.push(value));
       shared.set(1);

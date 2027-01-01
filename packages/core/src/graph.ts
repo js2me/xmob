@@ -227,8 +227,8 @@ export const enum AtomKind {
 }
 
 export class Atom implements IAtom {
-  [AtomKey.Readers]?: Map<Reaction, Link>;
-  [AtomKey.Cursor]?: Link;
+  declare [AtomKey.Readers]?: Map<Reaction, Link>;
+  declare [AtomKey.Cursor]?: Link;
   declare [AtomKey.Listeners]?: { [AtomKey.Notify]: Lambda };
   declare readonly [atomKind]: AtomKind;
   constructor(kind = AtomKind.Atom) {
@@ -240,8 +240,8 @@ export class Atom implements IAtom {
   declare [AtomKey.Observed]?: Set<Lambda>;
   declare [AtomKey.Unobserved]?: Set<Lambda>;
   // Temporary links invalidate caches but do not start external resources.
-  [AtomKey.Live]?: boolean;
-  [AtomKey.Refresh]?: (observe?: boolean) => unknown;
+  declare [AtomKey.Live]?: boolean;
+  declare [AtomKey.Refresh]?: (observe?: boolean) => unknown;
   declare [AtomKey.Release]?: Lambda;
 
   [AtomKey.Read]() {
@@ -300,30 +300,32 @@ export class Atom implements IAtom {
     return !!this[AtomKey.Live];
   }
 
-  [AtomKey.Notify](isolated?: boolean): void {
-    if (state[GraphKey.Batch]) {
-      this[AtomKey.Readers]?.forEach((link, r) => {
-        if (link[LinkKey.Version] >= 0) {
-          // A published computed version is as decisive as a direct write.
-          // During tracking the last read still decides which version was seen.
-          if (link[LinkKey.Version] !== this.version) r[ReactionKey.Dirty] ??= true;
-          // An early refresh can attach a reader that already saw this version.
-          else if (isolated) return;
-          if (!r.stale) {
-            r.stale = true;
-            if (r[ReactionKey.Output]) {
-              // Fall back to normal propagation for trackers from older bundles.
-              if (!(isolated && r[ReactionKey.Unchanged]?.(r[ReactionKey.Output])))
-                r[ReactionKey.Output][AtomKey.Notify]();
-            } else state[GraphKey.Queue].push(r);
+  [AtomKey.Notify](): void {
+    // A standalone write with one reader has no sibling paths to invalidate.
+    // Nested notifications and actions always use lazy propagation.
+    const isolated = !state[GraphKey.Batch] && this[AtomKey.Readers]!.size < 2;
+    transaction(() => {
+      if (this[AtomKey.Readers]) {
+        for (const link of this[AtomKey.Readers].values()) {
+          const r = link[LinkKey.Target];
+          if (link[LinkKey.Version] >= 0) {
+            // A published computed version is as decisive as a direct write.
+            // During tracking the last read still decides which version was seen.
+            if (link[LinkKey.Version] !== this.version) r[ReactionKey.Dirty] ??= true;
+            if (!r.stale) {
+              r.stale = true;
+              if (r[ReactionKey.Output]) {
+                // Fall back to normal propagation for trackers from older bundles.
+                if (!(isolated && r[ReactionKey.Unchanged]?.(r[ReactionKey.Output])))
+                  r[ReactionKey.Output][AtomKey.Notify]();
+              } else state[GraphKey.Queue].push(r);
+            }
           }
+          // An early refresh can attach new readers during live Map iteration.
+          if (isolated) return;
         }
-      });
-    } else {
-      // A standalone write with one direct reader has no sibling paths to
-      // invalidate before pulling the shared computed. Keep batches lazy.
-      transaction(() => this[AtomKey.Notify](this[AtomKey.Readers]!.size < 2));
-    }
+      }
+    });
   }
 
   reportChanged() {

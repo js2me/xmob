@@ -289,22 +289,22 @@ Run `pnpm bench` to compare production builds of xmob, MobX 6 and MobX 7 in Node
 
 | Entry                                                           | Minified bytes | Gzip bytes |
 | --------------------------------------------------------------- | -------------: | ---------: |
-| All 65 `@xmob/core` exports including DI, before UI binding     |         20,949 |      7,999 |
-| All 61 `@xmob/core/mobx` exports and `subscribe`                |         18,032 |      6,954 |
-| All 65 `@xmob/core` exports and `subscribe`                     |         21,724 |      8,306 |
-| `observable`, `computed` and `subscribe`                        |         12,429 |      4,918 |
+| All 65 `@xmob/core` exports including DI, before UI binding     |         20,960 |      7,999 |
+| All 61 `@xmob/core/mobx` exports and `subscribe`                |         18,155 |      7,005 |
+| All 65 `@xmob/core` exports and `subscribe`                     |         21,847 |      8,357 |
+| `observable`, `computed` and `subscribe`                        |         12,552 |      4,968 |
 | `autorun` alone with scope support                              |          2,780 |      1,404 |
-| `makeAutoObservable` and `autorun`                              |         11,250 |      4,578 |
-| [GitHome](https://github.com/js2me/githome) direct core imports |         13,430 |      5,352 |
+| `makeAutoObservable` and `autorun`                              |         11,261 |      4,576 |
+| [GitHome](https://github.com/js2me/githome) direct core imports |         13,441 |      5,353 |
 | DI exports alone                                                |          4,450 |      2,003 |
-| Scoped model including DI                                       |          6,291 |      2,776 |
-| React runtime with tracking, model and child DI                 |         11,107 |      4,712 |
-| Solid runtime with tracking, model and child DI                 |         10,781 |      4,512 |
-| React class model with `makeAutoObservable` and `inject`        |         16,872 |      6,732 |
-| Solid class model with `makeAutoObservable` and `inject`        |         16,629 |      6,545 |
-| React class model including fetch and timers                    |         17,285 |      6,898 |
-| Solid class model including fetch and timers                    |         17,042 |      6,713 |
-| React class model with fetch, timers and child DI               |         17,848 |      7,103 |
-| Solid class model with fetch, timers and child DI               |         17,527 |      6,900 |
+| Scoped model including DI                                       |          6,302 |      2,771 |
+| React runtime with tracking, model and child DI                 |         11,118 |      4,710 |
+| Solid runtime with tracking, model and child DI                 |         10,792 |      4,513 |
+| React class model with `makeAutoObservable` and `inject`        |         16,883 |      6,731 |
+| Solid class model with `makeAutoObservable` and `inject`        |         16,640 |      6,545 |
+| React class model including fetch and timers                    |         17,296 |      6,896 |
+| Solid class model including fetch and timers                    |         17,053 |      6,713 |
+| React class model with fetch, timers and child DI               |         17,859 |      7,101 |
+| Solid class model with fetch, timers and child DI               |         17,538 |      6,901 |
 
 Each row measures a separate import. The optional `@xmob/core/subscribe` entry shares the graph with core. The 8,000-byte check also covers all MobX compatibility exports together with `subscribe`. React, Solid, the build plugin, declarations and any decorator helpers generated for application code are outside these measurements.
