@@ -46,6 +46,7 @@ export const enum GraphKey {
   Batch = 't',
   Queue = 'q',
   LastWrite = 'w',
+  Checking = 'c',
 }
 export const enum AnnotationKey {
   Wrap = 'f',
@@ -91,6 +92,7 @@ export interface Graph {
   enforceActions?: 'never' | 'always' | 'observed';
   [GraphKey.Queue]: Reaction[];
   [GraphKey.LastWrite]?: Atom;
+  [GraphKey.Checking]?: Atom;
 }
 
 export const hasOwn = Object.hasOwn;

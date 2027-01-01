@@ -175,6 +175,93 @@ test('a shared computed preserves subscription order when a reader disposes a si
   }
 });
 
+test('a write from an observation hook cannot move a later reader ahead of its sibling', () => {
+  const input = observable.box(0);
+  const extra = observable.box(0);
+  const resource = createAtom('resource', () => extra.set(1));
+  const shared = computed(() => {
+    const value = input.get();
+    if (value) resource.reportObserved();
+    return value;
+  });
+  const log: string[] = [];
+  onTestFinished(
+    autorun(() => {
+      if (shared.get()) {
+        log.push('first');
+        stopSecond();
+      }
+    }),
+  );
+  const stopSecond = autorun(() => {
+    const value = shared.get();
+    extra.get();
+    if (value) log.push('second');
+  });
+  onTestFinished(stopSecond);
+
+  input.set(1);
+  expect(extra.get()).toBe(1);
+  expect(log).toEqual(['first']);
+});
+
+test('an observation hook starts new reactions after the existing subscribers', () => {
+  const input = observable.box(0);
+  const log: string[] = [];
+  const resource = createAtom('resource', () => {
+    onTestFinished(autorun(() => log.push('new')));
+  });
+  const shared = computed(() => {
+    const value = input.get();
+    if (value) resource.reportObserved();
+    return value;
+  });
+  for (const name of ['first', 'second'])
+    onTestFinished(autorun(() => shared.get() && log.push(name)));
+
+  input.set(1);
+  expect(log).toEqual(['first', 'second', 'new']);
+  input.set(2);
+  expect(log.slice(3)).toEqual(['first', 'second']);
+});
+
+test('one reaction can deliver a shared value without tracking listener reads', () => {
+  const left = observable.box(0);
+  const right = observable.box(1);
+  const useLeft = observable.box(true);
+  const read = vi.fn(() => (useLeft.get() ? left : right).get());
+  const values = new Array<number>(1000);
+  const listeners = new Set(
+    Array.from({ length: values.length }, (_, id) => (value: number) => {
+      right.get();
+      values[id] = value;
+    }),
+  );
+  using stop = reaction(
+    read,
+    (value) => {
+      for (const listener of listeners) listener(value);
+    },
+    { fireImmediately: true },
+  );
+  expect(values).toEqual(Array(1000).fill(0));
+  right.set(2);
+  expect(read).toHaveBeenCalledOnce();
+  useLeft.set(false);
+  expect(values).toEqual(Array(1000).fill(2));
+  listeners.delete(listeners.values().next().value!);
+  runInAction(() => {
+    left.set(3);
+    right.set(4);
+    right.set(5);
+  });
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(values).toEqual([2, ...Array(999).fill(5)]);
+  stop();
+  right.set(6);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
 test('reading a shared value mid-batch cannot swallow a published version', () => {
   const n = observable.box(0);
   const odd = computed(() => Boolean(n.get() % 2));

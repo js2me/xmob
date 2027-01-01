@@ -1,4 +1,12 @@
-import { DEV, errorUrl, isFunction, GraphKey, ReactionKey, ScopeKey } from './shared.js';
+import {
+  AtomKey,
+  DEV,
+  errorUrl,
+  isFunction,
+  GraphKey,
+  ReactionKey,
+  ScopeKey,
+} from './shared.js';
 import {
   type IEqualsComparer,
   type IReactionDisposer,
@@ -136,6 +144,7 @@ function watch(
     signal?.addEventListener('abort', abort);
     timer = manageWait?.(fail);
     tracker[ReactionKey.Dirty] = tracker.stale = true;
+    state[GraphKey.Checking]?.[AtomKey.Notify]();
     transaction(() => state[GraphKey.Queue].push(tracker));
   }
   // Before commit, the owner must be able to settle pending when() without an abort listener.

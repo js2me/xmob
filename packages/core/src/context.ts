@@ -11,9 +11,9 @@ export type Lookup = <T>(
 ) => T | null;
 export const getCurrentInjector = () => state[GraphKey.Context];
 
-export function assertAlive(owner?: Injector) {
+export const assertAlive = (owner?: Injector) => {
   if (owner?.destroyed) fail(7);
-}
+};
 
 export type Resources = Array<(() => void) | Injector>;
 export function disposeAll(resources: Resources) {

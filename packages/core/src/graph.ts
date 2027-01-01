@@ -64,24 +64,25 @@ function withObserver<T>(
 
 // Only the outer transaction owns cleanup, including reads from other bundles.
 const pending: Atom[] = [];
-export function transaction<T>(fn: () => T, context?: unknown): T {
+export const transaction = <T>(fn: () => T, context?: unknown): T => {
   if (state[GraphKey.Batch]) return fn.call(context);
   state[GraphKey.Batch] = pending;
   try {
     return fn.call(context);
   } finally {
+    // A standalone check may have skipped notification altogether.
+    state[GraphKey.Checking] = undefined;
     finish();
   }
-}
+};
 
 /**
  * @internal Share computed results during one static render or model preparation.
  * No commit will replay these reads, so skip both subscriptions and snapshots.
  * [**documentation**](https://js2me.github.io/xmob/api/create-model.html#parameters)
  */
-export function renderStatic<T>(render: () => T): T {
-  return transaction(() => withObserver(render, undefined, true));
-}
+export const renderStatic = <T>(render: () => T): T =>
+  transaction(() => withObserver(render, undefined, true));
 
 export function equals<T>(a: T, b: T, compare?: IEqualsComparer<T>) {
   return compare ? untracked(() => compare(a, b)) : Object.is(a, b);
@@ -155,7 +156,9 @@ export class Reaction implements IReactionPublic {
       reader &&
       !reader.stale &&
       !reader[ReactionKey.Output] &&
-      output.version === refresh(output)
+      // An observation hook can write or start another reaction during refresh.
+      // Give the existing subscribers their place in the queue first.
+      output.version === refresh((state[GraphKey.Checking] = output))
     );
   }
 
@@ -194,9 +197,8 @@ export class Reaction implements IReactionPublic {
     let count = 0;
     for (const link of edges) {
       const atom = link[LinkKey.Source];
-      const readers = atom[AtomKey.Readers]!;
       if (clear || link[LinkKey.Seen] < 0) {
-        if (readers.size > 1) readers.delete(this);
+        if (atom[AtomKey.Readers]!.size > 1) atom[AtomKey.Readers]!.delete(this);
         else {
           atom[AtomKey.Readers] = undefined;
           state[GraphKey.Batch]!.push(atom);
@@ -205,9 +207,9 @@ export class Reaction implements IReactionPublic {
       } else {
         // Nested readers commit first, even if the outer read started earlier.
         // Subscribers run in commit order and may dispose one another.
-        if (link[LinkKey.Version] < 0 && readers.size > 1) {
-          readers.delete(this);
-          readers.set(this, link);
+        if (link[LinkKey.Version] < 0 && atom[AtomKey.Readers]!.size > 1) {
+          atom[AtomKey.Readers]!.delete(this);
+          atom[AtomKey.Readers]!.set(this, link);
         }
         link[LinkKey.Version] = link[LinkKey.Seen];
         link[LinkKey.Seen] = -1;
@@ -258,7 +260,8 @@ export class Atom implements IAtom {
   // Temporary links invalidate caches but do not start external resources.
   [AtomKey.Live]?: boolean;
   [AtomKey.Refresh]?: (observe?: boolean) => unknown;
-  declare [AtomKey.Release]?: Lambda;
+  // Reserve this slot so installing computed cleanup keeps the same shape as a box.
+  [AtomKey.Release]?: Lambda;
 
   [AtomKey.Read](reader = state[GraphKey.Active]) {
     if (reader) {
@@ -316,13 +319,13 @@ export class Atom implements IAtom {
   }
 
   [AtomKey.Notify](isolated?: boolean): void {
+    state[GraphKey.Checking] = undefined;
     // Only a standalone write can refresh its sole direct reader early.
     // All nested notifications stay in the same transaction.
     if (!state[GraphKey.Batch])
       return transaction(() => this[AtomKey.Notify](this[AtomKey.Readers]!.size === 1));
     if (this[AtomKey.Readers]) {
-      for (const link of this[AtomKey.Readers].values()) {
-        const r = link[LinkKey.Target];
+      for (const [r, link] of this[AtomKey.Readers]) {
         if (link[LinkKey.Version] >= 0) {
           // A published computed version is as decisive as a direct write.
           // During tracking the last read still decides which version was seen.
@@ -363,6 +366,7 @@ export class Atom implements IAtom {
     // Check readers first. The production inspector uses a LastWrite read
     // to detect repeated writes to observed sources.
     if (this[AtomKey.Readers] && state[GraphKey.LastWrite] !== this) {
+      state[GraphKey.Checking]?.[AtomKey.Notify]();
       state[GraphKey.LastWrite] = this;
       this[AtomKey.Notify]();
     }

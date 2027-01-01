@@ -160,7 +160,7 @@ Chaque réaction enregistre les sources qu’elle lit et leurs versions. Lire un
 
 Pour une réaction qui avait `d` dépendances et effectue `r` lectures, la mise à jour des abonnements prend en moyenne un temps `O(d + r)`. Chaque lecture marque un lien. À la fin de l’exécution, xmob supprime les liens inutilisés en un seul passage. Cette estimation exclut le travail des getters et des fonctions de rappel.
 
-Lors d’une écriture isolée en dehors d’une `action` ou d’une `transaction`, xmob peut vérifier immédiatement la version d’un `computed` partagé. Ce `computed` doit être le seul à lire directement la source, et son lecteur en cache doit être une réaction active. Un seul abonné suffit. Si le résultat reste identique, xmob évite de parcourir les abonnés. L’évaluation reste différée pour les écritures groupées.
+Lors d’une écriture isolée en dehors d’une `action` ou d’une `transaction`, xmob peut vérifier immédiatement la version d’un `computed` partagé. Ce `computed` doit être le seul à lire directement la source, et son lecteur en cache doit être une réaction active. Un seul abonné suffit. Si le résultat reste identique, xmob évite de parcourir les abonnés. L’évaluation reste différée pour les écritures groupées. Si un getter ou un hook planifie une autre réaction pendant cette vérification, xmob place d’abord les abonnés existants dans la file.
 
 Les 45 scénarios couvrent 38 opérations du cœur de la bibliothèque et sept tâches applicatives. Dans le test de sélection, chacune des 1 000 lignes possède un indicateur de sélection calculé. Seuls les abonnés de l’ancienne et de la nouvelle ligne sélectionnée doivent réagir. Le test de défilement décale une fenêtre de 20 lignes d’une ligne et additionne les identifiants visibles, sans calcul de mise en page ni rendu.
 
@@ -183,6 +183,32 @@ checks = 0;
 selected.replace([[73, true]]);
 console.log(checks); // 2
 stops.forEach((stop) => stop());
+```
+
+Si plusieurs fonctions ont besoin de la même valeur, une seule `reaction` peut la lire une fois par mise à jour et la transmettre à tout le groupe. Seule la première fonction suit les dépendances. Utilisez des réactions distinctes pour gérer séparément les dépendances, le nettoyage ou les erreurs. Une exception interrompt la boucle.
+
+```ts
+import { observable, reaction } from '@xmob/core';
+
+const price = observable.box(10);
+const labels = new Array<number>(1_000);
+const listeners = new Set(
+  Array.from({ length: labels.length }, (_, id) => (value: number) => {
+    labels[id] = value;
+  }),
+);
+
+const stop = reaction(
+  () => price.get(),
+  (value) => {
+    for (const listener of listeners) listener(value);
+  },
+  { fireImmediately: true },
+);
+
+price.set(12);
+console.log(labels[999]); // 12
+stop();
 ```
 
 Le script chronomètre l’opération indiquée sur chaque ligne du tableau. Par exemple, le démarrage et l’arrêt d’un `autorun` comprennent la première lecture de dix boîtes et la désinscription. Le script prépare les données à l’avance, puis vérifie le résultat et le nombre d’exécutions des abonnés après chaque série. Dans le test de `reaction`, l’expression est évaluée à chaque écriture et l’effet s’exécute une fois toutes les dix écritures.
@@ -249,7 +275,7 @@ Le test de performance de `replace()` porte sur 100 éléments. Un test de compa
 
 ## Mesurer la taille du cœur {#bundle-size}
 
-Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **7 997 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
+Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **7 999 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
 
 À la racine du dépôt, lancez `pnpm build`, puis `pnpm size`. Le [script de vérification](../scripts/size.mjs) utilise esbuild pour regrouper et minifier le code au format ESM pour ES2022, puis le compresse avec gzip au niveau 9.
 
