@@ -162,7 +162,9 @@ test('Trace Explorer captures best-effort call stacks from older development reg
   await expect.poll(() => side.exists('.trace-summary')).toBe(true);
   await side.click('.trace-summary');
   await expect.poll(() => side.exists('.trace-stack')).toBe(true);
-  await expect.poll(() => side.text('.trace-source-note')).toContain('cannot switch DevTools');
+  await expect.poll(() => side.exists('.trace-help')).toBe(true);
+  await side.click('.trace-help summary');
+  await expect.poll(() => side.text('.trace-help-popover')).toContain('newer @xmob/core');
   expect(await side.run("document.querySelector('.trace-capture input').disabled")).toBe(true);
 });
 

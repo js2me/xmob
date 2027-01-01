@@ -11,6 +11,7 @@ import {
   Copy,
   Cpu,
   GitFork,
+  Info,
   List,
   Pin,
   PinOff,
@@ -631,6 +632,20 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
           />
           Capture arguments
         </label>
+        {snapshot.connected && !snapshot.captureValuesAvailable && (
+          <details className="trace-help">
+            <summary
+              title="Why are argument previews unavailable?"
+              aria-label="Capture requirements"
+            >
+              <Info size={14} />
+            </summary>
+            <div className="trace-help-popover">
+              Argument previews need a newer @xmob/core development runtime. Source frames can
+              still be captured best-effort by the extension.
+            </div>
+          </details>
+        )}
         <IconButton icon={Trash2} label="Clear events" onClick={data.clearEvents} />
       </div>
       <div className="trace-intro">
@@ -643,12 +658,6 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
         <small className="graph-note">
           Production graph trace: event labels and grouping are best-effort; queued reactions
           may not run.
-        </small>
-      )}
-      {snapshot.connected && !snapshot.captureValuesAvailable && (
-        <small className="trace-capture-note">
-          Action argument previews require a newer @xmob/core runtime. Available source frames
-          are captured best-effort by the extension.
         </small>
       )}
       {!snapshot.connected && (

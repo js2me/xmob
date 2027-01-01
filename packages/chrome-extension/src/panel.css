@@ -821,6 +821,43 @@ h1 {
 .trace-capture input {
   accent-color: var(--brand);
 }
+.trace-help {
+  position: relative;
+  flex: none;
+}
+.trace-help summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  color: var(--subtle);
+  cursor: pointer;
+  list-style: none;
+}
+.trace-help summary::-webkit-details-marker {
+  display: none;
+}
+.trace-help summary:hover,
+.trace-help summary:focus-visible {
+  background: var(--hover);
+  color: var(--brand);
+}
+.trace-help-popover {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 5px);
+  right: 0;
+  width: min(270px, 82vw);
+  padding: 9px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 11px;
+}
 .trace-capture-note {
   padding: 0 10px 7px;
   color: var(--subtle);
