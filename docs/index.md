@@ -3,7 +3,7 @@ layout: home
 hero:
   name: xmob
   text: Reactive state management
-  tagline: Define your model in TypeScript. When a field changes, xmob updates the parts of the UI that depend on it.
+  tagline: Define your model in TypeScript. When a field changes, xmob updates the parts of the UI that depend on it. The full core is under 8 KB gzipped.
   image:
     src: /logo.png
     alt: xmob

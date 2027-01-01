@@ -13,4 +13,4 @@ An uncaught synchronous error in an `autorun` callback now goes to `console.erro
 
 The shared graph uses protocol 5. Upgrade core and the UI adapters together. Rebuild and deploy independently bundled modules together if they share observables or injectors.
 
-Raise the gzip budget for all core exports from 7,527 to 8,000 bytes. The class store budget rises from 4,352 to 4,608 bytes and the React class model with timers and child injection from 6,912 to 7,168 bytes. Other budgets stay unchanged.
+Raise the gzip budget for all core exports from 7,527 bytes to 8 KB (8,000 bytes). The full core measures 7,994 bytes after gzip compression. The class store budget rises from 4,352 to 4,608 bytes and the React class model with timers and child injection from 6,912 to 7,168 bytes. Other budgets stay unchanged.

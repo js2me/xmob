@@ -221,6 +221,12 @@ A second run on the same build confirmed all 45 results in both environments. Fo
 
 The array benchmark replaces 100 items. A separate compatibility test checks that `replace()` accepts 150,000 items and returns the previous values.
 
+## Measure the core bundle {#bundle-size}
+
+All 65 exports of `@xmob/core`, including dependency injection, take **7,994 bytes** after gzip compression. The limit is **8 KB (8,000 bytes)**. This measurement excludes framework adapters.
+
+Run `pnpm build` and then `pnpm size` from the repository root. The [size check](../scripts/size.mjs) bundles and minifies the code as ES2022 ESM with esbuild, then compresses it with gzip at level 9.
+
 ## Check your changes locally {#check-the-repository}
 
 `pnpm check` builds the packages, checks types and formatting, runs the tests and checks gzip size limits. `pnpm docs:build` checks the example types and builds the site with the embedded apps. It also compares the pages, sections, links and examples across languages. Run `pnpm docs:serve` to preview it at `/xmob/`.

@@ -224,6 +224,12 @@ Lors d’une seconde exécution avec la même compilation, xmob a de nouveau obt
 
 Le test de performance de `replace()` porte sur 100 éléments. Un test de compatibilité distinct vérifie que la méthode accepte 150 000 éléments et renvoie les valeurs précédentes.
 
+## Mesurer la taille du cœur {#bundle-size}
+
+Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **7 994 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
+
+À la racine du dépôt, lancez `pnpm build`, puis `pnpm size`. Le [script de vérification](../scripts/size.mjs) utilise esbuild pour regrouper et minifier le code au format ESM pour ES2022, puis le compresse avec gzip au niveau 9.
+
 ## Vérifier vos modifications en local {#check-the-repository}
 
 `pnpm check` compile les paquets, vérifie les types et le formatage, exécute les tests et contrôle les limites de taille gzip. `pnpm docs:build` vérifie les types des exemples et construit ce site avec les applications intégrées. La commande compare aussi les pages, les sections, les liens et les exemples dans toutes les langues. Lancez `pnpm docs:serve` pour le prévisualiser sous `/xmob/fr/`.

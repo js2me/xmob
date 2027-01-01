@@ -8,6 +8,8 @@ For [React](#react) or [Solid](#solid), jump to the Vite setup for your framewor
 npm install @xmob/core
 ```
 
+The full core, including dependency injection, is [under 8 KB gzipped](testing.md#bundle-size). Framework adapters are measured separately.
+
 ## Set up React or Solid with Vite {#add-xmob-to-an-existing-app}
 
 Install the packages for your framework. In `vite.config.ts`, put `xmob()` before your existing React or Solid plugin. xmob uses that plugin to work out which adapter to load.

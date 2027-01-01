@@ -1,6 +1,6 @@
 # @xmob/core
 
-`@xmob/core` is a **drop-in replacement for MobX** in apps that use the [supported APIs](https://js2me.github.io/xmob/migration.html#compatibility-boundary). It has no runtime dependencies. Use ESM and an ES2022 runtime.
+`@xmob/core` is a **drop-in replacement for MobX** in apps that use the [supported APIs](https://js2me.github.io/xmob/migration.html#compatibility-boundary). The full core, including dependency injection, is **[under 8 KB gzipped](https://js2me.github.io/xmob/testing.html#bundle-size)** and has no runtime dependencies. Use ESM and an ES2022 runtime.
 
 ```sh
 npm install @xmob/core
@@ -121,7 +121,11 @@ stop();
 
 Use `autorun(({ onCleanup }) => { ... })` to release resources before each rerun and on disposal. The third argument of a `reaction` effect offers the same `onCleanup` method. Subscriptions created in a model or service stop with their injector. Use `injector.run(() => autorun(...))` to choose an owner or `{ manualCleanup: true }` to manage disposal yourself.
 
-`autorun` and `reaction` return disposers and accept `signal`, `delay`, `scheduler` and `onError`. An unhandled reaction error stops that subscription. The queue runs other pending reactions before propagating the first failure. `when` also accepts an effect and returns a disposer, or returns a cancellable promise in the predicate-only form.
+`autorun` and `reaction` return disposers and accept `signal`, `delay`, `scheduler` and `onError`.
+
+Without `onError`, `autorun` logs a synchronous callback error and keeps watching the values read before the error. Production logs only the [link to error 12](https://js2me.github.io/xmob/errors/12.html). An unhandled error in `reaction` stops that subscription. The queue runs other pending reactions before propagating the first failure.
+
+`when` also accepts an effect and returns a disposer, or returns a cancellable promise in the predicate-only form.
 
 For asynchronous writes, use `runInAction` after `await` or wrap a synchronous generator in `flow`. Each resumed step is an action. The returned promise has `cancel()` and cancellation runs the generator's synchronous `finally` block.
 

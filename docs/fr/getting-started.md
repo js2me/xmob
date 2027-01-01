@@ -8,6 +8,8 @@ Pour un projet TypeScript sans framework d’interface, [`@xmob/core`](https://w
 npm install @xmob/core
 ```
 
+Le cœur complet, injection de dépendances comprise, fait [moins de 8 ko après compression gzip](testing.md#bundle-size). La taille des adaptateurs pour les frameworks est mesurée séparément.
+
 ## Configurer React ou Solid avec Vite {#add-xmob-to-an-existing-app}
 
 Installez les paquets de votre framework. Dans `vite.config.ts`, placez `xmob()` avant le plugin React ou Solid déjà présent. xmob repère ce plugin pour choisir l’adaptateur à charger.
