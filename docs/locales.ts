@@ -1,6 +1,6 @@
 // Page titles come from the guide itself. Only the surrounding UI lives here.
 export const groups = {
-  api: 'API reference',
+  api: 'API',
   overview: 'Overview',
   stores: 'Stores',
   collections: 'Collections',
@@ -78,12 +78,13 @@ export const translations = {
   ja: {
     label: '日本語',
     locale: 'ja_JP',
-    description: 'xmob を使って TypeScript、React、Solid で状態を管理する方法を紹介します。',
+    description:
+      'xmob は TypeScript アプリでリアクティブに状態を管理するためのライブラリです。',
     guide: 'ガイド',
     examples: '実例',
     ai: 'AI 向け',
     groups: {
-      api: 'API リファレンス',
+      api: 'API',
       overview: '概要',
       stores: 'ストア',
       collections: 'コレクション',
@@ -133,12 +134,13 @@ export const translations = {
   fr: {
     label: 'Français',
     locale: 'fr_FR',
-    description: 'Gérez l’état de vos applications TypeScript, React et Solid avec xmob.',
+    description:
+      'xmob est une bibliothèque de gestion réactive de l’état pour les applications TypeScript.',
     guide: 'Guide',
     examples: 'Exemples',
     ai: 'Pour l’IA',
     groups: {
-      api: 'Référence de l’API',
+      api: 'API',
       overview: 'Vue d’ensemble',
       stores: 'Stores',
       collections: 'Collections',
@@ -188,12 +190,13 @@ export const translations = {
   uk: {
     label: 'Українська',
     locale: 'uk_UA',
-    description: 'Керування станом у TypeScript, React і Solid за допомогою xmob.',
+    description:
+      'xmob — бібліотека для реактивного керування станом у застосунках на TypeScript.',
     guide: 'Посібник',
     examples: 'Приклади',
     ai: 'Для ШІ',
     groups: {
-      api: 'Довідник API',
+      api: 'API',
       overview: 'Огляд',
       stores: 'Сховища',
       collections: 'Колекції',

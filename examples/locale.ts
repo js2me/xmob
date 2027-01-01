@@ -2,7 +2,7 @@ const messages = {
   en: {
     title: 'Files in a pull request',
     pendingOnly: 'Pending only',
-    remaining: (n: number) => n + ' remaining',
+    remaining: (n: number, total: number) => n + ' of ' + total + ' remaining',
     done: 'All files reviewed.',
     marked: 'Checked files in the model',
     mark: 'Check a file to see its name here.',
@@ -41,7 +41,7 @@ const messages = {
   ja: {
     title: 'プルリクエストのファイル',
     pendingOnly: '未確認のみ',
-    remaining: (n: number) => '残り ' + n + ' 件',
+    remaining: (n: number, total: number) => total + ' 件中、残り ' + n + ' 件',
     done: 'すべてのファイルを確認しました。',
     marked: 'モデルに記録したファイル',
     mark: 'ファイルにチェックを入れると、ここに名前が表示されます。',
@@ -61,7 +61,7 @@ const messages = {
   fr: {
     title: 'Fichiers de la pull request',
     pendingOnly: 'À vérifier uniquement',
-    remaining: (n: number) => n + ' à vérifier',
+    remaining: (n: number, total: number) => n + ' sur ' + total + ' à vérifier',
     done: 'Tous les fichiers ont été vérifiés.',
     marked: 'Fichiers cochés dans le modèle',
     mark: 'Cochez un fichier pour voir son nom ici.',
@@ -80,7 +80,7 @@ const messages = {
   uk: {
     title: 'Файли в пул-реквесті',
     pendingOnly: 'Лише неперевірені',
-    remaining: (n: number) => 'Залишилося: ' + n,
+    remaining: (n: number, total: number) => 'Залишилося перевірити ' + n + ' із ' + total,
     done: 'Усі файли перевірено.',
     marked: 'Позначки в моделі',
     mark: 'Позначте файл у списку. Тут з’явиться його назва.',

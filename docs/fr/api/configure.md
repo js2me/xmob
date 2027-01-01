@@ -1,6 +1,6 @@
 # configure
 
-`configure({ enforceActions? }): void` indique quand signaler les écritures hors [action](action.md) en développement. Tous les stores d’un même environnement d’exécution partagent ce réglage.
+En développement, xmob peut afficher l’avertissement `Use action` quand vous modifiez directement une valeur observable. En production, xmob omet ce contrôle.
 
 ```ts
 import { configure, observable, runInAction } from '@xmob/core';
@@ -8,21 +8,32 @@ import { configure, observable, runInAction } from '@xmob/core';
 const count = observable.box(0);
 configure({ enforceActions: 'always' });
 try {
-  runInAction(() => count.set(1));
+  count.set(1);
   console.log(count.get()); // 1
+
+  runInAction(() => count.set(2));
+  console.log(count.get()); // 2
 } finally {
   configure({ enforceActions: 'never' });
 }
 ```
 
+Après `count.set(1)`, la console affiche l’avertissement `Use action` et `count.get()` renvoie `1`. Avec [`runInAction`](run-in-action.md), le compteur passe à `2` sans avertissement.
+
+Si vous remplacez `runInAction` par [`transaction`](transaction.md), xmob signale aussi la seconde modification. Une transaction reporte l’exécution des réactions, mais xmob vérifie toujours chaque modification du compteur.
+
 ## enforceActions
 
-| Valeur       | Quand xmob avertit                                                         |
-| ------------ | -------------------------------------------------------------------------- |
-| `'never'`    | Aucun avertissement. C’est le réglage par défaut.                          |
-| `'observed'` | Une écriture hors action modifie une valeur qui a des abonnés.             |
-| `'always'`   | Une écriture hors action modifie une valeur observable, même sans abonnés. |
+La fonction `configure(options): void` accepte un objet avec une propriété facultative `enforceActions`.
 
-L’écriture a lieu malgré l’avertissement. La version de production omet ces contrôles. Passer `{}` conserve le réglage actuel. Rétablissez donc l’ancienne valeur après un test.
+| Mode         | Quand xmob signale une modification directe |
+| ------------ | ------------------------------------------- |
+| `'never'`    | Jamais. C’est le mode par défaut.           |
+| `'observed'` | Uniquement si la valeur a des abonnés.      |
+| `'always'`   | À chaque modification, même sans abonnés.   |
 
-Enveloppez une fonction réutilisable dans [`action`](action.md) ou faites une mise à jour ponctuelle avec [`runInAction`](run-in-action.md). Une simple [`transaction`](transaction.md) n’empêche pas les avertissements.
+Pour une modification ponctuelle, utilisez `runInAction`. Pour incrémenter le compteur à chaque clic, créez un gestionnaire avec [`action`](action.md).
+
+Ce réglage s’applique à tous les stores qui partagent la même instance de xmob. L’appel `configure({})` conserve le réglage en cours.
+
+Si vous changez de mode dans un test, restaurez la valeur précédente dans un bloc `finally`. Utilisez `'never'` comme dans l’exemple uniquement si les avertissements étaient désactivés avant le test.

@@ -19,6 +19,8 @@ move(2); // 2 7
 stop();
 ```
 
+`move(2)` décale les deux bornes et renvoie `7`. La console passe directement de `0 5` à `2 7`. Si vous modifiiez les bornes séparément, `autorun` afficherait aussi la paire intermédiaire `2 5`.
+
 ## Déclarer une action {#signatures}
 
 - `action(fn)` conserve les paramètres et le type de retour de `fn`. La forme `action(name, fn)` accepte un nom pour la compatibilité avec MobX.
@@ -31,7 +33,7 @@ Le premier `await` termine la partie synchrone de l’appel. Regroupez les écri
 
 ## action.bound
 
-Par défaut, `this` dépend de la façon dont vous appelez la méthode. Pour la passer à une autre fonction, utilisez `action.bound` ou son export nommé `actionBound`.
+Si vous passez une méthode comme gestionnaire d’événement, elle peut perdre son `this`. Liez-la à l’instance avec `action.bound` ou son export nommé `actionBound`. Même appelé séparément, `increment()` met alors à jour le compteur `counter`.
 
 ```ts
 import { action, makeObservable, observable } from '@xmob/core';

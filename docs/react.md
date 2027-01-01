@@ -18,7 +18,9 @@ export function NextFile() {
 }
 ```
 
-React can rerender a component when observable values read during render change, even if props stay the same. Reads in an event handler alone don’t create a subscription.
+The button starts at `index.ts`. One click calls `shift()`, removes the first file and changes the label to `test.ts`. A second click disables the button and shows `All done`.
+
+React tracks `review.files[0]` and `review.files.length` during render, even when props stay the same. Reading a field only in an event handler creates no subscription.
 
 All instances of `NextFile` share the module-level store in the browser. For SSR, [create a separate store per request](ssr.md#per-request-state).
 
@@ -46,7 +48,7 @@ export function Review({ file }: { file: string }) {
 }
 ```
 
-Changing `key` remounts `Editor` with a new `Draft`. If only props change, React updates the existing props object before paint. Fast Refresh can also replace the model.
+As long as `key` stays the same, `Editor` keeps the same `Draft` and the text you typed. xmob updates `draft.props` in place before the browser paints. Changing `key` remounts `Editor` with a fresh model. Fast Refresh can also replace the model.
 
 A child can access the nearest `Draft` with [`inject.get(Draft)`](models.md#inject-a-parent-model). Reading `draft.text.get()` in JSX subscribes that child to changes.
 
@@ -61,11 +63,11 @@ const count = observable.box(0);
 export const FileCount = observer(() => String(count.get()));
 ```
 
-The plugin recognizes ordinary synchronous JSX components, including ones wrapped in `memo` or `forwardRef`. If a widget calls your render callback later, put the reactive part in a tracked component of its own.
+React now calls `FileCount` again when `count` changes. The plugin recognizes ordinary synchronous JSX components, including ones wrapped in `memo` or `forwardRef`. If a widget calls your render callback later, put the reactive part in a tracked component of its own.
 
 ## Strict Mode and server rendering
 
-React can start a render, discard it and try again. The model constructor may run on each attempt. Its subscriptions start only after React commits the render. Keep browser work in [`onMount` or constructor calls managed by the plugin](ssr.md#choose-when-code-runs).
+React can start a render, discard it and try again. The model constructor may run on each attempt. Its subscriptions start only after React commits the render. Start browser work in [`onMount`](api/component.md#lifetime) or use [requests and timers managed by the plugin](ssr.md#automatic-requests-and-timers).
 
 [Live example](examples.md) · [React entry point](../examples/react/main.tsx)
 

@@ -1,6 +1,6 @@
 # createInjector
 
-`createInjector(providers?, parent?)` returns an `Injector`. Omit `parent` to create an independent root. An injector creates each service on first use and keeps it until you destroy the injector.
+`createInjector(providers?, parent?)` returns a new `Injector`. Pass `parent` to share the parent’s services. Omit it to create an independent root.
 
 ```ts
 import { createInjector, Injector, inject } from '@xmob/core';
@@ -20,9 +20,11 @@ root.destroy();
 console.log(session.lifetime.destroyed); // true
 ```
 
+`tab.get(Session)` and `root.get(Session)` return the same instance. It belongs to `root` and remains available after `tab.destroy()`.
+
 ## How to register a service {#providers}
 
-Pass a `readonly Provider[]`. The injector where you register a provider owns the instance it creates. A child can register its own provider for the same `Token<T>`.
+Pass a `readonly Provider[]`. The injector creates each service on first use and keeps it until it closes. A child can register its own provider for the same `Token<T>`.
 
 | Registration                                         | Result                                                                                        |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -38,12 +40,14 @@ Finish registration before the first lookup. Trying to replace a provider after 
 - `get(token, options?)` looks up a service. It accepts the same [options as `inject.get`](inject.md#parameters-and-return-value).
 - `run(fn)` makes this injector current while `fn` runs synchronously and returns the result of `fn`.
 - `provide(providers)` adds providers here. `createChild(providers?)` creates a child injector with its own registrations.
-- `destroy()` closes the injector once. A later lookup throws [xmob 7](/errors/7.md). `Symbol.dispose` also calls `destroy()`.
+- `destroy()` closes the injector. Calling it again is safe. After shutdown, `get` throws [xmob 7](/errors/7.md). The `[Symbol.dispose]()` method also calls `destroy()`.
 
-## signal · onDestroy {#lifetime}
+## Service cleanup {#lifetime}
 
-Call `inject.get(Injector)` to find out when a service should stop work. At the start of shutdown, `signal` (an `AbortSignal`) fires and `destroyed` becomes `true`.
+To cancel a request when the injector closes, pass `inject.get(Injector).signal` (an `AbortSignal`) to `fetch`. When the signal aborts, `destroyed` becomes `true`.
 
 Register a cleanup function with `onDestroy(fn)`. It returns a function you can call to unregister `fn`. If shutdown has already started, `onDestroy` runs `fn` immediately.
 
-The injector closes its children first, then runs cleanup callbacks in reverse order. A service created by a class or factory can implement `[Symbol.dispose]()` or `ngOnDestroy()`. The injector also stops its [subscriptions](autorun.md) unless you chose manual cleanup.
+After aborting the signal, the injector closes its children and runs its own cleanup callbacks in reverse order. If any callback throws, the injector runs the rest and reports the errors together in an `AggregateError`.
+
+For synchronous cleanup in a service created through a class or factory, implement `[Symbol.dispose]()` or `ngOnDestroy()`. The injector also [stops its subscriptions](/di.md#release-services) unless you opt out.

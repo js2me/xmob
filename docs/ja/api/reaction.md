@@ -1,6 +1,6 @@
 # reaction
 
-`reaction(expression, effect, options?)` は `expression` の結果を監視します。結果が変わると xmob はアクションの中で `effect` を実行します。
+`reaction(expression, effect, options?)` は `expression` の結果を監視します。結果が変わると xmob はアクションの中で `effect` を実行します。`reaction` は購読を解除する関数を返します。
 
 ```ts
 import { observable, reaction } from '@xmob/core';
@@ -16,20 +16,23 @@ doc.id = 2; // 1 2 Published
 stop();
 ```
 
+リアクションが追跡するのは `doc.id` です。`doc.title` はエフェクトの中でしか読み取らないので、タイトルを変えてもエフェクトは実行されません。`doc.id` が変わると新旧の ID と現在のタイトルが表示されます。
+
 ## 監視する値とエフェクトの分け方 {#parameters-and-return-value}
 
-- `expression(reader): T` は依存する値を同期的に読み取り、比較する値を返します。追跡を止めるには引数 `IReactionPublic` の `reader.dispose()` を呼びます。
-- `effect(next, previous, context)` は新旧の値を受け取ります。内部の読み取りは購読を作りません。引数 `IReactionContext` で `dispose()` と [`onCleanup(fn)`](autorun.md#cleanup-example) が使えます。終了処理は次のエフェクトの前と購読解除時に実行されます。値が等しければ現在のエフェクトは続きます。
-- 戻り値の `IReactionDisposer` を呼ぶと停止します。既定ではリアクションを作成した[インジェクター](create-injector.md)の破棄時にも停止します。
+- `expression(reader): T` は比較する値を返します。xmob はこの関数が同期的に読むフィールドを追跡します。追跡を止めるには `IReactionPublic` 型の引数 `reader` の `dispose()` を呼びます。
+- `effect(next, previous, context)` は新旧の値を受け取ります。内部の読み取りは購読を作りません。`IReactionContext` 型の `context` で `dispose()` と [`onCleanup(fn)`](autorun.md#cleanup-example) が使えます。後処理は次のエフェクトの前と購読解除時に実行されます。`expression` の結果が等しければ、xmob は後処理もエフェクトも省きます。
+
+例の `stop()` は `IReactionDisposer` 型の購読解除関数を呼び出します。既定ではリアクションを作成した[インジェクター](create-injector.md)の破棄時にも停止します。
 
 ## オプション {#options}
 
 `IReactionOptions<T, Immediate>` は [`autorun` のオプション](autorun.md#options)（`name`、`signal`、`delay`、`scheduler`、`onError`、`manualCleanup`）に加え、エフェクトの実行を制御する 2 つの設定を持ちます。
 
-- `fireImmediately` の既定値は `false` です。`true` にすると初回の読み取りでもエフェクトを実行します。そのとき `previous` は `undefined` で、以降は前回の結果です。
+- `fireImmediately` の既定値は `false` です。`fireImmediately: true` にすると初回の読み取りでもエフェクトを実行します。そのとき `previous` は `undefined` で、以降は前回の結果です。
 - `equals(previous, next)` は既定で `Object.is` を使います。`true` を返すとエフェクトを省けます。ほかの組み込み比較関数は [`comparer`](comparer.md) にあります。
 
-所有者が有効になると、現在の一括更新の終了時に初回の読み取りが行われます。`delay` と `scheduler` が影響するのは 2 回目以降です。
+通常、xmob は購読の作成時に `expression` をすぐに呼びます。アクションやトランザクションの中では、一番外側のブロックが終わるまで初回の呼び出しを遅らせます。たとえば `runInAction` から呼んだ `transaction` の中で購読を作成すると、`runInAction` の終了時に `expression` が実行されます。`delay` と `scheduler` が影響するのは 2 回目以降です。
 
 ## 個別フィールドの追跡 {#select-individual-fields}
 

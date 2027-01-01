@@ -79,7 +79,7 @@ test('Vite binds core component() to a complete server-rendered React tree', asy
     const files = ['src/index.ts', 'README.md'];
     const html = renderToStaticMarkup(createElement(FileList, { files, framework: 'React' }));
     expect(html).toContain('<small>xmob / React</small>');
-    expect(html).toContain('<output>2 remaining</output>');
+    expect(html).toContain('<output>2 of 2 remaining</output>');
     for (const file of files) expect(html).toContain('<code>' + file + '</code>');
   } finally {
     await server.close();
@@ -94,10 +94,10 @@ test.each(['react', 'solid'])(
       const rows = () => document.querySelectorAll('li').length;
       const marks = () => document.querySelector('aside pre')?.textContent;
       const filter = () => document.querySelector('button')!;
-      await vi.waitFor(() => expect(count()).toBe('5 remaining'));
+      await vi.waitFor(() => expect(count()).toBe('5 of 5 remaining'));
       expect(marks()).toBe('');
       document.querySelector('input')!.click();
-      await vi.waitFor(() => expect(count()).toBe('4 remaining'));
+      await vi.waitFor(() => expect(count()).toBe('4 of 5 remaining'));
       expect(marks()).toBe('src/router.ts');
       filter().click();
       await vi.waitFor(() => expect(rows()).toBe(4));
@@ -105,14 +105,14 @@ test.each(['react', 'solid'])(
       expect(marks()).toBe('src/router.ts');
       document.querySelector('input')!.click();
       await vi.waitFor(() => expect(rows()).toBe(3));
-      expect(count()).toBe('3 remaining');
+      expect(count()).toBe('3 of 5 remaining');
       expect(marks()).toBe('src/router.ts\nsrc/pages/review.tsx');
       filter().click();
       await vi.waitFor(() => expect(rows()).toBe(5));
       expect(document.querySelectorAll('input:checked')).toHaveLength(2);
       document.querySelector('input')!.click();
       await vi.waitFor(() => expect(marks()).toBe('src/pages/review.tsx'));
-      expect(count()).toBe('4 remaining');
+      expect(count()).toBe('4 of 5 remaining');
     }),
   15_000,
 );

@@ -1,8 +1,8 @@
 # isObservable
 
-`isObservable(value: unknown): boolean` розпізнає спостережувані об’єкти й колекції, контейнери box, обчислювані значення та атоми.
+`isObservable(value: unknown): boolean` повертає `true` для спостережуваних об’єктів, колекцій, `box`, обчислюваних значень і атомів.
 
-За примітивним значенням неможливо визначити, чи відстежується поле. Передайте в `isObservableProp` об’єкт і ключ.
+Виклик `isObservable(order.price)` перевіряє число `4`. Щоб дізнатися, чи стежить xmob за самим полем, передайте об’єкт і ключ у `isObservableProp(order, 'price')`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -27,6 +27,8 @@ console.log(isComputedProp(order, 'cents')); // true
 - `isComputedProp(target, key)` розпізнає лише обчислювані гетери.
 
 Передайте об’єкт і ключ типу `PropertyKey`. Обидві функції повертають `false`, якщо властивості немає, і жодна не викликає гетер. Щоб отримати атом поля, викличте [`getAtom(target, key)`](create-atom.md#getatom).
+
+Для записів у [`ObservableMap`](observable-map.md) використовуйте `map.has(key)`. Результат `isObservableProp(map, key)` залежить від підписок на значення за цим ключем, тому за ним не можна визначити наявність запису.
 
 ## Як визначити тип контейнера {#containers}
 
@@ -53,7 +55,7 @@ console.log(isComputed(doubled.get())); // false, the number 4
 
 ## Як перевірити функцію {#functions}
 
-Передайте саму функцію в `isAction(fn)` або `isFlow(fn)`. Перша перевірка розпізнає як явно задані [дії](action.md), так і ті, що xmob визначив автоматично. Друга перевіряє наявність [обгортки flow](flow.md). Обидві повертають логічне значення.
+Передайте саму функцію в `isAction(fn)` або `isFlow(fn)`. Перша перевірка розпізнає як явно задані [дії](action.md), так і ті, що xmob визначив автоматично. Друга перевіряє, [чи обгорнуто функцію в `flow`](flow.md). Обидві повертають `boolean`.
 
 ```ts
 import { action, flow, isAction, isFlow } from '@xmob/core';

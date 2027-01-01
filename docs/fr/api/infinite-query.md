@@ -25,7 +25,9 @@ try {
 }
 ```
 
-## Options
+Ici, le curseur indique l’indice du premier élément de la page. Avec `pageParam: 0`, la requête renvoie `Ada` et `Lin`. Avec `pageParam: 2`, elle renvoie `Sam`. Comme la deuxième page ne contient qu’un élément, `getNextPageParam` renvoie `null`.
+
+## Options {#options}
 
 Passez `InfiniteQueryOptions` ou une fonction qui lit les entrées observables et renvoie les options ou `null`. Partez des [options de `query`](query.md#source-and-options) et réservez une clé aux données paginées. Incluez les filtres dans la clé et passez le curseur séparément dans `pageParam`.
 

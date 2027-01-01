@@ -10,7 +10,7 @@ Déterminez **qui utilise les données** et **quand vous pouvez les réinitialis
 
 ## L’état propre à un composant {#views-and-models}
 
-Chaque instance de `Review` a son propre champ `pendingOnly`. Au prochain montage, le champ reprend sa valeur initiale.
+Le champ `pendingOnly` du modèle `Review` détermine si la liste affiche uniquement les fichiers à vérifier. Chaque liste a son propre filtre. Au prochain montage, `pendingOnly` reprend sa valeur initiale `false`.
 
 Cochez `src/router.ts` et cliquez sur **À vérifier uniquement**. La ligne disparaît. Désactivez le filtre et elle revient, toujours cochée. Cliquez sur **Réinitialiser** et la case se décoche.
 

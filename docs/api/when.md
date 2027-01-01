@@ -1,6 +1,6 @@
 # when
 
-`when` waits for a synchronous condition to become true once. It stops watching before it runs your callback or resolves the promise.
+`when` waits for a synchronous condition to return `true`. It stops watching before it runs your callback or resolves the promise. Here the connection has one second to open.
 
 ```ts
 import { observable, when } from '@xmob/core';
@@ -39,7 +39,7 @@ stop(); // safe after a match
 
 In `IWhenOptions`, set `timeout` in milliseconds to limit the wait. By default there’s no deadline. You can also pass `name`, `signal`, `onError` and `manualCleanup`. In an [injection context](inject.md), destroying the injector ends the wait unless you set `manualCleanup: true`.
 
-Wrap `await` in `try/catch` and check the error message to see why the wait ended.
+For the promise form, wrap `await` in `try/catch`. Errors from `predicate` and timeouts reach `catch` even when you supply `onError`. Check the error message to find out why the wait ended.
 
 - `WHEN_CANCELLED` means your code called `promise.cancel()`.
 - `WHEN_ABORTED` means the signal fired or the owning injector was destroyed.

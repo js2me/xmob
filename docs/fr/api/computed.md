@@ -22,7 +22,7 @@ stop();
 
 Gardez `read: () => T` synchrone et sans effet de bord. xmob relève les dépendances à chaque exécution. Pour envoyer une requête ou mettre à jour un autre store en réponse à un changement, utilisez [`reaction`](reaction.md).
 
-## Options
+## Options {#options}
 
 Pour un calcul autonome, passez `IComputedValueOptions<T>` après `read`.
 
@@ -42,7 +42,7 @@ Pour un calcul autonome, passez `IComputedValueOptions<T>` après `read`.
 
 ## Écrire avec un setter {#writable-values}
 
-Le setter modifie les données sources. La valeur calculée n’a pas besoin de son propre champ de stockage.
+Le setter convertit les heures en minutes. L’appel à `hours.set(1.5)` donne à `minutes` la valeur `90`.
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -63,6 +63,8 @@ Un getter qui se lit lui-même déclenche l’erreur [xmob 3](/fr/errors/3.md). 
 Annotez le getter de la classe avec `computed` ou laissez [`makeAutoObservable`](make-auto-observable.md) le détecter. Lisez ensuite la propriété directement.
 
 Si le getter crée un nouvel objet à chaque exécution, utilisez `computed.struct` (aussi exporté sous le nom `computedStruct`) pour comparer les valeurs imbriquées.
+
+Le getter `pixel` arrondit la coordonnée. Quand `x` passe de `0` à `0.2`, le résultat reste identique. La réaction se relance quand `x` atteint `0.8`, qui s’arrondit à `1`.
 
 ```ts
 import { autorun, computed, observable } from '@xmob/core';

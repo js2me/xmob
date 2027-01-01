@@ -1,7 +1,47 @@
+import { deepStrictEqual } from 'node:assert';
 import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { translations } from '../docs/locales.ts';
+
+// Compare executable tokens so translations can change comments and JSX labels.
+function exampleTokens(lang, code) {
+  const source = ts.createSourceFile('example.' + lang, code, ts.ScriptTarget.Latest);
+  const tokens = [];
+  function visit(node) {
+    if (ts.isJsxText(node)) return;
+    // Prettier wraps long JSX returns in parentheses in some languages.
+    if (ts.isParenthesizedExpression(node) && ts.isJsxElement(node.expression)) {
+      return visit(node.expression);
+    }
+    if (ts.isToken(node)) tokens.push(node.getText(source));
+    else node.getChildren(source).forEach(visit);
+  }
+  visit(source);
+  return tokens;
+}
+
+function pageContent(markdown, dir, page) {
+  const blocks = [];
+  const prose = markdown.replace(/^```([^\n]*)\n([\s\S]*?)^```$/gm, (_, info, code) => {
+    const lang = info.split(' ')[0];
+    blocks.push([info, lang === 'ts' || lang === 'tsx' ? exampleTokens(lang, code) : code]);
+    return '';
+  });
+  const includes = Array.from(prose.matchAll(/^<<< (\S+)/gm), ([, path]) =>
+    resolve(dir, page, '..', path),
+  );
+  const components = prose.match(/^<[A-Z].*\/>$/gm) ?? [];
+  const prefix = dir.slice('docs'.length) + '/';
+  const links = [];
+  for (const [, path] of prose.matchAll(/(?:\]\(|^ +link: )([^\s)]+)/gm)) {
+    if (path.startsWith('/') && !path.startsWith(prefix) && path.includes('.md')) {
+      throw new Error('Link leaves ' + dir + '/' + page + ' for another language: ' + path);
+    }
+    links.push(path.startsWith(prefix) ? '/' + path.slice(prefix.length) : path);
+  }
+  return { blocks, includes, components, links: links.sort() };
+}
 
 // Type-check each fenced example as a separate module, with diagnostics at
 // the original Markdown line. A leading filename lets two examples import each other.
@@ -9,17 +49,30 @@ const examples = new Map();
 const solidJsx = '/** @jsxImportSource solid-js */';
 let snippets = 0;
 let shared = 0;
-const pages = globSync(['*.md', 'api/*.md', 'errors/*.md'], { cwd: 'docs' });
+const originals = new Map();
 // Keep named snippets and their relative imports local to each translation.
 for (const dir of ['docs', ...Object.keys(translations).map((lang) => 'docs/' + lang)]) {
+  const pages = globSync(['*.md', 'api/*.md', 'errors/*.md'], { cwd: dir }).filter(
+    (page) => page !== 'changelog.md',
+  );
+  if (dir !== 'docs') {
+    deepStrictEqual(new Set(pages), new Set(originals.keys()), 'Mismatched pages in ' + dir);
+  }
   const root = dir === 'docs' ? '..' : '../..';
   examples.set(
     resolve(dir, 'api.ts'),
     `export * from '${root}/examples/queries-api/dist/index.js';`,
   );
   for (const page of pages) {
-    if (page === 'changelog.md') continue;
     const markdown = readFileSync(resolve(dir, page), 'utf8');
+    const content = pageContent(markdown, dir, page);
+    if (dir === 'docs') originals.set(page, content);
+    else
+      deepStrictEqual(
+        content,
+        originals.get(page),
+        'Translation differs in ' + dir + '/' + page,
+      );
     for (const block of markdown.matchAll(/^```(tsx?)[^\n]*\n([\s\S]*?)^```$/gm)) {
       const [, lang, code] = block;
       const line = markdown.slice(0, block.index).split('\n').length;

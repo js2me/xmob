@@ -14,6 +14,8 @@ console.log(isObservableProp(profile, 'name')); // true
 profile.name = 'Lin';
 ```
 
+`profile` et `user` désignent le même objet. xmob suit le nouveau champ `name`, tandis que `id` reste un champ ordinaire.
+
 ## Paramètres {#parameters}
 
 - L’objet `target` doit accepter de nouvelles propriétés. Utilisez la valeur de retour pour que TypeScript reconnaisse les nouveaux champs.
@@ -22,4 +24,4 @@ profile.name = 'Lin';
 
 ## Si le champ existe déjà {#updating-an-existing-key}
 
-Modifiez les champs existants comme `profile.name` par affectation directe. Passer une clé déjà observable à `extendObservable` déclenche [xmob 6](/fr/errors/6.md). Pour vous abonner avant la création de la clé, utilisez [`observable.object`](observable.md#observable-object) ou [`observable.map`](observable-map.md).
+Modifiez un champ existant par affectation directe, par exemple `profile.name = 'Lin'`. Passer une clé déjà observable à `extendObservable` déclenche [l’erreur xmob 6](/fr/errors/6.md). Pour vous abonner avant la création de la clé, utilisez [`observable.object`](observable.md#observable-object) ou [`observable.map`](observable-map.md).

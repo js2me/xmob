@@ -31,6 +31,8 @@ timer.tick();
 console.log(timer.seconds, timer.minutes); // 1 0
 ```
 
+xmob tracks `seconds`, computes `minutes` and binds the `tick` action to the `Timer` instance. The unannotated `label` field stays plain.
+
 ## Which annotation to use {#annotations}
 
 Pass an `AnnotationsMap<T, AdditionalKeys>` as `annotations`. Each key names an existing property, and its `AnnotationMapEntry` tells xmob how to handle it.
@@ -43,7 +45,7 @@ Pass an `AnnotationsMap<T, AdditionalKeys>` as `annotations`. Each key names an 
 | Generator method | [`flow` or `flow.bound`](flow.md#flow-bound)                                                                              |
 | Any member       | `true` to [let xmob decide](make-auto-observable.md#inference), `false` to skip it                                        |
 
-For a TypeScript `private` field, include the name in the second type parameter, as in `makeObservable<this, 'count'>(this, { count: observable })`. JavaScript `#private` fields aren’t accessible by name.
+For a TypeScript `private` field, include the name in the second type parameter, as in `makeObservable<this, 'count'>(this, { count: observable })`. JavaScript `#count` fields aren’t accessible by name.
 
 ## Options
 

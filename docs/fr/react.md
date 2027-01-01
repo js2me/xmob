@@ -18,13 +18,15 @@ export function NextFile() {
 }
 ```
 
-Une valeur observable lue pendant le rendu peut déclencher un nouveau rendu même si les props restent identiques. Une lecture dans un gestionnaire d’événement ne crée pas d’abonnement.
+Le bouton affiche d’abord `index.ts`. Cliquez dessus. `shift()` retire ce fichier de la liste et le libellé devient `test.ts`. Après le deuxième clic, le bouton affiche `All done` et se désactive.
+
+Comme `NextFile` lit `review.files[0]` et `review.files.length` pendant le rendu, le composant se met à jour quand le tableau change, même si les props restent identiques. Une lecture dans un gestionnaire d’événement ne crée pas d’abonnement.
 
 Dans le navigateur, toutes les instances de `NextFile` partagent le store défini au niveau du module. En SSR, [créez un store par requête](ssr.md#per-request-state).
 
 ## Durée de vie du modèle et clé du composant {#keep-local-state}
 
-Un store créé dans le corps du composant est recréé à chaque rendu. Définissez un [modèle de composant](models.md) au niveau du module pour conserver l’état local entre les rendus.
+Un store créé dans le corps du composant est recréé à chaque rendu. Pour conserver l’état local, déclarez un [modèle de composant](models.md) avec `component` au niveau du module.
 
 ```tsx
 import { component, observable } from '@xmob/core';
@@ -46,7 +48,9 @@ export function Review({ file }: { file: string }) {
 }
 ```
 
-Une modification de `key` remonte `Editor` avec une nouvelle instance de `Draft`. Si seules les props changent, React met à jour l’objet de props existant avant l’affichage. Fast Refresh peut aussi remplacer le modèle.
+Tant que `key` reste identique, `Editor` conserve l’instance de `Draft` et le texte saisi quand les props changent. L’adaptateur xmob met à jour les champs du même objet `draft.props` avant le prochain affichage.
+
+Ici, `key` est le nom du fichier. Si vous sélectionnez un autre fichier, React remonte `Editor` avec un brouillon vide. En développement, Fast Refresh peut aussi remplacer le modèle.
 
 Un enfant peut obtenir l’instance de `Draft` la plus proche avec [`inject.get(Draft)`](models.md#inject-a-parent-model). La lecture de `draft.text.get()` dans le JSX abonne cet enfant aux changements.
 
@@ -61,11 +65,13 @@ const count = observable.box(0);
 export const FileCount = observer(() => String(count.get()));
 ```
 
+Quand `count` change, `FileCount` affiche la nouvelle valeur.
+
 Le plugin reconnaît les composants JSX synchrones classiques, y compris ceux enveloppés dans `memo` ou `forwardRef`. Si un widget appelle votre fonction de rendu plus tard, placez la partie réactive dans son propre composant suivi.
 
 ## Strict Mode et rendu côté serveur {#strict-mode-and-server-rendering}
 
-React peut commencer un rendu, l’abandonner et recommencer. Le constructeur du modèle peut s’exécuter à chaque tentative. Ses abonnements démarrent seulement quand React valide le rendu. Réservez les opérations propres au navigateur à [`onMount` ou aux appels du constructeur gérés par le plugin](ssr.md#choose-when-code-runs).
+React peut commencer un rendu, l’abandonner et recommencer. Le constructeur du modèle peut s’exécuter à chaque tentative. Ses abonnements démarrent uniquement quand React valide le rendu. Pour les opérations propres au navigateur, utilisez [`onMount`](api/component.md#lifetime) ou les [appels du constructeur gérés par le plugin](ssr.md#automatic-requests-and-timers).
 
 [Exemple interactif](examples.md) · [Point d’entrée React](../examples/react/main.tsx)
 

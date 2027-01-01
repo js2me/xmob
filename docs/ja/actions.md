@@ -1,8 +1,10 @@
 # アクションと非同期処理 {#actions-and-async-work}
 
-関連する書き込みを [アクション](api/action.md)にまとめると、リアクションに途中の値が渡りません。
+関連する書き込みを [アクション](api/action.md)にまとめると、リアクションに途中の値が渡りません。たとえば 2 つのカウンターを同時に更新すると、1 回のリアクションで両方の新しい値を取得できます。
 
 ## リアクションから見える値 {#batch-writes}
+
+`review.total` はファイルの総数、`review.done` は確認済みのファイル数です。1 回の `runInAction` で両方のカウンターを更新します。
 
 ```ts
 import { action, autorun, observable, runInAction } from '@xmob/core';
@@ -20,9 +22,11 @@ runInAction(() => {
 stop();
 ```
 
-アクション内では書き込んだ値をすぐに読めます。リアクションは一番外側のアクションが終わるまで待ちます。例外が発生しても、それまでの変更は残ります。
+最初に `autorun` は `0 0` を出力します。`finish` はすでに更新された `review.total` を読めるので、`review.done` に `4` を代入します。`runInAction` が終わると `autorun` は `4 4` を出力します。途中の `0 4` は表示されません。
 
-アクションの中で[計算値](computed.md#when-the-cache-is-shared)を何度も読み取ると、結果を再利用できます。入力の 1 つを変更すれば、次の読み取りですぐに新しい結果が得られます。
+アクションが別のアクションを呼んだ場合、リアクションは一番外側のアクションが終わるまで待ちます。例外が発生しても、それまでの変更は残ります。
+
+同じアクションで[計算値](computed.md#when-the-cache-is-shared)を何度も読むと、xmob はキャッシュを使います。元のデータが変わると、次の読み取り時に再計算が必要かどうかを確認します。
 
 | API                                                     | 使いどころ                                                                       |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -32,11 +36,11 @@ stop();
 | [`untracked(fn)`](api/untracked.md)                     | 購読せずに値を一度だけ読み取る。                                                 |
 | [`action.bound`](api/action.md#action-bound)            | `this` を保ったまま、メソッドをイベントハンドラーとして渡す。                    |
 
-`makeAutoObservable` は呼び出し元に応じて動作を変えます。クリックハンドラーから呼んだメソッドはアクションになります。計算用ゲッターから呼ぶと、メソッドが読んだフィールドをゲッターの依存関係として追跡します。
+リアクションから `action` で作成した関数を呼んでも、その関数が読むフィールドは購読しません。[`makeAutoObservable`](api/make-auto-observable.md) が自動で判定したメソッドは呼び出し元によって動作が変わります。クリックハンドラーから呼ぶとアクションになります。計算用ゲッターから呼ぶと、メソッドが読んだフィールドをゲッターの依存関係として追跡します。
 
 ## await の後で変わること {#update-after-an-await}
 
-非同期アクションは最初の `await` で終了します。各 `await` の後の書き込みは `runInAction` でまとめます。
+最初の `await` で非同期関数が Promise を返すと、アクションが終了します。読み込み後は新たに `runInAction` を呼び、ファイル一覧とステータスを更新します。
 
 ```ts
 import { observable, runInAction } from '@xmob/core';
@@ -62,11 +66,13 @@ export async function loadFiles(load: () => Promise<string[]>) {
 }
 ```
 
-先に送ったリクエストが後から完了する場合があります。[props の変更時にキャンセル](reactions.md#restart-work-when-inputs-change)し、結果を書き込む前にシグナルを確認します。
+読み込みが成功するとリアクションは `ready` と新しいファイル一覧を一緒に受け取ります。失敗した場合、ステータスは `error` に変わり、以前の一覧が残ります。
+
+`loadFiles` を 2 回呼ぶと、最初のリクエストが後から完了して古いデータで上書きすることがあります。[props の変更時に前のリクエストをキャンセル](reactions.md#restart-work-when-inputs-change)し、一覧を更新する前に `signal.aborted` を確認します。
 
 ## flow でリクエストを取り消す {#cancel-a-flow}
 
-同期ジェネレーターを [`flow`](api/flow.md) でラップすると、キャンセル可能な Promise を返す関数が得られます。`yield` の後に再開するコードも含め、xmob は各ステップをアクションとして実行します。
+読み込みを中止できるようにするには、ジェネレーター関数を [`flow`](api/flow.md) に渡します。この例では `load(url)` が `cancel()` メソッドを持つ Promise を返します。`yield` の後にジェネレーターが再開するたびに、xmob は新しいアクションを開始します。
 
 ```ts
 import { flow, isFlowCancellationError, observable } from '@xmob/core';
@@ -93,12 +99,18 @@ export function start(url: string) {
 }
 ```
 
-`start` の戻り値の関数を呼ぶと flow がキャンセルされます。`yield` に渡した値に `cancel()` があれば、xmob はそれを呼び、ジェネレーターの同期的な `finally` を実行して、`FlowCancellationError` で Promise を拒否します。`fetch` の Promise には `cancel()` がないため、`finally` で `controller.abort()` を呼び、HTTP リクエストを中断しています。
+`start(url)` はキャンセル用の関数を返します。開始時に `const cancel = start(url)` で保存し、中止するときに `cancel()` を呼びます。
 
-クラスのメソッドなら `flow.bound` で `this` を保持できます。TypeScript が元のジェネレーターの戻り値の型を示す場合、`flowResult(model.load())` でキャンセル可能な Promise の型を取得できます。
+キャンセル時に xmob はまず `yield` に渡した値に `cancel()` があればそれを呼び、続いて `finally` の同期部分を実行します。`fetch` の Promise には `cancel()` がないため、`finally` 内で `controller.abort()` を使って HTTP リクエストを中断し、`state.busy` をリセットします。
+
+Promise `request` は `FlowCancellationError` で拒否されます。`isFlowCancellationError` でキャンセルと読み込みエラーを区別できます。
+
+クラスのメソッドで `this` を保持するには [`flow.bound`](api/flow.md#flow-bound) を使います。TypeScript が戻り値をジェネレーターと推論する場合、[`flowResult(model.load())`](api/flow.md#flowresult) でキャンセル可能な Promise の型を取得できます。
 
 ## アクション外の書き込みを見つける {#check-action-boundaries}
 
-開発時に [`configure({ enforceActions: 'observed' })`](api/configure.md) を指定すると、購読者がいるフィールドをアクション外で変更した際に警告が出ます。購読者がいないフィールドも対象にするには `'always'` を使います。既定値は `'never'` です。どのモードでも書き込みは実行され、本番ビルドでは警告は出ません。
+開発時に [`configure({ enforceActions: 'observed' })`](api/configure.md) を指定します。`autorun` が購読している `review.total` を直接変更すると、コンソールに `Use action` と表示されます。値は更新されます。最初の例は `runInAction` で両方のカウンターを更新するので警告は出ません。
 
-この設定はランタイム全体に適用されます。テストで変更した場合は終了時に元の値に戻してください。
+購読者がいないフィールドも対象にするには `'always'` を指定します。既定では警告は無効（`'never'`）です。本番ビルドでは検査しません。
+
+同じ xmob インスタンスの全ストアで設定を共有します。テストで設定を変更した場合は `finally` で元の値に戻します。

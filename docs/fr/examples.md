@@ -7,11 +7,13 @@ import ReactTables from '../components/ReactTables.vue'
 
 ## Pourquoi les cases restent-elles cochées après le filtrage ? {#file-review}
 
-Cochez `src/router.ts`, puis cliquez sur **À vérifier uniquement**. La ligne disparaît, mais le nom du fichier reste dans le modèle. Désactivez le filtre pour retrouver la case cochée.
+La pull request contient cinq fichiers. Cochez `src/router.ts`, puis activez **À vérifier uniquement**. La ligne disparaît, mais le nom du fichier reste visible dans **Fichiers cochés dans le modèle**.
 
 <Examples />
 
-Les instances de `Row` reçoivent [la même instance de `ReviewedFiles`](scopes.md#dependency-injection) du modèle parent `Review`. Le filtrage peut démonter `Row` sans réinitialiser le service.
+Désactivez le filtre. La ligne réapparaît avec sa case cochée.
+
+Quand vous cochez un fichier, le [service partagé de la liste](scopes.md#dependency-injection) ajoute son chemin à `ReviewedFiles.paths`. xmob suit les modifications de cet ensemble et met à jour le compteur. Le chemin reste dans l’ensemble même quand le filtre masque la ligne. À la création de la nouvelle ligne, son modèle `Row` retrouve le chemin et rétablit la coche.
 
 Les versions React et Solid partagent le même [JSX](../examples/file-list.tsx) et les mêmes [modèles](../examples/review.ts). Seul le point d’entrée change. Changer d’onglet ou cliquer sur **Réinitialiser** crée une nouvelle liste.
 
@@ -19,15 +21,15 @@ Les versions React et Solid partagent le même [JSX](../examples/file-list.tsx) 
 
 ::: code-group
 
-<<< ../../examples/file-list.tsx [Vue commune]
-
 <<< ../../examples/review.ts [Modèles]
 
-<<< ../../examples/locale.ts [Langue]
+<<< ../../examples/file-list.tsx [Liste de fichiers]
 
 <<< ../../examples/react/main.tsx [Entrée React]
 
 <<< ../../examples/solid/main.tsx [Entrée Solid]
+
+<<< ../../examples/locale.ts [Traductions]
 
 :::
 
@@ -41,25 +43,27 @@ Lancez `pnpm dev:react` ou `pnpm dev:solid` en local. Le guide des [modèles de 
 
 L’application compte tous les clics sur **+1**. Le module ne compte que les clics depuis sa connexion.
 
-Cliquez sur **+1**, puis sur **Connecter le module** et de nouveau sur **+1**. L’application affiche `2` et le module `1`. Déconnectez le module, puis reconnectez-le.
+Cliquez sur **+1**, puis sur **Connecter le module** et de nouveau sur **+1**. L’application affiche `2` et le module `1`.
 
 <Examples modules />
 
-L’application affiche toujours `2`. À chaque connexion, une nouvelle instance de `Progress` mémorise le compteur de l’application dans `startedAt`. En soustrayant cette valeur du total, le module repart de `0`.
+Déconnectez le module, puis reconnectez-le. Le compteur de l’application reste à `2` et celui du module repart de `0`.
+
+À chaque connexion, xmob crée une nouvelle instance de `Progress` qui mémorise le compteur de l’application dans `startedAt`. Pour compter les clics sur **+1** depuis la connexion, le module soustrait `startedAt` du total.
 
 :::: details Code de l’application et du module
 
 ::: code-group
 
-<<< ../../examples/modules/main.ts [Application]
-
 <<< ../../examples/modules/progress.ts [Module]
+
+<<< ../../examples/modules/main.ts [Application]
 
 <<< ../../examples/modules/contracts.ts [Jetons]
 
 <<< ../../examples/modules/index.html [HTML]
 
-<<< ../../examples/locale.ts [Langue]
+<<< ../../examples/locale.ts [Traductions]
 
 :::
 
@@ -69,7 +73,9 @@ Lancez `pnpm dev:modules` pour tester [l’application](../examples/modules/main
 
 ## React et 10 000 lignes — MobX 7 et xmob {#react-table}
 
-Déplacez le curseur et passez de **MobX 7** à **xmob**. À chaque modification de `threshold`, le graphique parcourt 60 instances de `ObservableMap` de 10 000 entrées chacune, soit 600 000 lectures par mise à jour.
+Déplacez le curseur **Stock threshold** pour modifier le seuil de stock. Chaque barre indique combien de produits avaient un stock inférieur à ce seuil ce jour-là. Passez de **MobX 7** à **xmob** et comparez la vitesse de mise à jour du graphique.
+
+À chaque modification de `threshold`, l’application vérifie le stock de 10 000 produits sur 60 jours. Elle lit 600 000 valeurs dans 60 instances de `ObservableMap`.
 
 <ReactTables />
 

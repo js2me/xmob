@@ -17,9 +17,11 @@ console.log(client.getQueryState(key)?.isStale); // true
 client.destroy();
 ```
 
+Here `invalidateQueries(['project'])` marks project `42` as stale. With no active subscribers, the client keeps `Draft` in the cache without refetching.
+
 ## How long data stays in the cache {#options-and-lifetime}
 
-In `defaultOptions.queries`, `staleTime` controls how long data stays fresh (default `0` ms). `gcTime` controls how long an unused entry stays in memory (default `300000` ms). A query can override either setting.
+In `defaultOptions.queries`, `staleTime` controls how long data stays fresh (default `0` ms). `gcTime` controls how long an unused entry stays in memory (default `300_000` ms). A query can override either setting.
 
 In DI, the first request for `QUERY_CLIENT` creates one client per root. Override that token to [keep caches separate](/queries.md#choose-the-cache-lifetime). When you create a standalone client, call `destroy()` after its last consumer finishes. You can extend `BaseQueryClient` to customize the client.
 
@@ -29,7 +31,7 @@ In DI, the first request for `QUERY_CLIENT` creates one client per root. Overrid
 - `setQueryData(key, valueOrUpdater)` saves a value or applies an update function and returns the resulting data.
 - `fetchQuery(options)` returns a promise. It reuses fresh data when available and otherwise waits for the request.
 - `prefetchQuery(options)` loads data ahead of time. It returns `Promise<void>` and ignores request failures.
-- `subscribe(options, listener)` sends state to the listener synchronously. Call the returned function to unsubscribe.
+- `subscribe(options, listener)` sends the current state immediately and reports subsequent changes. Call the returned function to unsubscribe.
 - `clear()` empties the cache. Use `destroy()` when you’re done with the client itself.
 
 [`invalidateQueries`, `refetchQueries`, `cancelQueries` and `removeQueries`](/queries.md#work-with-cached-entries) accept a key prefix or a predicate. To match a single key, pass `{ exact: true }`. Invalidation marks matches stale and refetches active entries that have loading enabled.

@@ -19,6 +19,8 @@ move(2); // 2 7
 stop();
 ```
 
+`move(2)` は両端を移動し、`7` を返します。コンソールには `0 5` の直後に `2 7` と表示されます。両端を別々に変更すると、`autorun` は途中の値 `2 5` も出力します。
+
 ## アクションの宣言方法 {#signatures}
 
 - `action(fn)` は `fn` の引数と戻り値の型を保ちます。MobX との互換性のため `action(name, fn)` では名前を指定できます。
@@ -31,7 +33,7 @@ stop();
 
 ## action.bound
 
-通常、`this` はメソッドの呼び方で決まります。メソッドをほかの関数に渡す場合は `action.bound` か名前付きエクスポートの `actionBound` を使います。
+通常、`this` はメソッドの呼び方で決まります。メソッドをほかの関数に渡す場合は `action.bound` か名前付きエクスポートの `actionBound` を使います。インスタンスにバインドしておけば、`increment()` を単独で呼んでも `counter` が更新されます。
 
 ```ts
 import { action, makeObservable, observable } from '@xmob/core';

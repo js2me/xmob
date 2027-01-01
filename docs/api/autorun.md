@@ -1,8 +1,8 @@
 # autorun
 
-`autorun(view, options?)` runs `view` once, then watches what it read. Each run replaces the previous set of dependencies.
+`autorun(view, options?)` runs `view` and subscribes to the observable values it reads. When any of them change, xmob runs `view` again. Call the returned function to stop the reaction.
 
-A skipped branch adds no dependencies. Changes to `user.name` can trigger a rerun only if the last run read that field.
+While `user.online` is `false`, the reaction prints `Offline` and ignores changes to `user.name`. When the user comes online, it prints `Lin` and starts tracking the name.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -20,27 +20,29 @@ stop();
 
 `view(context)` tracks synchronous reads, even in functions it calls. Reads inside an explicit [action](action.md), after `await` or in a timer don’t count. xmob ignores the return value of `view`.
 
-The callback receives an `IReactionContext` with two methods.
+The `context` argument implements `IReactionContext` and provides two methods.
 
 - `onCleanup(fn)` runs `fn` before the next call to `view` and when you stop the subscription. If you register several callbacks, xmob runs them synchronously in reverse order without tracking their reads.
 - `dispose()` lets `view` stop itself, even on the first run.
 
-The returned `IReactionDisposer` lets you stop early. With `Symbol.dispose` support you can write `using stop = autorun(...)`. An [injector](create-injector.md) automatically stops its subscriptions when destroyed.
+In this example, `stop` is the returned `IReactionDisposer`. With `Symbol.dispose` support, write `using stop = autorun(...)` to stop the reaction when you leave the block. By default, an [injector](create-injector.md) stops its subscriptions when it closes.
 
 ## Options
 
-By default, `autorun` runs synchronously at the end of the current batch. In a model with deferred activation the first run waits for mount. [`reaction`](reaction.md) accepts the same `IAutorunOptions`.
+By default, `autorun` calls `view` immediately. Inside an action or transaction, the first run waits for the outermost action or transaction to finish. In a component model it waits for mount. The same `IAutorunOptions` also work with [`reaction`](reaction.md).
 
 | Option           | Effect                                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `name`           | Identifies this subscription in diagnostics.                                                                              |
-| `delay`          | Wait this many milliseconds before running. Defaults to `0`.                                                              |
-| `scheduler(run)` | Call `run` when you’re ready. If set, xmob ignores `delay`.                                                               |
+| `delay`          | Wait this many milliseconds before each run, including the first. Defaults to `0`.                                        |
+| `scheduler(run)` | Call `run` when you’re ready. A custom `scheduler` overrides `delay`.                                                     |
 | `signal`         | An abort stops the subscription. An already aborted signal prevents the first run.                                        |
 | `onError(error)` | Handles synchronous errors. Without a handler, xmob stops the subscription and rethrows the error.                        |
 | `manualCleanup`  | Set to `true` to stop the subscription yourself when the injector goes away. Deferred activation and `signal` still work. |
 
 ## Cleanup between runs {#cleanup-example}
+
+To leave the previous room when you switch rooms, save the name in a local variable.
 
 ```ts
 import { autorun, observable } from '@xmob/core';
@@ -56,6 +58,6 @@ room.set('Docs'); // Leave Lobby, Join Docs
 stop(); // Leave Docs
 ```
 
-Capture the value for each run. Reading `room.get()` inside `onCleanup` would already return the new value.
+By the time cleanup runs, `room.get()` returns `'Docs'`, but `name` from the previous run still holds `'Lobby'`. The console prints `Leave Lobby` before `Join Docs`.
 
 Use [`reaction`](reaction.md) when you want to compare a selected value before running an effect. Use [`when`](when.md) to stop after the first match.

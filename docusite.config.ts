@@ -174,7 +174,7 @@ for (const [lang, ui] of Object.entries(translations)) {
 
 export default defineConfig({
   title: 'xmob',
-  description: 'Manage state in TypeScript, React and Solid with xmob.',
+  description: 'xmob is a library for reactive state management in TypeScript applications.',
   base,
   head: [['link', { rel: 'stylesheet', href: base + 'theme.css' }]],
   sitemap: { hostname: 'https://js2me.github.io/xmob/' },

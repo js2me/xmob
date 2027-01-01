@@ -8,10 +8,12 @@ During hydration, React or Solid attaches the component to server-rendered HTML.
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Initialize state or compute a derived value                      | A field, constructor or getter that works on the server                                         |
 | Start one request or timer at mount                              | With `xmob()`, a standalone `fetch`, `setTimeout` or `setInterval` statement in the constructor |
-| Start a custom client, listen for a DOM event or keep a timer ID | The model’s `onMount(signal)` method                                                            |
+| Start a custom client, listen for a DOM event or keep a timer ID | The model’s [`onMount(signal)`](api/component.md#lifetime) method                               |
 | Restart a request when a prop changes                            | [`autorun` with cleanup](reactions.md#restart-work-when-inputs-change)                          |
 
 ## Deferred requests and timers {#automatic-requests-and-timers}
+
+`Badge` initially shows `Ready · 0s`. Once it mounts in the browser, it requests the status and starts counting seconds.
 
 ```tsx
 import { component, makeAutoObservable } from '@xmob/core';
@@ -46,11 +48,13 @@ export const Badge = component(Status, (status) => (
 
 The constructor runs on the server. The [Vite plugin](vite.md#constructor-calls) defers the entire `fetch` chain and the `setInterval` call until the component mounts in the browser. Unmounting clears the timer and aborts any pending request.
 
-If you pass your own signal to `fetch`, xmob combines it with the injector’s signal using `AbortSignal.any`. Either signal can cancel the request. Your `.catch()` and `.finally()` handlers still run. Check for cancellation before updating state after any further async work.
+If you pass your own signal to `fetch`, xmob combines it with the injector’s signal using `AbortSignal.any`. Either signal can cancel the request. Your `.catch()` and `.finally()` handlers still run. Here the `error.name` check prevents an `AbortError` from setting the status to `Offline`.
+
+If you wait for more work after the request, save the injector’s signal in the constructor with [`const { signal } = inject.get(Injector)`](api/create-injector.md#lifetime). Check `signal.aborted` before updating the model.
 
 ## Open a connection in onMount {#custom-startup-with-onmount}
 
-For a browser API such as `EventSource`, define `onMount()` or `onMount(signal: AbortSignal)` on the model. A plain method is enough. The optional `OnMount` interface lets TypeScript check its signature. If you need a service, call `inject.get(token)` before the first `await`.
+To display the number of users online, open an `EventSource` connection and listen for messages in [`onMount(signal)`](api/component.md#lifetime). This method runs only in the browser.
 
 ```tsx
 import { component, observable, type OnMount } from '@xmob/core';
@@ -72,11 +76,11 @@ export const PeopleOnline = component(Presence, (model) => (
 ));
 ```
 
-Unmount aborts the signal before cleanup runs. Passing it to `addEventListener` prevents events from arriving while you close the connection.
+On unmount, xmob aborts the signal first. Since we passed `signal` to `addEventListener`, the browser removes the listener. Then xmob calls the cleanup function returned by `onMount` and `events.close()` closes the connection.
 
 An async `onMount` may return a cleanup function too. If the component unmounted while you were waiting, xmob runs that function immediately. Check `signal.aborted` before using a late result.
 
-Put `onMount` on the component model itself. It can use services from providers. A prop change keeps the same model and won’t call `onMount` again. To reconnect when a URL changes, read the URL in `autorun`.
+Put `onMount` on the component model itself. It can use services from providers. A prop change keeps the same model and won’t call `onMount` again. To reconnect when a URL changes, read the URL in [`autorun`](reactions.md#restart-work-when-inputs-change).
 
 ## Keep requests separate {#per-request-state}
 
@@ -101,6 +105,8 @@ export function createPage(project: string) {
 ```
 
 ### React server
+
+Call `createPage` for every request. The `finally` block releases the injector whether `renderToString` returns HTML or throws.
 
 ```tsx
 import { renderToString } from 'react-dom/server';
@@ -132,7 +138,9 @@ export function attachPage(container: HTMLElement, project: string) {
 }
 ```
 
-Pass the same initial data to `renderPage` and `attachPage`. With streaming, keep the injector through the last Suspense retry. Call `destroy()` when the response finishes or aborts. [Solid uses different rendering and hydration functions](solid.md#hydrate-server-html).
+Pass the container with the server HTML and the same `project` value used by `renderPage` to `attachPage`. Call the function it returns when you remove the page.
+
+With streaming, keep the injector through the last `Suspense` retry. Call `destroy()` when the response finishes or aborts. [Solid uses different rendering and hydration functions](solid.md#hydrate-server-html).
 
 ## What if the framework renders twice? {#render-retries}
 

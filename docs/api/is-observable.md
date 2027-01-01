@@ -2,7 +2,7 @@
 
 `isObservable(value: unknown): boolean` recognizes observable objects, collections, boxes, computed values and atoms.
 
-A primitive value carries no information about its source. To inspect a field, pass the object and key to `isObservableProp`.
+`isObservable(order.price)` checks the number `4`. To check whether xmob tracks the field, pass the object and key to `isObservableProp(order, 'price')`.
 
 ```ts
 import { isComputedProp, isObservable, isObservableProp, observable } from '@xmob/core';
@@ -27,6 +27,8 @@ console.log(isComputedProp(order, 'cents')); // true
 - `isComputedProp(target, key)` matches only computed getters.
 
 Pass an object and a `PropertyKey`. Both checks return `false` for a missing property and neither invokes the getter. To get the field’s atom, call [`getAtom(target, key)`](create-atom.md#getatom).
+
+For an [`ObservableMap`](observable-map.md), check membership with `map.has(key)`. The result of `isObservableProp(map, key)` can depend on subscriptions to that key.
 
 ## Identify a container {#containers}
 

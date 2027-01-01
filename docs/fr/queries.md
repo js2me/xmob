@@ -8,6 +8,8 @@ npm install @xmob/core @xmob/queries
 
 ## Requêtes et mutations dans un modèle de composant {#load-a-project}
 
+Le composant `ProjectCard` charge le projet identifié par `props.id`. Cliquez sur **Archive**. La mutation envoie une requête `PATCH`, actualise la fiche à partir de la réponse du serveur et demande les données à jour pour les listes de projets ouvertes.
+
 Dans un [modèle de composant](models.md), `query` et `mutation` utilisent le client le plus proche. Par défaut, la racine en fournit un. Pour partager le cache entre plusieurs arbres de composants, donnez-leur le même [injecteur parent](models.md#component-options). Activez le [plugin Vite](vite.md) pour suivre les lectures dans le JSX.
 
 ```tsx
@@ -70,6 +72,8 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 ));
 ```
 
+Chaque projet possède sa propre entrée de cache avec la clé `['project', id]`.
+
 Dans `onSuccess`, construisez la clé de cache avec l’`id` passé à `mutate`. À l’arrivée de la réponse, `props.id` peut déjà désigner une autre entrée.
 
 La clé est un tableau de valeurs JSON. Incluez tous les paramètres dont dépend le résultat. L’ordre des champs d’un objet est sans importance. N’incluez aucun secret d’authentification.
@@ -78,7 +82,7 @@ La clé est un tableau de valeurs JSON. Incluez tous les paramètres dont dépen
 
 - Pour une clé fixe, passez les options dans un objet. Si elle dépend des props, passez une fonction. Renvoyez `null` tant qu’il manque des entrées ou utilisez `enabled: false` pour suspendre le chargement d’une clé déjà connue.
 - Passez `signal` à `fetch`. Le client peut alors annuler la requête au départ du dernier abonné. Une réponse tardive à une requête annulée n’écrase pas les nouvelles données.
-- `staleTime` définit la durée de fraîcheur des données (`0` ms par défaut) et `gcTime` la durée de conservation d’une entrée sans abonnés (`300000` ms par défaut).
+- `staleTime` définit la durée de fraîcheur des données (`0` ms par défaut) et `gcTime` la durée de conservation d’une entrée sans abonnés (`300_000` ms par défaut).
 - Utilisez `isLoading` pour l’écran de chargement initial et `isFetching` pour un indicateur qui couvre aussi les requêtes en arrière-plan. `refetch()` demande de nouvelles données et `invalidate()` marque l’entrée courante comme périmée.
 - Remplacez les données du cache avec `setData(next)` ou `setData(previous => next)`. Gardez les modifications non enregistrées dans des [champs observables](stores.md).
 
@@ -118,7 +122,7 @@ try {
 }
 ```
 
-Chaque élément de `data.pages` a un curseur correspondant dans `data.pageParams`. Pour arrêter la pagination dans un sens, renvoyez `null` ou `undefined` depuis la fonction de curseur correspondante. Vérifiez `hasPreviousPage` avant d’appeler `fetchPreviousPage()`. Chaque sens possède ses propres indicateurs, comme `isFetchingNextPage` et `isFetchNextPageError`.
+À chaque page `data.pages[i]` correspond un curseur `data.pageParams[i]`. Pour arrêter la pagination dans un sens, renvoyez `null` ou `undefined` depuis la fonction de curseur correspondante, par exemple `getNextPageParam`. Vérifiez `hasPreviousPage` avant d’appeler `fetchPreviousPage()`. Chaque sens possède ses propres indicateurs, comme `isFetchingNextPage` et `isFetchNextPageError`.
 
 Avec `maxPages: 3`, charger la quatrième page retire la première. Recharger la première retire la quatrième. Pour toutes les garder, omettez `maxPages` ou fixez-le à zéro.
 
@@ -128,7 +132,7 @@ Si votre serveur fournit une spécification OpenAPI, vous pouvez [générer le c
 
 ## Lancer des requêtes sans injecteur {#use-an-explicit-client}
 
-Passez `client` directement à `query` et à `mutation`. Un client explicite est prioritaire même dans un modèle. Cet exemple fonctionne sans serveur.
+Passez `client` directement à `query` et à `mutation`. Un client explicite est prioritaire même dans un modèle. Cet exemple fonctionne sans serveur. Ici, `add.mutate('Lin')` ajoute un nom au tableau local et `invalidateQueries` actualise `users.data` sans contacter de serveur.
 
 ```ts
 import { createQueryClient, mutation, query } from '@xmob/queries';
@@ -170,7 +174,7 @@ async function refresh(client: QueryClient, accountId: string) {
 }
 ```
 
-`invalidateQueries` marque toutes les entrées correspondantes comme périmées et actualise les requêtes actives. `refetchQueries` recharge uniquement les entrées avec une requête active et non suspendue. `clear()` vide tout le cache.
+`invalidateQueries` marque toutes les entrées correspondantes comme périmées et actualise les requêtes actives. `refetchQueries` recharge uniquement les entrées avec une requête active et non suspendue. `clear()` vide tout le cache. Dans `refresh`, `cancelQueries` interrompt les requêtes en cours et `removeQueries` supprime les entrées sélectionnées.
 
 ## Quels composants partagent un cache ? {#choose-the-cache-lifetime}
 
@@ -190,8 +194,10 @@ panel.destroy();
 root.destroy();
 ```
 
+L’appel à `panel.destroy()` libère le client du panneau et son cache.
+
 Une copie commune de `@xmob/queries` permet au module d’hériter du client de l’hôte. Si chaque bundle inclut sa propre copie, les deux jetons `QUERY_CLIENT` sont des objets distincts. Transmettez le client de l’hôte au module et enregistrez-le sous le jeton du module avec `{ provide: QUERY_CLIENT, useValue: hostClient }`.
 
-En [SSR](ssr.md), créez une racine par requête. Remplissez le cache du serveur avant le rendu, puis celui du navigateur avec les mêmes données avant l’hydratation. Les composants peuvent les lire immédiatement. Les requêtes automatiques attendent le montage. Si vous avez fourni le client via `useValue`, vous devez le détruire.
+En [SSR](ssr.md), créez une racine par requête. Remplissez le cache du serveur avant le rendu, puis celui du navigateur avec les mêmes données avant l’hydratation. Les composants peuvent les lire immédiatement. Les requêtes automatiques attendent le montage. Si vous avez fourni le client via `useValue`, appelez vous-même `client.destroy()` à la fin.
 
 Pour fournir votre propre cache, étendez `BaseQueryClient` ou implémentez `QueryClient`. La méthode `subscribe(options, listener)` doit transmettre l’état courant de façon synchrone, notifier l’écouteur des changements et renvoyer une fonction de désabonnement.

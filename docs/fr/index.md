@@ -2,8 +2,8 @@
 layout: home
 hero:
   name: xmob
-  text: Gestion d’état pour React et Solid
-  tagline: Modifiez un champ du modèle TypeScript. xmob met à jour les parties de l’interface qui lisent ce champ dans le JSX.
+  text: Gestion réactive de l’état
+  tagline: Décrivez votre modèle en TypeScript. Quand un champ change, xmob met à jour les parties de l’interface qui en dépendent.
   image:
     src: /logo.png
     alt: xmob
@@ -12,20 +12,20 @@ hero:
       text: Premiers pas
       link: /fr/getting-started
     - theme: alt
-      text: Exemples interactifs
+      text: Exemples
       link: /fr/examples
     - theme: alt
-      text: Référence de l’API
+      text: API
       link: /fr/api
 
 features:
-  - title: Suivre les changements dans un store
-    details: Stockez les données observables dans des champs et calculez les valeurs dérivées dans des getters.
+  - title: Structure d’un store
+    details: Conservez les données dans des champs observables. Utilisez des getters pour calculer, par exemple, le nombre de fichiers à vérifier.
     link: /fr/stores
   - title: Un composant pour React et Solid
-    details: Écrivez le modèle et le JSX une seule fois. Le plugin Vite choisit l’adaptateur React ou Solid pour votre application.
+    details: Utilisez le même modèle et le même fichier JSX dans les deux applications. Le plugin Vite choisit le bon adaptateur à la compilation.
     link: /fr/models
   - title: Où conserver l’état ?
-    details: Choisissez le composant dont le démontage doit réinitialiser l’état partagé.
+    details: Découvrez comment conserver les coches des fichiers vérifiés quand un filtre masque des lignes de la liste.
     link: /fr/scopes
 ---

@@ -1,53 +1,64 @@
 # Injection de dépendances {#dependency-injection}
 
-L’**injecteur** recherche les dépendances par jeton. Un **fournisseur** définit une valeur ou indique comment la créer. Un injecteur enfant hérite des fournisseurs de son parent et peut les redéfinir localement.
+Comment donner au bouton « Ajouter au panier » accès au panier du catalogue sans le passer dans les props ? Créez le panier dans le modèle du catalogue avec [`inject.scoped(Cart)`](api/inject.md#model). Le composant imbriqué `AddToCart` récupère la même instance avec [`inject.get(Cart)`](models.md#inject-a-parent-model).
 
-`component` crée et détruit l’injecteur du modèle. Utilisez [`createInjector`](api/create-injector.md) pour gérer vous-même la durée de vie des dépendances, par exemple dans un test.
+```tsx
+import { component, inject, observable } from '@xmob/core';
 
-L’injecteur où la classe est enregistrée gère la durée de vie de l’instance. Après `tab.destroy()`, l’instance de `Session` reste disponible à la racine. En [SSR](ssr.md#per-request-state), créez une racine par requête.
-
-```ts
-import { createInjector, inject, Injector } from '@xmob/core';
-
-const Workspace = inject.token<string>('workspace');
-
-class Session {
-  id = crypto.randomUUID();
+class Cart {
+  count = observable.box(0);
 }
 
-class Tab {
-  workspace = inject.get(Workspace);
-  session = inject.singleton(Session);
-  lifetime = inject.get(Injector);
+class CatalogModel {
+  cart = inject.scoped(Cart);
 }
 
-const root = createInjector();
-const tab = root.createChild([Tab, { provide: Workspace, useValue: 'project-a' }]);
-const model = tab.get(Tab);
+function AddToCart() {
+  const cart = inject.get(Cart);
+  return (
+    <button onClick={() => cart.count.set(cart.count.get() + 1)}>Ajouter au panier</button>
+  );
+}
 
-console.log(model.workspace, model.session === root.get(Session));
-tab.destroy();
-console.log(model.lifetime.signal.aborted);
-root.destroy();
+export const Catalog = component(CatalogModel, (model) => (
+  <section>
+    <AddToCart />
+    <output>Panier : {model.cart.count.get()}</output>
+  </section>
+));
 ```
 
-## Où enregistrer un service {#register-providers}
+Ajoutez deux composants `<Catalog />` à la page. Cliquez deux fois sur le bouton du premier catalogue. Son compteur affiche **Panier : 2** et celui du second affiche toujours **Panier : 0**. Chaque catalogue a son propre panier.
 
-Pour créer une instance de `Service` par [modèle de composant](models.md#choose-a-factory-lifetime), appelez `inject.scoped(Service)` dans un champ ou le constructeur. Il enregistre et résout le service dans l’injecteur courant, sauf si un fournisseur y est déjà enregistré. Les descendants retrouvent la même instance avec `inject.get(Service)`. Utilisez `inject.provide(Service, ...args)` pour un enregistrement différé si seuls les descendants ont besoin du service.
+## Durée de vie d’un service {#release-services}
 
-Pour définir explicitement la portée, `component` et `createModel` acceptent les options `injector` et `providers`. Ces fournisseurs utilisent le même format que `createInjector()` et sont enregistrés avant l’initialisation du modèle. Pour remplacer des dépendances dans un test, utilisez les options de [`createModel`](api/create-model.md#parameters).
+Le panier existe aussi longtemps que le catalogue. Avec [`component`](api/component.md), xmob crée l’injecteur du modèle au montage et le ferme au démontage. Vous n’avez pas à appeler `destroy()`.
 
-| Enregistrement                                               | Qui crée et libère la valeur ?                                                                               |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `Service` ou `{ provide: Api, useClass: Service }`           | L’injecteur qui enregistre le service crée une instance à la première demande et la libère à sa destruction. |
-| `{ provide: Api, useFactory: () => new Service() }`          | Le même injecteur appelle la fabrique une seule fois, de façon synchrone, et gère son résultat.              |
-| `{ provide: Name, useValue: 'docs' }`                        | Vous fournissez la valeur et restez responsable de sa gestion.                                               |
-| `{ provide: Alias, useExisting: Api }`                       | Les deux jetons désignent le même fournisseur. Le nettoyage a lieu une seule fois.                           |
-| `inject.token('id', { factory: () => crypto.randomUUID() })` | La racine fournit la valeur par défaut sauf si un fournisseur plus proche la remplace.                       |
+- Si vous retirez seulement le bouton `AddToCart`, le compteur indique toujours deux articles.
+- Si vous démontez tout le composant `Catalog`, xmob libère son modèle et son panier. Au prochain montage, le compteur repart de zéro.
+- Pour conserver le panier quand vous changez de page, [enregistrez-le chez un parent commun](scopes.md#project-state) qui reste à l’écran.
 
-## Un modèle distinct par appel {#owned-models}
+Par défaut, xmob arrête les abonnements [`autorun`, `reaction` et `when`](reactions.md) créés dans le modèle. Si vous lancez un minuteur dans [`onMount`](api/component.md#lifetime), renvoyez une fonction qui l’arrête. xmob l’appellera au démontage.
 
-Chaque instance de `Product` a ses propres abonnements. Dans `Product`, utilisez `inject.get(Cart)` pour partager l’instance de `Cart` de `ProductPage`. Avec `inject.scoped(Cart)`, chaque instance de `Product` aurait son propre `Cart`.
+## Où enregistrer un service ? {#register-providers}
+
+L’**injecteur** recherche un service à partir d’une clé appelée **jeton**. Dans l’exemple du panier, la classe `Cart` sert de jeton. Le **fournisseur** indique comment créer le service ou quelle valeur existante renvoyer.
+
+- Si le parent et ses descendants utilisent le service, appelez `inject.scoped(Service)` dans le modèle du parent. C’est ainsi que `CatalogModel` obtient le panier.
+- Si seuls les descendants utilisent le service, appelez [`inject.provide(Service, ...args)`](api/inject.md#model) dans le constructeur du parent. L’injecteur créera le service dès qu’un descendant le demandera.
+- Pour réutiliser l’injecteur de l’application ou remplacer un service dans un test, passez [`injector` ou `providers`](models.md#component-options) à `component` ou à `createModel`. xmob enregistre les fournisseurs avant d’initialiser les champs du modèle.
+
+| Enregistrement                                               | Qui crée et libère la valeur ?                                                                                               |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `Service` ou `{ provide: Api, useClass: Service }`           | L’injecteur crée l’instance à la première demande et la libère à sa fermeture.                                               |
+| `{ provide: Api, useFactory: () => new Service() }`          | L’injecteur appelle la fabrique une seule fois, de façon synchrone. Il conserve le résultat et le libère à sa fermeture.     |
+| `{ provide: Name, useValue: 'docs' }`                        | L’injecteur renvoie la valeur fournie. Il revient au code qui la fournit de la libérer.                                      |
+| `{ provide: Alias, useExisting: Api }`                       | Les deux jetons donnent accès au même service. L’injecteur ne le libère qu’une fois.                                         |
+| `inject.token('id', { factory: () => crypto.randomUUID() })` | L’injecteur racine appelle la fabrique à la première demande. Vous pouvez définir une autre valeur dans un injecteur enfant. |
+
+## Un modèle par appel {#owned-models}
+
+Chaque appel à `inject(Product, { id })` crée un modèle de produit, même si `id` est identique. Pour partager un panier entre tous les produits, créez-le dans `ProductPage` avec `inject.scoped(Cart)`.
 
 ```ts
 import { inject } from '@xmob/core';
@@ -72,23 +83,29 @@ class ProductPage {
 }
 ```
 
-La fabrique conserve l’injecteur de `ProductPage` et fonctionne après `await`. Chaque instance de `Product` dispose de son propre injecteur enfant. La destruction du parent libère les modèles, leurs requêtes et leurs abonnements. Utilisez [`using`](api/inject.md#lazy) pour libérer une instance plus tôt.
+La fabrique conserve l’injecteur de `ProductPage` et fonctionne après `await`. Chaque instance de `Product` possède son propre injecteur enfant. Quand le parent disparaît, xmob libère les modèles et annule leurs requêtes et abonnements. Pour les libérer plus tôt, utilisez [`using`](api/inject.md#lazy).
 
-## Comment inject trouve une dépendance {#resolve-dependencies}
+## Comment inject recherche une dépendance {#resolve-dependencies}
 
-Dans un [composant JSX imbriqué](models.md#inject-a-parent-model), appelez `inject.get(Token)` dans le corps de la fonction. Le plugin Vite fait démarrer la recherche au modèle le plus proche. Utilisez l’objet obtenu dans les gestionnaires d’événements et les rappels asynchrones.
+Dans un [composant JSX imbriqué](models.md#inject-a-parent-model), appelez `inject.get(Token)` dans le corps de la fonction. Avec le plugin Vite, xmob commence par l’injecteur du modèle le plus proche. Dans les gestionnaires d’événements et les fonctions asynchrones, réutilisez l’objet obtenu.
 
-En TypeScript sans framework, appelez `inject` à l’initialisation des champs d’un modèle ou d’un service, ou utilisez `scope.run(() => inject.get(Token))`. Récupérez la dépendance avant `await`. [L’injecteur courant](errors/8.md) est accessible seulement pendant l’appel synchrone. Pour une recherche ultérieure, gardez `scope`, vérifiez son signal et appelez `scope.get(Token)`.
+En TypeScript sans JSX, appelez `inject.get(Token)` à l’initialisation des champs du modèle ou du service. Pour choisir explicitement un injecteur, utilisez `scope.run(() => inject.get(Token))`.
 
-Par défaut, la recherche commence ici et remonte la chaîne des parents. `self` vérifie seulement cet injecteur. `skipSelf` démarre chez son parent. Avec `optional: true`, [l’absence de fournisseur](errors/11.md) donne `null`. Une [dépendance circulaire](errors/10.md) lève toujours une exception.
+[L’injecteur courant](errors/8.md) n’est disponible que pendant l’appel synchrone. Récupérez la dépendance avant `await` ou conservez `scope`. Après `await`, vérifiez `scope.signal.aborted` et appelez `scope.get(Token)` si l’injecteur est encore actif.
 
-Ajoutez les fournisseurs avec `scope.provide([...])` avant la première recherche. Pour un même jeton, le dernier enregistrement l’emporte jusqu’à la première demande. Le remplacer ensuite provoque [xmob 9](errors/9.md). Le parent crée ses services à partir de ses propres fournisseurs et de ceux de ses ancêtres. Il ne voit pas les enregistrements de ses enfants.
+Par défaut, xmob recherche le fournisseur en remontant de l’injecteur courant jusqu’à la racine. Il ignore les fournisseurs des descendants.
 
-Importez les fonctions d’injection et de store par leur nom depuis `@xmob/core` pour permettre au bundler d’éliminer les exports inutilisés. `@xmob/core/di` donne accès aux mêmes classes, jetons et injecteur courant.
+- Avec `{ self: true }`, xmob consulte uniquement l’injecteur courant.
+- Avec `{ skipSelf: true }`, la recherche commence chez le parent.
+- Avec `{ optional: true }`, vous obtenez `null` si [aucun fournisseur ne correspond](errors/11.md). Une [dépendance circulaire](errors/10.md) déclenche toujours une exception.
 
-### Créer un service à partir d’une prop {#register-a-service-from-constructor-inputs}
+Ajoutez des fournisseurs avec `scope.provide([...])`. Jusqu’à la première demande du jeton, le dernier fournisseur enregistré l’emporte. Une fois la valeur obtenue, remplacer ce fournisseur déclenche [l’erreur xmob 9](errors/9.md).
 
-Passez les arguments du constructeur directement à `inject.scoped`. L’injecteur met en cache la première instance de `Client`. Modifier `props.url` ne recrée pas l’instance.
+Importez les fonctions par leur nom depuis `@xmob/core` pour que l’outil de compilation puisse éliminer le code inutilisé. Le point d’entrée `@xmob/core/di` expose les mêmes classes, jetons et injecteur courant.
+
+### Passer une prop à un service {#register-a-service-from-constructor-inputs}
+
+Passez les arguments du constructeur du service à `inject.scoped`. Ici, `Panel` crée un client avec l’adresse fournie par `props.url`.
 
 ```ts
 import { inject } from '@xmob/core';
@@ -106,17 +123,11 @@ class Panel {
 }
 ```
 
-Pour obtenir un nouveau client à chaque changement d’URL, [injectez la fabrique et appelez-la depuis un getter calculé](models.md#choose-a-factory-lifetime).
-
-## Effet de destroy {#release-services}
-
-L’appel à `destroy()` déclenche l’annulation de `Injector.signal`. Toute recherche ultérieure provoque [xmob 7](errors/7.md). Les injecteurs enfants sont détruits avant les fonctions de nettoyage du parent. Ces fonctions s’exécutent dans l’ordre inverse, même si l’une d’elles lève une exception. Un service créé par l’injecteur peut implémenter `[Symbol.dispose]()` ou `ngOnDestroy()`. Le nettoyage est synchrone et vous pouvez rappeler `destroy()` sans risque.
-
-L’injecteur courant arrête aussi [`autorun`, `reaction` et `when`](reactions.md). Leurs fonctions de rappel peuvent appeler `inject.get(token)` de façon synchrone à chaque exécution. Pour choisir l’injecteur, utilisez `injector.run(() => autorun(...))`. Avec `{ manualCleanup: true }`, appelez vous-même la fonction d’arrêt. Si l’abonnement peut survivre à l’injecteur, récupérez les dépendances dès le départ.
+Si `props.url` change, l’injecteur continue de renvoyer le même `Client`. Si chaque nouvelle URL nécessite un autre client, [récupérez une fabrique avec `inject.get` et appelez-la dans un getter calculé](models.md#choose-a-factory-lifetime).
 
 ## Remplacer un fournisseur dans un test {#override-a-service-in-a-test}
 
-Redéfinissez `Clock` dans un injecteur enfant pour isoler le test sans modifier `Date.now` globalement.
+Pour obtenir toujours la même heure dans un test, redéfinissez `Clock` dans un injecteur enfant. Cet exemple n’utilise aucun composant. Le test crée donc lui-même l’injecteur racine avec [`createInjector()`](api/create-injector.md).
 
 ```ts
 import { createInjector, inject } from '@xmob/core';
@@ -127,8 +138,9 @@ const test = root.createChild([{ provide: Clock, useValue: () => 42 }]);
 
 const timestamp = test.run(() => inject.get(Clock)());
 console.log(timestamp); // 42
-test.destroy();
 root.destroy();
 ```
 
-Deux appels à `inject.token('clock')` créent des clés distinctes malgré le nom identique. Importez partout le même jeton ou utilisez un [jeton partagé](modules.md#independent-bundles) entre des bundles indépendants.
+À la fin du test, un seul appel à [`root.destroy()`](api/create-injector.md#injector-methods) suffit. xmob ferme aussi l’injecteur enfant `test`.
+
+Deux appels à `inject.token('clock')` créent deux clés distinctes. Importez la même instance du jeton ou utilisez [`inject.token.shared` pour des bundles indépendants](modules.md#independent-bundles).

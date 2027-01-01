@@ -20,11 +20,11 @@ L’injecteur courant gère les [modèles créés avec `inject`](/fr/di.md#owned
 
 ## Chargement différé d’un modèle {#lazy}
 
-Le premier appel de la fabrique charge le module. Les appels simultanés partagent le chargement et chacun reçoit sa propre instance de `ProductForm`.
+La fabrique `createForm` charge le module au premier appel. Deux appels simultanés partagent le même import et créent deux instances de `ProductForm`, chacune avec son propre brouillon `draft`.
 
 <<< ../../../examples/models/product-page.ts
 
-Avec `return await`, `using` libère l’instance à la fin de `form.open()`. Sans `await`, le nettoyage aurait lieu dès le retour de la promesse.
+Grâce à `using`, `openForm` libère le formulaire à la sortie de la fonction. Avec `return await form.open()`, elle attend la fermeture de la boîte de dialogue. Sans `await`, elle renverrait la promesse et libérerait le formulaire immédiatement.
 
 Après un échec de l’import, l’appel suivant réessaie. Si l’injecteur est détruit pendant le chargement, les appels en attente échouent avec `AbortError` et le constructeur ne s’exécute pas.
 
@@ -74,7 +74,7 @@ class TodoListVM {
 }
 ```
 
-Le premier appel à `inject.get(TodoStore)` crée le store avec les arguments enregistrés. `inject.provide` renvoie `void` ; les enregistrements suivants conservent le premier fournisseur local, y compris un remplacement de test. Comme avec `inject.scoped`, l’injecteur courant gère le service et le libère à sa destruction.
+Au premier appel à `inject.get(TodoStore)`, l’injecteur passe au constructeur du store la valeur de `props.listId` fournie lors de l’enregistrement. La méthode `inject.provide` renvoie `void`. Si un fournisseur local existe déjà, par exemple pour un test, il reste prioritaire. L’injecteur libère le service à sa fermeture.
 
 Pour configurer explicitement la portée du modèle, passez [`injector` et `providers`](/fr/models.md#component-options) dans les options de `component` ou `createModel`. Les fournisseurs locaux sont enregistrés avant l’initialisation des champs et l’appel du constructeur.
 
@@ -97,6 +97,8 @@ page.run(() => {
 });
 root.destroy();
 ```
+
+Comme `page` redéfinit `Locale`, `inject.get(Locale)` renvoie `'fr'`. Avec `skipSelf: true`, la recherche commence chez le parent et renvoie `'en'`.
 
 ## Où commence et où s’arrête la recherche ? {#parameters-and-return-value}
 

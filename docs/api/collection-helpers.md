@@ -16,7 +16,7 @@ console.log(keys(scores), values(scores), entries(scores)); // ['ada'] [5] [['ad
 
 ## keys, values and entries
 
-`keys(target)`, `values(target)` and `entries(target)` each return a new array. Objects in it still refer to the originals. Use [`toJS`](to-js.md) for a recursive snapshot of observable data.
+`keys(target)` returns an array of keys, `values(target)` an array of values and `entries(target)` an array of pairs. All three retain references to nested objects. Use [`toJS`](to-js.md) to copy nested observable data.
 
 The pairs returned by `entries` depend on the collection.
 
@@ -35,7 +35,7 @@ The pairs returned by `entries` depend on the collection.
 ## set
 
 - `set(target, key, value)` writes one field, array element or map entry.
-- `set(target, record)` copies the record’s enumerable string entries in one [action](action.md).
+- `set(target, record)` copies the own enumerable string properties of `record` into `target` in one [action](action.md). For example, `set(scores, { ada: 4, lin: 2 })` adds two map entries.
 - `set(setObject, value)` adds `value` to a set.
 
 Each form returns `void`. To add an observable field to a class instance, use [`extendObservable`](extend-observable.md).

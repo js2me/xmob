@@ -1,6 +1,8 @@
 # Plugin Vite {#vite-plugin}
 
-Avec Vite 6, 7 ou 8, installez `@xmob/vite-plugin` comme dépendance de développement. Partez de la [configuration React ou Solid](getting-started.md#add-xmob-to-an-existing-app). Ajoutez `xmob()` à chaque compilation qui exécute vos composants, y compris le SSR et les tests dans le navigateur. Si l’application fonctionne mais qu’un test affiche [`xmob() needs Vite`](errors/1.md), vérifiez quelle configuration le test charge.
+Le plugin `@xmob/vite-plugin` charge l’adaptateur du framework et ajoute le suivi des modifications dans les composants. Il fonctionne avec Vite 6, 7 et 8.
+
+Installez le plugin comme dépendance de développement. Ajoutez `xmob()` à la [configuration Vite de React ou Solid](getting-started.md#add-xmob-to-an-existing-app). Si le SSR ou Vitest utilise une configuration distincte, ajoutez-y également le plugin. Sinon, l’import d’un composant peut déclencher l’erreur [`xmob() needs Vite`](errors/1.md).
 
 ## Options du plugin {#options}
 
@@ -33,9 +35,9 @@ Pendant la [migration](migration.md#mobx-imports), gardez le plugin React ou Sol
 
 Le nom doit correspondre exactement. Activer `mobx` laisse intacts `mobx-view-model` et les imports de sous-dossiers. L’alias `mobx` expose l’API des stores et les points d’intégration. Les recherches dynamiques dans cet espace de noms excluent ainsi l’injection de dépendances. Importez les fonctions d’injection directement depuis `@xmob/core`.
 
-Vite redirige les imports en développement, en production et dans les workers. Pour le SSR et Vitest, le plugin suit les dépendances déclarées, y compris les dépendances homologues et facultatives. Il garde dans la compilation Vite les paquets qui utilisent MobX et ceux qui en dépendent, puis optimise les entrées CommonJS si nécessaire. Partagez cette configuration entre compilations et tests.
+Vite redirige les imports en développement, en production et dans les workers. Pour le SSR et Vitest, le plugin vérifie les dépendances de `package.json`, y compris `peerDependencies` et `optionalDependencies`. Il configure Vite pour traiter les paquets qui utilisent MobX et ceux qui en dépendent. Au besoin, Vite optimise aussi les points d’entrée CommonJS.
 
-Si vous exécutez du code directement dans Node, externalisez une dépendance ou utilisez une bibliothèque qui embarque MobX, cherchez une éventuelle deuxième copie de MobX. Vite ne peut réécrire que les imports qu’il voit. TypeScript lit les déclarations des paquets installés jusqu’à ce que vous [modifiiez les imports du code source](migration.md#finish-the-migration).
+Si MobX se charge toujours, vérifiez le code lancé directement dans Node.js, les dépendances marquées `external` et les bibliothèques qui embarquent MobX. Vite ne peut réécrire que les imports qu’il voit. TypeScript lit les déclarations des paquets installés jusqu’à ce que vous [modifiiez les imports du code source](migration.md#finish-the-migration).
 
 ## Suivi des lectures dans le JSX {#tracking-jsx}
 
@@ -49,7 +51,7 @@ Le plugin analyse un fichier à la fois. Une fonction utilitaire qui reçoit un 
 
 Si l’adaptateur Solid a besoin de polyfills, placez les imports à effet de bord comme `import './polyfills'` au début du fichier d’entrée JSX, avant les imports de valeurs. Le plugin charge l’adaptateur après ces imports d’initialisation. Vous pouvez intercaler des imports de types.
 
-Un import statique de `component` ou `observer` depuis `@xmob/core` utilise le moteur de rendu choisi pour cette compilation. Vous pouvez renommer les imports, importer un espace de noms ou réexporter les fonctions. Les imports de types restent intacts. Une application React et une application Solid compilées séparément peuvent partager leur état sur une page.
+Un import statique de `component` ou `observer` depuis `@xmob/core` utilise le moteur de rendu choisi pour cette compilation. Vous pouvez renommer les imports, importer un espace de noms avec `import * as` ou réexporter les fonctions. Les imports de types restent intacts. Une application React et une application Solid compilées séparément peuvent partager leur état sur une page.
 
 ### Appeler inject depuis le JSX {#injection-in-jsx-functions}
 
@@ -61,7 +63,7 @@ Récupérez le service dans le corps du composant et passez-le au gestionnaire d
 
 ## Quels appels du constructeur attendent le montage ? {#constructor-calls}
 
-Lors de la préparation d’un modèle ou de ses services, le plugin peut différer un appel isolé du constructeur. Tout dépend de l’utilisation de sa valeur de retour. Comparez les deux appels de minuteur ci-dessous.
+Lors de la préparation d’un modèle ou d’un service, le plugin peut reporter un appel isolé à `fetch`, `setTimeout` ou `setInterval` jusqu’au montage. Comparez les deux appels de minuteur ci-dessous. Leur exécution dépend de l’utilisation de la valeur de retour.
 
 | Code dans le constructeur                                          | Moment de l’exécution                                                     |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
@@ -73,10 +75,14 @@ Lors de la préparation d’un modèle ou de ses services, le plugin peut diffé
 | `api.fetch()` ou une fonction locale nommée `fetch`                | Au moment prévu par votre code                                            |
 | Initialiseur de champ, méthode auxiliaire ou rappel imbriqué       | Au moment prévu par votre code                                            |
 
-Le `if` qui entoure l’appel s’exécute toujours dans le constructeur. Si vous appelez `new Store()` hors de la préparation d’un modèle ou d’un service, les appels ont lieu comme écrits. Les variables globales du navigateur restent intactes. Pour un client personnalisé ou des opérations qui partagent une ressource, démarrez-les dans [`onMount(signal)`](ssr.md#custom-startup-with-onmount) et renvoyez une fonction de nettoyage.
+Le constructeur évalue la condition `if` immédiatement. Si vous appelez `new Store()` sans injecteur, les appels s’exécutent immédiatement. Le plugin laisse les fonctions globales du navigateur intactes.
+
+Si vous utilisez un client personnalisé ou avez besoin du résultat de l’appel, placez le code dans [`onMount(signal)`](api/component.md#lifetime) et renvoyez une fonction de nettoyage.
 
 ## Quels fichiers le plugin traite-t-il ? {#files-and-bundling}
 
-Le plugin transforme le JavaScript et le TypeScript de l’application, décorateurs standard compris. Il ignore `node_modules`, les modules virtuels, les fichiers de déclaration et les demandes de contenu brut, d’URL ou de workers. Les alias fonctionnent séparément. Si vous publiez une bibliothèque qui appelle `component`, exécutez le plugin à sa compilation.
+En mode React ou Solid, le plugin traite les fichiers JavaScript et TypeScript de l’application, y compris les décorateurs standard. En mode Vue, il relie `@xmob/vue` aux modèles compilés des fichiers `.vue` et traite les imports statiques de `computed`, `watch` et `watchEffect` depuis `vue` uniquement dans la compilation client.
+
+Le plugin ignore `node_modules`, les modules virtuels, les fichiers de déclaration et les imports avec `?raw`, `?url`, `?worker` ou `?sharedworker`. La redirection des imports via `compat` fonctionne indépendamment de ces transformations. Si votre bibliothèque appelle `component`, activez le plugin lors de sa compilation.
 
 Vite utilise une seule copie du cœur, de l’adaptateur choisi et du framework d’interface. En développement, il prépare ensemble les dépendances du module virtuel d’exécution. En production, les fonctions JSX qui lisent uniquement un store peuvent se passer du code des modèles et de l’injection dans le bundle.

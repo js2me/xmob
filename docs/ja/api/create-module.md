@@ -18,9 +18,11 @@ host.disconnect('review'); // Closed
 host.destroy();
 ```
 
+この例では `mount` が `Opened` と出力し、後処理の関数を返します。`host.disconnect('review')` を呼ぶとこの関数が `Closed` と出力します。
+
 ## モジュールの接続と切断 {#host-methods}
 
-- `connect(id, load, providers?)` はすぐに `ModuleConnection` を返します。接続中に同じ文字列 ID で呼び直すと、同じ接続が返されます。
+- `connect(id, load, providers?)` はすぐに `ModuleConnection` を返します。接続中に同じ文字列 `id` で呼び直すと、同じ接続が返されます。
 - `disconnect(id)` は指定した ID の接続が開いていれば閉じます。
 - `destroy()` はホストを終了し、すべての接続を閉じます。
 
@@ -32,11 +34,11 @@ host.destroy();
 
 ## ModuleConnection
 
-接続にはコンテキストのほか、`disconnect()` と `ready: Promise<boolean>` があります。`ready` を待つと起動が完了したかどうか分かります。
+接続にはコンテキストのほか、`disconnect()` と `ready: Promise<boolean>` があります。`connection.ready` を待つと起動が完了したかどうか分かります。
 
 - `true` ならモジュールがマウントされました。
 - `false` なら起動が完了する前に接続が切れました。
-- 起動に失敗すると xmob は接続を閉じ、`ready` はそのエラーで拒否されます。
+- 起動に失敗すると xmob は接続を閉じ、`await connection.ready` は例外を投げます。
 
 接続が閉じた後で `mount` が後処理用の関数を返した場合、xmob はその場で関数を呼びます。
 

@@ -1,8 +1,8 @@
 # createModel
 
-La fonction `createModel(Model, initialProps, options?)` de `@xmob/core/model` permet d’exécuter un modèle dans un test ou d’utiliser votre propre moteur de rendu.
+La fonction `createModel(Model, initialProps, options?)` de `@xmob/core/model` crée un modèle sans JSX pour un test ou pour votre propre moteur de rendu. Elle renvoie un objet `ModelScope`.
 
-Avec `deferred: true`, testez ce que verra un abonné si les props changent avant le montage.
+Pour vérifier ce que verra un abonné si les props changent avant le montage, indiquez `deferred: true`.
 
 ```ts
 import { autorun } from '@xmob/core';
@@ -21,19 +21,23 @@ scope.update({ title: 'Published' }); // Published
 scope.destroy();
 ```
 
+À la première exécution, `autorun` affiche `Review`, car le modèle a reçu un nouveau titre avant l’appel à `activate()`. La mise à jour suivante affiche `Published` dans la console.
+
 ## Paramètres {#parameters}
 
-Passez la même classe qu’à [`component`](component.md#parameters-and-result), puis les props initiales. Dans `ModelOptions`, `injector` définit l’injecteur parent et `providers` enregistre les dépendances locales avant l’initialisation des champs et l’appel du constructeur du modèle. Utilisez ces options pour remplacer les dépendances dans un test.
+Passez la même classe de modèle qu’à [`component`](component.md#parameters-and-result), puis les props initiales. Le troisième argument, de type `ModelOptions`, permet de configurer les dépendances et de choisir quand démarrer les abonnements.
 
-Par défaut, les abonnements et `onMount` démarrent à la création du modèle. Avec `deferred: true`, le constructeur s’exécute quand même immédiatement. Appelez `scope.injector.activate()` pour lancer les abonnements et `onMount`. Appelez toujours `destroy()` à la fin, même si vous n’avez pas activé le modèle.
+- `injector` définit l’injecteur parent.
+- `providers` enregistre les dépendances locales avant l’initialisation des champs et l’appel du constructeur du modèle. Utilisez cette option pour remplacer un service dans un test.
+- `deferred: true` reporte le démarrage des abonnements et l’appel à [`onMount`](component.md#lifetime) jusqu’à `scope.injector.activate()`. Par défaut, ils démarrent immédiatement. Le constructeur s’exécute toujours à la création du modèle.
 
 ## ModelScope
 
-| Membre          | Comportement                                                                                                    |
-| --------------- | --------------------------------------------------------------------------------------------------------------- |
-| `model`         | La même instance à chaque mise à jour des props.                                                                |
-| `injector`      | L’[injecteur](create-injector.md) propre au modèle.                                                             |
-| `update(props)` | Met à jour toutes les props en une seule action et supprime les clés omises.                                    |
-| `destroy()`     | Annule le signal, arrête les abonnements et libère les fournisseurs. Vous pouvez répéter cet appel sans risque. |
+| Propriété ou méthode | Rôle                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `model`              | Instance du modèle. Elle reste la même quand les props changent.                                                       |
+| `injector`           | [Injecteur](create-injector.md) propre au modèle.                                                                      |
+| `update(props)`      | Met à jour toutes les props en une seule action et supprime les clés absentes du nouvel objet.                         |
+| `destroy()`          | Émet le signal d’annulation, arrête les abonnements et libère les services. Vous pouvez répéter cet appel sans risque. |
 
-Consultez le [test d’un rendu abandonné](/fr/testing.md#test-preparation-and-activation) pour vérifier quelles fonctions de rappel s’exécutent avant et après l’activation.
+Avec [`component`](component.md), xmob ferme l’injecteur du modèle au démontage. Ici, nous avons créé le modèle directement, d’où l’appel à `scope.destroy()` à la fin de l’exemple. Cet appel est aussi nécessaire dans le [test d’un rendu annulé](/fr/testing.md#test-preparation-and-activation), même si le modèle n’a jamais été activé.

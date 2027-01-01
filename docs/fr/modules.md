@@ -25,7 +25,7 @@ reviewed.set(2); // The count changes silently.
 modules.destroy();
 ```
 
-L’[injecteur](di.md) du module gère l’[abonnement](reactions.md) créé dans `mount`. La déconnexion met fin à cet abonnement et conserve la valeur `reviewed` déclarée hors du module.
+L’appel à `log.disconnect()` ferme l’[injecteur](di.md) du module `review-log` et arrête l’[abonnement](reactions.md) créé dans `mount`. Après `reviewed.set(2)`, le compteur vaut `2`, mais le plugin n’affiche plus sa valeur.
 
 ## Charger un module à la demande {#load-a-feature-on-demand}
 
@@ -70,7 +70,7 @@ export function shutdown() {
 
 ### Fournisseurs locaux du module {#mount-the-module}
 
-Une reconnexion crée une nouvelle instance de `Review` et réutilise celle de `Workspace` fournie par l’injecteur racine.
+`openReview()` charge le module `review`, qui enregistre le service `Review` et affiche `project-a` sur la page. L’appel à `closeReview()` retire l’élément et libère `Review`. À la connexion suivante, le module reçoit une nouvelle instance de `Review` et réutilise la même instance de `Workspace`.
 
 ```ts
 // review.ts

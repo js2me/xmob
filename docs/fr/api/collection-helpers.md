@@ -14,6 +14,8 @@ remove(scores, 'lin');
 console.log(keys(scores), values(scores), entries(scores)); // ['ada'] [5] [['ada', 5]]
 ```
 
+L’appel à `set(scores, { ada: 4, lin: 2 })` copie les deux propriétés du second objet dans `scores`. Utilisez `has` pour vérifier la présence d’une clé.
+
 ## keys, values et entries {#keys-values-and-entries}
 
 `keys(target)`, `values(target)` et `entries(target)` renvoient chacun un nouveau tableau. Les objets qu’il contient conservent leurs références d’origine. Pour copier les données observables de façon récursive, utilisez [`toJS`](to-js.md).

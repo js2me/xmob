@@ -2,7 +2,7 @@
 
 `mutation(fn, options?)` from `@xmob/queries` returns a `Mutation<TData, TVariables, TError>`. Each call to `mutate(variables)` starts a write and returns its own promise.
 
-If the server returns the saved record, update the cache directly to avoid a second request. If it returns only a confirmation, [invalidate the affected queries](create-query-client.md).
+If the server returns the saved record, write it to the cache in `onSuccess`. If the server only confirms the save, [mark the cached data as stale](create-query-client.md).
 
 ```ts
 import { createQueryClient, mutation } from '@xmob/queries';
@@ -24,17 +24,19 @@ try {
 }
 ```
 
+After `save.mutate('Docs')`, the callback stores the updated title under `['item', 1]`.
+
 ## Run a write and handle its result {#parameters}
 
 Return data or a promise from `fn(variables, context)`. The `MutationContext` gives you a [query client](create-query-client.md) and an abort `signal`. Outside DI, supply `options.client` yourself.
 
 The callbacks run for each call to `mutate`. If a callback returns a promise, `mutate` waits for it.
 
-| Option                                       | When it runs                                                                        |
-| -------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `onSuccess(data, variables, context)`        | After a successful write. Update or invalidate cached queries here.                 |
-| `onError(error, variables, context)`         | When the write fails. The caller still needs to handle the rejection from `mutate`. |
-| `onSettled(data, error, variables, context)` | After success or failure, provided the mutation hasn’t been destroyed.              |
+| Option                                       | When it runs                                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `onSuccess(data, variables, context)`        | After a successful write. Update or invalidate cached queries here.                           |
+| `onError(error, variables, context)`         | When `fn` or `onSuccess` fails. The caller still needs to handle the rejection from `mutate`. |
+| `onSettled(data, error, variables, context)` | After success or failure, provided the mutation hasn’t been destroyed.                        |
 
 ## When writes overlap {#result}
 

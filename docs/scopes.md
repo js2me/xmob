@@ -10,7 +10,7 @@ Decide **who needs the data** and **when it can reset**. If several components u
 
 ## State for one component {#views-and-models}
 
-Each `Review` instance has its own `pendingOnly` field. Remounting the component resets the field to its initial value.
+Each `Review` has its own `pendingOnly` filter. Remounting the list resets it to `false`, so all files are visible.
 
 Check `src/router.ts` and click **Pending only**. The row disappears. Turn the filter off and the row comes back checked. Click **Reset** and the checkmark disappears.
 

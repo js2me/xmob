@@ -10,6 +10,8 @@ npm install @xmob/core @xmob/queries
 
 In a [component model](models.md), `query` and `mutation` use the nearest client. The root supplies one by default. To share cached data across component trees, give them the same [parent injector](models.md#component-options). In both React and Solid, enable the [Vite plugin](vite.md) to track JSX reads.
 
+In this example, `ProjectCard` loads a project by `props.id`. Click **Archive** to send a `PATCH` request. The mutation updates the card with the server response and refreshes open project lists.
+
 ```tsx
 import { component } from '@xmob/core';
 import { query, mutation } from '@xmob/queries';
@@ -70,7 +72,7 @@ export const ProjectCard = component(ProjectModel, ({ project, archive }) => (
 ));
 ```
 
-Build the cache key in `onSuccess` using the `id` passed to `mutate`. By the time the response arrives, `props.id` may point to a different entry.
+In `onSuccess`, build the key `['project', id]` with the `id` passed to `mutate`. By the time the response arrives, `props.id` may point to a different project.
 
 Use an array of JSON values as the key. Include every input that affects the result. Object field order doesn’t matter. Keep credentials out of keys.
 
@@ -78,13 +80,13 @@ Use an array of JSON values as the key. Include every input that affects the res
 
 - For a fixed key, pass options as an object. When the key depends on props, pass a function. Return `null` until you have all the inputs, or set `enabled: false` to pause loading for a key you already know.
 - Pass `signal` to `fetch`. The client can cancel the request when the last subscriber leaves. If a cancelled request finishes late, its response won’t overwrite the new data.
-- `staleTime` sets how long data stays fresh (default `0` ms). `gcTime` sets how long to keep an entry without subscribers (default `300000` ms).
+- `staleTime` sets how long data stays fresh in milliseconds. It defaults to `0`. This example uses 30 seconds. The default `gcTime` keeps entries without subscribers for `300_000` milliseconds (five minutes).
 - Use `isLoading` for the initial loading screen and `isFetching` for a refresh indicator that also covers background requests. `refetch()` asks for new data and `invalidate()` marks the current entry stale.
 - Replace cached data with `setData(next)` or `setData(previous => next)`. Store unsaved edits in [observable fields](stores.md).
 
 **What if two saves overlap?** Each `mutate(variables)` call gets its own promise and its own `onSuccess`, `onError` and `onSettled` callbacks. Handle promise rejections even if the UI shows `error`. The displayed `data` and `error` describe the latest call, while `isPending` stays true until all calls finish. `reset()` clears the displayed result.
 
-Destroying the mutation aborts its signal. The server may already have applied the change.
+Calling `destroy()` on a mutation aborts its signal. The server may already have applied the change.
 
 ## Load a list one page at a time {#load-pages}
 
@@ -118,7 +120,9 @@ try {
 }
 ```
 
-Each item in `data.pages` has a matching cursor in `data.pageParams`. To stop moving in either direction, return `null` or `undefined` from the corresponding cursor function. Check `hasPreviousPage` before calling `fetchPreviousPage()`. Each direction has its own status flags, such as `isFetchingNextPage` and `isFetchNextPageError`.
+The first page starts at offset `0`. To get the next offset, `getNextPageParam` adds the number of rows received. It returns `null` for an empty page.
+
+Each page `data.pages[i]` has a matching cursor `data.pageParams[i]`. To stop moving in either direction, return `null` or `undefined` from the corresponding cursor function. Check `hasPreviousPage` before calling `fetchPreviousPage()`. Each direction has its own status flags, such as `isFetchingNextPage` and `isFetchNextPageError`.
 
 With `maxPages: 3`, fetching page four drops page one. Loading page one again drops page four. Omit `maxPages` or set it to zero to keep them all.
 
@@ -153,6 +157,8 @@ try {
 }
 ```
 
+Here `add.mutate('Lin')` adds a name to the local array. After `invalidateQueries` refreshes the list, `users.data` contains both names.
+
 ## Read and update the cache {#work-with-cached-entries}
 
 `getQueryData(key)` reads the cached result. `getQueryState(key)` also tells you about the request. To load data for immediate use, call `fetchQuery({ key, fn })`. To get it ready for the next screen, call `prefetchQuery({ key, fn })`.
@@ -170,7 +176,7 @@ async function refresh(client: QueryClient, accountId: string) {
 }
 ```
 
-`invalidateQueries` marks every match stale and refreshes active queries. `refetchQueries` reloads only entries with an active, enabled query. `clear()` empties the whole cache.
+In `refresh`, `invalidateQueries` marks matching projects stale and refreshes active queries. Then `refetchQueries` reloads the matching profile if it has an active, enabled query. The call to `cancelQueries` cancels all searches in progress and `removeQueries` drops the selected account’s drafts. Use `clear()` to empty the entire cache.
 
 ## Which components share a cache? {#choose-the-cache-lifetime}
 
@@ -190,7 +196,7 @@ panel.destroy();
 root.destroy();
 ```
 
-A shared copy of `@xmob/queries` lets a module inherit the host’s client. If each bundle includes its own copy, the two `QUERY_CLIENT` tokens are different objects. Pass the host client into the module and register it with the module’s token using `{ provide: QUERY_CLIENT, useValue: hostClient }`.
+Calling `panel.destroy()` releases the panel’s client and its cache. A shared copy of `@xmob/queries` lets a module inherit the host’s client. If each bundle includes its own copy, the two `QUERY_CLIENT` tokens are different objects. Pass the host client into the module and register it with the module’s token using `{ provide: QUERY_CLIENT, useValue: hostClient }`. If you supply the client through `useValue`, call `client.destroy()` when you finish using it.
 
 For [SSR](ssr.md), create a root per request. Populate the server cache before rendering and the browser cache with the same data before hydration. Components can read those entries immediately. Automatic requests wait until mount. If you supplied the client through `useValue`, you’re responsible for destroying it.
 

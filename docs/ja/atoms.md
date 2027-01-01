@@ -1,8 +1,10 @@
 # 外部データの変更を追跡する {#custom-observables}
 
-要素の幅はブラウザーが把握しています。リアクションでこの幅を使うには、`createAtom` で `ResizeObserver` と xmob をつなぎます。アトムは幅が読み取られたときと、幅が変わった可能性があるときに xmob に知らせます。値自体はブラウザーが管理します。
+要素の幅を追跡するには、[`createAtom`](api/create-atom.md) で `ResizeObserver` と xmob をつなぎます。アトムは購読者の一覧を保持します。幅は `element.clientWidth` から直接読み取れます。
 
 ## 要素の幅を監視する {#connect-an-external-source}
+
+マウント後に `const stop = watchWidth(element)` を呼びます。
 
 ```ts
 import { autorun, createAtom } from '@xmob/core';
@@ -24,9 +26,9 @@ export function watchWidth(element: HTMLElement) {
 }
 ```
 
-マウント後に `const stop = watchWidth(element)` を呼び、要素を取り除くときに `stop()` を呼びます。1 つの `ResizeObserver` を複数の購読者で共有でき、最後の購読者が離れると監視が終了します。追跡の外では `reportObserved()` は `false` を返し、監視は開始されません。
+`read` 内の `width.reportObserved()` で `autorun` が変更を購読します。最初の購読時に xmob が `resize.observe(element)` を呼びます。ブラウザーがサイズ変更を通知すると、`width.reportChanged()` がリアクションを再実行します。
 
-すでに監視可能な値なら、フィールドには `getAtom(target, key)`、ボックスや計算値には `getAtom(target)` を使います。アトムがなければ [xmob 5](errors/5.md) が発生します。真偽値だけが必要なら `isObservable`、`isObservableProp`、`isComputedProp` を使います。
+要素を取り除く前に `stop()` を呼びます。最後の購読者が離れると、xmob が `resize.disconnect()` を呼びます。リアクションの外で `read()` を呼ぶと、`reportObserved()` は `false` を返し、監視は始まりません。
 
 ## 最初の購読と最後の解除を検知する {#listen-to-an-existing-observable}
 
@@ -42,11 +44,13 @@ offStart();
 offEnd();
 ```
 
-最後の購読者が離れてもコールバックは登録されたままです。次の購読を検知する必要がなければ、別途解除してください。
+`state.count` を初めて読むと `first reader` と `0` が表示され、`stop()` の後に `last reader left` と表示されます。ハンドラーは `offStart()` と `offEnd()` を呼ぶまで有効です。
+
+フィールドのアトムは `getAtom(target, key)`、`box` や `computed` のアトムは `getAtom(target)` で取得します。アトムがなければ [xmob 5](errors/5.md) が発生します。例外なしで確認するには [`isObservable`、`isObservableProp`、`isComputedProp`](api/is-observable.md) を使います。
 
 ## 描画のタイミングを自分で決める {#drive-tracking-manually}
 
-`Reaction` を使うとレンダラーが再描画のタイミングを決められます。フレームごとに必要なデータが変わるため、描画のたびに `track` を呼びます。
+[`Reaction`](api/reaction-class.md) を使うとレンダラーが再描画のタイミングを決められます。フレームごとに必要なデータが変わるため、描画のたびに `track` を呼びます。
 
 ```ts
 import { observable, Reaction } from '@xmob/core';
@@ -63,5 +67,7 @@ count.set(1);
 await Promise.resolve();
 view.dispose();
 ```
+
+最初に `render()` は `0` を出力します。`count.set(1)` の後、リアクションは `render` をマイクロタスクのキューに追加します。次に `render()` を呼ぶと `1` と表示されます。`dispose()` でリアクションを停止します。
 
 通常の購読には [`autorun` と `reaction`](reactions.md) が便利です。次の実行を管理し、停止用の関数を返します。

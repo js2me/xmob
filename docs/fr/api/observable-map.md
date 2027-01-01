@@ -2,7 +2,7 @@
 
 `observable.map<K, V>(initial?, options?)` crée une `ObservableMap<K, V>`. Commencez à vide ou passez un objet à clés textuelles ou un itérable de paires clé-valeur (`IObservableMapInitialValues<K, V>`).
 
-Vous pouvez vous abonner à une clé avant même qu’elle existe. Les changements sur d’autres clés ne déclenchent pas cet abonnement.
+Vous pouvez vous abonner à une clé avant même qu’elle existe. Ici, `autorun` affiche la quantité de thé. Ajouter du café ou modifier l’ordre des entrées ne relance pas la réaction.
 
 ```ts
 import { autorun, observable } from '@xmob/core';

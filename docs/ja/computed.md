@@ -1,6 +1,6 @@
 # 計算値 {#computed-values}
 
-[計算値](api/computed.md)は読み取った監視対象のフィールドを追跡し、必要に応じて再計算されます。既存の状態から値を導ける場合に使います。
+ファイル一覧が空かどうかは要素数で分かります。判定を [`computed`](api/computed.md) に渡すと、xmob が結果の変化を追跡します。別のフラグを保存する必要はありません。
 
 ## 購読者に通知するタイミング {#derive-a-value}
 
@@ -15,6 +15,8 @@ files.pop(); // still false
 files.pop(); // true
 stop();
 ```
+
+最初に `autorun` は `false` を出力します。1 回目の `files.pop()` の後はファイルが 1 件残っているので、判定結果は変わらず、リアクションも実行されません。2 回目で最後のファイルが削除され、`true` が表示されます。
 
 入力が変わっても結果が同じなら購読者に通知は届きません。[`makeAutoObservable`](stores.md#give-a-class-behavior) はこの動作をクラスのゲッターに適用します。
 
@@ -43,7 +45,7 @@ runInAction(() => {
 
 ### 購読者がいないときのキャッシュ {#keep-a-result-between-independent-reads}
 
-まとめて処理する範囲の外では、購読者がいない計算値は読み取るたびに再計算されることがあります。呼び出しの間も結果を保持するには、`computed(fn, options)` またはデコレーター `@computed` に `{ keepAlive: true }` を渡します。
+まとめて処理する範囲の外では、購読者がいない計算値は`get()` を呼ぶたびに再計算されることがあります。呼び出しの間も結果を保持するには、`computed(fn, options)` またはデコレーター `@computed` に `{ keepAlive: true }` を渡します。
 
 ```ts
 import { computed, observable } from '@xmob/core';
@@ -64,6 +66,8 @@ avatar.compact = true;
 console.log(avatar.images.size); // 64
 ```
 
+`compact` が変わらない間、`images.get()` は同じオブジェクトを返します。`compact.set(true)` の後は、次の `images.get()` が新しいオブジェクト `{ size: 64 }` を返します。
+
 `keepAlive` を使うと、最後のコンポーネントが消えた後もゲッターは入力の購読を続けます。すぐにアンマウントされるコンポーネントが共有ストアや外部データを読む場合は、既定の自動解除が適しています。
 
 [サーバーサイドレンダリング](ssr.md#render-retries)とモデル準備中のキャッシュは、`keepAlive` を使っても一時的です。React が購読前にレンダリング結果を破棄することがあるので、再試行時や最初の購読時にゲッターが再び実行される場合があります。
@@ -80,7 +84,9 @@ const sources = computed(() => files.filter((name) => name.endsWith('.ts')), {
 console.log(sources.get());
 ```
 
-`filter` は常に新しい配列を返します。`comparer.shallow` を使うと、要素とその順序が同じなら購読者に通知は届きません。
+`filter` は毎回新しい配列を返します。要素を順番に比較するには `equals` に `comparer.shallow` を渡します。
+
+`files` に画像を追加しても `sources` を購読するリアクションは実行されません。拡張子が `.ts` のファイルの一覧が変わらないため、xmob は配列 `['one.ts']` を保持します。
 
 | 比較関数              | 等しいと判定する条件             |
 | --------------------- | -------------------------------- |
@@ -105,6 +111,6 @@ kib.set(2);
 console.log(bytes.get()); // 2048
 ```
 
-セッターはアクションとして実行されます。ゲッターには書き込みを含めず、ディスクへの保存などは[リアクション](reactions.md)で行います。
+`kib.set(2)` を呼ぶと、xmob はセッターをアクションとして実行し、`bytes` を `2048` に変更します。ゲッターには計算だけを書き、ディスクへの保存などの副作用には[リアクション](reactions.md)を使います。
 
 ゲッターが自分自身を読むと [xmob 3](errors/3.md)、セッターがないのに `set` を呼ぶと [xmob 4](errors/4.md) が発生します。
