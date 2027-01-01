@@ -154,6 +154,6 @@ Le troisième argument de `connect` accepte les fournisseurs de l’instance exi
 
 Si possible, partagez une seule copie du cœur, de chaque framework et de chaque adaptateur. Dans un même environnement JavaScript (realm), les copies compatibles de xmob partagent le suivi et le contexte d’injection synchrone courant grâce à des symboles versionnés. Chaque injecteur racine reste distinct. Entre fenêtres, workers ou versions incompatibles, échangez des messages ou des instantanés de données.
 
-Le cœur utilise la version 4 du protocole du graphe de dépendances. Il stocke les métadonnées des champs sur chaque instance et réutilise les tables de dépendances entre lectures. Les anciens protocoles ont des files de réactions et des contextes d’injection distincts. Si les modules partagent des observables ou des injecteurs, [recompilez-les et déployez-les ensemble](migration.md#upgrading-independent-bundles).
+Le cœur stocke le graphe de dépendances sous la clé `Symbol.for('@xmob/5')`. Les modules qui utilisent la version 4 du protocole ou une version antérieure ont des files de réactions et des contextes d’injection distincts. Si les modules partagent des observables ou des injecteurs, [recompilez-les et déployez-les ensemble](migration.md#upgrading-independent-bundles).
 
 Le [test d’intégration](../tests/microfrontends.test.ts) compile séparément [l’application React](../tests/fixtures/host.tsx) et [le module Solid](../tests/fixtures/remote.tsx). Une reconnexion réinitialise l’état local du module et conserve l’état partagé.

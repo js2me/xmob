@@ -41,17 +41,85 @@ test('a just-attached ref can be initialized during its first read', () => {
   render.dispose();
 });
 
-test('a failed reaction cannot strand a sibling in the pending queue', () => {
+test('an autorun error is reported without stranding a sibling or losing the subscription', () => {
+  using log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const state = observable.box(0);
+  const failure = new Error('failure');
   const seen: number[] = [];
-  autorun(() => {
-    if (state.get()) throw new Error('failure');
-  });
+  const recovered: number[] = [];
+  const stop = autorun(
+    () => {
+      const value = state.get();
+      if (value === 1) throw failure;
+      recovered.push(value);
+    },
+    { name: 'reader' },
+  );
   const dispose = autorun(() => seen.push(state.get()));
-  expect(() => state.set(1)).toThrow('failure');
+  state.set(1);
   state.set(2);
   dispose();
+  stop();
+  expect(log).toHaveBeenCalledExactlyOnceWith('Uncaught error in autorun', 'reader', failure);
+  expect(recovered).toEqual([0, 2]);
   expect(seen).toEqual([0, 1, 2]);
+});
+
+test('a scheduled autorun keeps only the reads and cleanup from its failed branch', () => {
+  using log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const active = observable.box(false);
+  const old = observable.box(1);
+  const next = observable.box(0);
+  const tasks: (() => void)[] = [];
+  const values: number[] = [];
+  const cleaned: number[] = [];
+  const stop = autorun(
+    (r) => {
+      const n = (active.get() ? next : old).get();
+      r.onCleanup(() => cleaned.push(n));
+      if (!n) throw Error('missing value');
+      values.push(n);
+    },
+    { scheduler: (run) => tasks.push(run) },
+  );
+  tasks.shift()!();
+  active.set(true);
+  tasks.shift()!();
+  expect(log).toHaveBeenCalledOnce();
+  expect(cleaned).toEqual([1]);
+  old.set(2);
+  expect(tasks).toHaveLength(0);
+  next.set(3);
+  tasks.shift()!();
+  stop();
+  expect(values).toEqual([1, 3]);
+  expect(cleaned).toEqual([1, 0, 3]);
+});
+
+test('a logger reading observable context does not subscribe an enclosing reaction', () => {
+  const context = observable.box('first');
+  using log = vi.spyOn(console, 'error').mockImplementation(() => {
+    context.get();
+  });
+  const invalidate = vi.fn();
+  const parent = new Reaction('parent', invalidate);
+  const tasks: (() => void)[] = [];
+  const stop = autorun(
+    () => {
+      throw Error('invalid');
+    },
+    { scheduler: (run) => tasks.push(run) },
+  );
+  try {
+    parent.track(tasks.shift()!);
+    context.set('second');
+    expect(log).toHaveBeenCalledOnce();
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(tasks).toHaveLength(0);
+  } finally {
+    stop();
+    parent.dispose();
+  }
 });
 
 test.each(['reaction', 'cleanup'])(

@@ -1,6 +1,6 @@
 import type { DevEvent } from './protocol.js';
 
-// Observe shared v4 graph slots only, never global prototypes or application methods.
+// Observe shared v4 and v5 graph slots only, never global prototypes or application methods.
 export function watchGraph(graph: object) {
   const descriptor = Object.getOwnPropertyDescriptor;
   const actions = descriptor(graph, 'n');
@@ -28,7 +28,8 @@ export function watchGraph(graph: object) {
   let repeat: DevEvent | undefined;
   const events: DevEvent[] = [];
   let sequence = 0;
-  const atomKey = Symbol.for('@xmob/4/a');
+  const atomKey = Symbol.for('@xmob/5/a');
+  const oldAtomKey = Symbol.for('@xmob/4/a');
   const activity = {
     session: Math.random().toString(36).slice(2),
     recording: false,
@@ -118,7 +119,7 @@ export function watchGraph(graph: object) {
   function observeWrite(tentative = false) {
     if (!last || !activity.recording) return;
     try {
-      if (!descriptor(last, atomKey)?.value) return;
+      if (!(descriptor(last, atomKey)?.value ?? descriptor(last, oldAtomKey)?.value)) return;
       const next = descriptor(last, 'version')?.value;
       if (typeof next === 'number' && next !== version) {
         version = next;

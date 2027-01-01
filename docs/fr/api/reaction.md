@@ -33,6 +33,8 @@ La réaction suit `doc.id`. Seul l’effet lit `doc.title`, donc changer le titr
 
 Après activation, la première lecture attend la fin de l’action ou de la transaction en cours (`runInAction` ou `transaction`). Même avec `fireImmediately: true`, `delay` et `scheduler` concernent seulement les lectures suivantes.
 
+Sans `onError`, une exception synchrone dans `expression` ou `effect` arrête cette `reaction` et remonte à l’appelant.
+
 ## Suivre des propriétés individuelles {#select-individual-fields}
 
 `() => state.user` suit le remplacement de l’objet. Pour suivre ses propriétés, lisez-les dans l’expression. Si vous renvoyez un tableau de valeurs, comparez ses éléments avec `comparer.shallow`.

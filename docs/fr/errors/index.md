@@ -6,14 +6,15 @@ Chaque page propose deux prompts en anglais. Copiez **Diagnose** pour chercher l
 
 ## Composants et état {#views-and-reactivity}
 
-| Code             | Message en développement | Points à vérifier                                                              |
-| ---------------- | ------------------------ | ------------------------------------------------------------------------------ |
-| [`xmob 1`](1.md) | `xmob() needs Vite`      | Vérifiez que la configuration Vite qui charge le composant inclut `xmob()`.    |
-| [`xmob 2`](2.md) | `Circular reaction`      | Repérez l’écriture qui relance la même réaction.                               |
-| [`xmob 3`](3.md) | `Circular computed`      | Suivez les lectures du getter jusqu’à ce qu’elles reviennent à ce même getter. |
-| [`xmob 4`](4.md) | `No setter`              | Cherchez une affectation à une propriété en lecture seule.                     |
-| [`xmob 5`](5.md) | `No observable`          | Vérifiez l’objet et le nom du champ transmis à l’écouteur.                     |
-| [`xmob 6`](6.md) | `Already observable`     | Cherchez un deuxième ajout du même champ.                                      |
+| Code               | Message en développement    | Points à vérifier                                                              |
+| ------------------ | --------------------------- | ------------------------------------------------------------------------------ |
+| [`xmob 1`](1.md)   | `xmob() needs Vite`         | Vérifiez que la configuration Vite qui charge le composant inclut `xmob()`.    |
+| [`xmob 2`](2.md)   | `Circular reaction`         | Repérez l’écriture qui relance la même réaction.                               |
+| [`xmob 3`](3.md)   | `Circular computed`         | Suivez les lectures du getter jusqu’à ce qu’elles reviennent à ce même getter. |
+| [`xmob 4`](4.md)   | `No setter`                 | Cherchez une affectation à une propriété en lecture seule.                     |
+| [`xmob 5`](5.md)   | `No observable`             | Vérifiez l’objet et le nom du champ transmis à l’écouteur.                     |
+| [`xmob 6`](6.md)   | `Already observable`        | Cherchez un deuxième ajout du même champ.                                      |
+| [`xmob 12`](12.md) | `Uncaught error in autorun` | Vérifiez les données lues par la fonction au moment de l’erreur.               |
 
 ## Injection de dépendances {#dependency-injection}
 

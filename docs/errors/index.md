@@ -6,14 +6,15 @@ Each error page has two English prompts. Copy **Diagnose** to investigate withou
 
 ## Components and state {#views-and-reactivity}
 
-| Code             | Development message  | What to check                                                   |
-| ---------------- | -------------------- | --------------------------------------------------------------- |
-| [`xmob 1`](1.md) | `xmob() needs Vite`  | Check that `xmob()` runs in the build that loads the component. |
-| [`xmob 2`](2.md) | `Circular reaction`  | Find the write that triggers the same reaction again.           |
-| [`xmob 3`](3.md) | `Circular computed`  | Trace the getter’s reads until they lead back to it.            |
-| [`xmob 4`](4.md) | `No setter`          | Look for an assignment to a read-only getter.                   |
-| [`xmob 5`](5.md) | `No observable`      | Check the object and field name passed to the listener.         |
-| [`xmob 6`](6.md) | `Already observable` | Look for a second attempt to add the same field.                |
+| Code               | Development message         | What to check                                                   |
+| ------------------ | --------------------------- | --------------------------------------------------------------- |
+| [`xmob 1`](1.md)   | `xmob() needs Vite`         | Check that `xmob()` runs in the build that loads the component. |
+| [`xmob 2`](2.md)   | `Circular reaction`         | Find the write that triggers the same reaction again.           |
+| [`xmob 3`](3.md)   | `Circular computed`         | Trace the getter’s reads until they lead back to it.            |
+| [`xmob 4`](4.md)   | `No setter`                 | Look for an assignment to a read-only getter.                   |
+| [`xmob 5`](5.md)   | `No observable`             | Check the object and field name passed to the listener.         |
+| [`xmob 6`](6.md)   | `Already observable`        | Look for a second attempt to add the same field.                |
+| [`xmob 12`](12.md) | `Uncaught error in autorun` | Check the callback’s inputs at the point it failed.             |
 
 ## Dependency injection
 

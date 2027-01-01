@@ -17,7 +17,7 @@ export type Select = (target?: Target, message?: string) => void;
 function invoke(key: string, request: Request): Reply {
   const handler = Object.getOwnPropertyDescriptor(globalThis, Symbol.for(key))?.value;
   if (typeof handler === 'function') return handler(request);
-  const found = ['@xmob/4', '@xmob/3', '@xmob/2', '@xmob'].some((name) =>
+  const found = ['@xmob/5', '@xmob/4', '@xmob/3', '@xmob/2', '@xmob'].some((name) =>
     Object.hasOwn(globalThis, Symbol.for(name)),
   );
   return found ? { install: true } : { absent: true };

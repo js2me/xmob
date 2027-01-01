@@ -12,66 +12,82 @@ export function isUsingStaticRendering(): boolean {
   return staticRendering;
 }
 
-// Discarded renders may never subscribe.
-const abandonedRenders = /* @__PURE__ */ new FinalizationRegistry<ObserverState>((state) =>
-  state.dispose(),
+// Discarded renders may never subscribe. Hold the disposer, not the render.
+const abandonedRenders = /* @__PURE__ */ new FinalizationRegistry<() => void>((dispose) =>
+  dispose(),
 );
 
-class ObserverState {
-  reaction?: Reaction;
-  private version = Symbol();
-  private listener?: () => void;
+// A model uses the same revision store without a tracked render.
+export function createObserver(name?: string) {
+  let reaction: Reaction | undefined;
+  let listener: (() => void) | undefined;
+  let revision = {};
 
-  constructor(private name: string) {}
-
-  createReaction() {
-    const reaction = new Reaction(this.name, () => {
-      this.version = Symbol();
-      this.listener?.();
-    });
-    this.reaction = reaction;
-    return reaction;
+  function retry() {
+    revision = {};
+    listener?.();
   }
 
-  dispose() {
-    this.reaction?.dispose();
-    this.reaction = undefined;
+  function dispose() {
+    reaction?.dispose();
+    reaction = undefined;
   }
 
-  disposeBeforeSubscribe() {
-    if (this.listener) return;
-    abandonedRenders.unregister(this);
-    this.dispose();
+  function create() {
+    return new Reaction(name!, retry);
   }
 
-  getSnapshot = () => this.version;
-
-  subscribe = (listener: () => void) => {
-    abandonedRenders.unregister(this);
-    this.listener = listener;
-    const reaction = this.reaction;
-    if (reaction?.capture) {
-      const reads = reaction.capture;
-      reaction.capture = undefined;
-      try {
-        reaction.track(() => {
-          for (const read of reads) {
-            if (read()) this.version = Symbol();
+  return {
+    retry,
+    getSnapshot: () => revision,
+    subscribe(notify: () => void) {
+      listener = notify;
+      if (name !== undefined) {
+        abandonedRenders.unregister(dispose);
+        if (reaction?.capture) {
+          const reads = reaction.capture;
+          reaction.capture = undefined;
+          try {
+            reaction.track(() => {
+              for (const read of reads) {
+                if (read()) revision = {};
+              }
+            });
+          } catch (error) {
+            dispose();
+            throw error;
           }
-        });
+        } else if (!reaction) {
+          reaction = create();
+          // Track a fresh render on StrictMode subscription replay.
+          revision = {};
+        }
+      }
+      return () => {
+        listener = undefined;
+        dispose();
+      };
+    },
+    track<T>(ref: object, render: () => T, staged: boolean): T {
+      if (!reaction) {
+        reaction = create();
+        if (staged) reaction.capture = [];
+        else abandonedRenders.register(ref, dispose, dispose);
+      } else if (reaction.capture) {
+        reaction.capture.length = 0;
+      }
+
+      // Run during React render to preserve hooks and suspension.
+      try {
+        return reaction.track(render) as T;
       } catch (error) {
-        this.dispose();
+        if (!listener) {
+          abandonedRenders.unregister(dispose);
+          dispose();
+        }
         throw error;
       }
-    } else if (!reaction) {
-      this.createReaction();
-      // Track a fresh render on StrictMode subscription replay.
-      this.version = Symbol();
-    }
-    return () => {
-      this.listener = undefined;
-      this.dispose();
-    };
+    },
   };
 }
 
@@ -79,30 +95,12 @@ const getStaticSnapshot = () => null;
 const subscribeStatic = () => () => {};
 
 export function useTrackedRender<T>(render: () => T, name: string, staged = false): T {
-  const ref = useRef<ObserverState | null>(null);
-  const state = (ref.current ??= new ObserverState(name));
-  const snapshot = useSyncExternalStore<symbol | null>(
+  const ref = useRef<ReturnType<typeof createObserver> | null>(null);
+  const state = (ref.current ??= createObserver(name ?? ''));
+  const snapshot = useSyncExternalStore<object | null>(
     staticRendering ? subscribeStatic : state.subscribe,
     staticRendering ? getStaticSnapshot : state.getSnapshot,
     getStaticSnapshot,
   );
-
-  if (snapshot === null) return renderStatic(render);
-
-  let reaction = state.reaction;
-  if (!reaction) {
-    reaction = state.createReaction();
-    if (staged) reaction.capture = [];
-    else abandonedRenders.register(ref, state, state);
-  } else if (reaction.capture) {
-    reaction.capture.length = 0;
-  }
-
-  // Run during React render to preserve hooks and suspension.
-  try {
-    return reaction.track(render) as T;
-  } catch (error) {
-    state.disposeBeforeSubscribe();
-    throw error;
-  }
+  return snapshot === null ? renderStatic(render) : state.track(ref, render, staged);
 }

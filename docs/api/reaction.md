@@ -33,6 +33,8 @@ The reaction tracks `doc.id`. Only the effect reads `doc.title`, so renaming the
 
 By default, the initial read runs immediately once the owner is active. If a `runInAction` call starts a `transaction` that creates a reaction, the first read waits for the outer `runInAction` to finish. Only later reads use `delay` and `scheduler`.
 
+Without `onError`, a synchronous exception in `expression` or `effect` stops this `reaction` and propagates to the caller.
+
 ## Track individual fields {#select-individual-fields}
 
 `() => state.user` tracks replacement of the object. To track changes to its fields, read them in the expression. When returning an array of fields, use `comparer.shallow` to compare its elements.

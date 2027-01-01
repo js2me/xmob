@@ -2,7 +2,7 @@
 
 Inspect a running xmob application in the **xmob** DevTools tab or Chrome's side panel. Open either panel after the app has started. The inspector discovers mounted models from development builds of `@xmob/core` in the main frame.
 
-In production, **Activity** can trace a compatible `@xmob/4` graph without rebuilding the app. The extension temporarily observes action depth, the last write to an observed value and the reaction queue. Both panels share one recorder. Hiding the last panel restores the graph and removes the page script. If Chrome destroys DevTools without sending a close event, the page cleans up after 1.1 seconds without a poll.
+In production, **Activity** can trace a compatible `@xmob/4` or `@xmob/5` graph without rebuilding the app. The extension temporarily observes action depth, the last write to an observed value and the reaction queue. Both panels share one recorder. Hiding the last panel restores the graph and removes the page script. If Chrome destroys DevTools without sending a close event, the page cleans up after 1.1 seconds without a poll.
 
 ![The Review model, its reactive links, props and actions](../../docs/public/devtools.png)
 

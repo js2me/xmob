@@ -146,7 +146,7 @@ export function bindInjection(
         return read(Class, {}, construct(Class, args));
       },
       provide(Class: Constructor, ...args: any[]): void {
-        context()[ScopeKey.Register](Class, construct(Class, args));
+        (context().get as Lookup)(Class, {}, null, construct(Class, args));
       },
       singleton<T>(Class: Type<T>): T {
         let root = context();

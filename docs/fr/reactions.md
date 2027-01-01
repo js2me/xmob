@@ -144,4 +144,6 @@ Les abonnements créés dans le modèle d’un composant ou dans ses services at
 
 Sans injecteur, appelez la fonction d’arrêt renvoyée ou passez un `AbortSignal`. Avec un injecteur, `manualCleanup: true` vous confie le nettoyage. Le signal et l’attente du montage restent effectifs.
 
-Une erreur non gérée arrête l’abonnement concerné. Les autres réactions de la file s’exécutent encore. Une réaction qui modifie sans cesse un champ qu’elle lit risque de provoquer [xmob 2](errors/2.md). Vérifiez si un getter pourrait calculer directement la valeur.
+Sans `onError`, [`autorun` signale une exception synchrone dans la fonction de rappel](errors/12.md) et continue de suivre les valeurs lues avant l’erreur. Une exception non gérée dans `reaction` arrête cet abonnement et remonte à l’appelant. Les autres réactions de la file s’exécutent encore.
+
+Une réaction qui modifie sans cesse un champ qu’elle lit risque de provoquer [xmob 2](errors/2.md). Vérifiez si un getter pourrait calculer directement la valeur.

@@ -154,6 +154,6 @@ The third argument of `connect` accepts providers for the existing `Workspace` i
 
 Share a single copy of the core and of each framework and adapter where possible. Compatible copies of xmob in one JavaScript realm use versioned symbols to share tracking and the current synchronous injection context. Each root injector remains separate. Across windows, workers or incompatible versions, exchange messages or data snapshots.
 
-The current core uses version 4 of the dependency graph protocol. It keeps field metadata on each instance and reuses dependency maps across reads. Older protocols use separate reaction queues and injection contexts. If the builds share observables or injectors, [rebuild and deploy them together](migration.md#upgrading-independent-bundles).
+The current core stores the dependency graph under `Symbol.for('@xmob/5')`. Builds that use protocol 4 or earlier have separate reaction queues and injection contexts. If the builds share observables or injectors, [rebuild and deploy them together](migration.md#upgrading-independent-bundles).
 
 The [integration test](../tests/microfrontends.test.ts) builds the [React host](../tests/fixtures/host.tsx) and [Solid module](../tests/fixtures/remote.tsx) separately. Reconnecting resets module-local state and preserves shared state.

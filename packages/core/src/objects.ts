@@ -10,9 +10,10 @@ import {
   getPrototypeOf,
 } from './shared.js';
 import { wrapAction } from './action.js';
-import { Derived } from './computed.js';
+import { createDerived } from './computed.js';
 import { Atom, type KeyedAtom, runInAction, transaction, untracked } from './graph.js';
 import {
+  FieldKey,
   type Fields,
   fieldsKey,
   getAtom,
@@ -21,7 +22,7 @@ import {
   trackKeys,
 } from './metadata.js';
 import {
-  Box,
+  createBox,
   enhance,
   inferMethod,
   install,
@@ -58,76 +59,74 @@ function apply(
   annotations: any,
   options: CreateObservableOptions | undefined,
   manual?: boolean,
-) {
-  return untracked(() => {
-    // Collect keys before metadata; register the owner before converting self-references.
-    let fields: Fields | undefined;
-    for (
-      let obj = source;
-      obj && obj !== Object.prototype && obj !== Function.prototype;
-      obj = target === source && getPrototypeOf(obj)
-    ) {
-      for (const key of Reflect.ownKeys(obj)) {
-        fields ||= administration(target);
-        if (obj !== source ? key === 'constructor' || hasOwn(target, key) : key === fieldsKey)
-          continue;
-        const desc = Object.getOwnPropertyDescriptor(obj, key)!;
-        const ann =
-          annotations != null && hasOwn(annotations, key)
-            ? (annotations[key] ?? true)
-            : !manual;
-        if (!ann) {
-          if (target !== source) defineProperty(target, key, desc);
-          continue;
-        }
-        let { value, get, set } = desc;
-        let wrap;
-        if (isFunction(value)) {
-          if (ann === true ? options?.autoBind : ann[AnnotationKey.Wrap])
-            value = value.bind(target);
-          // Prototype/explicit methods stay methods; inferred callbacks become observable
-          // fields.
-          wrap =
-            ann === true
-              ? obj !== source && inferMethod
-              : ann.bound
-                ? ann
-                : ann[AnnotationKey.Wrap];
-        }
-        if (wrap) {
-          defineProperty(target, key, {
-            value: wrap(value),
-            writable: true,
-            configurable: true,
-            enumerable: false,
-          });
-        } else if (!get && set) {
-          defineProperty(target, key, {
-            get, // Clear any previous getter on an extendObservable target.
-            // Only inferred record setters write new properties as plain fields.
-            set: wrapAction(fields.proxy ? set.bind(fields.proxy) : set),
-            configurable: true,
-            enumerable: false,
-          });
-        } else {
-          install(
-            target,
-            key,
-            get
-              ? new Derived(get, ann.options, target, desc)
-              : new Box(value, enhance, ann.config ?? options),
-            !get && desc.enumerable,
-            fields,
-          );
-        }
+): any {
+  if (state[GraphKey.Active])
+    return untracked(() => apply(target, source, annotations, options, manual));
+  // Collect keys before metadata; register the owner before converting self-references.
+  let fields: Fields | undefined;
+  for (
+    let obj = source;
+    obj && obj !== Object.prototype && obj !== Function.prototype;
+    obj = target === source && getPrototypeOf(obj)
+  ) {
+    for (const key of Reflect.ownKeys(obj)) {
+      fields ||= administration(target);
+      if (obj !== source ? key === 'constructor' || hasOwn(target, key) : key === fieldsKey)
+        continue;
+      const desc = Reflect.getOwnPropertyDescriptor(obj, key)!;
+      const ann =
+        annotations && hasOwn(annotations, key) ? (annotations[key] ?? true) : !manual;
+      if (!ann) {
+        if (target !== source) defineProperty(target, key, desc);
+        continue;
+      }
+      let { value, get, set } = desc;
+      let wrap;
+      if (isFunction(value)) {
+        if (ann === true ? options?.autoBind : ann[AnnotationKey.Wrap])
+          value = value.bind(target);
+        // Prototype/explicit methods stay methods; inferred callbacks become observable
+        // fields.
+        wrap =
+          ann === true
+            ? obj !== source && inferMethod
+            : ann.bound
+              ? ann
+              : ann[AnnotationKey.Wrap];
+      }
+      if (wrap) {
+        defineProperty(target, key, {
+          value: wrap(value),
+          writable: true,
+          configurable: true,
+          enumerable: false,
+        });
+      } else if (!get && set) {
+        defineProperty(target, key, {
+          get, // Clear any previous getter on an extendObservable target.
+          // Only inferred record setters write new properties as plain fields.
+          set: wrapAction(fields[FieldKey.Target] ? set.bind(fields[FieldKey.Target]) : set),
+          configurable: true,
+          enumerable: false,
+        });
+      } else {
+        install(
+          target,
+          key,
+          get
+            ? createDerived(get, ann.options, target, desc)
+            : createBox(value, enhance, ann.config ?? options),
+          !get && desc.enumerable,
+          fields,
+        );
       }
     }
-    fields ||= administration(target);
-    // Only register stores outside DI and nested conversions.
-    if (DEV && !state[GraphKey.Context] && (target === source || options?.name))
-      state.devtools?.store(target, options?.name);
-    return target;
-  });
+  }
+  fields ||= administration(target);
+  // Only register stores outside DI and nested conversions.
+  if (DEV && !state[GraphKey.Context] && (target === source || options?.name))
+    state.devtools?.store(target, options?.name);
+  return target;
 }
 
 export function makeObservable<T extends object, K extends PropertyKey = never>(
@@ -152,7 +151,7 @@ export function object<T extends object>(
   options?: CreateObservableOptions,
 ): T {
   return apply(
-    createRecord(getPrototypeOf(props), enhance, options),
+    createRecord(Object.create(getPrototypeOf(props)), enhance, options),
     props,
     annotations,
     options,
@@ -161,23 +160,35 @@ export function object<T extends object>(
 
 // Reuse record key tracking without bringing deep conversion into model bundles.
 export function createRecord(
-  prototype: object | null,
+  target: object,
   convert?: typeof enhance,
   options?: CreateObservableOptions,
 ) {
   const keys: KeyedAtom = new Atom();
-  const proxy: any = trackKeys(Object.create(prototype), keys, {
-    get(target, key) {
-      if (!(key in target)) keys.reportObserved(administration(keys), key);
-      return Reflect.get(target, key, proxy);
+  const fields = administration(target);
+  const proxy: any = trackKeys(
+    target,
+    keys,
+    {
+      get(target, key) {
+        const field = fields[FieldKey.View] && fields.get(key);
+        if (field && hasOwn(target, key)) return field.get!();
+        if (!(key in target)) keys.reportObserved(administration(keys), key);
+        return Reflect.get(target, key, proxy);
+      },
+      defineProperty(target, key, descriptor) {
+        // A custom accessor may depend on receiving the public proxy.
+        fields[FieldKey.View] = null;
+        return Reflect.defineProperty(target, key, descriptor);
+      },
+      set(target, key, value) {
+        if (hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
+        install(target, key, createBox(value, convert, options), true, fields);
+        transaction(() => changeKey(keys, key));
+        return true;
+      },
     },
-    set(target, key, value) {
-      if (hasOwn(target, key)) return Reflect.set(target, key, value, proxy);
-      install(proxy, key, new Box(value, convert, options), true);
-      transaction(() => changeKey(keys, key));
-      return true;
-    },
-  });
-
-  return proxy;
+    fields,
+  );
+  return (fields[FieldKey.View] = proxy);
 }

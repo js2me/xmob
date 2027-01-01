@@ -139,7 +139,7 @@ export function createDevTools(state: Graph): DevTools {
     sources.set(model, { id, name });
     // Index boxed values and callbacks without invoking getters.
     function index(target: object, prefix: string) {
-      const fields = Object.getOwnPropertyDescriptor(target, Symbol.for('@xmob/4/m'))?.value;
+      const fields = Object.getOwnPropertyDescriptor(target, Symbol.for('@xmob/5/m'))?.value;
       if (fields instanceof Map) {
         for (const [key, atom] of fields) {
           // Avoid coercing collection keys with user-defined hooks.

@@ -157,7 +157,12 @@ test('a temporary keyed subscription is released when an action or a reaction fa
           throw Error(phase);
         };
         if (phase === 'action') fail();
-        else autorun(fail);
+        else
+          autorun(fail, {
+            onError(error) {
+              throw error;
+            },
+          });
       }),
     ).toThrow(phase);
     expect(isObservableProp(rows, 'a')).toBe(false);
@@ -188,9 +193,14 @@ test('a circular reaction does not retain the batch cache', () => {
 });
 
 test('the global graph and atoms from an incompatible graph are not observables', () => {
-  const previous = { [Symbol.for('@xmob/3/a')]: 'computed' };
+  const previous = { [Symbol.for('@xmob/4/a')]: 'computed' };
   const legacy = { [Symbol.for('@xmob')]: 'computed' };
-  for (const value of [globalThis, legacy, previous]) {
+  for (const value of [
+    globalThis,
+    legacy,
+    previous,
+    { [Symbol.for('@xmob/4/m')]: new Map() },
+  ]) {
     expect(isObservable(value)).toBe(false);
     expect(() => getAtom(value)).toThrow(/No observable/);
   }
