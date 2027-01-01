@@ -301,12 +301,14 @@ test.describe('visible panel lifetime', () => {
     const tab = await openDevTools(page);
     await tab.click('[data-model=Row]');
     await tab.action('file', 'Watch');
-    expect(await state(page)).toEqual({ ...off, bridge: true, development: true });
+    expect(await state(page)).toEqual({ ...off, bridge: true, depth: true, development: true });
     await tab.select(false);
     await expect.poll(() => state(page)).toEqual(off);
     await page.locator('button').click();
     await tab.select(true);
-    await expect.poll(() => state(page)).toEqual({ ...off, bridge: true, development: true });
+    await expect
+      .poll(() => state(page))
+      .toEqual({ ...off, bridge: true, depth: true, development: true });
     await expect.poll(() => tab.text('h1')).toBe('Row');
     expect(await tab.text('[data-tab=Watches]')).toBe('Watches1');
     await tab.click('[data-tab=Activity]');
@@ -357,7 +359,7 @@ test.describe('abrupt DevTools teardown with the inspected clock paused', () => 
       const tab = await openDevTools(page);
       await tab.click('[data-tab=Activity]');
       const attached =
-        mode === 'production' ? live : { ...off, bridge: true, development: true };
+        mode === 'production' ? live : { ...off, bridge: true, depth: true, development: true };
       await expect.poll(() => state(page)).toEqual(attached);
 
       await closeDevTools(page);

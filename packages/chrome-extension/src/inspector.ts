@@ -1,6 +1,7 @@
 /// <reference lib="es2023.collection" />
 import type { DevModel, DevRegistry } from '../../core/src/devtools-protocol.js';
 import type { GraphActivity } from './graph-activity.js';
+import { actionDepthGetter } from './trace-recorder.js';
 import { bridgeKey } from './protocol.js';
 import type {
   ComponentInfo,
@@ -63,7 +64,11 @@ function* globals(key: string, graph: object, activity?: GraphActivity) {
     if (field === 'devtools') continue;
     const name = compact && Object.hasOwn(labels, field) ? labels[field] : field;
     const descriptor = Object.getOwnPropertyDescriptor(graph, field);
-    const value = activity ? activity.value(descriptor) : descriptor?.value;
+    const value = activity
+      ? activity.value(descriptor)
+      : descriptor?.get && Object.hasOwn(descriptor.get, actionDepthGetter)
+        ? descriptor.get.call(graph)
+        : descriptor?.value;
     yield {
       key: field,
       name,

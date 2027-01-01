@@ -212,6 +212,63 @@ test('only trace metadata is retained, including for repeated writes and nested 
   expect(read('a', result.sequence).events).toEqual([]);
 });
 
+test('production graph action events include their synchronous depth boundary', async () => {
+  const graph = { n: 0, q: [] as object[], w: undefined as unknown };
+  const original = Object.getOwnPropertyDescriptors(graph);
+  const { read } = await install(graph);
+  const first = read('a');
+  graph.n++;
+  graph.q.push({ name: 'view' });
+  graph.n--;
+
+  const events = read('a', first.sequence).events;
+  expect(events).toMatchObject([
+    { kind: 'action', depth: 0, endSeq: 2 },
+    { kind: 'reaction', depth: 1 },
+  ]);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(Object.getOwnPropertyDescriptors(graph)).toEqual(original);
+});
+
+test('a repeated observable write keeps its original action owner until observed', () => {
+  const graph = { n: 0, q: [] as object[], w: undefined as unknown };
+  const activity = watchGraph(graph)!;
+  activity.recording = true;
+  const atom = { [Symbol.for('@xmob/4/a')]: 2, version: 0 };
+
+  graph.n++;
+  graph.w = atom;
+  graph.n--;
+  atom.version++;
+  void graph.w;
+
+  expect(activity.events).toMatchObject([
+    { kind: 'action', seq: 1, endSeq: 2 },
+    { kind: 'write', seq: 2, parentSeq: 1 },
+    { kind: 'write', seq: 3, parentSeq: 1 },
+  ]);
+  activity.dispose();
+});
+
+test('development registry action events include their synchronous depth boundary', async () => {
+  const graph = { n: 0, q: [] as object[], w: undefined as unknown };
+  const registry = createDevTools(graph as Parameters<typeof createDevTools>[0]);
+  Object.assign(graph, { devtools: registry });
+  const { read } = await install(graph);
+  const first = read('a');
+  registry.trace('action', 'outer');
+  graph.n++;
+  registry.trace('write', 'field');
+  graph.n--;
+
+  expect(read('a', first.sequence).events).toMatchObject([
+    { kind: 'action', depth: 0, endSeq: 2 },
+    { kind: 'write', depth: 1 },
+  ]);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(Object.getOwnPropertyDescriptor(graph, 'n')?.value).toBe(0);
+});
+
 test('a failed trace cannot interrupt the last write or batch cleanup', () => {
   const graph = { n: 0, q: [], w: undefined as unknown };
   const recorder = watchGraph(graph)!;

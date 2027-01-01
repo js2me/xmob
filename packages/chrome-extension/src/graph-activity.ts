@@ -23,10 +23,12 @@ export function watchGraph(graph: object) {
   const ids = new WeakMap<object, number>();
   let nextId = 0;
   let depth: number = actions.value;
+  const actionStack: DevEvent[] = [];
   let last = write?.value;
   let version: number | undefined;
   let repeat: DevEvent | undefined;
   const events: DevEvent[] = [];
+  const writeOwners = new WeakMap<object, number>();
   let sequence = 0;
   const atomKey = Symbol.for('@xmob/4/a');
   const activity = {
@@ -49,6 +51,7 @@ export function watchGraph(graph: object) {
     dispose() {
       activity.recording = false;
       repeat = undefined;
+      actionStack.length = 0;
       events.length = 0;
       if (descriptor(queue, 'push')?.value === push) Reflect.deleteProperty(queue, 'push');
       const n = descriptor(graph, 'n');
@@ -89,7 +92,12 @@ export function watchGraph(graph: object) {
     repeat = undefined;
   }
 
-  function record(kind: DevEvent['kind'], label: string, tentative = false) {
+  function record(
+    kind: DevEvent['kind'],
+    label: string,
+    tentative = false,
+    parentSeq?: number,
+  ) {
     if (!activity.recording) return;
     flush();
     const event = {
@@ -99,9 +107,13 @@ export function watchGraph(graph: object) {
       label,
       depth,
       pending: queue.length,
+      parentSeq,
     };
     if (tentative) repeat = event;
-    else append(event);
+    else {
+      append(event);
+      if (event.seq === sequence) return event;
+    }
   }
 
   function getDepth() {
@@ -110,7 +122,15 @@ export function watchGraph(graph: object) {
 
   function setDepth(next: number) {
     try {
-      if (typeof next === 'number' && next > depth) record('action', 'runInAction');
+      if (typeof next === 'number' && next > depth) {
+        const event = record('action', 'runInAction');
+        if (event) actionStack.push(event);
+      } else if (typeof next === 'number' && next < depth) {
+        while (actionStack.length && actionStack[actionStack.length - 1].depth >= next) {
+          const event = actionStack.pop()!;
+          event.endSeq = sequence;
+        }
+      }
     } catch {}
     depth = next;
   }
@@ -131,7 +151,7 @@ export function watchGraph(graph: object) {
           )
             return;
         }
-        record('write', 'Observable #' + id(last), tentative);
+        record('write', 'Observable #' + id(last), tentative, writeOwners.get(last));
       }
     } catch {
       // Ignore reflection errors without interrupting writes.
@@ -146,11 +166,28 @@ export function watchGraph(graph: object) {
   }
 
   function setLast(next: unknown) {
+    const previous = last;
     // Reading w without replacement confirms a repeated write; clearing w ends the batch.
     if (next) repeat = undefined;
-    else flush();
+    else {
+      flush();
+      if (previous && typeof previous === 'object') writeOwners.delete(previous);
+    }
+    if (
+      next &&
+      typeof next === 'object' &&
+      previous &&
+      previous !== next &&
+      typeof previous === 'object'
+    )
+      writeOwners.delete(previous);
     last = next;
     version = undefined;
+    if (next && typeof next === 'object') {
+      const owner = actionStack[actionStack.length - 1];
+      if (owner && depth > owner.depth) writeOwners.set(next, owner.seq);
+      else writeOwners.delete(next);
+    }
     observeWrite();
   }
 

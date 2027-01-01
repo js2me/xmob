@@ -21,6 +21,7 @@ import {
 import { Fields } from './fields.js';
 import { inDevTools } from './connection.js';
 import type { ComponentInfo, DevEvent, Snapshot } from './protocol.js';
+import { buildTraces, isTrace, traceEvents, type Trace } from './traces.js';
 import { Empty, Filter, IconButton, time } from './ui.js';
 import { toggle, type Inspection } from './use-inspection.js';
 
@@ -367,40 +368,6 @@ export function Timeline({ data, snapshot, jump }: Props) {
   );
 }
 
-type TraceItem = DevEvent | Trace;
-type Trace = { root: DevEvent; items: TraceItem[] };
-
-function buildTraces(events: DevEvent[]) {
-  const traces: Trace[] = [];
-  const ungrouped: DevEvent[] = [];
-  const stack: Trace[] = [];
-  for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
-    while (stack.length && event.depth <= stack[stack.length - 1].root.depth) stack.pop();
-    if (event.kind === 'action' || event.kind === 'flow') {
-      const trace: Trace = { root: event, items: [] };
-      const parent = stack[stack.length - 1];
-      if (parent) parent.items.push(trace);
-      else traces.push(trace);
-      stack.push(trace);
-    } else {
-      const parent = stack[stack.length - 1];
-      if (parent) parent.items.push(event);
-      else ungrouped.push(event);
-    }
-  }
-  return { traces, ungrouped };
-}
-
-function traceEvents(trace: Trace): DevEvent[] {
-  return trace.items.flatMap((item) =>
-    isTrace(item) ? [item.root, ...traceEvents(item)] : [item],
-  );
-}
-
-function isTrace(item: TraceItem): item is Trace {
-  return 'root' in item;
-}
-
 function matchesTrace(trace: Trace, filter: string) {
   const query = filter.toLowerCase();
   return [trace.root, ...traceEvents(trace)].some((event) =>
@@ -633,6 +600,8 @@ function TraceGroup({
 export function TraceExplorer({ data, snapshot, jump }: Props) {
   const [filter, setFilter] = useState('');
   const [expanded, setExpanded] = useState<number[]>([]);
+  const graphSession = snapshot.graphSession ?? snapshot.document;
+  useEffect(() => setExpanded([]), [graphSession]);
   const { traces, ungrouped } = buildTraces(data.events);
   const visible = traces.filter((trace) => matchesTrace(trace, filter));
   const loose = ungrouped.filter((event) =>
@@ -644,7 +613,8 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
   const toggle = (seq: number) => setExpanded((items) => toggleValue(items, seq));
   const canOpen = (event: DevEvent) =>
     !!event.modelId && snapshot.components.some((component) => component.id === event.modelId);
-  const totalEvents = traces.reduce((total, trace) => total + traceEvents(trace).length + 1, 0);
+  const visibleEventCount =
+    visible.reduce((total, trace) => total + traceEvents(trace).length + 1, 0) + loose.length;
   return (
     <main className="trace-explorer">
       <div className="tools">
@@ -665,9 +635,9 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
       </div>
       <div className="trace-intro">
         <strong>
-          {traces.length} {traces.length === 1 ? 'operation' : 'operations'}
+          {visible.length} {visible.length === 1 ? 'operation' : 'operations'}
         </strong>
-        <span>{totalEvents + loose.length} events · grouped by action depth</span>
+        <span>{visibleEventCount} shown events · grouped by action depth</span>
       </div>
       {snapshot.graphSession && (
         <small className="graph-note">
@@ -716,8 +686,11 @@ export function TraceExplorer({ data, snapshot, jump }: Props) {
           ))}
           {!!loose.length && (
             <section className="trace-loose">
-              <h2>Outside an action</h2>
-              <p>These events have no enclosing action in the recorded depth.</p>
+              <h2>Ungrouped events</h2>
+              <p>
+                No enclosing action was recorded. Its root may be outside the retained event
+                buffer, or this runtime may not expose a matching boundary.
+              </p>
               {loose.map((event) => (
                 <TraceEvent
                   key={event.seq}

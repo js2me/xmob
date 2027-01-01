@@ -26,6 +26,8 @@ export interface DevEvent {
   readers?: number;
   args?: string;
   stack?: string;
+  endSeq?: number;
+  parentSeq?: number;
 }
 
 export interface DevRegistry {
