@@ -186,11 +186,12 @@ test('Trace Explorer captures best-effort call stacks from older development reg
   page,
 }) => {
   await page.goto(react);
-  await expect(page.locator('output')).toHaveText('5 remaining');
+  await expect(page.getByRole('button', { name: 'Pending only' })).toBeVisible();
   await page.evaluate(() => {
     const graph = Reflect.get(globalThis, Symbol.for('@xmob/4'));
     const registry = graph.devtools;
     delete registry.traceDetails;
+    delete registry.traceLinks;
     const original = registry.trace;
     registry.trace = function (...args: unknown[]) {
       const result = original.apply(this, args as Parameters<typeof original>);

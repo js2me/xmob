@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { DevEvent } from '../packages/core/src/devtools-protocol.js';
-import { buildTraces, traceEvents } from '../packages/chrome-extension/src/traces.js';
+import {
+  buildTraces,
+  traceEvents,
+  indexTraces,
+  matchesEvent,
+} from '../packages/chrome-extension/src/traces.js';
 
 function event(seq: number, kind: DevEvent['kind'], depth: number, endSeq?: number): DevEvent {
   return {
@@ -80,4 +85,38 @@ describe('buildTraces', () => {
     expect(traces.map((trace) => trace.root.seq)).toEqual([1, 2]);
     expect(ungrouped.map((item) => item.seq)).toEqual([3]);
   });
+});
+
+test('indexes both actions behind one shared reaction without reordering Activity', () => {
+  const writes = [
+    event(1, 'action', 0, 2),
+    { ...event(2, 'write', 1), change: { before: '1', after: '{"payload":"Alice"}' } },
+    event(3, 'action', 0, 4),
+    event(4, 'write', 1),
+  ];
+  const notice = {
+    ...event(5, 'reaction', 0),
+    causes: [{ write: 2, via: ['Computed total'] }, { write: 4 }],
+  };
+  const effect = { ...notice, seq: 6, notificationSeq: 5, phase: 'effect' as const };
+  const events = [...writes, notice, effect, event(7, 'reaction', 0)];
+  const index = indexTraces(events);
+  expect(index.owners.get(6)?.map((op) => op.root.seq)).toEqual([1, 3]);
+  expect(index.operations.map((op) => op.reactions)).toEqual([[effect], [effect]]);
+  expect(index.unlinked.map((e) => e.seq)).toEqual([7]);
+  expect(events.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  expect(matchesEvent(events[1], 'alice')).toBe(true);
+  expect(matchesEvent(notice, 'total')).toBe(true);
+  expect(indexTraces([effect]).unlinked).toEqual([effect]);
+});
+
+test('missing writes cannot cause a nearby operation to inherit a notification', () => {
+  const index = indexTraces([
+    event(5, 'action', 0, 8),
+    { ...event(6, 'write', 1), parentSeq: 2 },
+    { ...event(7, 'reaction', 1), causes: [{ write: 4 }] },
+    event(8, 'write', 1),
+  ]);
+  expect(index.operations[0].writes.map((e) => e.seq)).toEqual([8]);
+  expect(index.unlinked.map((e) => e.seq)).toEqual([6, 7]);
 });

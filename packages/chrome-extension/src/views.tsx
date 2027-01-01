@@ -1,4 +1,4 @@
-import { Component, createRef, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -11,7 +11,6 @@ import {
   Copy,
   Cpu,
   GitFork,
-  Info,
   List,
   Pin,
   PinOff,
@@ -20,11 +19,16 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Fields } from './fields.js';
-import { TraceStack } from './trace-stack.js';
 import type { ComponentInfo, DevEvent, Snapshot } from './protocol.js';
-import { buildTraces, isTrace, traceEvents, type Trace } from './traces.js';
+import {
+  eventLabel,
+  matchesEvent,
+  ownerLabel,
+  type TraceIndex,
+  type OperationTrace,
+} from './traces.js';
 import { Empty, Filter, IconButton, time } from './ui.js';
-import { eventLimit, toggle, type Inspection } from './use-inspection.js';
+import { toggle, type Inspection } from './use-inspection.js';
 
 type Props = { data: Inspection; snapshot: Snapshot; jump: (id: number) => void };
 
@@ -281,7 +285,22 @@ export function Watches({ data, jump, snapshot }: Props) {
   );
 }
 
-export function Timeline({ data, snapshot, jump }: Props) {
+export function Timeline({
+  data,
+  snapshot,
+  jump,
+  index,
+  open,
+  unlinked,
+  onAll,
+  back,
+}: Props & {
+  index: TraceIndex;
+  open: (op: OperationTrace, event: DevEvent) => void;
+  unlinked?: Set<number>;
+  onAll: () => void;
+  back: () => void;
+}) {
   const [filter, setFilter] = useState('');
   const [selectedKind, setKind] = useState('all');
   const [own, setOwn] = useState(false);
@@ -292,17 +311,22 @@ export function Timeline({ data, snapshot, jump }: Props) {
   const kind = kinds.includes(selectedKind) ? selectedKind : 'all';
   const visible = events.filter(
     (e) =>
+      (!unlinked || unlinked.has(e.seq)) &&
       (kind === 'all' || e.kind === kind) &&
       (!own || e.modelId === snapshot.selected) &&
-      [e.label, e.kind, e.modelName, e.modelId]
-        .join(' ')
-        .toLowerCase()
-        .includes(filter.toLowerCase()),
+      matchesEvent(e, filter),
   );
   const current = snapshot.components.find((c) => c.id === snapshot.selected);
   const canOpen = (event: DevEvent) => snapshot.components.some((c) => c.id === event.modelId);
   return (
     <main className="activity">
+      {unlinked && (
+        <div className="activity-scope">
+          <button onClick={back}>← Traces</button>
+          <strong>Unlinked events</strong>
+          <button onClick={onAll}>Show all</button>
+        </div>
+      )}
       <div className="tools">
         <Filter shortcut placeholder="Filter events" value={filter} change={setFilter} />
         <select value={kind} aria-label="Event type" onChange={(e) => setKind(e.target.value)}>
@@ -342,7 +366,7 @@ export function Timeline({ data, snapshot, jump }: Props) {
       ) : (
         <div className="scroll">
           {visible.reverse().map((e) => (
-            <div className="event" key={e.seq}>
+            <div className="event" key={e.seq} id={'activity-' + e.seq} tabIndex={-1}>
               <time>{time(e.at)}</time>
               <span className={'kind ' + e.kind}>{e.kind}</span>
               <div className="event-name">
@@ -356,7 +380,42 @@ export function Timeline({ data, snapshot, jump }: Props) {
                     {canOpen(e) && <ArrowUpRight size={12} />}
                   </button>
                 )}
-                <code>{e.label}</code>
+                {e.storeId && <small>{ownerLabel(e)}</small>}
+                <code>{e.reactionId ? e.label : eventLabel(e)}</code>
+                {e.reactionId && <small>#{e.reactionId}</small>}
+                {e.phase && e.phase !== 'queued' && <small>{e.phase}</small>}
+                {index.owners.get(e.seq)?.map((op) => (
+                  <button
+                    key={op.root.seq}
+                    className="source"
+                    title={'Open ' + op.root.label + ' #' + op.root.seq + ' in Trace Explorer'}
+                    onClick={() => open(op, e)}
+                  >
+                    {op.root.label} #{op.root.seq} <ArrowUpRight size={11} />
+                  </button>
+                ))}
+                {!index.owners.has(e.seq) &&
+                  e.causes?.map((c, i) => {
+                    const write = index.bySeq.get(c.write);
+                    if (!write) return null;
+                    return (
+                      <button
+                        className="source"
+                        key={i}
+                        onClick={() => {
+                          setKind('all');
+                          setFilter('');
+                          setOwn(false);
+                          onAll();
+                          requestAnimationFrame(() =>
+                            document.getElementById('activity-' + c.write)?.focus(),
+                          );
+                        }}
+                      >
+                        From {eventLabel(write)} #{c.write}
+                      </button>
+                    );
+                  })}
               </div>
               <small title={'Action depth ' + e.depth + ' · Pending reactions ' + e.pending}>
                 {e.readers !== undefined ? e.readers + ' readers' : 'depth ' + e.depth}
@@ -364,317 +423,6 @@ export function Timeline({ data, snapshot, jump }: Props) {
             </div>
           ))}
         </div>
-      )}
-    </main>
-  );
-}
-
-function matchesTrace(trace: Trace, filter: string) {
-  const query = filter.toLowerCase();
-  return [trace.root, ...traceEvents(trace)].some((event) =>
-    [event.label, event.kind, event.modelName, event.modelId, event.args, event.stack]
-      .join(' ')
-      .toLowerCase()
-      .includes(query),
-  );
-}
-
-function TraceEvent({
-  event,
-  jump,
-  canOpen,
-}: {
-  event: DevEvent;
-  jump: (id: number) => void;
-  canOpen: boolean;
-}) {
-  return (
-    <div className="trace-event">
-      <span className={'kind ' + event.kind}>{event.kind}</span>
-      <code title={event.label}>{event.label}</code>
-      {event.modelId && (
-        <button className="source" disabled={!canOpen} onClick={() => jump(event.modelId!)}>
-          {event.modelName} #{event.modelId} {canOpen && <ArrowUpRight size={12} />}
-        </button>
-      )}
-      <time>{time(event.at)}</time>
-      {event.args !== undefined && (
-        <pre className="trace-value">
-          <strong>Arguments</strong>
-          {event.args}
-        </pre>
-      )}
-      {event.stack && <TraceStack stack={event.stack} />}
-    </div>
-  );
-}
-
-function TraceGroup({
-  trace,
-  jump,
-  expanded,
-  toggle,
-  canOpen,
-}: {
-  trace: Trace;
-  jump: (id: number) => void;
-  expanded: number[];
-  toggle: (seq: number) => void;
-  canOpen: (event: DevEvent) => boolean;
-}) {
-  const open = expanded.includes(trace.root.seq);
-  const events = traceEvents(trace);
-  const writes = events.filter((event) => event.kind === 'write').length;
-  const reactions = events.filter((event) => event.kind === 'reaction').length;
-  const summary = [
-    writes && `${writes} ${writes === 1 ? 'write' : 'writes'}`,
-    reactions && `${reactions} ${reactions === 1 ? 'reaction' : 'reactions'}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <section className="trace-card">
-      <button
-        className="trace-summary"
-        aria-expanded={open}
-        onClick={() => toggle(trace.root.seq)}
-      >
-        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <span className={'kind ' + trace.root.kind}>{trace.root.kind}</span>
-        <span className="trace-title">
-          <code title={trace.root.label}>{trace.root.label}</code>
-        </span>
-        {trace.root.modelName && (
-          <small className="trace-model">
-            {trace.root.modelName}
-            {trace.root.modelId ? ' #' + trace.root.modelId : ''}
-          </small>
-        )}
-        <small className="trace-count">{summary || `${events.length} related events`}</small>
-        <time>{time(trace.root.at)}</time>
-      </button>
-      {open && (
-        <div className="trace-detail">
-          <small className="trace-meta">
-            Action depth {trace.root.depth} · Pending reactions {trace.root.pending}
-          </small>
-          <TraceEvent event={trace.root} jump={jump} canOpen={canOpen(trace.root)} />
-          {trace.items.map((item) =>
-            isTrace(item) ? (
-              <TraceGroup
-                key={item.root.seq}
-                trace={item}
-                jump={jump}
-                expanded={expanded}
-                toggle={toggle}
-                canOpen={canOpen}
-              />
-            ) : (
-              <TraceEvent key={item.seq} event={item} jump={jump} canOpen={canOpen(item)} />
-            ),
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
-
-type TraceListProps = {
-  events: DevEvent[];
-  expanded: number[];
-  filter: string;
-  children: ReactNode;
-};
-type Anchor = { row: HTMLElement; top: number };
-
-// Measure before React inserts rows. The buffer can lose rows at the bottom
-// simultaneously, so the change in scrollHeight alone doesn't tell us enough.
-class TraceList extends Component<TraceListProps> {
-  private list = createRef<HTMLDivElement>();
-
-  override getSnapshotBeforeUpdate(previous: TraceListProps): Anchor | null {
-    const list = this.list.current!;
-    if (previous.events === this.props.events) return null;
-    if (!list.scrollTop && !list.querySelector('[aria-expanded="true"], details[open]'))
-      return null;
-    const top = list.getBoundingClientRect().top;
-    for (const row of list.querySelectorAll<HTMLElement>('.trace-summary, .trace-event')) {
-      const rect = row.getBoundingClientRect();
-      if (rect.bottom > top) return { row, top: rect.top };
-    }
-    return null;
-  }
-
-  override componentDidUpdate(previous: TraceListProps, _: unknown, anchor: Anchor | null) {
-    const list = this.list.current!;
-    if (previous.filter !== this.props.filter || previous.expanded !== this.props.expanded) {
-      list.style.removeProperty('--trace-space');
-      return;
-    }
-    if (previous.events === this.props.events) return;
-    // Leave space below an open operation if all older rows were evicted.
-    const target = anchor?.row.isConnected
-      ? list.scrollTop + anchor.row.getBoundingClientRect().top - anchor.top
-      : 0;
-    list.style.removeProperty('--trace-space');
-    const missing = target + list.clientHeight - list.scrollHeight;
-    if (missing > 0) list.style.setProperty('--trace-space', missing + 'px');
-    list.scrollTop = target;
-  }
-
-  override render() {
-    return (
-      <div ref={this.list} className="scroll trace-list">
-        {this.props.children}
-      </div>
-    );
-  }
-}
-
-export function TraceExplorer(props: Props) {
-  const { document, graphSession } = props.snapshot;
-  return <TraceSession key={JSON.stringify([document, graphSession])} {...props} />;
-}
-
-function TraceSession({ data, snapshot, jump }: Props) {
-  const [filter, setFilter] = useState('');
-  const [expanded, setExpanded] = useState<number[]>([]);
-  const [saved, setSaved] = useState<DevEvent[]>([]);
-  const first = data.events[0]?.seq;
-  const events =
-    first === undefined || !saved.length
-      ? data.events
-      : [...saved.filter((event) => event.seq < first), ...data.events];
-  const { traces, ungrouped } = buildTraces(events);
-  const visible = traces.reverse().filter((trace) => matchesTrace(trace, filter));
-  const loose = ungrouped
-    .reverse()
-    .filter((event) =>
-      [event.label, event.kind, event.modelName, event.modelId, event.args, event.stack]
-        .join(' ')
-        .toLowerCase()
-        .includes(filter.toLowerCase()),
-    );
-  const toggleTrace = (seq: number) => {
-    const next = toggle(expanded, seq);
-    // Hold complete open operations separately from Activity's rolling buffer.
-    const keep: DevEvent[] = [];
-    const roots = new Map(traces.map((trace) => [trace.root.seq, trace]));
-    for (const id of [...next].reverse()) {
-      const trace = roots.get(id);
-      if (!trace) continue;
-      const items = traceEvents(trace);
-      if (keep.length + items.length + 1 <= eventLimit) keep.push(trace.root, ...items);
-    }
-    setSaved(keep);
-    const available = new Set([...keep, ...data.events].map((event) => event.seq));
-    setExpanded(next.filter((id) => available.has(id)));
-  };
-  const clear = () => {
-    setExpanded([]);
-    setSaved([]);
-    data.clearEvents();
-  };
-  const canOpen = (event: DevEvent) =>
-    !!event.modelId && snapshot.components.some((component) => component.id === event.modelId);
-  const visibleEventCount =
-    visible.reduce((total, trace) => total + traceEvents(trace).length + 1, 0) + loose.length;
-  return (
-    <main className="trace-explorer">
-      <div className="tools">
-        <Filter shortcut placeholder="Filter traces" value={filter} change={setFilter} />
-        <label
-          className="trace-capture"
-          title="Keeps bounded action argument previews in this browser session."
-        >
-          <input
-            type="checkbox"
-            checked={data.captureValues}
-            disabled={!snapshot.captureValuesAvailable}
-            onChange={(event) => data.setCaptureValues(event.target.checked)}
-          />
-          Capture arguments
-        </label>
-        {snapshot.connected && !snapshot.captureValuesAvailable && (
-          <details className="trace-help">
-            <summary
-              title="Why are argument previews unavailable?"
-              aria-label="Capture requirements"
-            >
-              <Info size={14} />
-            </summary>
-            <div className="trace-help-popover">
-              Argument previews need a newer @xmob/core development runtime. Source frames can
-              still be captured best-effort by the extension.
-            </div>
-          </details>
-        )}
-        <IconButton icon={Trash2} label="Clear events" onClick={clear} />
-      </div>
-      <div className="trace-intro">
-        <strong>
-          {visible.length} {visible.length === 1 ? 'operation' : 'operations'}
-        </strong>
-        <span>{visibleEventCount} shown events · grouped by action depth</span>
-      </div>
-      {snapshot.graphSession && (
-        <small className="graph-note">
-          Production graph trace: event labels and grouping are best-effort; queued reactions
-          may not run.
-        </small>
-      )}
-      {!snapshot.connected && (
-        <small className="trace-capture-note">
-          Source stacks and argument previews need a current development build; production graph
-          tracing is metadata-only.
-        </small>
-      )}
-      {(snapshot.captureValuesActive || events.some((event) => event.args !== undefined)) && (
-        <small className="trace-capture-note">
-          Previews may contain sensitive app data. Capture stays on while any recording panel
-          has it enabled; turn it off in every panel to stop new previews. Clear events only
-          clears this panel's display; reload the page to discard the shared buffer.
-        </small>
-      )}
-      {!visible.length && !loose.length ? (
-        <Empty
-          icon={GitFork}
-          title={data.events.length ? 'No matching traces' : 'Waiting for traces'}
-        >
-          {data.events.length
-            ? 'Try another search, or use Activity to inspect the raw event stream.'
-            : 'Interact with the app to see action-centered traces. Activity remains available for the raw event stream.'}
-        </Empty>
-      ) : (
-        <TraceList events={data.events} expanded={expanded} filter={filter}>
-          {visible.map((trace) => (
-            <TraceGroup
-              key={trace.root.seq}
-              trace={trace}
-              jump={jump}
-              expanded={expanded}
-              toggle={toggleTrace}
-              canOpen={canOpen}
-            />
-          ))}
-          {!!loose.length && (
-            <section className="trace-loose">
-              <h2>Ungrouped events</h2>
-              <p>
-                No enclosing action was recorded. Its root may be outside the retained event
-                buffer, or this runtime may not expose a matching boundary.
-              </p>
-              {loose.map((event) => (
-                <TraceEvent
-                  key={event.seq}
-                  event={event}
-                  jump={jump}
-                  canOpen={canOpen(event)}
-                />
-              ))}
-            </section>
-          )}
-        </TraceList>
       )}
     </main>
   );

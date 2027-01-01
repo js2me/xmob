@@ -207,3 +207,39 @@ test.describe('two independent inspector surfaces', () => {
     expect(await page.evaluate(() => Object.hasOwn(globalThis, '$xmob1'))).toBe(false);
   });
 });
+
+test.describe('private change previews', () => {
+  test.use({ devtools: true });
+  test('only the panel requesting snapshots can compare field values', async ({ context }) => {
+    const page = context.pages()[0];
+    await page.goto(react);
+    const tab = await openDevTools(page);
+    const side = await openSidePanel(page);
+    for (const client of [tab, side]) await client.click('[data-tab="Trace Explorer"]');
+    await side.click('.trace-capture:nth-of-type(2) input');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => Reflect.get(globalThis, Symbol.for('@xmob/4')).devtools.captureChanges,
+        ),
+      )
+      .toBe(true);
+    await page.getByRole('button', { name: 'Pending only' }).click();
+    for (const client of [tab, side]) {
+      await client.click('.trace-summary');
+      await expect.poll(() => client.text('.trace-detail')).toContain('pendingOnly');
+      await client.click('.trace-sections button:nth-child(2)');
+    }
+    await expect.poll(() => side.text('.trace-diff')).toContain('falsetrue');
+    expect(await tab.exists('.trace-diff')).toBe(false);
+    expect(await tab.text('.trace-content')).toContain('No snapshot');
+    await side.close();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => Reflect.get(globalThis, Symbol.for('@xmob/4')).devtools.captureChanges,
+        ),
+      )
+      .toBe(false);
+  });
+});

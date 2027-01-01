@@ -21,7 +21,8 @@ import {
 import { Connection, inDevTools, observeTarget, origins } from './connection.js';
 import { Empty, IconButton } from './ui.js';
 import { useInspection } from './use-inspection.js';
-import { Components, Runtime, Timeline, TraceExplorer, Watches } from './views.js';
+import { TracePanel } from './trace-panel.js';
+import { Components, Runtime, Watches } from './views.js';
 import './panel.css';
 
 const version = chrome.runtime.getManifest().version;
@@ -29,8 +30,8 @@ const tabs = {
   Components: [Boxes, Components],
   Runtime: [Cpu, Runtime],
   Watches: [Pin, Watches],
-  'Trace Explorer': [GitFork, TraceExplorer],
-  Activity: [Activity, Timeline],
+  'Trace Explorer': [GitFork, null],
+  Activity: [Activity, null],
 } as const;
 
 type Tab = keyof typeof tabs;
@@ -212,7 +213,15 @@ function Workspace({
               );
             })}
           </nav>
-          <View data={data} snapshot={snapshot} jump={jump} />
+          {View && <View data={data} snapshot={snapshot} jump={jump} />}
+          <TracePanel
+            key={data.traceEpoch}
+            data={data}
+            snapshot={snapshot}
+            jump={jump}
+            tab={tab}
+            navigate={setTab}
+          />
         </>
       ) : reason ? (
         <Empty icon={ShieldCheck} title="Site access needed">

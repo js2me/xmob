@@ -3,4 +3,4 @@
 '@xmob/chrome-extension': minor
 ---
 
-Add a Trace Explorer tab that groups recorded events by action depth while keeping Activity available as the raw event stream. In development builds, inspect action call stacks and optionally capture bounded previews of action arguments.
+Add Trace Explorer to compare calls, inspect source frames and follow reactions back to field writes through computed values. In development builds, opt into bounded previews of arguments and field changes independently. Activity keeps the full event stream with links back to operations.

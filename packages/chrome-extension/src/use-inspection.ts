@@ -36,6 +36,8 @@ export function useInspection(connection?: Connection) {
   const [error, setError] = useState<string>();
   const [paused, setPaused] = useState(false);
   const [captureValues, setCaptureValues] = useState(false);
+  const [captureChanges, setCaptureChanges] = useState(false);
+  const [traceEpoch, setTraceEpoch] = useState(0);
   const [events, setEvents] = useState<DevEvent[]>([]);
   const [pins, setPins] = useState<Pin[]>([]);
   const [selected, setSelected] = useState<number>();
@@ -84,14 +86,17 @@ export function useInspection(connection?: Connection) {
           setLimits({});
           setPins([]);
           setEvents([]);
+          setTraceEpoch((v) => v + 1);
           options.current.pendingCall = undefined;
           setMessage(undefined);
         } else {
           if (
             before &&
             (reply.graphSession !== before.graphSession || reply.sequence < before.sequence)
-          )
+          ) {
             setEvents([]);
+            setTraceEpoch((v) => v + 1);
+          }
           if (reply.events.length)
             setEvents((list) => [...list, ...reply.events].slice(-eventLimit));
           setPins((previous) => sample(previous, reply.pins));
@@ -172,6 +177,7 @@ export function useInspection(connection?: Connection) {
     options.current = {
       ...options.current,
       captureValues,
+      captureChanges,
       expanded,
       selected,
       limits,
@@ -179,7 +185,7 @@ export function useInspection(connection?: Connection) {
       watches: JSON.parse(watches),
     };
     void refresh();
-  }, [captureValues, expanded, selected, limits, search, watches, refresh]);
+  }, [captureChanges, captureValues, expanded, selected, limits, search, watches, refresh]);
   useEffect(
     () => () => {
       disposed.current = true;
@@ -253,7 +259,22 @@ export function useInspection(connection?: Connection) {
     setMessage,
     busy,
     events,
-    clearEvents: () => setEvents([]),
+    traceEpoch,
+    captureChanges,
+    setCaptureChanges,
+    clearEvents: () => {
+      setEvents([]);
+      setTraceEpoch((v) => v + 1);
+    },
+    copyText: async (text: string) => {
+      try {
+        if (!connection) return;
+        await connection.copy(text);
+        setMessage({ message: 'Copied to clipboard' });
+      } catch (e) {
+        setMessage({ message: errorText(e), error: true });
+      }
+    },
     execute,
     expanded,
     expand: (id: string) => setExpanded((old) => toggle(old, id)),

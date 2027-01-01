@@ -745,71 +745,6 @@ h1 {
 .activity .tools {
   border-bottom: 1px solid var(--edge);
 }
-.trace-intro {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 10px 8px;
-  color: var(--subtle);
-  font-size: 11px;
-  flex: none;
-}
-.trace-intro strong {
-  color: var(--ink);
-  font-size: 12px;
-}
-.trace-list {
-  overflow-anchor: none;
-  padding: 0 8px calc(10px + var(--trace-space, 0px));
-}
-.trace-card,
-.trace-loose {
-  border: 1px solid var(--edge);
-  border-radius: 7px;
-  margin-bottom: 7px;
-  overflow: hidden;
-}
-.trace-summary {
-  width: 100%;
-  min-height: 32px;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 4px 7px;
-  text-align: left;
-}
-.trace-title {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-.trace-title code {
-  flex: 1;
-}
-.trace-count,
-.trace-meta {
-  color: var(--subtle);
-  font-size: 10px;
-}
-.trace-model {
-  flex: none;
-  max-width: 70px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.trace-count {
-  flex: none;
-  max-width: 90px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.trace-summary time {
-  flex: none;
-  font-size: 10px;
-}
 .trace-capture {
   display: inline-flex;
   align-items: center;
@@ -864,29 +799,9 @@ h1 {
   color: var(--subtle);
   font-size: 10px;
 }
-.trace-detail {
-  border-top: 1px solid var(--rule);
-  padding: 4px 7px 7px 26px;
-}
-.trace-meta {
-  display: block;
-  padding: 2px 0 5px;
-}
-.trace-event {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-height: 27px;
-  border-top: 1px solid var(--rule);
-}
-.trace-event code {
-  flex: 1;
-}
-.trace-event time {
-  flex: none;
-}
 .trace-value {
+  max-height: 155px;
+  overflow: auto;
   flex: 0 0 100%;
   margin: 0 0 5px;
   padding: 6px 8px;
@@ -940,43 +855,11 @@ h1 {
   color: var(--brand);
   font-size: 10px;
 }
-.trace-open-callsite {
-  justify-content: flex-start;
-  margin: 0 0 5px;
-  color: var(--brand);
-  font-size: 11px;
-}
 .trace-source-note {
   display: block;
   padding-top: 4px;
   color: var(--subtle);
   font-size: 10px;
-}
-.trace-event .source {
-  color: var(--brand);
-  font-size: 10px;
-}
-.trace-detail > .trace-card {
-  margin: 5px 0 0;
-  background: var(--soft);
-}
-.trace-detail > .trace-card .trace-summary {
-  padding: 5px;
-}
-.trace-detail > .trace-card .trace-detail {
-  padding-left: 18px;
-}
-.trace-loose {
-  padding: 8px;
-}
-.trace-loose h2 {
-  margin: 0;
-  font-size: 12px;
-}
-.trace-loose p {
-  margin: 3px 0 6px;
-  color: var(--subtle);
-  font-size: 11px;
 }
 .graph-note {
   padding: 6px 12px;
@@ -1141,4 +1024,357 @@ h1 {
 .trace-stack-frame.internal,
 .trace-stack-frame small {
   color: var(--subtle);
+}
+.trace-settings,
+.trace-filters,
+.trace-intro,
+.trace-baseline,
+.trace-line,
+.trace-heading,
+.trace-sections,
+.trace-shortcuts,
+.activity-scope {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+.trace-tools {
+  padding: 8px 10px;
+  flex-wrap: wrap;
+}
+.trace-tools .filter {
+  min-width: 134px;
+}
+.trace-settings {
+  gap: 4px;
+}
+.trace-capture {
+  font-size: 11px;
+  gap: 2px;
+}
+.trace-capture input,
+.trace-filters input {
+  accent-color: var(--brand);
+  margin: 0 3px;
+}
+.trace-filters,
+.trace-intro,
+.trace-baseline,
+.activity-scope {
+  padding: 0 10px 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--subtle);
+}
+.trace-filters select {
+  height: 24px;
+  max-width: 43%;
+}
+.trace-filters label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.trace-intro {
+  min-height: 29px;
+}
+.trace-intro strong {
+  font-size: 12px;
+  color: var(--ink);
+}
+.trace-link,
+.trace-new,
+.trace-shortcuts button,
+.trace-baseline button,
+.activity-scope button {
+  color: var(--brand);
+  font-size: 11px;
+  padding: 2px 4px;
+  gap: 3px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.trace-new {
+  background: var(--select);
+  font-weight: 600;
+}
+.trace-baseline,
+.activity-scope {
+  background: var(--soft);
+  padding: 4px 10px;
+  flex-wrap: nowrap;
+  border-top: 1px solid var(--edge);
+}
+.trace-baseline button:first-child {
+  flex: 0 1 auto;
+}
+.trace-baseline small {
+  flex: 1;
+  font-size: 10px;
+}
+.activity-scope {
+  justify-content: space-between;
+}
+.event:focus,
+.trace-block:focus {
+  outline: 1px solid var(--brand);
+  outline-offset: -1px;
+  background: var(--select);
+}
+.trace-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(259px, 36%, 420px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  border-top: 1px solid var(--edge);
+}
+.trace-list {
+  position: relative;
+  overflow-anchor: none;
+  padding-bottom: var(--trace-space, 0px);
+  border-right: 1px solid var(--edge);
+}
+.trace-summary {
+  width: 100%;
+  height: 36px;
+  padding: 2px 9px;
+  display: grid;
+  gap: 0 5px;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: 16px 15px;
+  align-items: center;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.trace-summary[aria-current='true'] {
+  box-shadow: inset 3px 0 var(--brand);
+  background: var(--select);
+}
+.trace-summary .kind {
+  font-size: 9px;
+  line-height: 13px;
+  padding: 0 4px;
+}
+.trace-summary code {
+  font-size: 12px;
+  font-weight: 550;
+}
+.trace-summary time,
+.trace-summary small,
+.trace-model,
+.trace-heading small,
+.trace-line small,
+.trace-line time,
+.trace-muted,
+.trace-compare time,
+.trace-compare small {
+  font-size: 10px;
+  color: var(--subtle);
+}
+.trace-model {
+  grid-column: 1/3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trace-summary time {
+  justify-self: end;
+}
+.trace-summary small {
+  grid-column: 3;
+  justify-self: end;
+}
+.trace-detail,
+.trace-placeholder {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.trace-placeholder {
+  background: var(--soft);
+}
+.trace-heading {
+  background: var(--soft);
+  padding: 8px 10px;
+  gap: 4px;
+}
+.trace-heading > div {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.trace-heading strong,
+.trace-heading small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trace-heading strong {
+  font:
+    600 13px/1.6 ui-monospace,
+    monospace;
+}
+.trace-heading small {
+  font-size: 11px;
+}
+.trace-sections {
+  gap: 2px;
+  padding: 0 7px;
+  border-bottom: 1px solid var(--edge);
+  background: var(--soft);
+}
+.trace-sections button {
+  font-size: 11px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 4px 4px 0 0;
+  border-bottom: 2px solid transparent;
+}
+.trace-sections button[aria-pressed='true'] {
+  color: var(--brand);
+  border-color: var(--brand);
+  font-weight: 600;
+}
+.trace-content {
+  padding: 8px 12px 18px;
+  overflow-wrap: anywhere;
+}
+.trace-shortcuts {
+  flex-wrap: wrap;
+  margin: 0 -4px 8px;
+}
+.trace-content h3 {
+  font-size: 11px;
+  color: var(--subtle);
+  margin: 14px 0 5px;
+  font-weight: 600;
+}
+.trace-block {
+  border-top: 1px solid var(--rule);
+  padding: 8px 0;
+  font-size: 12px;
+}
+.trace-block summary {
+  cursor: pointer;
+}
+.trace-block .trace-line {
+  flex-wrap: wrap;
+  gap: 4px 7px;
+}
+.trace-line strong {
+  font:
+    500 12px/1.45 ui-monospace,
+    monospace;
+  flex: 1 1 auto;
+}
+.trace-path {
+  padding-top: 4px;
+  font-size: 11px;
+  color: var(--subtle);
+}
+.trace-path button {
+  white-space: normal;
+  text-align: left;
+}
+.trace-diff,
+.trace-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  margin: 6px 0 2px;
+  overflow: hidden;
+}
+.trace-diff > div {
+  display: contents;
+}
+.trace-diff small,
+.trace-diff code,
+.trace-compare > div {
+  padding: 4px 7px;
+  background: var(--soft);
+  font-size: 10px;
+  color: var(--subtle);
+}
+.trace-diff code {
+  grid-column: 1/-1;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+  white-space: normal;
+}
+.trace-diff pre {
+  margin: 0;
+  padding: 5px 7px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--subtle);
+}
+.trace-diff .different pre:first-of-type {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--paper));
+}
+.trace-diff .different pre:last-of-type {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 9%, var(--paper));
+}
+.trace-compare > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.trace-compare strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+.trace-compare > div + div,
+.trace-diff pre + pre {
+  border-left: 1px solid var(--edge);
+}
+@media (max-width: 620px) {
+  .trace-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trace-list,
+  .trace-detail {
+    grid-area: 1/1;
+    border: 0;
+  }
+  .trace-placeholder {
+    display: none;
+  }
+  .inspecting .trace-list {
+    visibility: hidden;
+  }
+  .trace-detail {
+    background: var(--paper);
+    z-index: 1;
+  }
+  .trace-settings {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .trace-settings .trace-help {
+    margin-left: auto;
+  }
+  .trace-tools {
+    gap: 3px;
+    padding: 7px 8px 2px;
+  }
+  .trace-sections button {
+    flex: 1;
+    padding: 0 3px;
+  }
+  .trace-content {
+    padding: 8px;
+  }
+  .trace-baseline small {
+    display: none;
+  }
+  .trace-baseline .icon {
+    margin-left: auto;
+  }
 }

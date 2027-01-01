@@ -17,6 +17,8 @@ export function watchTrace(registry: DevRegistry, graph: object) {
     return;
   const original = descriptor.value as TraceMethod;
   const actionStack: DevEvent[] = [];
+  const legacyIds = new WeakMap<object, number>();
+  let legacyId = 0;
   let pendingAction: DevEvent | undefined;
   const actions = Object.getOwnPropertyDescriptor(graph, 'n');
   let depth = actions?.value;
@@ -66,6 +68,12 @@ export function watchTrace(registry: DevRegistry, graph: object) {
           });
         } else {
           discardPendingAction();
+        }
+        // Older registries pass the atom as a trace argument but lack stable IDs.
+        const atom = args[2];
+        if (event.kind === 'write' && !event.observableId && atom && typeof atom === 'object') {
+          if (!legacyIds.has(atom)) legacyIds.set(atom, ++legacyId);
+          event.observableId = legacyIds.get(atom);
         }
         if (event.kind === 'write' || event.kind === 'flow') {
           const parent = actionStack[actionStack.length - 1];
