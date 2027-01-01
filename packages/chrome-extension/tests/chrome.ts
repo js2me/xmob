@@ -172,6 +172,11 @@ export async function openDevTools(page: Page) {
     const id=${show} ? tabs.tabIds().find(id=>id.endsWith('xmob')) : 'elements';
     return !!id && tabs.selectTab(id,true);
   })()`);
+  const selected = () =>
+    chromeUI(`(async()=>{
+    const ui=await import('./ui/legacy/legacy.js');
+    return ui.InspectorView.InspectorView.instance().tabbedPane.selectedTabId;
+  })()`);
   await expect.poll(() => select(true)).toBe(true);
-  return { ...(await controls(cdp, '/panel.html?devtools')), select };
+  return { ...(await controls(cdp, '/panel.html?devtools')), select, selected };
 }
