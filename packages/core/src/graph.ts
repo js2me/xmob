@@ -124,7 +124,7 @@ export class Reaction implements IReactionPublic {
 
   runReaction_() {
     if (this.disposed || !this.stale || !this.changed()) return;
-    if (DEV) state.devtools?.trace('reaction', this.name || 'Reaction');
+    if (DEV) state.devtools?.trace('reaction', this.name || 'Reaction', this);
     this.stale = true;
     this.#invalidate();
   }

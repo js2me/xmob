@@ -191,13 +191,17 @@ export class Box<T> extends Atom implements IObservableValue<T> {
   constructor(value: T, wrap?: typeof enhance, options?: Options) {
     super();
     value = wrap ? wrap(value, options) : value;
-    if (DEV) state.devtools?.callback?.(this, value);
+    if (DEV) {
+      state.devtools?.callback?.(this, value);
+      state.devtools?.box?.(this, () => value);
+    }
     this.get = () => {
       this[AtomKey.Read]();
       return value;
     };
     this.set = (next) => {
       if (!equals(value, next, options?.equals)) {
+        if (DEV) state.devtools?.changing?.(this, value);
         value = wrap ? wrap(next, options) : next;
         if (DEV) state.devtools?.callback?.(this, value);
         this.reportChanged();

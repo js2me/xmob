@@ -341,3 +341,28 @@ test('v4 bundles that read w before checking subscriber count skip unobserved wr
     'write',
   ]);
 });
+
+test('only participating panels receive changes from their own opt-in period', async () => {
+  const graph = { n: 0, q: [], r: undefined };
+  const registry = createDevTools(graph);
+  const { read, close } = await install({ ...graph, devtools: registry });
+  const send = Reflect.get(globalThis, bridge) as (request: Request) => Snapshot;
+  const inspect = (token: string, enabled: boolean) =>
+    send({ token, task: { ...task, after: 0, captureChanges: enabled } });
+  inspect('a', true);
+  read('b');
+  expect(registry.captureChanges).toBe(true);
+  const write = () => {
+    registry.trace('write', 'payload');
+    registry.events.at(-1)!.change = { before: '1', after: '2' };
+  };
+  write();
+  expect(inspect('b', false).events[0].change).toBeUndefined();
+  expect(inspect('b', true).events[0].change).toBeUndefined();
+  expect(inspect('a', true).events[0].change).toBeDefined();
+  write();
+  expect(inspect('b', true).events[1].change).toBeDefined();
+  close('a');
+  inspect('b', false);
+  expect(registry.captureChanges).toBe(false);
+});

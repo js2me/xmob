@@ -59,6 +59,7 @@ export interface Read {
   kind: 'read';
   paused?: boolean;
   captureValues?: boolean;
+  captureChanges?: boolean;
   pendingCall?: string;
   selected?: number;
   expanded: string[];
@@ -94,6 +95,7 @@ export interface Snapshot {
   graph: string;
   connected: boolean;
   graphSession?: string;
+  traceLinks?: boolean;
   captureValuesAvailable?: boolean;
   captureValuesActive?: boolean;
   components: ComponentInfo[];

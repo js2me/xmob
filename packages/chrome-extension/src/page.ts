@@ -14,6 +14,7 @@ if (!Object.hasOwn(globalThis, key)) {
     cancel?: () => void;
     recording: boolean;
     captureValues: boolean;
+    changesAfter?: number;
   };
   const clients = new Map<string, Client>();
   let graph: object | undefined;
@@ -54,6 +55,7 @@ if (!Object.hasOwn(globalThis, key)) {
     if (registry) {
       registry.recordUntil = 0;
       registry.captureValues = false;
+      if (registry.traceLinks) registry.captureChanges = false;
       registry.events.length = 0;
     }
     registry = undefined;
@@ -87,6 +89,10 @@ if (!Object.hasOwn(globalThis, key)) {
       registry.captureValues = Array.from(clients.values()).some(
         (client) => client.recording && client.captureValues,
       );
+    if (registry?.traceLinks)
+      registry.captureChanges = Array.from(clients.values()).some(
+        (client) => client.recording && client.changesAfter !== undefined,
+      );
     if (activity) activity.recording = recording;
   }
 
@@ -99,6 +105,7 @@ if (!Object.hasOwn(globalThis, key)) {
     client.cancel?.();
     client.cancel = expire(() => release(token, true));
     client.recording = recording;
+    if (!recording) client.changesAfter = undefined;
     client.captureValues = captureValues;
     updateRecording();
   }
@@ -156,8 +163,21 @@ if (!Object.hasOwn(globalThis, key)) {
         task = { ...task, after: undefined };
       }
       cancelIdle();
+      // Shared recorder, independent opt-in periods. Never replay a preview
+      // captured for another client before this one enabled changes.
+      if (task.captureChanges && registry?.traceLinks && !task.paused)
+        client.changesAfter ??= registry.sequence;
+      else client.changesAfter = undefined;
       renew(token, client, !task.paused, task.captureValues);
-      return client.inspector.read(current.key, graph, task);
+      const snapshot = client.inspector.read(current.key, graph, task);
+      const since = client.changesAfter ?? Infinity;
+      snapshot.events = snapshot.events.map((event) => {
+        if (!event.change || event.seq > since) return event;
+        const copy = { ...event };
+        delete copy.change;
+        return copy;
+      });
+      return snapshot;
     } catch (error) {
       release(token);
       return { error: true, message: errorText(error) };

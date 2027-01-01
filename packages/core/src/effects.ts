@@ -1,4 +1,4 @@
-import { isFunction, GraphKey, ReactionKey, ScopeKey } from './shared.js';
+import { DEV, isFunction, GraphKey, ReactionKey, ScopeKey } from './shared.js';
 import {
   type IEqualsComparer,
   type IReactionDisposer,
@@ -98,6 +98,11 @@ function watch<T>(
   const track = once ? (read as () => T) : () => read(handle);
   const evaluate = () => {
     if (!effect) clean();
+    // Allow local dead-code elimination while guarding unbundled ESM without process.
+    if (DEV ? process.env.NODE_ENV !== 'production' : false) {
+      if (scheduler || delay) state.devtools?.scheduled?.(tracker);
+      if (!effect && !once) state.devtools?.effect?.(tracker);
+    }
     const next = tracker.track(track) as T;
     if (tracker.disposed) return;
     if (effect) {
@@ -108,10 +113,16 @@ function watch<T>(
       if (fire)
         runInAction(() => {
           clean();
-          if (!tracker.disposed) effect(next, old, handle);
+          if (!tracker.disposed) {
+            if (DEV ? process.env.NODE_ENV !== 'production' : false)
+              state.devtools?.effect?.(tracker);
+            effect(next, old, handle);
+          }
         });
     } else if (next && once) {
       stop();
+      if (DEV ? process.env.NODE_ENV !== 'production' : false)
+        state.devtools?.effect?.(tracker);
       runInAction(once);
     }
   };

@@ -1,9 +1,12 @@
+import { createCauses } from './devtools-causes.js';
 import { GraphKey, type Graph } from './shared.js';
 import type { DevEvent, DevModel, DevRegistry, EventKind } from './devtools-protocol.js';
+import type { Atom, Reaction } from './graph.js';
 import type { Injector } from './di.js';
 
 interface Source {
-  id: number;
+  id?: number;
+  storeId?: number;
   name: string;
   field?: string;
 }
@@ -15,6 +18,13 @@ interface TraceValues {
 type ModelInput = Omit<DevModel, 'id' | 'mounted' | 'owner'> & { owner: Injector };
 
 export interface DevTools extends DevRegistry {
+  derive?(tracker: Reaction, output: Atom): void;
+  publish?(output: Atom): void;
+  discard?(output: Atom): void;
+  scheduled?(tracker: Reaction): void;
+  effect?(tracker: Reaction): void;
+  box?(target: object, peek: () => unknown): void;
+  changing?(target: object, before: unknown): void;
   callback?(box: object, value: unknown): void;
   store(target: object, name?: string): void;
   scope(
@@ -33,7 +43,12 @@ export interface DevTools extends DevRegistry {
   ): void;
 }
 
-function snapshot(value: unknown) {
+function fieldsOf(item: object) {
+  const fields = Object.getOwnPropertyDescriptor(item, Symbol.for('@xmob/4/m'))?.value;
+  return fields instanceof Map ? fields : undefined;
+}
+
+function snapshot(value: unknown, boxes: WeakMap<object, () => unknown>) {
   const seen = new WeakSet<object>();
   function visit(item: unknown, depth: number): unknown {
     if (item === null || typeof item === 'boolean' || typeof item === 'number') return item;
@@ -71,18 +86,25 @@ function snapshot(value: unknown) {
           : undefined;
       return '[' + (typeof name === 'string' && name ? name : 'Object') + ']';
     }
-    const output: Record<string, unknown> = {};
+    const output: Record<string, unknown> = Object.create(null);
+    const fields = fieldsOf(item);
     const keys = Reflect.ownKeys(item).filter((key): key is string => typeof key === 'string');
     for (const key of keys.slice(0, 12)) {
       const descriptor = Object.getOwnPropertyDescriptor(item, key);
+      const peek = fields && boxes.get(Map.prototype.get.call(fields, key));
       output[key] =
-        descriptor && 'value' in descriptor ? visit(descriptor.value, depth + 1) : '[Getter]';
+        descriptor && 'value' in descriptor
+          ? visit(descriptor.value, depth + 1)
+          : peek
+            ? visit(peek(), depth + 1)
+            : '[Getter]';
     }
     if (keys.length > 12) output['…'] = `${keys.length - 12} more properties`;
     return output;
   }
   try {
-    return (JSON.stringify(visit(value, 0)) ?? '"[unavailable]"').slice(0, 2000);
+    const text = JSON.stringify(visit(value, 0)) ?? '"[unavailable]"';
+    return text.length > 2000 ? text.slice(0, 1999) + '…' : text;
   } catch {
     return '"[unavailable]"';
   }
@@ -108,11 +130,62 @@ export function createDevTools(state: Graph): DevTools {
     const previous = sources.get(value);
     sources.set(value, previous === undefined || previous === source ? source : null);
   }
+  const boxes = new WeakMap<object, () => unknown>();
+  const changes = new WeakMap<object, string>();
+  const pending = new WeakMap<Atom, () => void>();
+  const links = createCauses();
+  const active = () => !!registry.recordUntil && Date.now() < registry.recordUntil;
   const registry: DevTools = {
     version: 1,
     models,
     stores,
     roots,
+    traceLinks: true,
+    captureChanges: false,
+    box(target, peek) {
+      boxes.set(target, peek);
+    },
+    changing(target, before) {
+      if (registry.captureChanges && active()) changes.set(target, snapshot(before, boxes));
+    },
+    derive(tracker, output) {
+      if (!active()) return;
+      const source = sources.get(output);
+      const label = source?.field
+        ? source.name + '.' + source.field
+        : tracker.name || 'Computed';
+      pending.set(output, links.derive(tracker, output, label + ' #' + links.identity(output)));
+    },
+    publish(output) {
+      if (active()) pending.get(output)?.();
+      pending.delete(output);
+    },
+    discard(output) {
+      pending.delete(output);
+    },
+    scheduled(tracker) {
+      if (!active()) return;
+      const notice = links.notifications.get(tracker);
+      if (!notice || notice.seq < (registry.events[0]?.seq ?? Infinity)) return;
+      // This notification may already be visible to panels. Leave it immutable.
+      links.notifications.set(tracker, {
+        ...notice,
+        ...links.collect(tracker.sources),
+        notificationSeq: notice.seq,
+      });
+    },
+    effect(tracker) {
+      if (!active()) return;
+      const notice = links.notifications.get(tracker);
+      if (!notice || notice.seq < (registry.events[0]?.seq ?? Infinity)) return;
+      links.notifications.delete(tracker);
+      notice.phase = 'effect';
+      if (notice.notificationSeq) {
+        notice.seq = ++registry.sequence;
+        notice.at = Date.now();
+        append(notice);
+      }
+    },
     callback(box, value) {
       const source = sources.get(box);
       if (source) link(value, source);
@@ -125,6 +198,25 @@ export function createDevTools(state: Graph): DevTools {
       const id = ++nextStore;
       stores.set(id, { name, ref: new WeakRef(target) });
       released.register(target, id);
+      try {
+        const ctor = Object.getOwnPropertyDescriptor(
+          Object.getPrototypeOf(target) ?? {},
+          'constructor',
+        )?.value;
+        const className =
+          typeof ctor === 'function' && Object.getOwnPropertyDescriptor(ctor, 'name')?.value;
+        const source = {
+          storeId: id,
+          name:
+            name ||
+            (typeof className === 'string' && className !== 'Object' && className) ||
+            'Store',
+        };
+        sources.set(target, source);
+        index(target, source);
+      } catch {
+        // Proxies can reject reflection.
+      }
     },
     scope(owner, bindings, deferred) {
       registry.providers.set(owner, bindings);
@@ -150,6 +242,12 @@ export function createDevTools(state: Graph): DevTools {
     trace,
   };
 
+  function append(event: DevEvent) {
+    const events = registry.events;
+    if (events.length >= 256) events.splice(0, 64);
+    events.push(event);
+  }
+
   function trace(
     kind: EventKind,
     label: string | Function,
@@ -168,7 +266,11 @@ export function createDevTools(state: Graph): DevTools {
     const receiver = sources.get(target as object);
     const handler = method && sources.get(method);
     const source = receiver ?? handler;
-    let field = source?.field ?? (receiver?.id === handler?.id ? handler?.field : undefined);
+    let field =
+      source?.field ??
+      (receiver?.id === handler?.id && receiver?.storeId === handler?.storeId
+        ? handler?.field
+        : undefined);
     if (!field && typeof label === 'function') {
       try {
         field = Object.getOwnPropertyDescriptor(label, 'name')?.value;
@@ -176,24 +278,50 @@ export function createDevTools(state: Graph): DevTools {
         /* A proxy can reject reflection. */
       }
     }
-    const events = registry.events;
-    if (events.length >= 256) events.splice(0, 64);
     const event: DevEvent = {
       seq: ++registry.sequence,
       at,
       kind,
       label: field || (typeof label === 'string' ? label : kind),
       modelId: source?.id,
+      storeId: source?.storeId,
       modelName: source?.name,
       depth: state[GraphKey.Actions],
       pending: state[GraphKey.Queue].length,
       readers,
     };
+    if (kind === 'write' && target && typeof target === 'object') {
+      links.write(target as Atom, event);
+      const change = changes.get(target);
+      const peek = boxes.get(target);
+      if (change && registry.captureChanges && peek)
+        event.change = { before: change, after: snapshot(peek(), boxes) };
+      changes.delete(target);
+    }
+    if (kind === 'reaction' && target && typeof target === 'object') {
+      const tracker = target as Reaction;
+      event.reactionId = links.identity(tracker);
+      event.phase = 'notified';
+      Object.assign(event, links.collect(tracker.sources));
+      links.notifications.set(tracker, event);
+    }
     if (registry.captureValues && values) {
-      if (values.args) event.args = snapshot(Array.from(values.args));
+      if (values.args) event.args = snapshot(Array.from(values.args), boxes);
     }
     if (kind === 'action' || kind === 'flow') event.stack = new Error().stack?.slice(0, 4000);
-    events.push(event);
+    append(event);
+  }
+
+  function index(target: object, owner: Source, prefix = '') {
+    const fields = fieldsOf(target);
+    if (!fields) return;
+    for (const [key, atom] of fields) {
+      if (typeof key !== 'string' && typeof key !== 'symbol') continue;
+      const source = { ...owner, field: prefix + String(key) };
+      sources.set(atom, source);
+      link(callbacks.get(atom), source);
+      callbacks.delete(atom);
+    }
   }
 
   function mount(input: ModelInput) {
@@ -205,23 +333,9 @@ export function createDevTools(state: Graph): DevTools {
     collected.register(entry, id, entry);
     const { name, model, props } = entry;
     sources.set(model, { id, name });
-    // Index boxed values and callbacks without invoking getters.
-    function index(target: object, prefix: string) {
-      const fields = Object.getOwnPropertyDescriptor(target, Symbol.for('@xmob/4/m'))?.value;
-      if (fields instanceof Map) {
-        for (const [key, atom] of fields) {
-          // Avoid coercing collection keys with user-defined hooks.
-          if (typeof key !== 'string' && typeof key !== 'symbol') continue;
-          const source = { id, name, field: prefix + String(key) };
-          sources.set(atom, source);
-          link(callbacks.get(atom), source);
-          callbacks.delete(atom);
-        }
-      }
-    }
     try {
-      index(model, '');
-      index(props, 'props.');
+      index(model, { id, name });
+      index(props, { id, name }, 'props.');
       for (const key of Reflect.ownKeys(model)) {
         const value = Object.getOwnPropertyDescriptor(model, key)?.value;
         link(value, { id, name, field: String(key) });

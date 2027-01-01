@@ -100,7 +100,7 @@ export function watchGraph(graph: object) {
   ) {
     if (!activity.recording) return;
     flush();
-    const event = {
+    const event: DevEvent = {
       seq: sequence + 1,
       at: Date.now(),
       kind,
@@ -109,6 +109,7 @@ export function watchGraph(graph: object) {
       pending: queue.length,
       parentSeq,
     };
+    if (kind === 'reaction') event.phase = 'queued';
     if (tentative) repeat = event;
     else {
       append(event);

@@ -1,5 +1,5 @@
 import { accessors } from './observable.js';
-import { isFunction, AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
+import { DEV, isFunction, AtomKey, fail, GraphKey, ReactionKey } from './shared.js';
 import {
   Atom,
   AtomKind,
@@ -76,9 +76,18 @@ export class Derived<T> extends Atom {
       }
 
       if (ready == null || ((tracker.stale || observe) && tracker.changed(observe))) {
+        // The inner NODE_ENV check is folded locally by esbuild. DEV protects raw browser imports.
+        // Snapshot the previous subscription before track replaces it. Publish only
+        // when this computed actually advances its output version.
+        if (DEV ? process.env.NODE_ENV !== 'production' : false)
+          state.devtools?.derive?.(tracker, this);
         try {
           const next = tracker.track(evaluate) as T;
-          if (ready && equals(value as T, next, options.equals)) return value;
+          if (ready && equals(value as T, next, options.equals)) {
+            if (DEV ? process.env.NODE_ENV !== 'production' : false)
+              state.devtools?.discard?.(this);
+            return value;
+          }
           ready = true;
           value = next;
         } catch (cause) {
@@ -86,6 +95,8 @@ export class Derived<T> extends Atom {
           value = cause as T;
         }
         this.version++;
+        if (DEV ? process.env.NODE_ENV !== 'production' : false)
+          state.devtools?.publish?.(this);
       }
       // Force a retry on commit even when a thrown and returned value are both undefined.
       return ready ? value : {};
