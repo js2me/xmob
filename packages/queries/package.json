@@ -1,6 +1,6 @@
 {
   "name": "@xmob/queries",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Reactive queries, mutations and scoped caching for xmob",
   "type": "module",
   "sideEffects": false,
