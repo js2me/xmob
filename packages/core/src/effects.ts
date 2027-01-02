@@ -107,16 +107,28 @@ function watch(
     stop();
     manageWait?.();
   };
-  stop[Symbol.dispose] = stop;
-  const handle = {
-    dispose: stop,
-    onCleanup(fn: Lambda) {
-      if (tracker.disposed) untracked(fn);
-      else cleanups.push(fn);
-    },
-  };
 
-  const evaluate = createRunner(tracker, handle, clean);
+  const evaluate = createRunner(
+    tracker,
+    {
+      dispose: stop,
+      onCleanup(fn: Lambda) {
+        if (tracker.disposed) untracked(fn);
+        else cleanups.push(fn);
+      },
+    },
+    clean,
+  );
+
+  function start() {
+    queue = undefined;
+    if (signal?.aborted || owner?.destroyed) return abort();
+    signal?.addEventListener('abort', abort);
+    timer = manageWait?.(fail);
+    tracker[ReactionKey.Dirty] = tracker.stale = true;
+    state[GraphKey.Checking]?.[AtomKey.Notify]();
+    transaction(() => state[GraphKey.Queue].push(tracker));
+  }
 
   function run() {
     try {
@@ -143,15 +155,7 @@ function watch(
     }
   }
 
-  function start() {
-    queue = undefined;
-    if (signal?.aborted || owner?.destroyed) return abort();
-    signal?.addEventListener('abort', abort);
-    timer = manageWait?.(fail);
-    tracker[ReactionKey.Dirty] = tracker.stale = true;
-    state[GraphKey.Checking]?.[AtomKey.Notify]();
-    transaction(() => state[GraphKey.Queue].push(tracker));
-  }
+  stop[Symbol.dispose] = stop;
   // Before commit, the owner must be able to settle pending when() without an abort listener.
   if (!options.manualCleanup) unregister = owner?.onDestroy(abort);
   if (queue) queue.add(start);
