@@ -120,7 +120,7 @@ export class Reaction implements IReactionPublic {
   declare [ReactionKey.Dirty]?: boolean;
   stale = false;
   disposed = false;
-  [ReactionKey.Output]?: Atom;
+  declare [ReactionKey.Output]?: Atom;
   // Capture speculative reads without subscribing until replay.
   declare capture?: Array<() => boolean>;
 
@@ -147,6 +147,14 @@ export class Reaction implements IReactionPublic {
     return false;
   }
 
+  runReaction_() {
+    if (this.disposed || !this.stale || !this.changed()) return;
+    if (DEV ? process.env.NODE_ENV !== 'production' : false)
+      state.devtools?.trace('reaction', this.name || 'Reaction', this);
+    this.stale = true;
+    this.#invalidate();
+  }
+
   // A current reaction will check the output during this write. A stale
   // reader may be waiting for a scheduler, and a computed reader may have
   // no subscribers. Use the cached reader to avoid scanning the whole set.
@@ -160,14 +168,6 @@ export class Reaction implements IReactionPublic {
       // Give the existing subscribers their place in the queue first.
       output.version === refresh((state[GraphKey.Checking] = output))
     );
-  }
-
-  runReaction_() {
-    if (this.disposed || !this.stale || !this.changed()) return;
-    if (DEV ? process.env.NODE_ENV !== 'production' : false)
-      state.devtools?.trace('reaction', this.name || 'Reaction', this);
-    this.stale = true;
-    this.#invalidate();
   }
 
   track<T>(fn: () => T): T | undefined {

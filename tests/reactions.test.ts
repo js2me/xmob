@@ -340,3 +340,33 @@ test('custom schedulers run unbound and scheduled work respects disposal', () =>
   tasks.shift()!();
   expect(events).toEqual([2]);
 });
+
+test('a scheduled autorun batches cleanup with the following read outside the writer', () => {
+  const input = observable.box(0);
+  const first = observable.box(0);
+  const last = observable.box(0);
+  const pairs: number[][] = [];
+  const tasks: Array<() => void> = [];
+  const stop = autorun(() => pairs.push([first.get(), last.get()]));
+  const delayed = autorun(
+    (r) => {
+      const n = input.get();
+      last.set(n);
+      r.onCleanup(() => first.set(n + 1));
+    },
+    { scheduler: (run) => tasks.push(run) },
+  );
+  try {
+    tasks.shift()!();
+    input.set(1);
+    expect(pairs).toEqual([[0, 0]]);
+    tasks.shift()!();
+    expect(pairs).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+  } finally {
+    stop();
+    delayed();
+  }
+});

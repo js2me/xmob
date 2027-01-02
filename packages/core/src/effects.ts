@@ -118,9 +118,24 @@ function watch(
 
   const evaluate = createRunner(tracker, handle, clean);
 
+  function start() {
+    queue = undefined;
+    if (signal?.aborted || owner?.destroyed) return abort();
+    signal?.addEventListener('abort', abort);
+    timer = manageWait?.(fail);
+    tracker[ReactionKey.Dirty] = tracker.stale = true;
+    state[GraphKey.Checking]?.[AtomKey.Notify]();
+    transaction(() => state[GraphKey.Queue].push(tracker));
+  }
+
   function run() {
     try {
-      transaction(!owner || owner.destroyed ? evaluate : () => owner.run(evaluate));
+      // A synchronous subscriber already runs in the writer's transaction.
+      // A scheduler may resume after it ends, and a live scope must be restored.
+      if (!owner || owner.destroyed) {
+        if (state[GraphKey.Batch]) evaluate();
+        else transaction(evaluate);
+      } else transaction(() => owner.run(evaluate));
     } catch (e) {
       fail(e);
     }
@@ -138,15 +153,6 @@ function watch(
     }
   }
 
-  function start() {
-    queue = undefined;
-    if (signal?.aborted || owner?.destroyed) return abort();
-    signal?.addEventListener('abort', abort);
-    timer = manageWait?.(fail);
-    tracker[ReactionKey.Dirty] = tracker.stale = true;
-    state[GraphKey.Checking]?.[AtomKey.Notify]();
-    transaction(() => state[GraphKey.Queue].push(tracker));
-  }
   // Before commit, the owner must be able to settle pending when() without an abort listener.
   if (!options.manualCleanup) unregister = owner?.onDestroy(abort);
   if (queue) queue.add(start);
