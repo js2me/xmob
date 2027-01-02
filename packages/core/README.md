@@ -123,7 +123,7 @@ Use `autorun(({ onCleanup }) => { ... })` to release resources before each rerun
 
 `autorun` and `reaction` return disposers and accept `signal`, `delay`, `scheduler` and `onError`.
 
-Without `onError`, `autorun` logs a synchronous callback error and keeps watching the values read before the error. Production logs only the [link to error 12](https://js2me.github.io/xmob/errors/12.html). An unhandled error in `reaction` stops that subscription. The queue runs other pending reactions before propagating the first failure.
+Without `onError`, `autorun` logs a synchronous callback error and keeps watching the values read before the error. Production logs only [`xmob #12`](https://js2me.github.io/xmob/errors/12.html). An unhandled error in `reaction` stops that subscription. The queue runs other pending reactions before propagating the first failure.
 
 `when` also accepts an effect and returns a disposer, or returns a cancellable promise in the predicate-only form.
 
@@ -164,7 +164,7 @@ Use the same `inject` API from `@xmob/core` or `@xmob/core/di`. Call it in a mod
 
 ## Diagnostics
 
-Development builds include descriptive errors and support `configure({ enforceActions: 'observed' })` to warn about writes outside actions. Production builds omit those warnings and use [short error codes](https://js2me.github.io/xmob/errors/). Both modes link directly to an explanation, a fix and two AI prompts. For example, [`xmob 3`](https://js2me.github.io/xmob/errors/3.html) identifies a recursive computed getter. Cancellation and timeout messages stay the same.
+Development builds include descriptive errors and support `configure({ enforceActions: 'observed' })` to warn about writes outside actions. Production builds omit those warnings and use [short error codes](https://js2me.github.io/xmob/errors/). Development errors link directly to a guide with an explanation, a fix and two AI prompts. For example, [`xmob #3`](https://js2me.github.io/xmob/errors/3.html) identifies a recursive computed getter. Cancellation and timeout messages stay the same.
 
 ## Optional APIs
 

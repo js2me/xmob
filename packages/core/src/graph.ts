@@ -113,6 +113,7 @@ function refresh(atom: Atom, observe?: boolean) {
 }
 
 export class Reaction implements IReactionPublic {
+  declare [ReactionKey.View]?: Lambda;
   readonly sources: Link[] = [];
 
   // undefined until a direct write, true on invalidation, false while tracking.
@@ -152,7 +153,10 @@ export class Reaction implements IReactionPublic {
     if (DEV ? process.env.NODE_ENV !== 'production' : false)
       state.devtools?.trace('reaction', this.name || 'Reaction', this);
     this.stale = true;
-    this.#invalidate();
+    if (this[ReactionKey.View]) {
+      this.track(this[ReactionKey.View]);
+      if (DEV ? process.env.NODE_ENV !== 'production' : false) state.devtools?.effect?.(this);
+    } else this.#invalidate();
   }
 
   // A current reaction will check the output during this write. A stale
@@ -172,7 +176,9 @@ export class Reaction implements IReactionPublic {
 
   track<T>(fn: () => T): T | undefined {
     if (this.disposed) return;
-    if (!state[GraphKey.Batch]) return transaction(() => this.track(fn));
+    // Bind only for standalone calls. Capturing fn and this in a closure here
+    // can allocate a context even when a transaction is already active.
+    if (!state[GraphKey.Batch]) return transaction((this.track<T>).bind(this, fn));
     this[ReactionKey.Dirty] = this.stale = false;
     // Prime the first input once per run. Readers of the same source alternate
     // on its cached link, while unrelated inputs retain their own caches.
@@ -183,7 +189,9 @@ export class Reaction implements IReactionPublic {
       return withObserver(fn, this, this.capture);
     } catch (error) {
       if (!this.#onError) throw error;
-      untracked(() => this.#onError!(error, this));
+      // Keep the error handler's closure local to the catch block.
+      const reader = this;
+      untracked(() => reader.#onError!(error, reader));
     } finally {
       state[GraphKey.LastWrite] = this[ReactionKey.Dirty] = undefined;
       this.#sweep(this.disposed);
@@ -321,7 +329,10 @@ export class Atom implements IAtom {
   [AtomKey.Notify](isolated?: boolean): void {
     state[GraphKey.Checking] = undefined;
     if (this[AtomKey.Readers]) {
-      for (const [r, link] of this[AtomKey.Readers]) {
+      // The link already points to its reader. Iterating values avoids a
+      // temporary [reader, link] pair for each subscriber on every write.
+      for (const link of this[AtomKey.Readers].values()) {
+        const r = link[LinkKey.Target];
         if (link[LinkKey.Version] >= 0) {
           // A published computed version is as decisive as a direct write.
           // During tracking the last read still decides which version was seen.

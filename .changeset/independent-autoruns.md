@@ -2,4 +2,6 @@
 '@xmob/core': patch
 ---
 
-Synchronous reactions without an active owner reuse the current transaction directly. Delayed callbacks still start a transaction when needed, and scoped reactions keep their injection context.
+Run plain synchronous `autorun` callbacks directly during reaction tracking. Each subscription still tracks its own inputs, runs cleanup before the next callback and can be disposed independently.
+
+Production errors use `xmob #<id>`. Look up the number in the [error reference](https://js2me.github.io/xmob/errors/). Development errors keep their descriptions and guide URLs. Cancellation and timeout messages are unchanged.

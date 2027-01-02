@@ -1,12 +1,4 @@
-import {
-  AtomKey,
-  DEV,
-  errorUrl,
-  isFunction,
-  GraphKey,
-  ReactionKey,
-  ScopeKey,
-} from './shared.js';
+import { AtomKey, DEV, isFunction, GraphKey, ReactionKey, ScopeKey } from './shared.js';
 import {
   type IEqualsComparer,
   type IReactionDisposer,
@@ -87,9 +79,15 @@ function watch(
     // Only the tracked autorun callback gets the default logger. Cleanup failures propagate.
     needsInitialValue || manageWait || options.onError
       ? undefined
-      : DEV
-        ? (error, reader) => console.error('Uncaught error in autorun', reader.name, error)
-        : () => console.error(errorUrl(12)),
+      : (error, reader) => {
+          try {
+            if (DEV) console.error('Uncaught error in autorun', reader.name, error);
+            else console.error('xmob #12');
+          } catch (cause) {
+            stop();
+            throw cause;
+          }
+        },
   );
 
   const stop = () => {
@@ -114,7 +112,11 @@ function watch(
       dispose: stop,
       onCleanup(fn: Lambda) {
         if (tracker.disposed) untracked(fn);
-        else cleanups.push(fn);
+        else {
+          // Another reader may register cleanup on this handle before its turn.
+          tracker[ReactionKey.View] = undefined;
+          cleanups.push(fn);
+        }
       },
     },
     clean,
@@ -132,12 +134,7 @@ function watch(
 
   function run() {
     try {
-      // A synchronous subscriber already runs in the writer's transaction.
-      // A scheduler may resume after it ends, and a live scope must be restored.
-      if (!owner || owner.destroyed) {
-        if (state[GraphKey.Batch]) evaluate();
-        else transaction(evaluate);
-      } else transaction(() => owner.run(evaluate));
+      transaction(!owner || owner.destroyed ? evaluate : () => owner.run(evaluate));
     } catch (e) {
       fail(e);
     }
@@ -166,6 +163,9 @@ function watch(
 export const autorun = (view: (r: IReactionContext) => unknown, options?: IAutorunOptions) =>
   watch((tracker, handle, clean) => {
     const readView = () => view(handle);
+    // Keep the same handle and dependency tracking, skipping the scope and
+    // scheduling wrappers until the first cleanup is registered.
+    if (!options && !state[GraphKey.Context]) tracker[ReactionKey.View] = readView;
     return () => {
       clean();
       // Cleanup may dispose the tracker. A view disposing itself still ran.

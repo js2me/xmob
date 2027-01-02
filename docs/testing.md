@@ -98,11 +98,11 @@ The [example tests](../tests/vite-runtime.test.ts) compile the same JSX for Reac
 
 ## Read a production error {#production-error-codes}
 
-If a log says [`xmob 3`](errors/3.md), a computed getter tried to read itself. Follow the URL on the next line or find the number in the [error list](errors/index.md). Each entry shows how to reproduce and fix the problem and includes two optional AI prompts, one for diagnosis and one for the fix.
+If a log says [`xmob #3`](errors/3.md), a computed getter tried to read itself. Find the number in the [error list](errors/index.md). Each entry shows how to reproduce and fix the problem and includes two optional AI prompts, one for diagnosis and one for the fix.
 
-Development builds print the full message with the same URL. Production builds print just `xmob` and the number above the URL and skip [`enforceActions` warnings](actions.md#check-action-boundaries). Vite and other browser bundlers select the mode through `process.env.NODE_ENV`. A direct import in a browser without a global `process` uses production mode.
+Development builds print the full message and a link to the error guide. Production builds print only `xmob #<id>` and skip [`enforceActions` warnings](actions.md#check-action-boundaries). Vite and other browser bundlers select the mode through `process.env.NODE_ENV`. A direct import in a browser without a global `process` uses production mode.
 
-For [an uncaught exception in `autorun`](errors/12.md), production logs only the URL. In development, the console shows the subscription name and the original exception. Pass `onError` to receive that exception in either build.
+For [an uncaught exception in `autorun`](errors/12.md), production logs only `xmob #12`. In development, the console shows the subscription name and the original exception. Pass `onError` to receive that exception in either build.
 
 Both builds preserve the messages `WHEN_ABORTED`, `WHEN_CANCELLED`, `WHEN_TIMEOUT` and `FLOW_CANCELLED`.
 

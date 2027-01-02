@@ -101,11 +101,11 @@ test('a discarded model never starts', () => {
 
 ## 本番のエラーを調べる {#production-error-codes}
 
-ログに [`xmob 3`](errors/3.md) とあれば、計算用ゲッターが自分自身を読もうとしています。次の行の URL を開くか[エラー一覧](errors/index.md)で番号を探します。各ページに再現方法と修正例、必要に応じて使える診断用と修正用の AI プロンプトがあります。
+ログに [`xmob #3`](errors/3.md) とあれば、計算用ゲッターが自分自身を読もうとしています。[エラー一覧](errors/index.md)で番号を探します。各ページに再現方法と修正例、必要に応じて使える診断用と修正用の AI プロンプトがあります。
 
-開発ビルドでは詳細なメッセージと同じ URL が表示されます。本番ビルドでは URL の上に `xmob` と番号だけが表示され、[`enforceActions` の警告](actions.md#check-action-boundaries)は出ません。Vite などのブラウザー用バンドラーは `process.env.NODE_ENV` でモードを選びます。グローバルな `process` のないブラウザーで直接インポートすると本番モードになります。
+開発ビルドでは詳細なメッセージと解説ページへのリンクが表示されます。本番ビルドでは `xmob #<id>` 形式のコードだけが表示され、[`enforceActions` の警告](actions.md#check-action-boundaries)は出ません。Vite などのブラウザー用バンドラーは `process.env.NODE_ENV` でモードを選びます。グローバルな `process` のないブラウザーで直接インポートすると本番モードになります。
 
-[`autorun` で未処理の例外が発生した場合](errors/12.md)、本番では URL だけが表示されます。開発時は購読の名前と元の例外がコンソールに表示されます。どちらのビルドでも元の例外を受け取るには `onError` を渡します。
+[`autorun` で未処理の例外が発生した場合](errors/12.md)、本番では `xmob #12` だけが表示されます。開発時は購読の名前と元の例外がコンソールに表示されます。どちらのビルドでも元の例外を受け取るには `onError` を渡します。
 
 どちらのビルドでも `WHEN_ABORTED`、`WHEN_CANCELLED`、`WHEN_TIMEOUT`、`FLOW_CANCELLED` のメッセージは変わりません。
 
