@@ -118,16 +118,6 @@ function watch(
 
   const evaluate = createRunner(tracker, handle, clean);
 
-  function start() {
-    queue = undefined;
-    if (signal?.aborted || owner?.destroyed) return abort();
-    signal?.addEventListener('abort', abort);
-    timer = manageWait?.(fail);
-    tracker[ReactionKey.Dirty] = tracker.stale = true;
-    state[GraphKey.Checking]?.[AtomKey.Notify]();
-    transaction(() => state[GraphKey.Queue].push(tracker));
-  }
-
   function run() {
     try {
       // A synchronous subscriber already runs in the writer's transaction.
@@ -153,6 +143,15 @@ function watch(
     }
   }
 
+  function start() {
+    queue = undefined;
+    if (signal?.aborted || owner?.destroyed) return abort();
+    signal?.addEventListener('abort', abort);
+    timer = manageWait?.(fail);
+    tracker[ReactionKey.Dirty] = tracker.stale = true;
+    state[GraphKey.Checking]?.[AtomKey.Notify]();
+    transaction(() => state[GraphKey.Queue].push(tracker));
+  }
   // Before commit, the owner must be able to settle pending when() without an abort listener.
   if (!options.manualCleanup) unregister = owner?.onDestroy(abort);
   if (queue) queue.add(start);
