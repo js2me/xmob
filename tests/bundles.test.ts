@@ -279,7 +279,9 @@ test.each([
   const check = (code: number, message: string, run: () => unknown) =>
     expect(run).toThrow(
       new Error(
-        `${minify ? 'xmob ' + code : message}\nhttps://js2me.github.io/xmob/errors/${code}.html`,
+        minify
+          ? `xmob #${code}`
+          : `${message}\nhttps://js2me.github.io/xmob/errors/${code}.html`,
       ),
     );
 
@@ -332,7 +334,7 @@ test.each([
   expect(released).toHaveBeenCalledOnce();
 });
 
-test('production autorun logs only a guide URL and preserves error handlers', async () => {
+test('production autorun logs only the error code and preserves error handlers', async () => {
   const api = await bundle(true);
   using log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const source = api.observable.box(false);
@@ -347,14 +349,14 @@ test('production autorun logs only a guide URL and preserves error handlers', as
     source.set(true);
     expect(read).toHaveBeenCalledTimes(4);
     expect(onError).toHaveBeenCalledExactlyOnceWith(secret);
-    expect(log.mock.calls).toEqual([['https://js2me.github.io/xmob/errors/12.html']]);
+    expect(log.mock.calls).toEqual([['xmob #12']]);
   } finally {
     stop();
     handled();
   }
 });
 
-test('production core links to the guides without bundling development diagnostics', async () => {
+test('production core omits guide URLs and development diagnostics', async () => {
   const { outputFiles } = await build({
     entryPoints: ['@xmob/core'],
     bundle: true,
@@ -364,11 +366,71 @@ test('production core links to the guides without bundling development diagnosti
     write: false,
   });
   const source = outputFiles[0].text;
-  expect(source).toContain('https://js2me.github.io/xmob/errors/');
+  expect(source).not.toContain('https://js2me.github.io/xmob/errors/');
   expect(source).not.toMatch(
     /Circular computed|No provider|Use action|Uncaught error in autorun/,
   );
 });
+
+test.each([false, true])(
+  'a plain autorun keeps its handle and recovers after an error (minify=%s)',
+  async (minify) => {
+    const api = await bundle(minify);
+    using log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const source = api.observable.box(0);
+    const failure = Error('private detail');
+    const events: number[] = [];
+    const handles: import('@xmob/core').IReactionContext[] = [];
+    const receivers: unknown[] = [];
+    const stop = api.autorun(function (this: unknown, current) {
+      handles.push(current);
+      receivers.push(this);
+      const n = source.get();
+      if (n === 1) throw failure;
+      if (n === 2) current.onCleanup(() => events.push(-n));
+      events.push(n);
+    });
+    try {
+      source.set(1);
+      api.runInAction(() => source.set(2));
+      source.set(3);
+      expect(receivers).toEqual([undefined, undefined, undefined, undefined]);
+      expect(new Set(handles).size).toBe(1);
+      expect(events).toEqual([0, 2, -2, 3]);
+      expect(log.mock.calls).toEqual(
+        minify ? [['xmob #12']] : [['Uncaught error in autorun', '', failure]],
+      );
+    } finally {
+      stop();
+    }
+  },
+);
+
+test.each([false, true])(
+  'a throwing logger releases a plain autorun and lets other readers run (minify=%s)',
+  async (minify) => {
+    const api = await bundle(minify);
+    const failure = Error('logger failed');
+    using log = vi.spyOn(console, 'error').mockImplementation(() => {
+      throw failure;
+    });
+    const source = api.observable.box(0);
+    const events: number[] = [];
+    const stop = api.autorun(() => {
+      if (source.get()) throw Error('view failed');
+    });
+    const sibling = api.autorun(() => events.push(source.get()));
+    try {
+      expect(() => source.set(1)).toThrow(failure);
+      source.set(2);
+      expect(events).toEqual([0, 1, 2]);
+      expect(log).toHaveBeenCalledOnce();
+    } finally {
+      sibling();
+      stop();
+    }
+  },
+);
 
 test('only development builds warn about writes outside actions', async () => {
   const [dev, prod] = await Promise.all([bundle(false), bundle(true)]);

@@ -101,11 +101,11 @@ Les [tests des exemples](../tests/vite-runtime.test.ts) compilent le même JSX e
 
 ## Comprendre une erreur en production {#production-error-codes}
 
-Si le journal indique [`xmob 3`](errors/3.md), un getter calculé a tenté de se lire lui-même. Suivez l’URL à la ligne suivante ou cherchez le numéro dans la [liste des erreurs](errors/index.md). Chaque fiche explique comment reproduire et corriger le problème. Deux prompts facultatifs permettent de demander à une IA un diagnostic ou un correctif.
+Si le journal indique [`xmob #3`](errors/3.md), un getter calculé a tenté de se lire lui-même. Cherchez le numéro dans la [liste des erreurs](errors/index.md). Chaque fiche explique comment reproduire et corriger le problème. Deux prompts facultatifs permettent de demander à une IA un diagnostic ou un correctif.
 
-En développement, le message complet accompagne la même URL. En production, seuls `xmob` et le numéro précèdent l’URL. Les [avertissements de `enforceActions`](actions.md#check-action-boundaries) sont désactivés. Vite et les autres bundlers pour navigateur choisissent le mode via `process.env.NODE_ENV`. Un import direct dans un navigateur sans variable globale `process` utilise le mode production.
+En développement, le message complet inclut un lien vers la fiche d’erreur. En production, seul le code `xmob #<id>` apparaît. Les [avertissements de `enforceActions`](actions.md#check-action-boundaries) sont désactivés. Vite et les autres bundlers pour navigateur choisissent le mode via `process.env.NODE_ENV`. Un import direct dans un navigateur sans variable globale `process` utilise le mode production.
 
-Pour [une exception non gérée dans `autorun`](errors/12.md), seule l’URL apparaît en production. En développement, la console affiche le nom de l’abonnement et l’exception d’origine. Passez `onError` pour recevoir cette exception dans les deux modes.
+Pour [une exception non gérée dans `autorun`](errors/12.md), seul le code `xmob #12` apparaît en production. En développement, la console affiche le nom de l’abonnement et l’exception d’origine. Passez `onError` pour recevoir cette exception dans les deux modes.
 
 Les deux versions conservent les messages `WHEN_ABORTED`, `WHEN_CANCELLED`, `WHEN_TIMEOUT` et `FLOW_CANCELLED`.
 
@@ -275,7 +275,7 @@ Le test de performance de `replace()` porte sur 100 éléments. Un test de compa
 
 ## Mesurer la taille du cœur {#bundle-size}
 
-Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **7 997 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
+Les 65 exports de `@xmob/core`, injection de dépendances comprise, occupent **8 000 octets** après compression gzip. La limite est de **8 ko (8 000 octets)**. Cette mesure exclut les adaptateurs pour les frameworks.
 
 À la racine du dépôt, lancez `pnpm build`, puis `pnpm size`. Le [script de vérification](../scripts/size.mjs) utilise esbuild pour regrouper et minifier le code au format ESM pour ES2022, puis le compresse avec gzip au niveau 9.
 

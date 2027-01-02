@@ -42,7 +42,7 @@ By default, `autorun` calls `view` immediately. Inside an action or transaction,
 | `onError(error)` | Handles synchronous errors in `view` in place of the default log.                                                         |
 | `manualCleanup`  | Set to `true` to stop the subscription yourself when the injector goes away. Deferred activation and `signal` still work. |
 
-Without `onError`, xmob [logs a synchronous error in `view`](/errors/12.md) and keeps watching the values read before the exception. When one changes, `view` runs again, even if the first run failed. In production the log contains only the link to the error guide.
+Without `onError`, xmob [logs a synchronous error in `view`](/errors/12.md) and keeps watching the values read before the exception. When one changes, `view` runs again, even if the first run failed. In production the log contains only `xmob #12`.
 
 ## Cleanup between runs {#cleanup-example}
 

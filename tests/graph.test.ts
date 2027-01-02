@@ -225,6 +225,88 @@ test('an observation hook starts new reactions after the existing subscribers', 
   expect(log.slice(3)).toEqual(['first', 'second']);
 });
 
+test.each(['box', 'computed'])(
+  '1000 independent autoruns keep their own dependencies and disposal order on a %s',
+  (kind) => {
+    const source = observable.box(0);
+    const input = kind === 'box' ? source : computed(() => source.get());
+    const extra = observable.box(0);
+    const calls = Array<number>(1000).fill(0);
+    const log: number[] = [];
+    const stops = calls.map((_, i) =>
+      autorun((handle) => {
+        const n = input.get();
+        calls[i]++;
+        if (n === 2) {
+          log.push(i);
+          if (i === 0) {
+            stops[500]();
+            stops.push(autorun(() => log.push(1000 + input.get())));
+          }
+          if (i === 1) extra.get();
+          if (i === 2) handle.dispose();
+        }
+      }),
+    );
+    try {
+      source.set(1);
+      expect(calls).toEqual(Array(1000).fill(2));
+      source.set(2);
+      expect(log).toEqual([...calls.keys()].filter((i) => i !== 500).concat(1002));
+      log.length = 0;
+      extra.set(1);
+      expect(log).toEqual([1]);
+      source.set(3);
+      extra.set(2);
+      expect(calls).toEqual(
+        calls.map((_, i) => (i === 1 ? 5 : i === 2 ? 3 : i === 500 ? 2 : 4)),
+      );
+    } finally {
+      stops.forEach((stop) => stop());
+    }
+  },
+);
+
+test('a nested write requeues earlier readers and leaves later readers in place', () => {
+  const a = observable.box(0);
+  const b = observable.box(0);
+  const log: string[] = [];
+  onTestFinished(autorun(() => log.push('first ' + a.get() + b.get())));
+  onTestFinished(
+    autorun(() => {
+      const n = a.get();
+      log.push('second ' + n);
+      if (n === 2) b.set(1);
+    }),
+  );
+  onTestFinished(autorun(() => log.push('third ' + a.get() + b.get())));
+  a.set(1);
+  log.length = 0;
+  a.set(2);
+  expect(log).toEqual(['first 20', 'second 2', 'third 21', 'first 21']);
+});
+
+test('cleanup registered by an earlier reader runs before the next callback', () => {
+  const n = observable.box(0);
+  const log: string[] = [];
+  let defer!: (cleanup: () => void) => void;
+  onTestFinished(
+    autorun(() => {
+      if (n.get() === 2) defer(() => log.push('cleanup'));
+    }),
+  );
+  onTestFinished(
+    autorun((r) => {
+      defer = r.onCleanup;
+      log.push('read ' + n.get());
+    }),
+  );
+  n.set(1);
+  n.set(2);
+  n.set(3);
+  expect(log).toEqual(['read 0', 'read 1', 'cleanup', 'read 2', 'read 3']);
+});
+
 test('one reaction can deliver a shared value without tracking listener reads', () => {
   const left = observable.box(0);
   const right = observable.box(1);

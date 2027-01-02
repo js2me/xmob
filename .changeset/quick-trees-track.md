@@ -9,7 +9,7 @@ Reuse dependency links across reaction runs and speed up computed updates, array
 
 Track the presence of a map key separately from the current entry. If a reaction reads a key and adds or deletes it during its first run, it can still observe later membership changes.
 
-An uncaught synchronous error in an `autorun` callback now goes to `console.error`. The subscription retries when a value read before the error changes. Production logs only the link to error 12. Pass `onError` to receive the original exception. Invalid static query options still fail during construction.
+An uncaught synchronous error in an `autorun` callback now goes to `console.error`. The subscription retries when a value read before the error changes. Production logs only `xmob #12`. Pass `onError` to receive the original exception. Invalid static query options still fail during construction.
 
 The shared graph uses protocol 5. Upgrade core and the UI adapters together. Rebuild and deploy independently bundled modules together if they share observables or injectors.
 

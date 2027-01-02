@@ -5,10 +5,7 @@ import { DEV } from './env.js';
 
 export { DEV };
 
-export const errorUrl = (code: number) =>
-  'https://js2me.github.io/xmob/errors/' + code + '.html';
-
-// Stable error codes link to docs; omit token names from production.
+// Keep the stable code in production. Only development builds include the guide URL.
 export const fail: (
   code: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11,
   token?: Token<unknown>,
@@ -31,10 +28,12 @@ export const fail: (
       messages[code] +
         (token ? String((token as Function).name ?? token) : '') +
         '\n' +
-        errorUrl(code),
+        'https://js2me.github.io/xmob/errors/' +
+        code +
+        '.html',
     );
   }
-  throw Error('xmob ' + code + '\n' + errorUrl(code));
+  throw Error('xmob #' + code);
 };
 
 // Inline compact protocol keys consistently in all bundles.
@@ -76,6 +75,7 @@ export const enum LinkKey {
   Seen = 'u',
 }
 export const enum ReactionKey {
+  View = 'v',
   Dirty = 'd',
   Output = 'o',
   Unchanged = 'p',

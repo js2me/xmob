@@ -1,12 +1,4 @@
-import {
-  AtomKey,
-  DEV,
-  errorUrl,
-  isFunction,
-  GraphKey,
-  ReactionKey,
-  ScopeKey,
-} from './shared.js';
+import { AtomKey, DEV, isFunction, GraphKey, ReactionKey, ScopeKey } from './shared.js';
 import {
   type IEqualsComparer,
   type IReactionDisposer,
@@ -87,9 +79,15 @@ function watch(
     // Only the tracked autorun callback gets the default logger. Cleanup failures propagate.
     needsInitialValue || manageWait || options.onError
       ? undefined
-      : DEV
-        ? (error, reader) => console.error('Uncaught error in autorun', reader.name, error)
-        : () => console.error(errorUrl(12)),
+      : (error, reader) => {
+          try {
+            if (DEV) console.error('Uncaught error in autorun', reader.name, error);
+            else console.error('xmob #12');
+          } catch (cause) {
+            stop();
+            throw cause;
+          }
+        },
   );
 
   const stop = () => {
@@ -107,16 +105,32 @@ function watch(
     stop();
     manageWait?.();
   };
-  stop[Symbol.dispose] = stop;
-  const handle = {
-    dispose: stop,
-    onCleanup(fn: Lambda) {
-      if (tracker.disposed) untracked(fn);
-      else cleanups.push(fn);
-    },
-  };
 
-  const evaluate = createRunner(tracker, handle, clean);
+  const evaluate = createRunner(
+    tracker,
+    {
+      dispose: stop,
+      onCleanup(fn: Lambda) {
+        if (tracker.disposed) untracked(fn);
+        else {
+          // Another reader may register cleanup on this handle before its turn.
+          tracker[ReactionKey.View] = undefined;
+          cleanups.push(fn);
+        }
+      },
+    },
+    clean,
+  );
+
+  function start() {
+    queue = undefined;
+    if (signal?.aborted || owner?.destroyed) return abort();
+    signal?.addEventListener('abort', abort);
+    timer = manageWait?.(fail);
+    tracker[ReactionKey.Dirty] = tracker.stale = true;
+    state[GraphKey.Checking]?.[AtomKey.Notify]();
+    transaction(() => state[GraphKey.Queue].push(tracker));
+  }
 
   function run() {
     try {
@@ -138,15 +152,7 @@ function watch(
     }
   }
 
-  function start() {
-    queue = undefined;
-    if (signal?.aborted || owner?.destroyed) return abort();
-    signal?.addEventListener('abort', abort);
-    timer = manageWait?.(fail);
-    tracker[ReactionKey.Dirty] = tracker.stale = true;
-    state[GraphKey.Checking]?.[AtomKey.Notify]();
-    transaction(() => state[GraphKey.Queue].push(tracker));
-  }
+  stop[Symbol.dispose] = stop;
   // Before commit, the owner must be able to settle pending when() without an abort listener.
   if (!options.manualCleanup) unregister = owner?.onDestroy(abort);
   if (queue) queue.add(start);
@@ -157,6 +163,9 @@ function watch(
 export const autorun = (view: (r: IReactionContext) => unknown, options?: IAutorunOptions) =>
   watch((tracker, handle, clean) => {
     const readView = () => view(handle);
+    // Keep the same handle and dependency tracking, skipping the scope and
+    // scheduling wrappers until the first cleanup is registered.
+    if (!options && !state[GraphKey.Context]) tracker[ReactionKey.View] = readView;
     return () => {
       clean();
       // Cleanup may dispose the tracker. A view disposing itself still ran.
